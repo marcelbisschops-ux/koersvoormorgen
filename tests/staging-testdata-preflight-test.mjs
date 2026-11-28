@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { controleerStagingToegang, DOEL } from './staging-testdata-preflight.mjs';
 let n = 0;
@@ -51,4 +52,18 @@ try {
   r=spawnSync(process.execPath,[cli],{env:ce,encoding:'utf8'});
   assert.equal(r.status,1);assert(!r.stdout.includes('PASS'));assert(!(r.stdout+r.stderr).includes('synth-read-token'));n++;
 } finally { fs.rmSync(tmp,{recursive:true,force:true}); }
+// Werkelijke workflowexpressies: onbetrouwbare triggers krijgen geen admin-key of 3-rollenjob.
+const yml=fs.readFileSync(new URL('../.github/workflows/checks.yml',import.meta.url),'utf8');
+const secretExpr=yml.match(/STAGING_ADMIN_KEY: \$\{\{ (.+) \}\}/)[1];
+const jobExpr=yml.match(/  e2e-3rollen:\n    needs: checks\n    if: \$\{\{ (.+) \}\}/)[1];
+for(const [event,ref,branch,verwacht] of [
+ ['push','refs/heads/main','main',true],['push','refs/heads/feature','main',false],
+ ['pull_request','refs/pull/1/merge','main',false],['pull_request_target','refs/heads/main','main',false],
+ ['schedule','refs/heads/main','main',true],['workflow_dispatch','refs/heads/feature','main',true],
+ ['workflow_run','refs/heads/main','main',false],['push','refs/heads/main','ander',false],
+ ['push','refs/heads/ander','ander',true]]) {
+ const c={github:{event_name:event,ref,event:{repository:{default_branch:branch}}},secrets:{STAGING_ADMIN_KEY:'synth-admin'},format:(t,v)=>t.replace('{0}',v)};
+ assert.equal(vm.runInNewContext(secretExpr,c),verwacht?'synth-admin':'');n++;
+ assert.equal(Boolean(vm.runInNewContext(jobExpr,c)),verwacht);n++;
+}
 console.log('Staging-leespoort: '+n+'/'+n+' offline veiligheidsproeven PASS; geen netwerk of testdata.');
