@@ -258,3 +258,7 @@ repo Settings → Secrets and variables → Actions, met de staging-testopruimsl
 productiesleutel). Tot dat gebeurd is, faalt elke vertrouwde run bewust hard op de opruimpoort. De
 waarden en geldigheid van de secrets zijn niet gecontroleerd. Productpunt **#22 blijft OPEN**: de
 volledige dagelijkse E2E met opruiming is **ONBEWEZEN** tot een echte run PASS geeft.
+
+### 28 november 2026 — werkelijke D1-leescontrole vóór testdatacreatie
+
+De bestaande cleanupcredentials-poorten in checks en de knoppentest behouden hun vertrouwde triggers, secretbereik en presencechecks. Daarna voert tests/staging-testdata-preflight.mjs uitsluitend SELECT 1 uit op de vaste stagingdatabase en het vaste account, met de expliciet meegegeven D1-readcredential. Een tijdelijke minimale Wranglerconfig bindt DB aan de bestaande staging-UUID; zij bevat geen credential en wordt altijd verwijderd. Geen OAuth-, API-key- of productiefallback. Auth-, transport-, JSON- en resultaatfouten stoppen de job vóór testdatacreatie, zonder responsebody of secret te loggen. Dit bewijst D1-leestoegang, niet de geldigheid van andere cleanupcredentials. De offline negatieve veiligheidsproeven draaien mee in de bestaande syntaxstap.

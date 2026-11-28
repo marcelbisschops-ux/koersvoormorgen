@@ -60,6 +60,7 @@ jobs:
       - name: Syntax-check mna-modules
         run: |
           for f in mna/*.js; do node --check "$f"; done
+          node tests/staging-testdata-preflight-test.mjs
 
       # Productpunt 22: harde poort vóór de backendcheckout. Ontbrekend secret, of een repository/ref die
       # niet aan het verwachte formaat voldoet, is een FAIL — nooit stilzwijgend zonder backend verder.
@@ -222,6 +223,7 @@ jobs:
         if: ${{ env.BACKEND_BRON_VERTROUWD == '1' && env.STAGING_ADMIN_KEY != '' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_D1_READ }}
+          CLOUDFLARE_ACCOUNT_ID: '280ee5671bc3c27b895246a620dbc97b'
           TEST_CLEANUP_KEY: ${{ secrets.TEST_CLEANUP_KEY }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
@@ -233,6 +235,7 @@ jobs:
             exit 1
           fi
           echo "Opruimcredentials-poort: CLOUDFLARE_API_TOKEN_D1_READ en TEST_CLEANUP_KEY aanwezig."
+          node tests/staging-testdata-preflight.mjs
 
       - name: Volledige e2e-testsuite tegen staging (admin-key vereist)
         if: ${{ env.STAGING_ADMIN_KEY != '' }}
@@ -292,6 +295,7 @@ jobs:
         if: ${{ env.E2E_STAGING_VERTROUWD == '1' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_D1_READ }}
+          CLOUDFLARE_ACCOUNT_ID: '280ee5671bc3c27b895246a620dbc97b'
           TEST_CLEANUP_KEY: ${{ secrets.TEST_CLEANUP_KEY }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
@@ -303,6 +307,7 @@ jobs:
             exit 1
           fi
           echo "Opruimcredentials-poort: CLOUDFLARE_API_TOKEN_D1_READ en TEST_CLEANUP_KEY aanwezig."
+          node tests/staging-testdata-preflight.mjs
 
       - name: Playwright browsers installeren
         run: npx playwright install --with-deps chromium
