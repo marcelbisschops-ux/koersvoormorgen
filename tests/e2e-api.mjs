@@ -104,7 +104,7 @@ async function main() {
     const c1 = await api('POST', '/adviseur/create', { body: { email, wachtwoord: WW, traject: trajectData } });
     check('eerste traject aangemaakt (ok:true)', c1.json && c1.json.ok === true, JSON.stringify(c1.json));
     if (c1.json && c1.json.code) {
-      hoofdTraject = { code: c1.json.code, koper_code: c1.json.koper_code, tussen_code: c1.json.tussen_code };
+      hoofdTraject = { code: c1.json.code, verkoper_code: c1.json.verkoper_inlogcode || c1.json.code, koper_code: c1.json.koper_code, tussen_code: c1.json.tussen_code };
       opruimTrajecten.push(c1.json.code);
       check('traject heeft verkoper/koper/tussen-code', !!(c1.json.code && c1.json.koper_code && c1.json.tussen_code));
     }
@@ -144,7 +144,7 @@ async function main() {
   kop('STAP 4b · Platformvoorwaarden accepteren (S1.2b-gate)');
   let pvOk = false, pvFout = '';
   try {
-    await accepteerPlatformvoorwaarden(hoofdTraject);
+    await accepteerPlatformvoorwaarden({ verkoper: hoofdTraject.verkoper_code, koper: hoofdTraject.koper_code, tussenpersoon: hoofdTraject.tussen_code });
     pvOk = true;
   } catch (e) { pvFout = e.message; }
   check('platformvoorwaarden geaccepteerd voor verkoper/koper/tussenpersoon', pvOk, pvFout);
@@ -156,7 +156,7 @@ async function main() {
   // ─────────────── STAP 5: ROLLEN-LOGIN ───────────────
   kop('STAP 5 · Rollen-login (verkoper / koper / tussenpersoon)');
   {
-    const v = await api('POST', '/mna/traject/' + hoofdTraject.code, { body: {} });
+    const v = await api('POST', '/mna/traject/' + hoofdTraject.verkoper_code, { body: {} });
     check('verkoper-code geeft rol "verkoper"', v.json && v.json.rol === 'verkoper', JSON.stringify(v.json && v.json.rol));
 
     const k = await api('POST', '/mna/traject/' + hoofdTraject.koper_code, { body: {} });
@@ -179,11 +179,11 @@ async function main() {
       financieel_omzet3: { label: 'Omzet laatste jaar', value: '1.850.000' },
       ebitda: { label: 'EBITDA jaar 3 — absoluut bedrag (€)', value: '295.000' }
     };
-    const save = await api('POST', '/mna/save', { body: { code: hoofdTraject.code, fase_id: 'financieel', data_json: dataJson } });
+    const save = await api('POST', '/mna/save', { body: { code: hoofdTraject.verkoper_code, fase_id: 'financieel', data_json: dataJson } });
     check('opslaan ok:true', save.json && save.json.ok === true, JSON.stringify(save.json));
     check('opslaan telt 2 velden', save.json && save.json.velden === 2, JSON.stringify(save.json && save.json.velden));
 
-    const terug = await api('POST', '/mna/traject/' + hoofdTraject.code, { body: {} });
+    const terug = await api('POST', '/mna/traject/' + hoofdTraject.verkoper_code, { body: {} });
     const faseRij = terug.json && Array.isArray(terug.json.data) && terug.json.data.find(d => d.fase_id === 'financieel');
     check('opgeslagen fase-data is terug te lezen', !!faseRij, 'financieel-rij niet gevonden');
     if (faseRij) {
@@ -200,21 +200,21 @@ async function main() {
   // opvalt i.p.v. toevallig te kloppen.
   kop('STAP 6b · Holding-entiteit telt niet dubbel mee in groepstotaal');
   {
-    const eHolding = await api('POST', '/mna/entiteiten/' + hoofdTraject.code, { body: { naam: 'E2E Holding B.V.', kvk: '90000001', rol: 'holding' } });
+    const eHolding = await api('POST', '/mna/entiteiten/' + hoofdTraject.verkoper_code, { body: { naam: 'E2E Holding B.V.', kvk: '90000001', rol: 'holding' } });
     check('holding-entiteit aangemaakt met rol=holding', eHolding.json && eHolding.json.ok === true && eHolding.json.rol === 'holding', JSON.stringify(eHolding.json));
-    const eWerkmij = await api('POST', '/mna/entiteiten/' + hoofdTraject.code, { body: { naam: 'E2E Werkmaatschappij B.V.', kvk: '90000002' } });
+    const eWerkmij = await api('POST', '/mna/entiteiten/' + hoofdTraject.verkoper_code, { body: { naam: 'E2E Werkmaatschappij B.V.', kvk: '90000002' } });
     check('werkmaatschappij aangemaakt met rol=werkmaatschappij (default)', eWerkmij.json && eWerkmij.json.ok === true && eWerkmij.json.rol === 'werkmaatschappij', JSON.stringify(eWerkmij.json));
 
     if (eHolding.json && eHolding.json.id && eWerkmij.json && eWerkmij.json.id) {
-      await api('POST', '/mna/save', { body: { code: hoofdTraject.code, fase_id: 'financieel', entiteit_id: eHolding.json.id, data_json: { omzet3: { label: 'Jaaromzet jaar 3', value: '111111' } } } });
-      const saveWerkmij = await api('POST', '/mna/save', { body: { code: hoofdTraject.code, fase_id: 'financieel', entiteit_id: eWerkmij.json.id, data_json: { omzet3: { label: 'Jaaromzet jaar 3', value: '222222' } } } });
+      await api('POST', '/mna/save', { body: { code: hoofdTraject.verkoper_code, fase_id: 'financieel', entiteit_id: eHolding.json.id, data_json: { omzet3: { label: 'Jaaromzet jaar 3', value: '111111' } } } });
+      const saveWerkmij = await api('POST', '/mna/save', { body: { code: hoofdTraject.verkoper_code, fase_id: 'financieel', entiteit_id: eWerkmij.json.id, data_json: { omzet3: { label: 'Jaaromzet jaar 3', value: '222222' } } } });
 
       const groepswaarde = saveWerkmij.json && saveWerkmij.json.groepswaarden && saveWerkmij.json.groepswaarden.omzet3 && saveWerkmij.json.groepswaarden.omzet3.value;
       check('groepstotaal is alleen de werkmaatschappij (222222), niet 333333', groepswaarde === '222222', 'kreeg: ' + groepswaarde);
       check('groepstotaal is expliciet NIET de som incl. holding (333333)', groepswaarde !== '333333', 'kreeg: ' + groepswaarde);
 
       // Nogmaals verifiëren via een verse traject-fetch (niet alleen het save-response).
-      const terug = await api('POST', '/mna/traject/' + hoofdTraject.code, { body: {} });
+      const terug = await api('POST', '/mna/traject/' + hoofdTraject.verkoper_code, { body: {} });
       const groepsRij = terug.json && Array.isArray(terug.json.data) && terug.json.data.find(d => d.fase_id === 'financieel' && !d.entiteit_id);
       if (check('groepsrij (entiteit_id=null) gevonden na herladen', !!groepsRij)) {
         const dj = typeof groepsRij.data_json === 'string' ? JSON.parse(groepsRij.data_json) : groepsRij.data_json;
@@ -234,7 +234,7 @@ async function main() {
     check('fasewijziging ok:true', fase.json && fase.json.ok === true, JSON.stringify(fase.json));
     check('endpoint bevestigt fase_gewijzigd', fase.json && fase.json.fase_gewijzigd === 1, JSON.stringify(fase.json));
 
-    const na = await api('POST', '/mna/traject/' + hoofdTraject.code, { body: {} });
+    const na = await api('POST', '/mna/traject/' + hoofdTraject.verkoper_code, { body: {} });
     check('traject_fase staat nu op due_diligence', na.json && na.json.traject && na.json.traject.traject_fase === 'due_diligence', JSON.stringify(na.json && na.json.traject && na.json.traject.traject_fase));
 
     // Terugzetten naar voorgesprek (nette staat)
@@ -245,7 +245,7 @@ async function main() {
   kop('STAP 7b · Gefaseerde koper-toegang per DD-categorie');
   {
     // Tweede categorie met data zodat we filtering kunnen aantonen (financieel bestaat al uit stap 6)
-    await api('POST', '/mna/save', { body: { code: hoofdTraject.code, fase_id: 'commercieel', data_json: { commercieel_klanten: { label: 'Aantal klanten', value: '120' } } } });
+    await api('POST', '/mna/save', { body: { code: hoofdTraject.verkoper_code, fase_id: 'commercieel', data_json: { commercieel_klanten: { label: 'Aantal klanten', value: '120' } } } });
 
     // Alleen 'financieel' vrijgeven (force=1 omslaat de NDA-check voor de test). N-81-patroon (30 sep
     // 2026): extern traject (/adviseur/create) — sinds de muur van 25 sep (SECURITY-INVARIANTS.md #9)
@@ -283,7 +283,7 @@ async function main() {
     fd.append('file', new Blob([csv], { type: 'text/csv' }), 'e2e-cijfers.csv');
     let up;
     try {
-      const resp = await fetch(WORKER + '/mna/document/upload?code=' + hoofdTraject.code + '&fase_id=financieel&bewaar=false', { method: 'POST', body: fd });
+      const resp = await fetch(WORKER + '/mna/document/upload?code=' + hoofdTraject.verkoper_code + '&fase_id=financieel&bewaar=false', { method: 'POST', body: fd });
       const tekst = await resp.text();
       let json = null; try { json = JSON.parse(tekst); } catch {}
       up = { status: resp.status, json, tekst };
