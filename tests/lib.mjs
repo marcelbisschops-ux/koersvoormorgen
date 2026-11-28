@@ -4,6 +4,7 @@
 // ══════════════════════════════════════════════════════════════════
 
 import { execFileSync } from 'node:child_process';
+import { cfTokenAantoonbaarOngeldig } from '../scripts/cf-token-status.mjs';
 
 // 20-11-2026 (Marcel): tests wijzen NIET standaard naar productie. Zonder WORKER_URL draait alles tegen staging; productie
 // alleen met een expliciete WORKER_URL=https://kantoorinzicht.marcel-bisschops.workers.dev (bijv. prod-smoke, deploy.sh).
@@ -150,7 +151,7 @@ export function wranglerEnv() {
   if (env.CLOUDFLARE_API_TOKEN) {
     let antw = '';
     try { antw = execFileSync('curl', ['-s', '-m', '10', '-H', '@-', 'https://api.cloudflare.com/client/v4/user/tokens/verify'], { input: 'Authorization: Bearer ' + env.CLOUDFLARE_API_TOKEN + '\n', encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }); } catch (e) { antw = ''; }
-    if (/"code":\s*1000|Invalid API Token/.test(antw)) { delete env.CLOUDFLARE_API_TOKEN; console.warn('⚠ Ongeldige/ingetrokken CLOUDFLARE_API_TOKEN genegeerd; wrangler gebruikt de OAuth-login.'); }
+    if (cfTokenAantoonbaarOngeldig(antw)) { delete env.CLOUDFLARE_API_TOKEN; console.warn('⚠ Ongeldige/ingetrokken CLOUDFLARE_API_TOKEN genegeerd; wrangler gebruikt de OAuth-login.'); }
   }
   _wranglerEnv = env;
   return env;
