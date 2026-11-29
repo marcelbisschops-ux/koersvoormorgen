@@ -62,6 +62,7 @@ jobs:
           for f in mna/*.js; do node --check "$f"; done
           node tests/staging-testdata-preflight-test.mjs
           node tests/cf-token-status-test.mjs
+          node tests/kvm014-doorlooptijd-weergave.mjs
 
       # Productpunt 22: harde poort vóór de backendcheckout. Ontbrekend secret, of een repository/ref die
       # niet aan het verwachte formaat voldoet, is een FAIL — nooit stilzwijgend zonder backend verder.

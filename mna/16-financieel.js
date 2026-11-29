@@ -371,12 +371,13 @@ function finAiHtml(d) {
 // Tijdsbesparingsmeting: herkomst en doorlooptijd tot besluit, uit de bestaande versiegeschiedenis (geen schatting).
 function finMetingHtml(d) {
   var m = d.meting;
-  if (!isTussen() || !m || !m.totaal) return '';
+  if (!isTussen() || !m || (!m.totaal && !(m.ai && m.ai.analyses))) return '';
   var uur = function (v, nb) { return v === null || v === undefined ? 'nog geen besluit' : String(v).replace('.', ',') + ' uur (' + nb + ' beslist)'; };
   return '<div style="font-size:12px;color:var(--sub);margin:.5rem 0;line-height:1.6" id="fin-meting"><strong>Meting (herkomst en doorlooptijd, geen berekening van bespaarde uren):</strong> ' + m.uit_voorstel + ' van ' + m.totaal + ' normalisaties kwamen uit voorstellen (KVM ' + m.herkomst.kvm + ', AI ' + m.herkomst.ai + '), ' + m.handmatig + ' handmatig.'
     + (m.acceptatie_voorstellen_pct !== null ? ' Goedgekeurd van de beoordeelde voorstellen: ' + String(m.acceptatie_voorstellen_pct).replace('.', ',') + '%.' : '')
     + ' Mediane tijd van aanmaken tot besluit: voorstellen ' + uur(m.doorlooptijd_uren_mediaan.voorstel, m.beslist.voorstel) + ', handmatig ' + uur(m.doorlooptijd_uren_mediaan.handmatig, m.beslist.handmatig) + '.'
-    + (m.ai && m.ai.analyses ? ' AI-gebruik: ' + m.ai.analyses + ' analyse(s), ' + finGetal(m.ai.input_tokens) + ' invoer- en ' + finGetal(m.ai.output_tokens) + ' uitvoertokens.' : '') + '</div>';
+    + (m.ai && m.ai.analyses ? ' AI-gebruik: ' + m.ai.analyses + ' analyse(s), ' + finGetal(m.ai.input_tokens) + ' invoer- en ' + finGetal(m.ai.output_tokens) + ' uitvoertokens.' : '')
+    + (m.ai && m.ai.analyses ? ' Mediane gemeten verwerkingstijd: ' + (typeof m.ai.doorlooptijd_ms_mediaan === 'number' && isFinite(m.ai.doorlooptijd_ms_mediaan) && m.ai.doorlooptijd_ms_mediaan >= 0 ? (m.ai.doorlooptijd_ms_mediaan / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' sec. (' + finGetal(m.ai.gemeten_analyses) + (m.ai.gemeten_analyses === 1 ? ' gemeten analyse)' : ' gemeten analyses)') : 'niet vastgelegd') + '.' : '') + '</div>';
 }
 function renderFinancieleAnalyse(faseId) {
   finSync();
