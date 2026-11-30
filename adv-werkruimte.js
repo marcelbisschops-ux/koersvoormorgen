@@ -125,7 +125,7 @@ function wrTekenOverleg() {
   if (WR.instellen) h += wrInstellingenHtml(c);
   if (WR.afronding) h += '<div class="wr-paneel"><h2 class="wr-h">Overleg afgerond op ' + wrEsc(wrDatum(WR.afronding.afgerond_op)) + '</h2>' + (WR.afronding.per_eigenaar.length ? WR.afronding.per_eigenaar.map(function (p) { return '<div class="wr-regel"><b>' + wrEsc(p.naam) + '</b><ul>' + p.acties.map(function (a) { return '<li>' + wrEsc(a.titel) + ' <span class="wr-sub">(' + wrEsc(a.mandaat) + (a.deadline ? ', ' + wrEsc(wrDatum(a.deadline)) : '') + ')</span></li>'; }).join('') + '</ul></div>'; }).join('') : '<div class="wr-leeg">Geen nieuwe acties in dit overleg.</div>') + '<div class="wr-sub">Iedereen ziet de eigen acties op het dashboard.</div></div>';
   var lijst = (o.mandaten || []).filter(function (x) {
-    var z = (WR.filter.zoek || '').toLowerCase(), cl = wrAfspraak(x).verwacht_closing || '';
+    var z = (WR.filter.zoek || '').toLowerCase(), cl = wrMoment(x);
     return (!WR.filter.status || x.status === WR.filter.status) && (!WR.filter.type || x.type === WR.filter.type)
       && (!WR.filter.eigenaar || x.acties.some(function (a) { return a.status === 'open' && a.eigenaar_id === WR.filter.eigenaar; }))
       && (!z || (x.naam || '').toLowerCase().indexOf(z) >= 0 || (x.opdrachtgever || '').toLowerCase().indexOf(z) >= 0 || (x.notities || []).some(function (n) { return (n.tekst || '').toLowerCase().indexOf(z) >= 0; }))
@@ -188,7 +188,10 @@ function wrFeeFormHtml(x) {
 }
 function wrFee(e, tid, rev) {
   e.preventDefault(); if (WR.bezig) return false;
-  var f = e.target, b = { traject_id: tid, rev: rev, verwacht_closing: f.elements.verwacht_closing.value || null, transactiewaarde: f.elements.transactiewaarde.value === '' ? null : Number(f.elements.transactiewaarde.value), kans_pct: f.elements.kans_pct.value === '' ? null : Number(f.elements.kans_pct.value) };
+  var f = e.target, b = { traject_id: tid, rev: rev, verwacht_closing: f.elements.verwacht_closing.value || null, transactiewaarde: f.elements.transactiewaarde.value === '' ? null : Number(f.elements.transactiewaarde.value), kans_pct: !f.elements.kans_pct || f.elements.kans_pct.value === '' ? null : Number(f.elements.kans_pct.value) };
+  // Review ACCEPT-016: de bestaande toelichting meesturen, zodat opslaan hem niet wist (het formulier heeft geen toelichtingveld).
+  var mx = ((WR.overleg && WR.overleg.mandaten) || []).filter(function (y) { return y.id === tid; })[0];
+  if (mx && mx.fee && mx.fee.afspraak && mx.fee.afspraak.toelichting) b.toelichting = mx.fee.afspraak.toelichting;
   WR.bezig = true;
   wrApi('POST', '/mna/werkruimte/fee', b).then(function (r) { wrNa(r, r.status === 200 ? 'Verwachting opgeslagen' + (r.json.verwacht && r.json.verwacht.bedrag !== null ? ': verwachte fee ' + wrEuro(r.json.verwacht.bedrag) + '.' : '. ' + (r.json.verwacht ? r.json.verwacht.uitleg + '.' : '')) : ''); });
   return false;
@@ -198,7 +201,7 @@ function wrMandaatDetail(x) {
   var opties = function (sel) { return g.map(function (u) { return '<option value="' + wrEsc(u.id) + '"' + (u.id === sel ? ' selected' : '') + '>' + wrEsc(u.naam) + '</option>'; }).join(''); };
   var h = '<div class="wr-detail"><h3 class="wr-h3">Bespreekpunten</h3>';
   h += (x.notities || []).length ? '<ul class="wr-besl">' + x.notities.map(function (n) { return '<li><b>' + wrEsc(wrDatum(n.datum)) + '</b> ' + wrEsc(n.tekst) + ' <span class="wr-sub">(' + wrEsc(n.door || '') + ')</span></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen bespreekpunten.</div>';
-  h += '<form class="wr-form" onsubmit="return wrNotitie(event,\'' + id + '\')"><input name="datum" type="date" required aria-label="Datum" value="' + wrEsc(new Date().toISOString().slice(0, 10)) + '"><input name="tekst" required maxlength="2000" placeholder="Bespreekpunt of stand van zaken" aria-label="Bespreekpunt"><button class="btn btn-sm" type="submit">Toevoegen</button></form>';
+  h += '<form class="wr-form" onsubmit="return wrNotitie(event,\'' + id + '\')"><input name="datum" type="date" required aria-label="Datum" value="' + wrEsc(wrVandaagIso()) + '"><input name="tekst" required maxlength="2000" placeholder="Bespreekpunt of stand van zaken" aria-label="Bespreekpunt"><button class="btn btn-sm" type="submit">Toevoegen</button></form>';
   h += '<h3 class="wr-h3">Acties</h3>';
   h += x.acties.length ? '<ul class="wr-acties">' + x.acties.map(function (a) {
     return '<li class="' + (a.status === 'klaar' ? 'wr-klaar' : '') + '"><label class="wr-check"><input type="checkbox"' + (a.status === 'klaar' ? ' checked' : '') + ' onchange="wrActieWijzig(\'' + wrEsc(a.id) + '\',' + a.rev + ',{status:this.checked?\'klaar\':\'open\'},this)"> ' + wrEsc(a.titel) + '</label>'
@@ -329,14 +332,17 @@ function wrNieuweActie(e, tid) {
 // ACCEPT-016 (30-11): managementinformatie over de getoonde mandaten. De verwachte fee komt uit Honoraria (KVM-008);
 // gewogen = verwachte fee × kans, alleen waar beide bekend zijn (anders telt het mandaat niet mee en wordt dat gemeld).
 function wrAfspraak(x) { return (x.fee && x.fee.afspraak) || {}; }
+// Realisatiemaand: de prognose uit Honoraria (geregistreerde closing wint van de verwachting), anders de verwachting.
+function wrMoment(x) { var v = x.fee && x.fee.verwacht; return (v && v.moment) || wrAfspraak(x).verwacht_closing || ''; }
 function wrVerwachtBedrag(x) { var v = x.fee && x.fee.verwacht; return v && v.bedrag !== null && v.bedrag !== undefined ? Number(v.bedrag) : null; }
-function wrGewogen(x) { var b = wrVerwachtBedrag(x), k = wrAfspraak(x).kans_pct; return b === null || k === null || k === undefined ? null : Math.round(b * k) / 100; }
-function wrKansKort(x) { var k = wrAfspraak(x).kans_pct, g = wrGewogen(x); return k === null || k === undefined ? '<div class="wr-sub">Kans nog niet ingeschat</div>' : '<div class="wr-sub">Kans ' + k + '%' + (g !== null ? ' · gewogen ' + wrEsc(wrEuro(g)) : '') + '</div>'; }
+// Gewogen fee komt uit de centrale rekenregel (worker/69 gewogenPrognose): vaste vergoedingen volledig, succesfee × kans.
+function wrGewogen(x) { var v = x.fee && x.fee.verwacht; return v && v.gewogen !== null && v.gewogen !== undefined ? Number(v.gewogen) : null; }
+function wrKansKort(x) { var k = wrAfspraak(x).kans_pct, g = wrGewogen(x), v = x.fee && x.fee.verwacht; if (v && v.closing === 'geregistreerd') return '<div class="wr-sub">Closing geregistreerd' + (g !== null ? ' · telt volledig' : '') + '</div>'; return k === null || k === undefined ? '<div class="wr-sub">Kans nog niet ingeschat</div>' : '<div class="wr-sub">Kans ' + k + '%' + (g !== null ? ' · gewogen ' + wrEsc(wrEuro(g)) : '') + '</div>'; }
 function wrOverlegSort(a, b) {
   var s = WR.filter.sort, o2 = { rood: 0, geel: 1, groen: 2 };
   if (s === 'naam') return String(a.naam).localeCompare(String(b.naam), 'nl');
-  if (s === 'oud' || s === 'recent') { var la = a.laatste_notitie || '', lb = b.laatste_notitie || ''; if (la === lb) return 0; if (!la) return -1; if (!lb) return 1; return s === 'oud' ? (la < lb ? -1 : 1) : (la < lb ? 1 : -1); }
-  if (s === 'closing') { var ca = wrAfspraak(a).verwacht_closing || '9999', cb = wrAfspraak(b).verwacht_closing || '9999'; return ca < cb ? -1 : ca > cb ? 1 : 0; }
+  if (s === 'oud' || s === 'recent') { var la = a.laatste_notitie || '', lb = b.laatste_notitie || ''; if (la === lb) return 0; var leeg = s === 'oud' ? -1 : 1; if (!la) return leeg; if (!lb) return -leeg; return s === 'oud' ? (la < lb ? -1 : 1) : (la < lb ? 1 : -1); }
+  if (s === 'closing') { var ca = wrMoment(a) || '9999', cb = wrMoment(b) || '9999'; return ca < cb ? -1 : ca > cb ? 1 : 0; }
   return o2[a.status] - o2[b.status];
 }
 function wrTotalenHtml(lijst) {
@@ -346,12 +352,12 @@ function wrTotalenHtml(lijst) {
     if (a.transactiewaarde !== null && a.transactiewaarde !== undefined) tw += Number(a.transactiewaarde);
     if (b === null) zonderFee++; else fee += b;
     if (g === null) zonderKans++; else gew += g;
-    var m = a.verwacht_closing || 'onbekend'; maand[m] = maand[m] || { n: 0, fee: 0, gew: 0 }; maand[m].n++; if (b !== null) maand[m].fee += b; if (g !== null) maand[m].gew += g;
+    var m = wrMoment(x) || 'onbekend'; maand[m] = maand[m] || { n: 0, fee: 0, gew: 0 }; maand[m].n++; if (b !== null) maand[m].fee += b; if (g !== null) maand[m].gew += g;
   });
   var rijen = Object.keys(maand).sort().map(function (m) { return '<tr><td>' + (m === 'onbekend' ? 'Nog geen closingmaand' : wrEsc(m)) + '</td><td>' + maand[m].n + '</td><td>' + wrEsc(wrEuro(maand[m].fee)) + '</td><td>' + wrEsc(wrEuro(maand[m].gew)) + '</td></tr>'; }).join('');
   return '<div class="wr-paneel"><h2 class="wr-h">Managementtotalen (' + lijst.length + ' mandaten in dit filter)</h2>'
     + '<div class="wr-mandaat-grid"><div><div class="wr-sub">Verwachte transactiewaarde</div>' + wrEsc(wrEuro(tw)) + '</div><div><div class="wr-sub">Verwachte fee</div>' + wrEsc(wrEuro(fee)) + (zonderFee ? '<div class="wr-sub">' + zonderFee + ' zonder berekenbare fee</div>' : '') + '</div>'
-    + '<div><div class="wr-sub">Gewogen pipeline</div>' + wrEsc(wrEuro(gew)) + (zonderKans ? '<div class="wr-sub">' + zonderKans + ' zonder kans of fee, telt niet mee</div>' : '') + '</div></div>'
+    + '<div><div class="wr-sub">Gewogen pipeline (succesfee × kans, vaste vergoedingen volledig)</div>' + wrEsc(wrEuro(gew)) + (zonderKans ? '<div class="wr-sub">' + zonderKans + ' zonder kans of fee, telt niet mee</div>' : '') + '</div></div>'
     + (rijen ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Realisatiemaand</th><th>Mandaten</th><th>Verwachte fee</th><th>Gewogen</th></tr></thead><tbody>' + rijen + '</tbody></table></div>' : '') + '</div>';
 }
 function wrNotitie(e, tid) {
