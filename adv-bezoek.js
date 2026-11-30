@@ -445,8 +445,34 @@ function bvDashboardHtml(o, taken) {
     + '<div><strong>' + bvEsc(m.open_taken || 0) + '</strong><span class="bv-sub">open taken</span></div>'
     + '<div><strong>' + (m.mediaan_invoertijd_sec === null || m.mediaan_invoertijd_sec === undefined ? '-' : bvEsc(m.mediaan_invoertijd_sec) + ' s') + '</strong><span class="bv-sub">invoertijd (mediaan)</span></div></div>';
   if (taken.length) h += '<div class="bv-label">Mijn open taken</div>' + taken.slice(0, 8).map(function (t) { return '<div class="bv-brief-rij">' + bvEsc(t.titel) + ' <span class="bv-sub">' + bvEsc(t.organisatie_naam) + (t.deadline ? ' · uiterlijk ' + bvEsc(t.deadline) : '') + '</span> <button type="button" class="btn-outline sm" onclick="bvTaakAf(\'' + bvEsc(t.id) + '\',this)">Afgerond</button></div>'; }).join('');
-  if ((o.recent || []).length) h += '<div class="bv-label">Laatste verslagen</div>' + o.recent.slice(0, 5).map(function (x) { return '<div class="bv-brief-rij">' + bvEsc(x.organisatie_naam || 'Relatie') + ' <span class="bv-sub">' + bvEsc(x.gesprek_type || '') + (x.resultaat ? ' · ' + bvEsc(x.resultaat) : '') + (x.gesprek_op ? ' · ' + bvEsc(new Date(x.gesprek_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })) : '') + '</span></div>'; }).join('');
+  // Demo-acceptatie 30-11: verslagen zijn aanklikbaar (leesweergave via de bestaande briefingroute van de relatie).
+  if ((o.recent || []).length) h += '<div class="bv-label">Laatste verslagen</div>' + o.recent.slice(0, 5).map(function (x) {
+    var tekst = bvEsc(x.organisatie_naam || 'Relatie') + ' <span class="bv-sub">' + bvEsc(x.gesprek_type || '') + (x.resultaat ? ' · ' + bvEsc(x.resultaat) : '') + (x.gesprek_op ? ' · ' + bvEsc(new Date(x.gesprek_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })) : '') + '</span>';
+    return x.organisatie_id && /^[A-Za-z0-9_-]{1,80}$/.test(x.organisatie_id) && /^[A-Za-z0-9_-]{1,120}$/.test(String(x.id || ''))
+      ? '<button type="button" class="bv-brief-rij bv-rij-knop" onclick="bvToonVerslag(\'' + x.organisatie_id + '\',\'' + x.id + '\')">' + tekst + '</button>'
+      : '<div class="bv-brief-rij">' + tekst + '</div>';
+  }).join('') + '<div id="bv-verslag-detail"></div>';
   return h + '</div>';
+}
+function bvToonVerslag(orgId, id) {
+  var el = ge('bv-verslag-detail'); if (!el || typeof G === 'undefined' || !G.token) return;
+  el.innerHTML = '<div class="bv-sub">Laden…</div>';
+  fetchMetTimeout(WORKER + '/gebruikers/crm/bezoek/briefing/' + encodeURIComponent(orgId), { headers: { 'x-gebruiker-token': G.token }, cache: 'no-store' }, 20000)
+    .then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); })
+    .catch(function () { return { status: 0, json: {} }; })
+    .then(function (r) {
+      var e2 = ge('bv-verslag-detail'); if (!e2) return;
+      if (r.status !== 200) { e2.innerHTML = '<div class="bv-sub">Het verslag kon niet worden geladen' + (r.json && r.json.error ? ': ' + bvEsc(r.json.error) : '.') + '</div>'; return; }
+      var g = (r.json.gesprekken || []).filter(function (x) { return x.id === id; })[0];
+      if (!g) { e2.innerHTML = '<div class="bv-sub">Dit verslag is niet (meer) zichtbaar voor jou.</div>'; return; }
+      var org = r.json.organisatie || {};
+      e2.innerHTML = '<div class="bv-blok"><div class="bv-label">' + bvEsc(org.naam || 'Relatie') + (org.plaats ? ' · ' + bvEsc(org.plaats) : '') + '</div>'
+        + '<div><strong>' + bvEsc(g.gesprek_type || 'Gesprek') + '</strong> <span class="bv-sub">' + bvEsc(g.gesprek_op ? new Date(g.gesprek_op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '') + (g.resultaat ? ' · ' + bvEsc(g.resultaat) : '') + '</span></div>'
+        + (g.tekst ? '<p>' + bvEsc(g.tekst) + (g.tekst.length >= 400 ? ' <span class="bv-sub">(ingekort)</span>' : '') + '</p>' : '<p class="bv-sub">Geen notities vastgelegd.</p>')
+        + (g.vervolgacties && g.vervolgacties.length ? '<div class="bv-sub">Afgesproken: ' + bvEsc(g.vervolgacties.join('; ')) + '</div>' : '')
+        + ((r.json.open_taken || []).length ? '<div class="bv-sub">Open taken bij deze relatie: ' + bvEsc(r.json.open_taken.map(function (t) { return t.titel + ' (' + t.eigenaar_naam + (t.deadline ? ', uiterlijk ' + t.deadline : '') + ')'; }).join('; ')) + '</div>' : '')
+        + '<button type="button" class="btn-outline" onclick="ge(\'bv-verslag-detail\').innerHTML=\'\'">Sluiten</button></div>';
+    });
 }
 function bvTaakAf(id, knop) {
   if (knop) knop.disabled = true;
@@ -463,6 +489,7 @@ function bvCss() {
     + '.bv-modal .field{margin-bottom:1rem}.bv-modal .field label{display:block;font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:.4rem}'
     + '.bv-modal input,.bv-modal select,.bv-modal textarea{width:100%;box-sizing:border-box;background:var(--panel);border:1.5px solid var(--border);border-radius:var(--r);color:var(--sub);font:inherit;font-size:14px;padding:9px 11px;min-height:42px}'
     + '.bv-modal input[type=checkbox]{width:auto;min-height:0}.bv-modal .row2{display:flex;gap:12px}.bv-modal .row2 .field{flex:1;min-width:0}'
+    + '.bv-rij-knop{display:block;width:100%;text-align:left;background:transparent;border:none;border-bottom:1px solid var(--border);color:inherit;font:inherit;padding:8px 0;cursor:pointer}.bv-rij-knop:hover{color:var(--teal)}'
     + '.bv-modal .btn,.bv-dash .btn{background:var(--teal);color:#fff;border:none;border-radius:var(--r);font:inherit;font-weight:600;font-size:13px;padding:9px 18px;cursor:pointer;min-height:42px}'
     + '.bv-modal .btn-outline,.bv-dash .btn-outline{background:transparent;color:var(--mid);border:1.5px solid var(--border2);border-radius:var(--r);font:inherit;font-size:12px;padding:7px 14px;cursor:pointer;min-height:38px}'
     + '.bv-modal .btn-outline.sm,.bv-dash .btn-outline.sm{font-size:11px;padding:4px 10px;min-height:30px}'
