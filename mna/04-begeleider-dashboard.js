@@ -3157,7 +3157,7 @@ function renderBegeleiderDashboard(app){
       // bundel. Nu op dezelfde geharde, geauthenticeerde route als bem/excl (worker/10-mna-
       // communicatie.js, sinds vandaag ook nda/loi-varianten) — geen losse /ai-aanroep meer over
       // in bgDoc(), ook niet in een pad dat vandaag niet bereikt wordt.
-      var bxResp=await fetchMetTimeout(WORKER+'/mna/document/'+type+'/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code})},180000);
+      var bxResp=await fetchMetTimeout(WORKER+'/mna/document/'+type+'/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code})},300000);
       var bxRd=await bxResp.json().catch(function(){return{};});
       tekst=(bxRd&&bxRd.ok&&bxRd.tekst)?bxRd.tekst:'Fout bij genereren';
     }else{
@@ -3899,7 +3899,7 @@ function renderBegeleiderDashboard(app){
         // gestructureerde lijst (zie dvBouwCijfers); publiek → hoofdstukken, intern → bijlage.
         var _dvCijferSets=dvBouwCijfers(p,{verkoperNaam:(t2.kantoor_naam||S.code),grondslagOmzet:_grondslagOmzet,opbrengstBrug:opbrengstBrug,verkBedr:verkBedr,closing:closing,dcf:dcf,zopa:zopa,earnOut:earnOut,vendorLoanRows:vendorLoanRows,ruilverhouding:ruilverhouding,altWaardering:altWaardering,synergie:synergie,scenarios:scenarios,dcfGevoeligheid:dcfGevoeligheid,managementRisico:_mrDv,batna:batna,isSellDv:isSellDv});
         var dvCijfers=_dvCijferSets.publiek, dvCijfersIntern=_dvCijferSets.intern;
-        var resp=await fetchMetTimeout(WORKER+'/mna/dealvoorstel/hoofdstukken/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,contextBlok:contextBlok,vlaggen:dvVlaggen,cijfers:dvCijfers})},180000);
+        var resp=await fetchMetTimeout(WORKER+'/mna/dealvoorstel/hoofdstukken/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,contextBlok:contextBlok,vlaggen:dvVlaggen,cijfers:dvCijfers})},300000);
         var rd=await resp.json().catch(function(){return{};});
         if(!resp.ok||!rd.ok||!rd.tekst){
           throw new Error(dvGenereerFout(resp,rd,'Genereren van het dealvoorstel is mislukt (leeg antwoord). Zijn er veel optionele onderdelen tegelijk aangevinkt (buy-and-build, vendor loan, aandelenruil, alternatieve waardering, synergie, scenario’s, DCF-gevoeligheid)? Zet er een paar uit en probeer opnieuw — de gecombineerde tekst kan dan de maximale lengte overschrijden.'));
@@ -4041,7 +4041,7 @@ function renderBegeleiderDashboard(app){
         // P1-IP-4 (27 sep 2026): idem bem/excl/nda/loi/dealvoorstel hierboven — de instructietekst en
         // de AI-aanroep staan nu server-side (worker/10-mna-communicatie.js, /mna/document/bieding/
         // genereer); deze modal stuurt alleen de zelf getypte biedingsparameters als data mee.
-        var resp=await fetchMetTimeout(WORKER+'/mna/document/bieding/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,ebitda:ebitda,multLaag:multLaag,multHoog:multHoog,betaling:betaling,exclWeken:exclWeken,geldigTot:geldigTotV})},180000);
+        var resp=await fetchMetTimeout(WORKER+'/mna/document/bieding/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,ebitda:ebitda,multLaag:multLaag,multHoog:multHoog,betaling:betaling,exclWeken:exclWeken,geldigTot:geldigTotV})},300000);
         var rd=await resp.json().catch(function(){return{};});
         var tekst=(rd&&rd.ok&&rd.tekst)?rd.tekst:'Fout bij genereren';
         // Foutpropagatie-check 12 sep 2026: deze flow toonde bij een mislukte generatie alleen de
@@ -4193,7 +4193,7 @@ function renderBegeleiderDashboard(app){
     // de dedicated, code-geauthenticeerde backend-route POST /mna/spa/genereer (analoog aan
     // /mna/risicoraamwerk/genereer en /mna/waardering/genereer), i.p.v. de generieke /ai-proxy.
     // Zelfde clausule-integriteitsregels, nu server-side — geen inhoudelijke wijziging beoogd.
-    var spaR=await fetchMetTimeout(WORKER+'/mna/spa/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S._bgKey})},180000).then(function(r){return r.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
+    var spaR=await fetchMetTimeout(WORKER+'/mna/spa/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S._bgKey})},300000).then(function(r){return r.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
     if(!spaR.tekst){
       out.innerHTML='<div style="background:var(--red-bg);border:1px solid var(--red);border-radius:var(--r2);padding:1rem;font-size:13px;color:var(--red)"><strong>&#9888; Genereren mislukt.</strong> '+esc(spaR.error||'Onbekende fout')+'</div>';
       toast('Genereren van de SPA is mislukt','err');
@@ -5259,9 +5259,13 @@ function renderBegeleiderDashboard(app){
   }
   async function genereerRisicoraamwerk(out){
     toast('⚙️ Bezig met genereren: Risicoraamwerk (SWOT/PESTEL/Porter)...','info',4000);
-    out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;color:var(--muted)">Genereren... (15-30 sec)</div>';
-    var r=await fetchMetTimeout(WORKER+'/mna/risicoraamwerk/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code})},180000).then(function(x){return x.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
-    if(!r.ok){toast('Genereren van Risicoraamwerk is mislukt','err');out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;color:var(--red)">Genereren mislukt: '+esc(r.error||'onbekende fout')+'</div>';return;}
+    out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;color:var(--muted)">Genereren... (meestal binnen een minuut, bij een uitgebreid dossier soms langer)</div>';
+    // ACCEPT-013 (30-11-2026): de backend doet zo nodig één cijfer-herstelronde (tweede AI-aanroep); ruimere wachttijd.
+    var r=await fetchMetTimeout(WORKER+'/mna/risicoraamwerk/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code})},300000).then(function(x){return x.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
+    if(!r.ok){toast('Genereren van Risicoraamwerk is mislukt','err');out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem"><div style="color:var(--red);margin-bottom:.75rem">Genereren mislukt: '+esc(r.error||'onbekende fout')+'</div><div style="display:flex;gap:8px"><button class="btn btn-sm" id="rr-err-opnieuw" style="background:#8a5a00">Opnieuw proberen</button><button class="btn-ghost btn-sm" id="rr-err-sluit">Sluiten</button></div></div>';
+      document.getElementById('rr-err-opnieuw').onclick=function(){genereerRisicoraamwerk(out);};
+      document.getElementById('rr-err-sluit').onclick=function(){out.style.display='none';};
+      return;}
     toast('✓ Risicoraamwerk is gegenereerd','ok');
     out.innerHTML=renderRisicoraamwerk(r);
     var nieuwBtn=document.getElementById('rr-nieuw');
@@ -5664,8 +5668,9 @@ function renderBegeleiderDashboard(app){
       };
     }
     async function genereerVerkoopmemo(ndaBevestigd,ndaDoor){
-      out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;color:var(--muted)">Genereren...</div>';
-      var r=await fetchMetTimeout(WORKER+'/mna/verkoopmemorandum/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code,nda_bevestigd:!!ndaBevestigd,nda_bevestigd_door:ndaDoor||''})},180000).then(function(x){return x.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
+      out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;color:var(--muted)">Genereren... (een volledig memorandum duurt meestal één tot twee minuten)</div>';
+      // N-217/ACCEPT-014 (30-11-2026): backend streamt (tot 280 s) en doet zo nodig één cijfer-herstelronde; ruimere wachttijd.
+      var r=await fetchMetTimeout(WORKER+'/mna/verkoopmemorandum/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code,nda_bevestigd:!!ndaBevestigd,nda_bevestigd_door:ndaDoor||''})},300000).then(function(x){return x.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
       if(!zelfdeSessie())return;
       if(r.ok){
         t2.verkoopmemorandum_tekst=r.verkoopmemorandum_tekst;t2.verkoopmemorandum_status='gegenereerd';if(ndaDoor){t2.verkoopmemorandum_nda_door=ndaDoor;t2.verkoopmemorandum_nda_op=Date.now();}
