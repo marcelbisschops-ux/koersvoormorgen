@@ -2112,9 +2112,10 @@ export async function draaiDocumentOutputSecurityChecks(root = process.cwd()) {
     await t.genereer();
     const h = t.calls.find((c) => c.url === DV_HOOFD), b = t.calls.find((c) => c.url === DV_BIJL);
     check(t.calls.length === 2 && h && b && t.els['dv-err'].style.display !== 'block', 'dealvoorstel: precies twee requests (hoofdstukken + interne bijlage), geen foutmelding');
-    const zelfde = (c) => c.ms === 180000 && c.opts.method === 'POST' && JSON.stringify(c.opts.headers) === JSON.stringify({ 'Content-Type': 'application/json', 'x-tussen-key': CODES.tussen }) && c.body.code === CODES.tussen;
+    // N-217 (30-11-2026): hoofdstukken gestreamd → 300 s; de interne bijlage blijft 180 s.
+    const zelfde = (c) => c.ms === (c.url === DV_HOOFD ? 300000 : 180000) && c.opts.method === 'POST' && JSON.stringify(c.opts.headers) === JSON.stringify({ 'Content-Type': 'application/json', 'x-tussen-key': CODES.tussen }) && c.body.code === CODES.tussen;
     check(h && b && zelfde(h) && zelfde(b) && typeof h.body.contextBlok === 'string' && h.body.vlaggen && typeof b.body.interneContext === 'string',
-      'dealvoorstel: headers, code, timeout 180000 ms, contextBlok/vlaggen en interneContext ongewijzigd meegestuurd');
+      'dealvoorstel: headers, code, timeout 300000 ms (hoofdstukken) / 180000 ms (bijlage), contextBlok/vlaggen en interneContext ongewijzigd meegestuurd');
     const pub = h && h.body.cijfers, int = b && b.body.cijfers;
     const fp = dvContractFouten(pub), fi = dvContractFouten(int);
     check(!fp.length && !fi.length, 'dealvoorstel: beide cijferlijsten voldoen aan het contract (niet leeg, ≤ 300, sleutel [a-z][a-z0-9_]{0,59} uniek, label ≤ 120, eenheid uit DV_EENHEDEN, eenduidige waarde): ' + fp.concat(fi).slice(0, 5).join('; '));

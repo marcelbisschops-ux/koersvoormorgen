@@ -20,6 +20,11 @@ import { fileURLToPath, pathToFileURL } from 'url';
 const WORKER = 'https://worker.test';
 const BGKEY = 'TSYN0001';
 const AI_MS = 180000;
+// N-217/ACCEPT-013/014 (30-11-2026): de zes gestreamde documentgeneraties (backend tot 280 s, incl. eventuele
+// cijfer-herstelronde) wachten 300 s; de overige AI-calls blijven 180 s.
+const STREAM_MS = 300000;
+const STREAM = new Set(["WORKER+'/mna/document/'+type+'/genereer'", "WORKER+'/mna/dealvoorstel/hoofdstukken/genereer'", "WORKER+'/mna/document/bieding/genereer'", "WORKER+'/mna/spa/genereer'", "WORKER+'/mna/risicoraamwerk/genereer'", "WORKER+'/mna/verkoopmemorandum/genereer'"]);
+const msVan = (url) => (STREAM.has(url) ? STREAM_MS : AI_MS);
 
 // De 13 AI-generatiecalls: URL-expressie en opts-literal exact zoals vóór N-121 (alleen de timeout
 // wijzigt). Wijkt headers/body af, dan is dat een regressie buiten de N-121-scope.
@@ -163,11 +168,12 @@ export async function draaiN121AiTimeoutChecks(root = process.cwd()) {
   const gevondenMs = [];
   AI_CALLS.forEach(([rel, url, opts]) => {
     const treffers = bron[rel].filter((c) => c.url === url && c.opts === opts);
-    check(treffers.length === 1 && treffers[0].ms === AI_MS, rel + ' ' + url.replace("WORKER+", '') + ': exact één call met ongewijzigde headers/body en ' + AI_MS + ' ms');
+    check(treffers.length === 1 && treffers[0].ms === msVan(url), rel + ' ' + url.replace("WORKER+", '') + ': exact één call met ongewijzigde headers/body en ' + msVan(url) + ' ms');
     if (treffers.length === 1) gevondenMs.push([url, treffers[0].ms]);
   });
   const alle180 = Object.values(bron).flat().filter((c) => c.ms === AI_MS);
-  check(alle180.length === AI_CALLS.length, 'precies ' + AI_CALLS.length + ' calls in mna/04+06 op ' + AI_MS + ' ms (geen andere calls verruimd), gevonden: ' + alle180.length);
+  const alle300 = Object.values(bron).flat().filter((c) => c.ms === STREAM_MS);
+  check(alle180.length === AI_CALLS.length - STREAM.size && alle300.length === STREAM.size, 'precies ' + (AI_CALLS.length - STREAM.size) + ' calls op ' + AI_MS + ' ms en ' + STREAM.size + ' gestreamde op ' + STREAM_MS + ' ms (geen andere calls verruimd), gevonden: ' + alle180.length + '/' + alle300.length);
   check(bron['mna/04-begeleider-dashboard.js'].filter((c) => /\/email'$/.test(c.url) && c.ms === 30000).length === 2, 'mna/04: teaser-/verkoopmemorandum-e-mail blijven op 30000 ms');
   BUITEN_SCOPE_60S.forEach(([rel, snippet]) => {
     const src = lees(root, rel);
@@ -294,12 +300,12 @@ export async function draaiN121AiTimeoutChecks(root = process.cwd()) {
     const { klok, f, out, els, S, st, toonVerkoopmemoModal } = laadVerkoopmemo(root);
     const s = volg(toonVerkoopmemoModal());
     await flush();
-    await klok.tik(AI_MS - 1);
+    await klok.tik(STREAM_MS - 1);
     const nogOpen = !genCalls(f)[0].aborted && !s.klaar;
     await klok.tik(1);
     await flush();
     check(nogOpen && genCalls(f)[0].aborted && s.klaar && !s.fout && /Genereren duurde te lang/.test(out.innerHTML) && els['verkoopmemo-err-opnieuw'],
-      'verkoopmemorandum: hangend verzoek afgebroken op 180s met foutmelding en "Opnieuw proberen"');
+      'verkoopmemorandum: hangend verzoek afgebroken op 300s met foutmelding en "Opnieuw proberen"');
     check(S.traject.verkoopmemorandum_tekst === undefined && !f.calls.some((c) => /\/opslaan$/.test(c.url)) && !st.toasts.some((t) => t.type === 'ok')
       && !/nieuw gegenereerd|verkoopmemo-txt/.test(out.innerHTML) && klok.open === 0,
       'verkoopmemorandum: na time-out geen valse opslag, geen succes, geen memo-weergave, timer weg');
