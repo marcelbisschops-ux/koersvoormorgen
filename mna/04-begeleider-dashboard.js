@@ -5375,6 +5375,25 @@ function renderBegeleiderDashboard(app){
     else{await genereerTeaser();}
   }
 
+// ── ACCEPT-018 (30-11-2026, regie bij de adviseur): hoofdstukken van het IM kiezen en ordenen. De keuze geldt voor de
+// volgende generatie (Opnieuw genereren); per traject onthouden in deze browser. Server bepaalt wat beschikbaar is.
+window.VM_KEUZE = { info: null, keuze: null, code: null };
+window.vmKeuzeSleutel = function () { return 'kvm-im-keuze-' + (S.code || ''); }
+window.vmKeuzeLaad = function () { if (window.VM_KEUZE.code === S.code) return; window.VM_KEUZE.code = S.code; window.VM_KEUZE.info = null; try { var v = JSON.parse(localStorage.getItem(window.vmKeuzeSleutel()) || 'null'); window.VM_KEUZE.keuze = Array.isArray(v) ? v : null; } catch (e) { window.VM_KEUZE.keuze = null; } }
+window.vmKeuzeBewaar = function () { try { if (window.VM_KEUZE.keuze) localStorage.setItem(window.vmKeuzeSleutel(), JSON.stringify(window.VM_KEUZE.keuze)); else localStorage.removeItem(window.vmKeuzeSleutel()); } catch (e) {} }
+window.vmKeuzeUitDom = function () { var r = document.querySelectorAll('#vm-keuze-lijst [data-hid]'), k = []; for (var i = 0; i < r.length; i++) { var c = r[i].querySelector('input'); if (c && c.checked) k.push(r[i].getAttribute('data-hid')); } window.VM_KEUZE.keuze = k; window.vmKeuzeBewaar(); var t = document.getElementById('vm-keuze-telling'); if (t) t.textContent = k.length + ' gekozen'; }
+window.vmKeuzeSchuif = function (id, d) { var el = document.querySelector('#vm-keuze-lijst [data-hid="' + id + '"]'); if (!el) return; var n = d < 0 ? el.previousElementSibling : el.nextElementSibling; if (!n) return; if (d < 0) el.parentNode.insertBefore(el, n); else el.parentNode.insertBefore(n, el); window.vmKeuzeUitDom(); }
+window.vmKeuzePreset = function (naam) { var info = window.VM_KEUZE.info; if (!info) return; var set = (info.standaardselecties || {})[naam] || []; var r = document.querySelectorAll('#vm-keuze-lijst [data-hid]'); for (var i = 0; i < r.length; i++) { var c = r[i].querySelector('input'); if (c) c.checked = set.indexOf(r[i].getAttribute('data-hid')) >= 0; } window.vmKeuzeUitDom(); }
+window.vmKeuzeHtml = function () {
+  var info = window.VM_KEUZE.info; if (!info || !info.beschikbaar) return '';
+  var volgorde = (window.VM_KEUZE.keuze || []).slice(); info.beschikbaar.forEach(function (b) { if (volgorde.indexOf(b.id) < 0) volgorde.push(b.id); });
+  var aan = window.VM_KEUZE.keuze ? window.VM_KEUZE.keuze : info.beschikbaar.filter(function (b) { return b.heeft_gegevens; }).map(function (b) { return b.id; });
+  var rij = function (id) { var b = info.beschikbaar.filter(function (x) { return x.id === id; })[0]; if (!b) return ''; return '<div data-hid="' + esc(b.id) + '" style="display:flex;align-items:center;gap:6px;padding:2px 0;font-size:12px"><label style="flex:1;display:flex;gap:6px;align-items:center"><input type="checkbox" onchange="window.vmKeuzeUitDom()"' + (aan.indexOf(b.id) >= 0 ? ' checked' : '') + '> ' + esc(b.kop) + (b.heeft_gegevens ? '' : ' <span style="color:var(--muted)">(nog geen gegevens, wordt overgeslagen)</span>') + '</label><button type="button" class="btn-ghost btn-sm" aria-label="Omhoog" onclick="window.vmKeuzeSchuif(\'' + esc(b.id) + '\',-1)">&#8593;</button><button type="button" class="btn-ghost btn-sm" aria-label="Omlaag" onclick="window.vmKeuzeSchuif(\'' + esc(b.id) + '\',1)">&#8595;</button></div>'; };
+  return '<details style="margin:.5rem 0;padding:.5rem .75rem;border:1px solid var(--border);border-radius:var(--r)"><summary style="font-size:12px;font-weight:600;cursor:pointer">Hoofdstukken kiezen en ordenen <span id="vm-keuze-telling" style="font-weight:400;color:var(--muted)">' + aan.length + ' gekozen</span></summary>'
+    + '<div style="font-size:11px;color:var(--muted);margin:.3rem 0">Jij bepaalt welke hoofdstukken in het memorandum komen en in welke volgorde. Klik daarna op Opnieuw genereren. Kerncijfers worden alleen opgenomen bij de gekozen hoofdstukken.</div>'
+    + '<div style="display:flex;gap:6px;margin-bottom:.3rem"><button type="button" class="btn-ghost btn-sm" onclick="window.vmKeuzePreset(\'beknopt\')">Beknopt</button><button type="button" class="btn-ghost btn-sm" onclick="window.vmKeuzePreset(\'standaard\')">Standaard</button><button type="button" class="btn-ghost btn-sm" onclick="window.vmKeuzePreset(\'uitgebreid\')">Uitgebreid</button></div>'
+    + '<div id="vm-keuze-lijst">' + volgorde.map(rij).join('') + '</div></details>';
+}
   async function toonVerkoopmemoModal(){
     var out=document.getElementById('bg-verkoopmemo-out');out.style.display='block';
     var t2=S.traject||{};
@@ -5454,6 +5473,7 @@ function renderBegeleiderDashboard(app){
       bezig=aan;if(!actueel())return;
       ['verkoopmemo-opslaan-btn','verkoopmemo-def-btn','verkoopmemo-nieuwconcept-btn','verkoopmemo-nieuwconcept-ann','verkoopmemo-nieuw-btn','verkoopmemo-herlees-btn','verkoopmemo-eigen-terug-btn','verkoopmemo-kern-btn'].forEach(function(id){var b=document.getElementById(id);if(b)b.disabled=aan;});
     }
+
     function renderVerkoopmemo(tekst,status){
       label=status||'';
       var def=isDef()&&!nieuwConcept;
@@ -5485,6 +5505,7 @@ function renderBegeleiderDashboard(app){
         // Eigen, niet-opgeslagen tekst na een 409/opnieuw lezen of geannuleerde conceptversie: blijft
         // zichtbaar en terug te zetten, wordt nooit stil weggegooid of automatisch opgeslagen.
         +(eigenTekst?'<div style="margin-top:.6rem"><label for="verkoopmemo-eigen-txt" style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px">Uw eigen tekst (niet opgeslagen, niet vastgesteld)</label><textarea id="verkoopmemo-eigen-txt" rows="5" readonly style="width:100%;background:var(--bg);border:1.5px dashed var(--border2);border-radius:var(--r);font-size:12px;padding:8px 10px;color:var(--sub)">'+esc(eigenTekst)+'</textarea><button class="btn-ghost btn-sm" id="verkoopmemo-eigen-terug-btn"'+dis+'>'+(def?'Als nieuwe conceptversie openen':'Terugzetten in de editor')+'</button></div>':'')
+        +(def||typeof window==='undefined'||!window.vmKeuzeHtml?'':window.vmKeuzeHtml())
         +'<div style="display:flex;gap:8px;margin-top:.75rem;flex-wrap:wrap">'
         +(def?'':'<button class="btn" id="verkoopmemo-opslaan-btn" style="background:#8a5a00"'+dis+' title="Bewaart de tekst bij dit traject — later terug te vinden via &quot;Verkoopmemorandum bekijken/bewerken&quot;. Er wordt geen bestand gedownload.">Opslaan</button>')
         +'<button class="btn-ghost" id="verkoopmemo-print-btn" style="font-size:12px;padding:6px 14px">&#128196; Print / PDF</button>'
@@ -5670,10 +5691,11 @@ function renderBegeleiderDashboard(app){
     async function genereerVerkoopmemo(ndaBevestigd,ndaDoor){
       out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;color:var(--muted)">Genereren... (een volledig memorandum duurt meestal één tot twee minuten)</div>';
       // N-217/ACCEPT-014 (30-11-2026): backend streamt (tot 280 s) en doet zo nodig één cijfer-herstelronde; ruimere wachttijd.
-      var r=await fetchMetTimeout(WORKER+'/mna/verkoopmemorandum/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code,nda_bevestigd:!!ndaBevestigd,nda_bevestigd_door:ndaDoor||''})},300000).then(function(x){return x.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
+      var r=await fetchMetTimeout(WORKER+'/mna/verkoopmemorandum/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify(Object.assign({code:S.code,nda_bevestigd:!!ndaBevestigd,nda_bevestigd_door:ndaDoor||''},(typeof window!=='undefined'&&window.vmKeuzeLaad&&window.vmKeuzeLaad(),typeof window!=='undefined'&&window.VM_KEUZE&&Array.isArray(window.VM_KEUZE.keuze)?{hoofdstukken:window.VM_KEUZE.keuze}:{})))},300000).then(function(x){return x.json();}).catch(function(){return{error:'Genereren duurde te lang of de verbinding viel weg. Probeer het opnieuw.'};});
       if(!zelfdeSessie())return;
       if(r.ok){
         t2.verkoopmemorandum_tekst=r.verkoopmemorandum_tekst;t2.verkoopmemorandum_status='gegenereerd';if(ndaDoor){t2.verkoopmemorandum_nda_door=ndaDoor;t2.verkoopmemorandum_nda_op=Date.now();}
+        if(r.hoofdstukken&&typeof window!=='undefined'&&window.VM_KEUZE)window.VM_KEUZE.info=r.hoofdstukken;
         readiness=r.readiness||null;internOntbrekend=Array.isArray(r.intern_ontbrekend)?r.intern_ontbrekend:null;redactie=Array.isArray(r.redactie_waarschuwingen)?r.redactie_waarschuwingen:null;nieuwConcept=false;verouderd=false;melding='';
         if(!actueel())return;
         renderVerkoopmemo(r.verkoopmemorandum_tekst,'nieuw gegenereerd');
