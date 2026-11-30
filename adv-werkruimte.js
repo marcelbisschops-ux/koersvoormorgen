@@ -167,7 +167,7 @@ function wrMandaatHtml(x) {
     + '<div><div class="wr-sub">Belangrijkste open actie</div>' + (eerste ? wrEsc(eerste.titel) + '<div class="wr-sub">' + wrEsc(eerste.eigenaar_naam) + (eerste.deadline ? ' · ' + wrEsc(wrDatum(eerste.deadline)) : '') + '</div>' : '<span class="wr-sub">geen</span>') + '</div>'
     + '<div><div class="wr-sub">Sinds vorig overleg</div>' + x.sinds.wijzigingen + ' wijzigingen · ' + x.sinds.acties + ' acties · ' + x.sinds.besluiten + ' besluiten'
     + '<div class="wr-sub">' + (x.actueel ? 'Bijgewerkt ' + wrEsc(wrDatum(x.laatste_update)) : '<span class="wr-label wr-oranje">Niet actueel</span> sinds ' + wrEsc(wrDatum(x.laatste_update))) + '</div></div>'
-    + '<div><div class="wr-sub">Verwachte fee</div>' + wrFeeKort(x.fee) + wrKansKort(x) + '</div>'
+    + '<div><div class="wr-sub">Verwachte fee</div>' + wrFeeKort(x.fee) + wrKansKort(x) + wrFeeDetail(x) + '</div>'
     + '<div><div class="wr-sub">Laatste bespreekpunt · kandidaten</div>' + (x.laatste_notitie ? wrEsc(wrDatum(x.laatste_notitie)) : '<span class="wr-sub">nog geen</span>') + ' · ' + (Number(x.kandidaten) || 0) + '</div></div>';
   if (uit) h += wrMandaatDetail(x);
   return h + '</article>';
@@ -345,20 +345,30 @@ function wrOverlegSort(a, b) {
   if (s === 'closing') { var ca = wrMoment(a) || '9999', cb = wrMoment(b) || '9999'; return ca < cb ? -1 : ca > cb ? 1 : 0; }
   return o2[a.status] - o2[b.status];
 }
+var WR_HON_KORT = { aanvang: 'aanvang', introductie: 'introductie', retainer: 'retainer', succesfee: 'succesfee' };
+// ACCEPT-016: uitsplitsing per soort en werkelijk gefactureerd/ontvangen (tot vandaag), beide uit Honoraria (KVM-008).
+function wrFeeDetail(x) {
+  var v = x.fee && x.fee.verwacht; if (!v) return '';
+  var ps = v.per_soort ? Object.keys(v.per_soort).filter(function (k) { return v.per_soort[k]; }).map(function (k) { return (WR_HON_KORT[k] || k) + ' ' + wrEuro(v.per_soort[k]); }).join(' · ') : '';
+  var w = v.werkelijk;
+  return (ps ? '<div class="wr-sub">' + wrEsc(ps) + '</div>' : '') + (w ? '<div class="wr-sub">Gefactureerd ' + wrEsc(wrEuro(w.gefactureerd)) + ' · ontvangen ' + wrEsc(wrEuro(w.ontvangen)) + '</div>' : '');
+}
 function wrTotalenHtml(lijst) {
-  var tw = 0, fee = 0, gew = 0, zonderFee = 0, zonderKans = 0, maand = {};
+  var tw = 0, fee = 0, gew = 0, gef = 0, ont = 0, zonderFee = 0, zonderKans = 0, maand = {};
   lijst.forEach(function (x) {
-    var a = wrAfspraak(x), b = wrVerwachtBedrag(x), g = wrGewogen(x);
+    var a = wrAfspraak(x), v = x.fee && x.fee.verwacht, b = wrVerwachtBedrag(x), g = wrGewogen(x);
     if (a.transactiewaarde !== null && a.transactiewaarde !== undefined) tw += Number(a.transactiewaarde);
     if (b === null) zonderFee++; else fee += b;
     if (g === null) zonderKans++; else gew += g;
-    var m = wrMoment(x) || 'onbekend'; maand[m] = maand[m] || { n: 0, fee: 0, gew: 0 }; maand[m].n++; if (b !== null) maand[m].fee += b; if (g !== null) maand[m].gew += g;
+    if (v && v.werkelijk) { gef += Number(v.werkelijk.gefactureerd) || 0; ont += Number(v.werkelijk.ontvangen) || 0; }
+    ((v && v.per_maand) || []).forEach(function (r) { var m = maand[r.maand] = maand[r.maand] || { n: {}, fee: 0, gew: 0 }; m.n[x.id] = 1; m.fee += Number(r.verwacht) || 0; if (r.gewogen !== null && r.gewogen !== undefined) m.gew += Number(r.gewogen); });
   });
-  var rijen = Object.keys(maand).sort().map(function (m) { return '<tr><td>' + (m === 'onbekend' ? 'Nog geen closingmaand' : wrEsc(m)) + '</td><td>' + maand[m].n + '</td><td>' + wrEsc(wrEuro(maand[m].fee)) + '</td><td>' + wrEsc(wrEuro(maand[m].gew)) + '</td></tr>'; }).join('');
+  var rijen = Object.keys(maand).sort().map(function (m) { return '<tr><td>' + wrEsc(m) + '</td><td>' + Object.keys(maand[m].n).length + '</td><td>' + wrEsc(wrEuro(maand[m].fee)) + '</td><td>' + wrEsc(wrEuro(maand[m].gew)) + '</td></tr>'; }).join('');
   return '<div class="wr-paneel"><h2 class="wr-h">Managementtotalen (' + lijst.length + ' mandaten in dit filter)</h2>'
-    + '<div class="wr-mandaat-grid"><div><div class="wr-sub">Verwachte transactiewaarde</div>' + wrEsc(wrEuro(tw)) + '</div><div><div class="wr-sub">Verwachte fee</div>' + wrEsc(wrEuro(fee)) + (zonderFee ? '<div class="wr-sub">' + zonderFee + ' zonder berekenbare fee</div>' : '') + '</div>'
-    + '<div><div class="wr-sub">Gewogen pipeline (succesfee × kans, vaste vergoedingen volledig)</div>' + wrEsc(wrEuro(gew)) + (zonderKans ? '<div class="wr-sub">' + zonderKans + ' zonder kans of fee, telt niet mee</div>' : '') + '</div></div>'
-    + (rijen ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Realisatiemaand</th><th>Mandaten</th><th>Verwachte fee</th><th>Gewogen</th></tr></thead><tbody>' + rijen + '</tbody></table></div>' : '') + '</div>';
+    + '<div class="wr-mandaat-grid"><div><div class="wr-sub">Verwachte transactiewaarde</div>' + wrEsc(wrEuro(tw)) + '</div><div><div class="wr-sub">Verwachte omzet (fee)</div>' + wrEsc(wrEuro(fee)) + (zonderFee ? '<div class="wr-sub">' + zonderFee + ' zonder berekenbare fee</div>' : '') + '</div>'
+    + '<div><div class="wr-sub">Gewogen omzetverwachting (succesfee × kans, vaste vergoedingen volledig)</div>' + wrEsc(wrEuro(gew)) + (zonderKans ? '<div class="wr-sub">' + zonderKans + ' zonder kans of fee, telt niet mee</div>' : '') + '</div>'
+    + '<div><div class="wr-sub">Gefactureerd tot vandaag</div>' + wrEsc(wrEuro(gef)) + '</div><div><div class="wr-sub">Ontvangen tot vandaag</div>' + wrEsc(wrEuro(ont)) + '</div></div>'
+    + (rijen ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Verwachte facturatiemaand</th><th>Mandaten</th><th>Verwachte omzet</th><th>Gewogen</th></tr></thead><tbody>' + rijen + '</tbody></table></div>' : '<div class="wr-sub">Nog geen verwachte facturatie: leg per mandaat bij Honoraria de afspraak en bij Verwachte transactie de closingmaand vast.</div>') + '</div>';
 }
 function wrNotitie(e, tid) {
   e.preventDefault(); if (WR.bezig) return false;
