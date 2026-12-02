@@ -79,6 +79,9 @@ try {
   const deel = await api('POST', '/mna/im-review/deel', { headers: H, body: { code: T.b, rev: rv.rev } });
   const koperRv = await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.k));
   controle('#91b', 'begeleider deelt het concept met de verkoper; koper ziet de review niet', deel.status === 200 && (koperRv.status === 401 || koperRv.status === 403 || koperRv.status === 404), 'deel ' + deel.status + ', koper ' + koperRv.status);
+  rv = (await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.b), { headers: H })).json;
+  const tg = await api('POST', '/mna/im-review/ter-goedkeuring', { headers: H, body: { code: T.b, rev: rv.rev } });
+  if (tg.status !== 200) throw new Error('ter goedkeuring ' + tg.status);
   rv = (await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.v))).json;
   const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(rv.gedeelde_tekst || ''))))].map((x) => x.toString(16).padStart(2, '0')).join('');
   const defZonder = await api('POST', '/mna/verkoopmemorandum/definitief', { headers: H, body: { code: T.b, tekst_sha256: rv.gedeelde_sha256 || sha, vastgesteld_door: 'Synth Begeleider' } });
