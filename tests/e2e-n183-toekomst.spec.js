@@ -53,6 +53,13 @@ test('vragen in het profiel, paneel voor de begeleider, beoordeling vastleggen',
   await page.locator('#tk-beoordeeld').check();
   await page.locator('#tk-in-im').check();
   await page.locator('#tk-toelichting').fill('Synth toelichting begeleider');
+  // Regressie: een herladen van het paneel vóór opslaan (tweede renderApp) mag de invoer niet wissen.
+  const herlaad = page.waitForResponse((r) => r.url().includes('/mna/toekomst/') && r.request().method() === 'GET');
+  await page.evaluate(() => tkLaad());
+  await herlaad;
+  await expect(page.locator('#tk-toelichting')).toHaveValue('Synth toelichting begeleider');
+  await expect(page.locator('#tk-beoordeeld')).toBeChecked();
+  await expect(page.locator('#tk-in-im')).toBeChecked();
   const w = page.waitForResponse((r) => r.url().includes('/mna/toekomst/beoordeling'));
   await page.locator('#tk-opslaan').click();
   expect((await w).status()).toBe(200);

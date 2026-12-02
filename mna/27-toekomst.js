@@ -4,7 +4,7 @@
 // hun soort (feit, schatting, berekend, scenario), de dekking en een mogelijke richting voor de waardering. Die richting
 // wordt nergens automatisch toegepast. De begeleider legt vast dat de analyse is beoordeeld en of die in het
 // informatiememorandum mag.
-var TK = { data: null, bezig: false };
+var TK = { data: null, bezig: false, concept: null };
 var TK_SOORT = { feit: ['Feit', 'var(--teal)'], schatting: ['Schatting', 'var(--gold-dark)'], afgeleid: ['Berekend', 'var(--mid)'], scenario: ['Scenario', 'var(--muted)'] };
 var TK_RICHTING = { positief: 'mogelijk positief', negatief: 'mogelijk negatief', neutraal: 'neutraal', onbekend: 'onbekend' };
 
@@ -63,8 +63,14 @@ function tkHtml(d) {
 }
 
 function tkKoppel(doos) {
-  var cb = doos.querySelector('#tk-beoordeeld'), im = doos.querySelector('#tk-in-im'), knop = doos.querySelector('#tk-opslaan');
-  if (cb && im) cb.addEventListener('change', function () { im.disabled = !cb.checked; if (!cb.checked) im.checked = false; });
+  var cb = doos.querySelector('#tk-beoordeeld'), im = doos.querySelector('#tk-in-im'), knop = doos.querySelector('#tk-opslaan'), ta = doos.querySelector('#tk-toelichting');
+  // Nog niet opgeslagen invoer overleeft een herladen van het paneel (bijv. een tweede renderApp kort na het aanvinken).
+  var c = TK.concept;
+  if (c && c.code === S.code && cb && im && ta) { cb.checked = c.beoordeeld; im.disabled = !c.beoordeeld; im.checked = c.beoordeeld && c.in_im; ta.value = c.toelichting; }
+  function bewaarConcept() { if (cb && im && ta) TK.concept = { code: S.code, beoordeeld: cb.checked, in_im: im.checked, toelichting: ta.value }; }
+  if (cb && im) cb.addEventListener('change', function () { im.disabled = !cb.checked; if (!cb.checked) im.checked = false; bewaarConcept(); });
+  if (im) im.addEventListener('change', bewaarConcept);
+  if (ta) ta.addEventListener('input', bewaarConcept);
   if (knop) knop.addEventListener('click', function () {
     if (TK.bezig || !TK.data) return;
     TK.bezig = true; knop.disabled = true; knop.textContent = 'Opslaan...';
@@ -73,8 +79,8 @@ function tkKoppel(doos) {
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }, function () { return { status: r.status, j: null }; }); })
       .then(function (x) {
         TK.bezig = false;
-        if (x.status === 200 && x.j && x.j.ok === true) { toast('Beoordeling vastgelegd', 'ok'); TK.data = x.j; doos.innerHTML = tkHtml(x.j); tkKoppel(doos); return; }
-        if (x.j && (x.j.code === 'REV_CONFLICT' || x.j.code === 'STAND_GEWIJZIGD')) { toast(x.j.code === 'STAND_GEWIJZIGD' ? 'De gegevens zijn gewijzigd sinds je de analyse opende. De actuele analyse is geladen; beoordeel opnieuw.' : 'Intussen elders gewijzigd. De actuele stand is geladen; controleer en sla opnieuw op.', 'warn'); tkLaad(); return; }
+        if (x.status === 200 && x.j && x.j.ok === true) { TK.concept = null; toast('Beoordeling vastgelegd', 'ok'); TK.data = x.j; doos.innerHTML = tkHtml(x.j); tkKoppel(doos); return; }
+        if (x.j && (x.j.code === 'REV_CONFLICT' || x.j.code === 'STAND_GEWIJZIGD')) { toast(x.j.code === 'STAND_GEWIJZIGD' ? 'De gegevens zijn gewijzigd sinds je de analyse opende. De actuele analyse is geladen; beoordeel opnieuw.' : 'Intussen elders gewijzigd. De actuele stand is geladen; controleer en sla opnieuw op.', 'warn'); TK.concept = null; tkLaad(); return; }
         knop.disabled = false; knop.textContent = 'Beoordeling opslaan';
         toast('Opslaan is niet gelukt' + (x.j && x.j.error ? ': ' + x.j.error : '') + '. Er is niets gewijzigd.', 'err');
       }, function () { TK.bezig = false; knop.disabled = false; knop.textContent = 'Beoordeling opslaan'; toast('Opslaan is niet gelukt. Er is niets gewijzigd.', 'err'); });
