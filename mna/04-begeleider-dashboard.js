@@ -5572,7 +5572,7 @@ window.vmKeuzeHtml = function () {
         if(!actueel())return;
         var j=r.j||{};
         if(r.ok&&j.ok===true){
-          if(j.gewijzigd){t2.verkoopmemorandum_tekst=j.verkoopmemorandum_tekst;t2.verkoopmemorandum_status='bewerkt';renderVerkoopmemo(j.verkoopmemorandum_tekst,'bewerkt');toast('Kerngegevens vernieuwd. Laat de verkoper de nieuwe versie opnieuw beoordelen.');}
+          if(j.gewijzigd){t2.verkoopmemorandum_tekst=j.verkoopmemorandum_tekst;t2.verkoopmemorandum_status='bewerkt';renderVerkoopmemo(j.verkoopmemorandum_tekst,'bewerkt');toast('Kerngegevens vernieuwd'+(Array.isArray(j.toegevoegd_feitenblokken)&&j.toegevoegd_feitenblokken.length?' (toegevoegd: '+j.toegevoegd_feitenblokken.join(', ')+')':'')+'. Laat de verkoper de nieuwe versie opnieuw beoordelen.');}
           else toast('De kerngegevens zijn al actueel.');
         }else toast(j.error||'Vernieuwen is niet gelukt.','err');
       };
