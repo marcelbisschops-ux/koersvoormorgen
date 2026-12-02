@@ -31,6 +31,13 @@ function finLeesBedrag(v) {
   if (/^-?\d+\.\d+$/.test(t)) return Number(t);
   return NaN;
 }
+// Percentage, multiple of fte (geen duizendtallen): 5 / 5,5 / 5.5. Leeg → null; ongeldig → NaN (aanroeper weigert).
+function finLeesDecimaal(v) {
+  if (v === null || v === undefined) return null;
+  var t = String(v).replace(/[\s\u00a0%]/g, '');
+  if (t === '') return null;
+  return /^-?\d+([.,]\d+)?$/.test(t) ? Number(t.replace(',', '.')) : NaN;
+}
 // Bedrag terug in een invoerveld: Nederlandse decimale komma, geen duizendtallen (leest zonder twijfel terug via finLeesBedrag).
 function finInvoer(n) { return n === null || n === undefined || n === '' ? '' : String(n).replace('.', ','); }
 function finGeld(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; var r = Math.round(n); return (r < 0 ? '-€ ' : '€ ') + Math.abs(r).toLocaleString('nl-NL'); }
@@ -129,7 +136,10 @@ window.finWsBewaar = function () {
   var f = FIN.wsForm; if (!f) return;
   var getal = finLeesBedrag;
   if (f.grondslag === 'handmatig' && (finLeesBedrag(f.grondslag_bedrag) === null || isNaN(finLeesBedrag(f.grondslag_bedrag)))) { FIN.melding = { soort: 'fout', tekst: 'Vul een geldig grondslagbedrag in. Er is niets opgeslagen.' }; finHerteken(); return; }
-  var dec = function (v) { return Number(String(v == null ? '' : v).replace(',', '.')); };
+  var dec = finLeesDecimaal;
+  // Herreview 2-12: leeg of ongeldig werd stil 0; nu weigeren met melding (0 mag expliciet worden ingevuld).
+  var leeg = [['multiple_laag', 'lage multiple'], ['multiple_hoog', 'hoge multiple'], ['transactiekosten_pct', 'transactiekosten (%)']].filter(function (x) { var v = dec(f[x[0]]); return v === null || isNaN(v); });
+  if (leeg.length) { FIN.melding = { soort: 'fout', tekst: 'Vul een geldig getal in bij: ' + leeg.map(function (x) { return x[1]; }).join(', ') + ' (0 is toegestaan). Er is niets opgeslagen.' }; finHerteken(); return; }
   var w = FIN.data.waarderingsset, rev = w && w.status === 'concept' ? w.rev : 0;
   finPost('waardering', { rev: rev, grondslag: f.grondslag, grondslag_jaar: Number(f.grondslag_jaar), grondslag_bedrag: f.grondslag === 'handmatig' ? getal(f.grondslag_bedrag) : undefined, grondslag_reden: f.grondslag_reden || '',
     multiple_laag: dec(f.multiple_laag), multiple_hoog: dec(f.multiple_hoog), multiple_onderbouwing: f.multiple_onderbouwing || '', transactiekosten_pct: dec(f.transactiekosten_pct), scenario: f.scenario || '', peildatum: f.peildatum || '' }, 'Waarderingsset als concept opgeslagen.');
@@ -139,14 +149,15 @@ window.finWsKeurGoed = function () {
   finPost('waardering/goedkeuren', { rev: w.rev, motivering: mo ? mo.value : '' }, 'Waarderingsset goedgekeurd; de indicatieve waardering op het dashboard volgt deze set.');
 };
 window.finBewaarPrognose = function () {
-  var a = [], fte = {};
+  var a = [], fte = {}, fout = false, fteFout = [];
   for (var i = 0; i < 2; i++) {
     var aan = ge('fin-p' + i + '-aan');
     if (!aan || !aan.checked) continue;
-    var g = function (k) { var el = ge('fin-p' + i + '-' + k); return el ? Number(String(el.value).replace(',', '.')) : NaN; };
+    var g = function (k) { var el = ge('fin-p' + i + '-' + k), v = el ? finLeesDecimaal(el.value) : null; if (v === null || isNaN(v)) fout = true; return v; };
     a.push({ omzet_groei_pct: g('omzet'), personeel_groei_pct: g('personeel'), overige_kosten_groei_pct: g('overig'), toelichting: (ge('fin-p' + i + '-toel') || {}).value || '' });
   }
-  document.querySelectorAll('[data-fte-jaar]').forEach(function (el) { var v = Number(String(el.value).replace(',', '.')); if (String(el.value).trim() !== '' && isFinite(v)) fte[el.getAttribute('data-fte-jaar')] = v; });
+  document.querySelectorAll('[data-fte-jaar]').forEach(function (el) { var v = finLeesDecimaal(el.value); if (v !== null && isNaN(v)) fteFout.push(el.getAttribute('data-fte-jaar')); else if (v !== null) fte[el.getAttribute('data-fte-jaar')] = v; });
+  if (fout || fteFout.length) { FIN.melding = { soort: 'fout', tekst: (fout ? 'Vul bij elk prognosejaar alle groeipercentages in (0 is toegestaan). ' : '') + (fteFout.length ? 'Ongeldig fte bij ' + fteFout.join(', ') + '. ' : '') + 'Er is niets opgeslagen.' }; finHerteken(); return; }
   finPost('prognose', { aannames: a, fte: fte, rev: FIN.data.prognose.rev }, 'Prognose-aannames opgeslagen (concept).');
 };
 window.finKeurPrognoseGoed = function () { finPost('prognose/goedkeuren', { rev: FIN.data.prognose.rev }, 'Prognose goedgekeurd.'); };
@@ -328,7 +339,8 @@ function finWkOpslaanMaanden() { var m = finWkLeesMaanden(); if (m.ongeldig.leng
 function finWkVoegToe() {
   var start = (document.getElementById('fin-wk-start') || {}).value, n = Number((document.getElementById('fin-wk-aantal') || {}).value) || 12;
   if (!/^\d{4}-\d{2}$/.test(start || '')) { FIN_WK.melding = { soort: 'fout', tekst: 'Kies een beginmaand.' }; finHerteken(); return; }
-  var bestaand = finWkLeesMaanden(), have = {}; bestaand.forEach(function (m) { have[m.maand] = 1; });
+  var bestaand = finWkLeesMaanden(), have = {};
+  if (bestaand.ongeldig.length) { finWkOngeldig(bestaand.ongeldig); return; } // herreview 2-12: niet stil laten verdwijnen bestaand.forEach(function (m) { have[m.maand] = 1; });
   var j = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
   for (var i = 0; i < Math.min(n, 36); i++) { var k = j + '-' + String(m).padStart(2, '0'); if (!have[k]) bestaand.push({ maand: k }); m++; if (m > 12) { m = 1; j++; } }
   bestaand.sort(function (a, b) { return a.maand < b.maand ? -1 : 1; });
@@ -381,7 +393,9 @@ function finWkHtml() {
     + ((a.meldingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">' + a.meldingen.map(finEsc).join('<br>') + '</div>' : '')
     + '<table style="border-collapse:collapse;font-size:12px;margin-top:.3rem">' + Object.keys(d.methodes || {}).filter(function (k) { return k !== 'handmatig'; }).map(function (k) { var v = (a.methodes || {})[k]; return '<tr><td style="padding:2px 6px">' + finEsc(d.methodes[k]) + '</td><td style="text-align:right;padding:2px 6px">' + (v === null || v === undefined ? '<span style="color:var(--muted)">niet te bepalen</span>' : finGeld(v)) + '</td></tr>'; }).join('') + '</table>';
   var k = d.keuze || {};
-  h += '<div style="font-size:12px;margin-top:.4rem"><b>Target werkkapitaal:</b> ' + (d.target ? finGeld(d.target.bedrag) + ' (' + finEsc(d.target.label) + ') · ' + finEsc(d.target.motivering) : 'nog niet gekozen') + '</div>';
+  h += '<div style="font-size:12px;margin-top:.4rem"><b>Target werkkapitaal:</b> ' + (d.target ? finGeld(d.target.bedrag) + ' (' + finEsc(d.target.label) + ') · ' + finEsc(d.target.motivering) : 'nog niet gekozen') + '</div>'
+    // Herreview 2-12: een afwijking tussen het vastgelegde target en de huidige maandposities altijd tonen, nooit stil.
+    + (d.target && d.target.melding ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">&#9888; ' + finEsc(d.target.melding) + (d.target.afwijking && typeof d.target.herberekend === 'number' ? ' Met de huidige maandposities komt deze methode op ' + finGeld(d.target.herberekend) + '.' : '') + '</div>' : '');
   if (isTussen()) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:.3rem;font-size:11px"><label>Methode <select id="fin-wk-methode" style="font-size:11px"><option value="">(geen target)</option>' + Object.keys(d.methodes || {}).map(function (m) { return '<option value="' + m + '"' + (k.methode === m ? ' selected' : '') + '>' + finEsc(d.methodes[m]) + '</option>'; }).join('') + '</select></label>'
     + '<label>Handmatig bedrag <input id="fin-wk-handmatig" inputmode="decimal" style="width:100px;font-size:11px" value="' + finEsc(finInvoer(k.handmatig_bedrag)) + '"></label>'
     + '<label style="flex:1;min-width:220px">Motivering <input id="fin-wk-motivering" maxlength="2000" style="width:100%;font-size:11px" value="' + finEsc(k.motivering || '') + '"></label><button class="btn btn-sm" style="font-size:11px" onclick="finWkTarget()"' + dis + '>Target vastleggen</button></div>';
@@ -404,6 +418,7 @@ function finEqHtml(d) {
     + rij('Debt-like posten', b.debt_like)
     + (b.dubbeltelling_correctie ? rij('Actueel werkkapitaal, gecorrigeerd voor posten die al debt-/cash-like zijn (' + (b.dubbeltelling_correctie > 0 ? '+' : '') + finGeld(b.dubbeltelling_correctie) + ')', b.werkkapitaal_actueel_gecorrigeerd) : '')
     + rij('Werkkapitaalcorrectie (actueel − normaal)', b.werkkapitaal_correctie) + rij('Af te trekken van de ondernemingswaarde', b.aftrek_totaal, true) + '</table>'
+    + ((b.waarschuwingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00);margin-top:.2rem">&#9888; ' + b.waarschuwingen.map(finEsc).join('<br>&#9888; ') + '</div>' : '')
     + (b.ontbreekt && b.ontbreekt.length ? '<div style="font-size:11px;color:var(--red);margin-top:.3rem">Nog niet goedgekeurd: ' + b.ontbreekt.map(function (k) { return finEsc(ontb[k] || k); }).join(', ') + '.</div>' : '')
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.5rem">' + (isTussen() ? '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finEqVoorstellen()"' + dis + '>Voorstellen uit de kolommenbalans</button>' : '')
     + '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finEqOpenForm()"' + dis + '>Post voorstellen</button></div>'

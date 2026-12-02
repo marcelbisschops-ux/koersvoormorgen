@@ -1,8 +1,10 @@
 // Productiecontrole met één strikt geïsoleerd fictief dossier (GO Marcel 30-11-2026).
 // - Alleen synthetische gegevens; alle e-mailadressen eindigen op .invalid. De bestaande poort in
 //   verstuurExterneMail (worker/02) slaat de maildienst dan over; interne meldingen worden door deze routes niet gebruikt.
-// - Geen fee-routes (ondertekenen, teaser, IM, matching-interesse, meekijkers, pool, eigen specialist), geen Signhost,
+// - Geen fee-routes (ondertekenen, matching-interesse, meekijkers, pool, eigen specialist), geen Signhost,
 //   geen uitnodigingen, geen gebruikers of kantoren aanmaken.
+// - Teaser (#52) en IM (#91) worden wel gegenereerd (GO Marcel 02-12): een via de beheersleutel aangemaakt dossier heeft
+//   geen gebruiker_id, dus worker/19b schrijft geen platform_fee_events; verzenden (e-mail) wordt niet aangeroepen.
 // - Stopt bij elk onverwacht antwoord; ruimt in finally uitsluitend het eigen dossier op (admin-delete van dit traject-ID).
 // - Beheersleutel: uit de omgeving (KVM_ADMIN_KEY) of verborgen ingevoerd; wordt nooit getoond of weggeschreven.
 // Gebruik: node tests/productiecontrole-synth.mjs --staging   |   node tests/productiecontrole-synth.mjs --productie
@@ -37,7 +39,7 @@ try {
   const H = { 'x-tussen-key': T.b };
   // Minimale fictieve DD-gegevens (verkoper slaat fases op, zoals in het platform).
   const zet = (fase, velden) => api('POST', '/mna/save', { body: { code: T.v, fase_id: fase, data_json: Object.fromEntries(Object.entries(velden).map(([k, [label, value]]) => [k, { label, value }])) } });
-  for (const [f, v] of [['financieel', { omzet3: ['Omzet laatste boekjaar (€)', '640000'], ebitda: ['EBITDA laatste boekjaar (€)', '96000'] }], ['commercieel', { aantalKlanten: ['Aantal actieve klanten', '210'], top10pct: ['Top 10 klanten samen — aandeel in totale omzet (%)', '18'] }], ['partner', { fte: ['FTE', '6'] }]]) {
+  for (const [f, v] of [['financieel', { omzet3: ['Omzet laatste boekjaar (€)', '640000'], ebitda: ['EBITDA laatste boekjaar (€)', '96000'] }], ['commercieel', { aantalKlanten: ['Aantal actieve klanten', '210'], top10pct: ['Top 10 klanten samen — aandeel in totale omzet (%)', '18'] }], ['partner', { fte: ['FTE', '6'] }], ['strategisch', { niche: ['Niche of specialisme', 'Jaarwerk en payroll voor detailhandel'], marktpos: ['Marktpositie / regio', 'Midden-Nederland'], redenVerkoop: ['Reden van verkoop', 'Opvolging: de eigenaar gaat met pensioen'] }]]) {
     const s = await zet(f, v); if (s.status !== 200) throw new Error('save ' + f + ' ' + s.status);
   }
   // N-85: koper mag niet schrijven via de directe API.
@@ -60,6 +62,30 @@ try {
   // #67: export van het dossier.
   const ex = await api('GET', '/mna/begeleider/export?code=' + encodeURIComponent(T.b), { headers: H });
   controle('#67', 'begeleider kan het dossier exporteren (tekstbestand met dossiergegevens)', ex.status === 200 && ex.tekst.includes('Synth Productiecontrole ' + ts) && ex.tekst.length > 200, 'HTTP ' + ex.status + ', ' + ex.type + ', ' + ex.tekst.length + ' tekens');
+  // #52: teaser genereren en het visuele voorbeeld (PDF) maken; geen verzending.
+  const tz = await api('POST', '/mna/teaser/genereer', { headers: H, body: { code: T.b } });
+  const tzTekst = String(tz.json.teaser_tekst || '');
+  controle('#52a', 'teaser wordt gegenereerd (zonder plaatshouders of ruwe tokens, geen bedrijfsnaam)', tz.status === 200 && tzTekst.length > 300 && !/\[CIJFER|niet aangeleverd|nog in te vullen|lorem/i.test(tzTekst) && !tzTekst.includes('Synth Productiecontrole'), 'HTTP ' + tz.status + ', ' + tzTekst.length + ' tekens' + (tz.json.error ? ', ' + String(tz.json.error).slice(0, 80) : ''));
+  const tv = tzTekst ? await api('POST', '/mna/teaser/voorbeeld', { headers: H, body: { code: T.b, teaser_tekst: tzTekst } }) : { status: 0, json: {} };
+  const pdfLen = String(tv.json.pdf_base64 || '').length;
+  controle('#52b', 'visueel teaservoorbeeld als PDF met kerncijfertegels', tv.status === 200 && pdfLen > 5000 && Array.isArray(tv.json.visueel && tv.json.visueel.tegels) && tv.json.visueel.tegels.length > 0, 'HTTP ' + tv.status + ', pdf ' + pdfLen + ' tekens base64, tegels ' + ((tv.json.visueel && tv.json.visueel.tegels) || []).length);
+  const tzKoper = await api('POST', '/mna/teaser/genereer', { body: { code: T.k } });
+  controle('#52c', 'koper kan geen teaser genereren', tzKoper.status === 401 || tzKoper.status === 403, 'HTTP ' + tzKoper.status);
+  // #91: verkoopstraat IM → verkopersreview → akkoord → definitief (zonder verzending).
+  const im = await api('POST', '/mna/verkoopmemorandum/genereer', { headers: H, body: { code: T.b } });
+  const imTekst = String(im.json.verkoopmemorandum_tekst || '');
+  controle('#91a', 'concept-IM gegenereerd zonder plaatshouders of ruwe tokens', im.status === 200 && imTekst.length > 500 && !/\[CIJFER|niet aangeleverd|nog in te vullen|\bTBD\b|lorem/i.test(imTekst), 'HTTP ' + im.status + ', ' + imTekst.length + ' tekens' + (im.json.error ? ', ' + String(im.json.error).slice(0, 80) : ''));
+  let rv = (await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.b), { headers: H })).json;
+  const deel = await api('POST', '/mna/im-review/deel', { headers: H, body: { code: T.b, rev: rv.rev } });
+  const koperRv = await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.k));
+  controle('#91b', 'begeleider deelt het concept met de verkoper; koper ziet de review niet', deel.status === 200 && (koperRv.status === 401 || koperRv.status === 403 || koperRv.status === 404), 'deel ' + deel.status + ', koper ' + koperRv.status);
+  rv = (await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.v))).json;
+  const sha = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(rv.gedeelde_tekst || ''))))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const defZonder = await api('POST', '/mna/verkoopmemorandum/definitief', { headers: H, body: { code: T.b, tekst_sha256: rv.gedeelde_sha256 || sha, vastgesteld_door: 'Synth Begeleider' } });
+  const ak = await api('POST', '/mna/im-review/akkoord', { body: { code: T.v, rev: rv.rev, tekst_sha256: rv.gedeelde_sha256 } });
+  const def = await api('POST', '/mna/verkoopmemorandum/definitief', { headers: H, body: { code: T.b, tekst_sha256: rv.gedeelde_sha256, vastgesteld_door: 'Synth Begeleider' } });
+  const naDef = (await api('GET', '/mna/im-review?code=' + encodeURIComponent(T.b), { headers: H })).json;
+  controle('#91c', 'definitief pas na akkoord van de verkoper; daarna status DEFINITIEF', defZonder.status >= 400 && ak.status === 200 && def.status === 200 && naDef.status === 'DEFINITIEF', 'zonder akkoord ' + defZonder.status + ', akkoord ' + ak.status + ', definitief ' + def.status + ', status ' + naDef.status);
 } catch (e) {
   BEWIJS.fout = String(e.message || e).slice(0, 200); console.log('GESTOPT: ' + BEWIJS.fout);
 } finally {
