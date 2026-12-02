@@ -47,7 +47,7 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   await page.locator('#ak').fill(ADMIN);
   await page.locator('#login-btn').click();
   await marilynTab(page, 't-facturatie');
-  const naarSub = async (s) => { await page.locator('.fact-sub[data-sub="' + s + '"]').click(); await expect(page.locator('#fact-inhoud')).not.toContainText('Laden...'); };
+  const naarSub = async (s) => { await page.locator('.fact-sub[data-sub="' + s + '"]').click(); await expect(page.locator('#fact-inhoud')).not.toContainText('Laden...', { timeout: 30000 }); }; // staging bevat duizenden testkantoren; de kantorenlijst opbouwen duurt daar >5 s (03-12-2026)
   const vast = page.locator('.fact-vast[data-id="' + kid + '"]');
 
   // 1. Vast maandbedrag instellen.
