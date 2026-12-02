@@ -128,20 +128,29 @@ probeer_export() {
   return "$status"
 }
 
+# Incident 2 dec 2026 (N-186): de Cloudflare-API gaf op 20:00 en 20:02 een time-out op het aanmaken van de export;
+# een handmatige run om 21:33 slaagde direct. Eén herkansing na 2 minuten was te kort voor zo'n storing. Nu maximaal
+# 3 herkansingen met oplopende pauze (2, 5 en 10 minuten), zodat een tijdelijke API-storing tot ~20 minuten wordt
+# overbrugd. Een export maakt D1 kort onbeschikbaar; vandaar geen snellere of onbeperkte herhaling.
 EXPORT_FOUTMELDING=""
+EXPORT_POGING=1
 if probeer_export; then
   EXPORT_STATUS=0
 else
   EXPORT_STATUS=$?
-  echo "   ⚠ Eerste poging mislukt/vastgelopen (exitcode $EXPORT_STATUS) — 2 minuten wachten en één keer herkansen ..." >&2
-  sleep 120
-  if probeer_export; then
-    EXPORT_STATUS=0
-    echo "   ✓ Herkansing geslaagd."
-  else
-    EXPORT_STATUS=$?
-    EXPORT_FOUTMELDING="Export mislukt of vastgelopen, ook na 1 herkansing (laatste exitcode $EXPORT_STATUS, timeout ${EXPORT_TIMEOUT}s per poging)."
-  fi
+  for PAUZE in 120 300 600; do
+    echo "   ⚠ Poging $EXPORT_POGING mislukt/vastgelopen (exitcode $EXPORT_STATUS) — $((PAUZE / 60)) minuten wachten en herkansen ..." >&2
+    sleep "$PAUZE"
+    EXPORT_POGING=$((EXPORT_POGING + 1))
+    if probeer_export; then
+      EXPORT_STATUS=0
+      echo "   ✓ Herkansing geslaagd (poging $EXPORT_POGING)."
+      break
+    else
+      EXPORT_STATUS=$?
+    fi
+  done
+  [ "$EXPORT_STATUS" -ne 0 ] && EXPORT_FOUTMELDING="Export mislukt of vastgelopen na $EXPORT_POGING pogingen (laatste exitcode $EXPORT_STATUS, timeout ${EXPORT_TIMEOUT}s per poging)."
 fi
 
 if [ "$EXPORT_STATUS" -ne 0 ] || [ ! -s "$OUT" ]; then
