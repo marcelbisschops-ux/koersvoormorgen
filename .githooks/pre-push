@@ -27,6 +27,12 @@ if ! node tests/audit-consistentie.mjs; then
   exit 1
 fi
 
+# N-216 (GO Marcel 27-11-2026): geen externe spraakherkenning of microfoongebruik in platformcode.
+if ! node tests/n216-geen-spraakherkenning.mjs; then
+  echo "✗ N-216: externe spraakherkenning teruggevonden — push geweigerd." >&2
+  exit 1
+fi
+
 if [ -z "${ADMIN_KEY:-}" ]; then
   echo "⚠ Geen ADMIN_KEY in environment — module-gating-test wordt overgeslagen, rest draait gewoon."
 fi

@@ -3700,10 +3700,7 @@ function toonGesprekModal(trajectId, bestaand, onSaved){
     +'<div class="field">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">'
     +'<label style="margin-bottom:0">Notities / aantekeningen</label>'
-    +'<div style="display:flex;gap:6px" id="gs-opname-sectie">'
-    +'<button id="gs-rec-btn" class="btn-ghost" style="font-size:11px;padding:3px 10px;color:var(--teal);border-color:var(--teal)" title="Opname starten (Chrome vereist)">&#127908; Opnemen</button>'
-    +'<span id="gs-rec-status" style="font-size:11px;color:var(--muted);align-self:center"></span>'
-    +'</div></div>'
+    +'</div>'
     +'<textarea id="gs-notities" rows="5" placeholder="Typ hier ruwe notities — of klik Opnemen om live te dicteren (Chrome). AI maakt er een gestructureerd verslag van." style="font-size:13px;line-height:1.7">'+esc(g.ruwe_notities||'')+'</textarea>'
     +'</div>'
 
@@ -3732,55 +3729,8 @@ function toonGesprekModal(trajectId, bestaand, onSaved){
   ov2.addEventListener('click',function(e){if(e.target===ov2)document.body.removeChild(ov2);});
   document.getElementById('gs-ann').addEventListener('click',function(){document.body.removeChild(ov2);});
 
-  // ── OPNAME (Web Speech API) ──────────────────────────────────
-  var recognition=null;
-  var recActief=false;
-  var recBtn=document.getElementById('gs-rec-btn');
-  var recStatus=document.getElementById('gs-rec-status');
-  var SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-
-  if(!SpeechRecognition){
-    recBtn.title='Spraakherkenning niet beschikbaar in deze browser (gebruik Chrome)';
-    recBtn.style.opacity='0.4';recBtn.disabled=true;
-    recStatus.textContent='Chrome vereist';
-  } else {
-    recBtn.addEventListener('click',function(){
-      if(!recActief){
-        recognition=new SpeechRecognition();
-        recognition.lang='nl-NL';
-        recognition.continuous=true;
-        recognition.interimResults=true;
-        var notitiesEl=document.getElementById('gs-notities');
-        var baseText=notitiesEl.value;
-        var interim='';
-        recognition.onresult=function(evt){
-          interim='';
-          var final='';
-          for(var i=evt.resultIndex;i<evt.results.length;i++){
-            if(evt.results[i].isFinal)final+=evt.results[i][0].transcript+' ';
-            else interim+=evt.results[i][0].transcript;
-          }
-          if(final){baseText+=(baseText&&!baseText.endsWith(' ')?'\n':'')+final;notitiesEl.value=baseText+interim;}
-          else{notitiesEl.value=baseText+interim;}
-        };
-        recognition.onerror=function(e){recStatus.textContent='Fout: '+e.error;stopRec();};
-        recognition.onend=function(){if(recActief)recognition.start();};
-        recognition.start();
-        recActief=true;
-        recBtn.textContent='⏹ Stop';recBtn.style.color='var(--red)';recBtn.style.borderColor='var(--red)';
-        recStatus.innerHTML='<span style="color:var(--red)">● Aan het opnemen...</span>';
-      } else {
-        stopRec();
-      }
-    });
-  }
-
-  function stopRec(){
-    if(recognition){recognition.onend=null;recognition.stop();recognition=null;}
-    recActief=false;
-    recBtn.innerHTML='&#127908; Opnemen';recBtn.style.color='var(--teal)';recBtn.style.borderColor='var(--teal)';
-    recStatus.textContent='Opname gestopt';
-  }
+  // N-216 (GO Marcel 27-11-2026, KVM-015): externe spraakherkenning tijdelijk uitgeschakeld (Web Speech API stuurt
+  // audio naar een externe partij). Geen knop, geen aanroep.
 
   // ── BIJLAGEN ────────────────────────────────────────────────
   function renderBijlagen(){
@@ -3874,7 +3824,6 @@ function toonGesprekModal(trajectId, bestaand, onSaved){
 
   // ── OPSLAAN ───────────────────────────────────────────────
   document.getElementById('gs-ok').addEventListener('click',async function(){
-    if(recActief)stopRec();
     var err=document.getElementById('gs-err');err.style.display='none';
     var datum=document.getElementById('gs-datum').value;
     if(!datum){err.style.display='block';err.textContent='Datum is verplicht.';return;}
