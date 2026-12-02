@@ -12,6 +12,10 @@
 #   scripts/deploy.sh backend    # alleen backend: staging → regressie → productie
 #   scripts/deploy.sh frontend   # alleen frontend: preview → productie
 #
+# Releaseparameters (gecontroleerd door release_voorcontrole vóór elke deploy- of teststap):
+#   start het script uit de releasewerkboom van de frontend (tests en build komen daaruit; KVM_FE_DIR alleen gelijk daaraan);
+#   KVM_BE_DIR=<backendwerkboom>/backend;  KVM_RELEASE_GO=<backend12>,<frontend12> (één commit bij backend of frontend).
+#
 # Beleid productie-doorgang (Marcel, 23 sep 2026 — vervangt de eerdere "altijd expliciet
 # akkoord per keer"-afspraak van 12 sep 2026 voor het standaardpad van dit script):
 #   🟢 staging-deploy + verplichte regressietest volledig groen → het script gaat
@@ -44,7 +48,11 @@ set -euo pipefail
 
 # 12-11-2026 (releasegate N-203): releases worden vanuit een releasewerkboom gebouwd, niet vanuit de hoofdcheckout.
 # Zonder deze overschrijving werd het script in de praktijk omzeild met losse commando's (precies waar de gate brak).
-FE_DIR="${KVM_FE_DIR:-$HOME/Documents/GitHub/koersvoormorgen}"
+# 02-12-2026 (procedurefout): de standaardwaarde wees naar de hoofdcheckout, die achterliep; de regressietest draaide daardoor
+# met verouderde tests en faalde pas na de staging-deploy. Standaard is nu de repository waar dit script zelf in staat, en
+# release_voorcontrole() hieronder stopt vóór elke deploy- of teststap bij een afwijkende map, commit of parameter.
+SCRIPT_REPO="$(git -C "$(cd "$(dirname "$0")" && pwd)" rev-parse --show-toplevel)"
+FE_DIR="${KVM_FE_DIR:-$SCRIPT_REPO}"
 BE_DIR="${KVM_BE_DIR:-$HOME/Documents/GitHub/koersvoormorgen-backend/backend}"
 WORKER_URL="https://kantoorinzicht.marcel-bisschops.workers.dev"
 PAGES_PROJECT="kantoorinzicht-frontend"
@@ -80,7 +88,8 @@ herkomst_controle() { # $1 = repo-map, $2 = 'main' (productie) of 'branch' (stag
 }
 vraag_release_go() { # $1 = onderdeel; vereist expliciete GO voor exact deze commit
   local kort="${HERKOMST_COMMIT:0:12}" antw
-  if [ "${KVM_RELEASE_GO:-}" = "$kort" ]; then echo "🟢 GO Marcel voor $1 ${kort} (KVM_RELEASE_GO)."; return 0; fi
+  # KVM_RELEASE_GO mag één commit bevatten of een kommalijst (backend,frontend) bij het standaardpad.
+  case ",${KVM_RELEASE_GO:-}," in *",$kort,"*) echo "🟢 GO Marcel voor $1 ${kort} (KVM_RELEASE_GO)."; return 0 ;; esac
   if [ -t 0 ]; then
     read -rp "Productierelease $1 commit $kort. Alleen met GO van Marcel: typ 'GO $kort' om door te gaan: " antw
     [ "$antw" = "GO $kort" ] && return 0
@@ -253,6 +262,50 @@ deploy_frontend() {
   echo ""
   echo "Live op https://koersvoormorgen.nl — vraag Marcel om een hard-refresh (Cmd+Shift+R)."
 }
+
+# ── Voorcontrole (Marcel 02-12-2026) ─────────────────────────────────────────────────────────────────────────
+# Controleert vóór elke deploy- of teststap: juiste frontend- en backendwerkboom, schone werkbomen, commits op GitHub/main,
+# tests uit dezelfde versie als de release, en de releaseparameters. Bij een afwijking direct stoppen.
+release_voorcontrole() { # $1 = modus (staging|backend|frontend|alles)
+  local modus="$1" fe_root be_root fe_head be_head nodig="" c
+  vc_fout() { echo "🔴 Voorcontrole: $1"; echo "   Er is niets gedeployd en geen test gestart."; exit 1; }
+  case "$modus" in staging|backend|frontend|alles) ;; *) return 0 ;; esac
+  fe_root=$(git -C "$FE_DIR" rev-parse --show-toplevel 2>/dev/null) || vc_fout "frontendmap $FE_DIR is geen git-werkboom (KVM_FE_DIR)."
+  [ "$(cd "$fe_root" && pwd -P)" = "$(cd "$SCRIPT_REPO" && pwd -P)" ] \
+    || vc_fout "dit script draait uit $SCRIPT_REPO, maar de frontendmap (tests en build) is $fe_root. Start het script uit de releasewerkboom of zet KVM_FE_DIR gelijk."
+  [ -f "$fe_root/tests/e2e-3rollen-regressie.spec.js" ] || vc_fout "regressietest ontbreekt in $fe_root/tests."
+  [ -z "$(git -C "$fe_root" status --porcelain --untracked-files=all)" ] || vc_fout "frontendwerkboom $fe_root bevat niet-vastgelegde wijzigingen."
+  git -C "$fe_root" fetch -q origin 2>/dev/null || vc_fout "kon origin van de frontend niet ophalen (netwerk?)."
+  fe_head=$(git -C "$fe_root" rev-parse HEAD)
+  if [ "$modus" != "frontend" ]; then
+    [ -f "$fe_root/tests/.env.staging.local" ] || vc_fout "tests/.env.staging.local ontbreekt in $fe_root (nodig voor de regressietest op staging)."
+    [ -f "$BE_DIR/cloudflare-worker.js" ] && [ -f "$BE_DIR/wrangler.toml" ] || vc_fout "backendmap $BE_DIR bevat geen cloudflare-worker.js/wrangler.toml (KVM_BE_DIR)."
+    be_root=$(git -C "$BE_DIR" rev-parse --show-toplevel 2>/dev/null) || vc_fout "backendmap $BE_DIR is geen git-werkboom."
+    [ -z "$(git -C "$be_root" status --porcelain --untracked-files=all)" ] || vc_fout "backendwerkboom $be_root bevat niet-vastgelegde wijzigingen."
+    git -C "$be_root" fetch -q origin 2>/dev/null || vc_fout "kon origin van de backend niet ophalen (netwerk?)."
+    be_head=$(git -C "$be_root" rev-parse HEAD)
+    [ -n "$(git -C "$be_root" branch -r --contains "$be_head" 2>/dev/null)" ] || vc_fout "backendcommit ${be_head:0:12} staat nog niet op GitHub."
+  fi
+  if [ "$modus" != "staging" ]; then
+    # Productie: de tests moeten van dezelfde versie zijn als wat live gaat, dus de frontend staat exact op origin/main.
+    [ "$fe_head" = "$(git -C "$fe_root" rev-parse origin/main)" ] \
+      || vc_fout "frontend staat op ${fe_head:0:12}, origin/main is $(git -C "$fe_root" rev-parse --short=12 origin/main). Tests en build moeten van de te publiceren versie zijn."
+    [ "$modus" = "frontend" ] || nodig="${be_head:0:12}"
+    [ "$modus" = "backend" ] || nodig="${nodig:+$nodig,}${fe_head:0:12}"
+    if [ "$modus" != "frontend" ]; then
+      git -C "$be_root" merge-base --is-ancestor "$be_head" origin/main || vc_fout "backendcommit ${be_head:0:12} staat niet in origin/main."
+    fi
+    if [ -n "${KVM_RELEASE_GO:-}" ]; then
+      for c in ${nodig//,/ }; do
+        case ",$KVM_RELEASE_GO," in *",$c,"*) ;; *) vc_fout "KVM_RELEASE_GO bevat niet de te publiceren commit $c (nodig: $nodig)." ;; esac
+      done
+    elif [ ! -t 0 ]; then
+      vc_fout "geen KVM_RELEASE_GO en geen interactieve terminal voor de GO-vraag (nodig: KVM_RELEASE_GO=$nodig)."
+    fi
+  fi
+  echo "🟢 Voorcontrole ($modus): frontend ${fe_head:0:12} in $fe_root${be_head:+; backend ${be_head:0:12} in $be_root}${nodig:+; GO voor $nodig}"
+}
+release_voorcontrole "$WAT"
 
 case "$WAT" in
   staging)   deploy_backend_staging ;;
