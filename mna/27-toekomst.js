@@ -76,11 +76,13 @@ function tkKoppel(doos) {
   if (knop) knop.addEventListener('click', function () {
     if (TK.bezig || !TK.data) return;
     TK.bezig = true; knop.disabled = true; knop.textContent = 'Opslaan...';
+    var sessie = S;
     var body = { code: S.code, rev: TK.data.rev, stand: TK.data.stand, beoordeeld: !!(cb && cb.checked), in_im: !!(cb && cb.checked && im && im.checked), toelichting: (doos.querySelector('#tk-toelichting') || {}).value || '' };
     fetchMetTimeout(WORKER + '/mna/toekomst/beoordeling', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': S._bgKey || '' }, body: JSON.stringify(body) }, 15000)
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }, function () { return { status: r.status, j: null }; }); })
       .then(function (x) {
         TK.bezig = false;
+        if (S !== sessie) return; // uitgelogd of gewisseld tijdens opslaan: antwoord negeren
         if (x.status === 200 && x.j && x.j.ok === true) { TK.concept = null; toast('Beoordeling vastgelegd', 'ok'); TK.data = x.j; doos.innerHTML = tkHtml(x.j); tkKoppel(doos); return; }
         if (x.j && (x.j.code === 'REV_CONFLICT' || x.j.code === 'STAND_GEWIJZIGD')) { toast(x.j.code === 'STAND_GEWIJZIGD' ? 'De gegevens zijn gewijzigd sinds je de analyse opende. De actuele analyse is geladen; beoordeel opnieuw.' : 'Intussen elders gewijzigd. De actuele stand is geladen; controleer en sla opnieuw op.', 'warn'); TK.concept = null; tkLaad(); return; }
         knop.disabled = false; knop.textContent = 'Beoordeling opslaan';
