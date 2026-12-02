@@ -190,23 +190,18 @@ function omzetBandbreedte(min,max){
 var SELLERS = [];
 var BUYERS = [];
 var MATCHING_KEY = sessionStorage.getItem('mna_matching_key') || '';
-// Admin-bypass (24 aug 2026, Marcel: knop in marilyn zonder wachtwoord nodig) — marilyn linkt
-// hierheen met ?admin_key=..., de backend accepteert diezelfde ADMIN_KEY ook als x-admin-key
-// (zie matchingAuthOk in worker/19-info-fases.js). Direct uit de URL strippen na het lezen zodat
-// de sleutel niet zichtbaar blijft hangen in de adresbalk/geschiedenis; bewaard in sessionStorage
-// (net als het gewone wachtwoord) zodat een reload in dezelfde tab blijft werken.
-var ADMIN_BYPASS = sessionStorage.getItem('mna_matching_admin') || '';
+// Admin-bypass (24 aug 2026, Marcel: knop in marilyn zonder wachtwoord nodig). Sinds N-193 / KVM-026 E1 (03-12-2026)
+// gaat zowel een persoonlijke beheersessie als de noodsleutel uitsluitend via window.opener (zelfde origin) en alleen in
+// het geheugen: nooit meer via ?admin_key= in de URL en nooit in sessionStorage. Een oude ?admin_key= in de adresbalk
+// wordt genegeerd en weggehaald; een eerder opgeslagen waarde wordt gewist. Na herladen: opnieuw openen vanuit marilyn.
+var ADMIN_BYPASS = '';
 (function(){
-  var urlAdminKey = new URLSearchParams(location.search).get('admin_key');
-  if (urlAdminKey) {
-    ADMIN_BYPASS = urlAdminKey;
-    sessionStorage.setItem('mna_matching_admin', urlAdminKey);
-    history.replaceState({}, '', location.pathname);
-  }
-  // N-193: een persoonlijke beheersessie uit Marilyn (zelfde origin) alleen in het geheugen, nooit in URL of opslag.
+  try { sessionStorage.removeItem('mna_matching_admin'); } catch (e) {}
+  if (new URLSearchParams(location.search).has('admin_key')) history.replaceState({}, '', location.pathname);
   try {
-    var bs = window.opener && window.opener.location.origin === location.origin && typeof window.opener.kvmBeheerSessie === 'function' ? window.opener.kvmBeheerSessie() : '';
-    if (typeof bs === 'string' && bs.indexOf('bs_') === 0) ADMIN_BYPASS = bs;
+    var o = window.opener && window.opener.location.origin === location.origin ? window.opener : null;
+    var s = o && typeof o.kvmBeheerSleutel === 'function' ? o.kvmBeheerSleutel() : (o && typeof o.kvmBeheerSessie === 'function' ? o.kvmBeheerSessie() : '');
+    if (typeof s === 'string' && s) ADMIN_BYPASS = s;
   } catch (e) {}
 })();
 function matchingAuthHeader(){

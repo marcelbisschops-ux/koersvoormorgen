@@ -314,6 +314,9 @@ var laatsteActiviteit=Date.now();
 ['click','keydown','mousemove','touchstart'].forEach(function(ev){document.addEventListener(ev,function(){laatsteActiviteit=Date.now();},{passive:true});});
 // N-193 review M3: het matchingplatform (zelfde origin) haalt een persoonlijke sessie via window.opener op, nooit via URL of opslag.
 window.kvmBeheerSessie=function(){return isBeheersessie()?adminKey:'';};
+// N-193 / KVM-026 E1 (03-12-2026): ook de noodsleutel gaat nooit meer via de URL naar het matchingplatform, maar via
+// window.opener (zelfde origin, alleen in het geheugen).
+window.kvmBeheerSleutel=function(){return typeof adminKey==='string'?adminKey:'';};
 // N-193 review M4: een verlopen of ingetrokken persoonlijke sessie netjes afhandelen. Bij een 401 eerst controleren of de
 // sessie zelf nog geldig is (sommige routes geven om andere redenen 401); zo niet, uitloggen met een duidelijke melding.
 var sessieControleBezig=false;
@@ -5505,9 +5508,8 @@ async function renderMatchingTab(el){
     el.innerHTML=html;
 
     document.getElementById('mk-open-btn').addEventListener('click',function(){
-      // N-193 review M3: een persoonlijke sessie nooit in de URL; het matchingplatform haalt hem via window.opener op.
-      if(isBeheersessie())window.open('matching-platform.html','_blank');
-      else window.open('matching-platform.html?admin_key='+encodeURIComponent(adminKey),'_blank');
+      // N-193 review M3 en KVM-026 E1: sessie én noodsleutel nooit in de URL; het matchingplatform haalt ze via window.opener op.
+      window.open('matching-platform.html','_blank');
     });
     (async function(){
       var wwEl=document.getElementById('mk-ww-huidig');

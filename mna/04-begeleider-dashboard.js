@@ -6338,7 +6338,7 @@ window.vmKeuzeHtml = function () {
         bgDocsEl.querySelectorAll('.bg-versie-del').forEach(function(btn){
           btn.addEventListener('click',async function(){
             if(!confirm('Documentversie verwijderen?'))return;
-            var delResp=await fetch(WORKER+'/mna/versie/delete/'+btn.dataset.id+'?key='+encodeURIComponent(S._bgKey||''),{method:'POST'}).then(function(r){return r.json();}).catch(function(){return{error:'Verbindingsfout'};});
+            var delResp=await fetch(WORKER+'/mna/versie/delete/'+btn.dataset.id,{method:'POST',headers:{'x-tussen-key':S._bgKey||''}}).then(function(r){return r.json();}).catch(function(){return{error:'Verbindingsfout'};});
             if(delResp&&delResp.error){toast('Verwijderen mislukt: '+delResp.error,'err');return;}
             laadBgDocs();
           });
