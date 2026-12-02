@@ -124,8 +124,8 @@ draai_regressietest() {
   echo ""
   echo "════════ REGRESSIETEST · STAGING (release-kwaliteitshek) ════════"
   cd "$FE_DIR"
-  if [ -n "${VC_FE_HEAD:-}" ] && [ "$(git rev-parse HEAD)" != "$VC_FE_HEAD" ]; then
-    echo "🔴 Frontendwerkboom is sinds de voorcontrole gewijzigd (${VC_FE_HEAD:0:12} → $(git rev-parse --short=12 HEAD)); regressietest niet gestart."; REGRESSIE_STATUS="rood"; return 0
+  if [ -n "${VC_FE_HEAD:-}" ] && { [ "$(git rev-parse HEAD)" != "$VC_FE_HEAD" ] || [ -n "$(git status --porcelain --untracked-files=all)" ]; }; then
+    echo "🔴 Frontendwerkboom is sinds de voorcontrole gewijzigd (commit of niet-vastgelegde bestanden; voorcontrole ${VC_FE_HEAD:0:12}, nu $(git rev-parse --short=12 HEAD)); regressietest niet gestart."; REGRESSIE_STATUS="rood"; return 0
   fi
   set -a && source tests/.env.staging.local && set +a
   export WORKER_URL="https://kantoorinzicht-staging.marcel-bisschops.workers.dev"
@@ -167,6 +167,9 @@ deploy_backend_prod() {
   fi
   echo "🟢 Staging + regressietest volledig groen."
   herkomst_controle "$BE_DIR" main
+  # Review 02-12: origin/main kan tijdens staging/regressie zijn verschoven; productie alleen als dit nog de actuele main is.
+  [ "$HERKOMST_COMMIT" = "$(git -C "$BE_DIR" rev-parse origin/main)" ] \
+    || { echo "🔴 Backend-main is sinds de voorcontrole verschoven (nu $(git -C "$BE_DIR" rev-parse --short=12 origin/main)); productie NIET gestart (anders terugrol). Opnieuw starten vanaf de actuele main."; exit 1; }
   vraag_release_go backend
   echo ""
   echo "════════ BACKEND · PRODUCTIE ════════"
