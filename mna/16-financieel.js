@@ -340,7 +340,8 @@ function finWkVoegToe() {
   var start = (document.getElementById('fin-wk-start') || {}).value, n = Number((document.getElementById('fin-wk-aantal') || {}).value) || 12;
   if (!/^\d{4}-\d{2}$/.test(start || '')) { FIN_WK.melding = { soort: 'fout', tekst: 'Kies een beginmaand.' }; finHerteken(); return; }
   var bestaand = finWkLeesMaanden(), have = {};
-  if (bestaand.ongeldig.length) { finWkOngeldig(bestaand.ongeldig); return; } // herreview 2-12: niet stil laten verdwijnen bestaand.forEach(function (m) { have[m.maand] = 1; });
+  if (bestaand.ongeldig.length) { finWkOngeldig(bestaand.ongeldig); return; } // herreview 2-12: niet stil laten verdwijnen
+  bestaand.forEach(function (m) { have[m.maand] = 1; });
   var j = Number(start.slice(0, 4)), m = Number(start.slice(5, 7));
   for (var i = 0; i < Math.min(n, 36); i++) { var k = j + '-' + String(m).padStart(2, '0'); if (!have[k]) bestaand.push({ maand: k }); m++; if (m > 12) { m = 1; j++; } }
   bestaand.sort(function (a, b) { return a.maand < b.maand ? -1 : 1; });

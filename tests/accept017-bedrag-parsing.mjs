@@ -58,5 +58,12 @@ zetProg('5'); ctx.document.querySelectorAll = (sel) => (sel === '[data-fte-jaar]
 ok(posts.length === 0 && /Ongeldig fte bij 2024/.test(ctx.FIN.melding.tekst), 'prognose: ongeldig fte niet stil overgeslagen (zou bestaande waarde wissen), maar geweigerd');
 ctx.document.querySelectorAll = (sel) => (sel === '[data-fte-jaar]' ? [{ value: '6,5', getAttribute: () => '2024' }] : []); ctx.finBewaarPrognose();
 ok(posts.length === 1 && posts[0].b.aannames[0].omzet_groei_pct === 5 && posts[0].b.fte['2024'] === 6.5, 'prognose: geldige invoer verstuurd (5%, fte 6,5)', posts[0]);
+// Herreview 3 (2-12): maanden toevoegen mag bestaande maanden niet dubbel opnemen.
+const rijenWk = [['2026-01', '1000'], ['2026-02', '2000']].map(([mnd, deb]) => ({ getAttribute: () => mnd, querySelector: (sel) => (/debiteuren/.test(sel) ? { value: deb } : { value: '' }) }));
+ctx.document.querySelectorAll = (sel) => (/fin-wk-tabel/.test(sel) ? rijenWk : []);
+velden['fin-wk-start'] = { value: '2026-01' }; velden['fin-wk-aantal'] = { value: '3' }; ctx.FIN_WK.melding = null;
+ctx.finWkVoegToe();
+const mnd = (ctx.FIN_WK.concept || []).map((x) => x.maand);
+ok(mnd.join() === '2026-01,2026-02,2026-03' && ctx.FIN_WK.concept[0].debiteuren === 1000, 'maanden toevoegen: geen dubbele maanden, bestaande waarden blijven', mnd);
 console.log(fout ? '✗ ' + fout + ' van ' + n + ' gefaald' : 'ACCEPT-017 bedragparsing: ' + n + '/' + n + ' geslaagd');
 process.exit(fout ? 1 : 0);
