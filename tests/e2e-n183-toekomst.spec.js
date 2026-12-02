@@ -50,6 +50,20 @@ test('vragen in het profiel, paneel voor de begeleider, beoordeling vastleggen',
   await expect(paneel).toContainText('Zonder aantoonbare toestemming');
   await expect(paneel).toContainText('Scenario');
   await expect(page.locator('#tk-in-im')).toBeDisabled();
+  // Review N-183-F1: niet opgeslagen invoer mag NIET terugkomen als de analyse intussen elders is gewijzigd (andere rev).
+  await page.locator('#tk-beoordeeld').check();
+  await page.locator('#tk-in-im').check();
+  await page.locator('#tk-toelichting').fill('Synth concept oud');
+  const g0 = await api('GET', '/mna/toekomst/' + T.code, { headers: { 'x-tussen-key': T.tussen_code } });
+  const elders = await api('POST', '/mna/toekomst/beoordeling', { headers: { 'x-tussen-key': T.tussen_code }, body: { code: T.code, rev: g0.json.rev, stand: g0.json.stand, beoordeeld: false, in_im: false, toelichting: 'Synth elders opgeslagen' } });
+  expect(elders.status).toBe(200);
+  const herlaad0 = page.waitForResponse((r) => r.url().includes('/mna/toekomst/') && r.request().method() === 'GET');
+  await page.evaluate(() => tkLaad());
+  await herlaad0;
+  await expect(page.locator('#tk-toelichting')).toHaveValue('Synth elders opgeslagen');
+  await expect(page.locator('#tk-beoordeeld')).not.toBeChecked();
+  await expect(page.locator('#tk-in-im')).toBeDisabled();
+  expect(await page.evaluate(() => TK.concept)).toBeNull();
   await page.locator('#tk-beoordeeld').check();
   await page.locator('#tk-in-im').check();
   await page.locator('#tk-toelichting').fill('Synth toelichting begeleider');
@@ -66,6 +80,7 @@ test('vragen in het profiel, paneel voor de begeleider, beoordeling vastleggen',
   await expect(paneel).toContainText('Laatst vastgelegd', { timeout: 10000 });
   const g = await api('GET', '/mna/toekomst/' + T.code, { headers: { 'x-tussen-key': T.tussen_code } });
   expect(g.json.beoordeling).toMatchObject({ beoordeeld: true, in_im: true, toelichting: 'Synth toelichting begeleider' });
+  expect(await page.evaluate(() => TK.concept)).toBeNull();
   // Wijzigt de verkoper daarna een toekomstveld, dan toont het paneel dat de beoordeling verouderd is.
   const itRijD1 = d1Rij("SELECT data_json FROM mna_data WHERE id='" + T.code + "_it'");
   const itNu = JSON.parse(itRijD1.data_json);

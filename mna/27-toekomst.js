@@ -66,8 +66,10 @@ function tkKoppel(doos) {
   var cb = doos.querySelector('#tk-beoordeeld'), im = doos.querySelector('#tk-in-im'), knop = doos.querySelector('#tk-opslaan'), ta = doos.querySelector('#tk-toelichting');
   // Nog niet opgeslagen invoer overleeft een herladen van het paneel (bijv. een tweede renderApp kort na het aanvinken).
   var c = TK.concept;
-  if (c && c.code === S.code && cb && im && ta) { cb.checked = c.beoordeeld; im.disabled = !c.beoordeeld; im.checked = c.beoordeeld && c.in_im; ta.value = c.toelichting; }
-  function bewaarConcept() { if (cb && im && ta) TK.concept = { code: S.code, beoordeeld: cb.checked, in_im: im.checked, toelichting: ta.value }; }
+  // Alleen terugzetten op exact dezelfde analyse (rev + stand); anders opnieuw beoordelen (STAND-bewaking blijft intact).
+  if (c && (c.code !== S.code || !TK.data || c.rev !== TK.data.rev || c.stand !== TK.data.stand)) { TK.concept = null; c = null; }
+  if (c && cb && im && ta) { cb.checked = c.beoordeeld; im.disabled = !c.beoordeeld; im.checked = c.beoordeeld && c.in_im; ta.value = c.toelichting; }
+  function bewaarConcept() { if (cb && im && ta) TK.concept = { code: S.code, rev: TK.data && TK.data.rev, stand: TK.data && TK.data.stand, beoordeeld: cb.checked, in_im: im.checked, toelichting: ta.value }; }
   if (cb && im) cb.addEventListener('change', function () { im.disabled = !cb.checked; if (!cb.checked) im.checked = false; bewaarConcept(); });
   if (im) im.addEventListener('change', bewaarConcept);
   if (ta) ta.addEventListener('input', bewaarConcept);

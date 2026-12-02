@@ -3144,6 +3144,7 @@ function uitloggen(){
   // module-scope, buiten S — werd hier nooit gereset. Bij twee opeenvolgende logins in hetzelfde
   // tabblad (normaal op een gedeeld/kantoor-device) bleven chatberichten van traject A zichtbaar
   // tussen die van traject B, inclusief eventuele DD-context die de chatassistent had meegenomen.
+  if(typeof TK!=='undefined'){TK.data=null;TK.bezig=false;TK.concept=null;}
   if(typeof CHAT!=='undefined'){CHAT.berichten=[];CHAT.serverBerichten=[];CHAT.open=false;CHAT.laden=false;CHAT.sturen=false;}
   S={screen:'login',code:'',rol:'',traject:null,modules:null,fase:0,checked:{},data:{},docRefs:{},notities:{},aiTexts:{},aiLoading:{},saveTimer:null,showValidation:false,dataroomLoading:false,dataroom:null,_opy:{},_epy:{},_opySlotJaar:{},_conflicts:[],_pendingConflicts:{}};
   renderApp();
