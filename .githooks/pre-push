@@ -34,7 +34,7 @@ if ! node tests/n216-geen-spraakherkenning.mjs; then
 fi
 
 # Release- en back-upprocedure (02-12-2026): snelle scripttests zonder netwerk, vóór de lange UI-suite.
-for t in tests/deploy-voorcontrole.test.sh tests/releaseherkomst-schone-werkboom.test.sh tests/backup-deelstatus.test.sh; do
+for t in tests/deploy-voorcontrole.test.sh tests/releaseherkomst-schone-werkboom.test.sh tests/backup-deelstatus.test.sh tests/backup-export-watchdog.test.sh; do
   if ! bash "$t" >/tmp/kvm-scripttest.$$ 2>&1; then
     cat /tmp/kvm-scripttest.$$ >&2; rm -f /tmp/kvm-scripttest.$$
     echo "✗ Scripttest $t gefaald — push geweigerd." >&2

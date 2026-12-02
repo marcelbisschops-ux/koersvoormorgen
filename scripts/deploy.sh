@@ -58,6 +58,7 @@ WORKER_URL="https://kantoorinzicht.marcel-bisschops.workers.dev"
 PAGES_PROJECT="kantoorinzicht-frontend"
 WAT="${1:-alles}"
 REGRESSIE_STATUS="onbekend"
+VC_FE_HEAD=""
 
 # ── Releaseherkomst (Marcel 18-11-2026) ─────────────────────────────────────────────────────────────────────
 # GitHub is leidend. Elke deploy komt uit een schone werkboom met een commit die op GitHub staat; productie alleen
@@ -123,6 +124,9 @@ draai_regressietest() {
   echo ""
   echo "════════ REGRESSIETEST · STAGING (release-kwaliteitshek) ════════"
   cd "$FE_DIR"
+  if [ -n "${VC_FE_HEAD:-}" ] && [ "$(git rev-parse HEAD)" != "$VC_FE_HEAD" ]; then
+    echo "🔴 Frontendwerkboom is sinds de voorcontrole gewijzigd (${VC_FE_HEAD:0:12} → $(git rev-parse --short=12 HEAD)); regressietest niet gestart."; REGRESSIE_STATUS="rood"; return 0
+  fi
   set -a && source tests/.env.staging.local && set +a
   export WORKER_URL="https://kantoorinzicht-staging.marcel-bisschops.workers.dev"
 
@@ -273,12 +277,14 @@ release_voorcontrole() { # $1 = modus (staging|backend|frontend|alles)
   fe_root=$(git -C "$FE_DIR" rev-parse --show-toplevel 2>/dev/null) || vc_fout "frontendmap $FE_DIR is geen git-werkboom (KVM_FE_DIR)."
   [ "$(cd "$fe_root" && pwd -P)" = "$(cd "$SCRIPT_REPO" && pwd -P)" ] \
     || vc_fout "dit script draait uit $SCRIPT_REPO, maar de frontendmap (tests en build) is $fe_root. Start het script uit de releasewerkboom of zet KVM_FE_DIR gelijk."
-  [ -f "$fe_root/tests/e2e-3rollen-regressie.spec.js" ] || vc_fout "regressietest ontbreekt in $fe_root/tests."
-  [ -z "$(git -C "$fe_root" status --porcelain --untracked-files=all)" ] || vc_fout "frontendwerkboom $fe_root bevat niet-vastgelegde wijzigingen."
-  git -C "$fe_root" fetch -q origin 2>/dev/null || vc_fout "kon origin van de frontend niet ophalen (netwerk?)."
+  if [ "$modus" != "staging" ]; then # staging draait geen test en geen frontendstap
+    [ -f "$fe_root/tests/e2e-3rollen-regressie.spec.js" ] || vc_fout "regressietest ontbreekt in $fe_root/tests."
+    [ -z "$(git -C "$fe_root" status --porcelain --untracked-files=all)" ] || vc_fout "frontendwerkboom $fe_root bevat niet-vastgelegde wijzigingen."
+    git -C "$fe_root" fetch -q origin 2>/dev/null || vc_fout "kon origin van de frontend niet ophalen (netwerk?)."
+  fi
   fe_head=$(git -C "$fe_root" rev-parse HEAD)
   if [ "$modus" != "frontend" ]; then
-    [ -f "$fe_root/tests/.env.staging.local" ] || vc_fout "tests/.env.staging.local ontbreekt in $fe_root (nodig voor de regressietest op staging)."
+    [ "$modus" = "staging" ] || [ -f "$fe_root/tests/.env.staging.local" ] || vc_fout "tests/.env.staging.local ontbreekt in $fe_root (nodig voor de regressietest op staging)."
     [ -f "$BE_DIR/cloudflare-worker.js" ] && [ -f "$BE_DIR/wrangler.toml" ] || vc_fout "backendmap $BE_DIR bevat geen cloudflare-worker.js/wrangler.toml (KVM_BE_DIR)."
     be_root=$(git -C "$BE_DIR" rev-parse --show-toplevel 2>/dev/null) || vc_fout "backendmap $BE_DIR is geen git-werkboom."
     [ -z "$(git -C "$be_root" status --porcelain --untracked-files=all)" ] || vc_fout "backendwerkboom $be_root bevat niet-vastgelegde wijzigingen."
@@ -293,7 +299,8 @@ release_voorcontrole() { # $1 = modus (staging|backend|frontend|alles)
     [ "$modus" = "frontend" ] || nodig="${be_head:0:12}"
     [ "$modus" = "backend" ] || nodig="${nodig:+$nodig,}${fe_head:0:12}"
     if [ "$modus" != "frontend" ]; then
-      git -C "$be_root" merge-base --is-ancestor "$be_head" origin/main || vc_fout "backendcommit ${be_head:0:12} staat niet in origin/main."
+      [ "$be_head" = "$(git -C "$be_root" rev-parse origin/main)" ] \
+        || vc_fout "backend staat op ${be_head:0:12}, origin/main is $(git -C "$be_root" rev-parse --short=12 origin/main). Productie alleen vanaf de actuele main (anders stille terugrol)."
     fi
     if [ -n "${KVM_RELEASE_GO:-}" ]; then
       for c in ${nodig//,/ }; do
@@ -303,6 +310,7 @@ release_voorcontrole() { # $1 = modus (staging|backend|frontend|alles)
       vc_fout "geen KVM_RELEASE_GO en geen interactieve terminal voor de GO-vraag (nodig: KVM_RELEASE_GO=$nodig)."
     fi
   fi
+  VC_FE_HEAD="$fe_head"
   echo "🟢 Voorcontrole ($modus): frontend ${fe_head:0:12} in $fe_root${be_head:+; backend ${be_head:0:12} in $be_root}${nodig:+; GO voor $nodig}"
 }
 release_voorcontrole "$WAT"

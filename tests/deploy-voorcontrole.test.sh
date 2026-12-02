@@ -54,4 +54,13 @@ probeer "backendcommit nog niet op GitHub → stop" 1 staging "$T/fe" "$T/fe" "$
 git push -q origin HEAD:refs/heads/zijtak 2>/dev/null; git fetch -q origin
 probeer "backendcommit alleen op een zijtak: staging door" 0 staging "$T/fe" "$T/fe" "$T/be/backend" ""
 probeer "backendcommit alleen op een zijtak: productie stop" 1 backend "$T/fe" "$T/fe" "$T/be/backend" "$(git -C "$T/be" rev-parse HEAD | cut -c1-12)"
+# Review 02-12: backend achter op origin/main mag nooit naar productie (stille terugrol); staging stelt geen frontendeisen.
+cd "$T/be"; git checkout -q main 2>/dev/null || git checkout -q -b main origin/main; git reset -q --hard origin/main
+BEOUD=$(git rev-parse HEAD | cut -c1-12); git clone -q "$T/be-bron" "$T/be2" 2>/dev/null
+cd "$T/be2"; echo v3 > backend/cloudflare-worker.js; G commit -q -am be3; git push -q origin HEAD:main 2>/dev/null
+git -C "$T/be" fetch -q origin
+probeer "backend achter op origin/main: productie stop" 1 backend "$T/fe" "$T/fe" "$T/be/backend" "$BEOUD"
+echo vuil > "$T/fe/vuil.txt"
+probeer "staging met niet-vastgelegd frontendbestand: door" 0 staging "$T/fe" "$T/fe" "$T/be/backend" ""
+rm "$T/fe/vuil.txt"
 [ "$fouten" = 0 ] && echo "$n/$n geslaagd" || { echo "✗ $fouten/$n gefaald"; exit 1; }

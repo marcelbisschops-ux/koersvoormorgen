@@ -117,10 +117,15 @@ EXPORT_TIMEOUT=600
 # rond het geplande tijdstip (bijv. Mac net wakker, wifi nog niet volledig verbonden). Eén
 # automatische herkansing na een korte pauze vangt precies dit scenario op zonder de wrangler-
 # authenticatie zelf aan te hoeven passen.
+# Review 02-12: de watchdog stopte alleen de subshell; npx/wrangler draaide als kindproces door en kon daarna nog naar
+# $OUT schrijven (ook na een geslaagde herkansing en na hash/herstelproef). Nu: de hele procesboom stoppen (kinderen eerst)
+# en vóór elke poging een eventueel half bestand weghalen.
+stop_boom() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do stop_boom "$c"; done; kill -TERM "$1" 2>/dev/null || true; }
 probeer_export() {
+  rm -f "$OUT"
   ( cd "$BACKEND_DIR" && wrangler_cmd d1 export kantoorinzicht --remote --output="$OUT" ) &
   local export_pid=$!
-  ( sleep "$EXPORT_TIMEOUT" && kill -TERM "$export_pid" 2>/dev/null ) &
+  ( sleep "$EXPORT_TIMEOUT" && stop_boom "$export_pid" ) &
   local watcher_pid=$!
   if wait "$export_pid" 2>/dev/null; then local status=0; else local status=$?; fi
   kill "$watcher_pid" 2>/dev/null || true
