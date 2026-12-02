@@ -19,6 +19,20 @@ var FIN_EQ_BP = [['', 'Kies waar deze post op de balans staat'], ['buiten_balans
 var FIN_EQ = [['rentedragende_schuld', 'Rentedragende schuld (verlaagt)'], ['liquide_middelen', 'Liquide middelen (verhoogt)'], ['cash_like', 'Cash-like post (verhoogt)'], ['debt_like', 'Debt-like post (verlaagt)'], ['werkkapitaal_normaal', 'Normaal werkkapitaal'], ['werkkapitaal_actueel', 'Actueel werkkapitaal']];
 
 function finEsc(v) { return v === null || v === undefined ? '' : String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+// Review 2-12: één parser voor bedragen. Leest Nederlandse invoer (1.234,56 / 1234,56 / 47.500) én de opgeslagen
+// machinenotatie (1234.56) die als waarde in een veld terugkomt; voorheen werd elke punt gewist (1234.56 → 123456).
+// Leeg → null; ongeldig → NaN (de aanroeper weigert dan, nooit stil overslaan).
+function finLeesBedrag(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return isFinite(v) ? v : NaN;
+  var t = String(v).replace(/[\s\u00a0€]/g, '');
+  if (t === '') return null;
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) || /^-?\d+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
+  if (/^-?\d+\.\d+$/.test(t)) return Number(t);
+  return NaN;
+}
+// Bedrag terug in een invoerveld: Nederlandse decimale komma, geen duizendtallen (leest zonder twijfel terug via finLeesBedrag).
+function finInvoer(n) { return n === null || n === undefined || n === '' ? '' : String(n).replace('.', ','); }
 function finGeld(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; var r = Math.round(n); return (r < 0 ? '-€ ' : '€ ') + Math.abs(r).toLocaleString('nl-NL'); }
 function finPct(n) { return typeof n === 'number' && isFinite(n) ? String(n).replace('.', ',') + '%' : ''; }
 function finLabel(lijst, w) { for (var i = 0; i < lijst.length; i++) if (lijst[i][0] === w) return lijst[i][1]; return w; }
@@ -65,10 +79,10 @@ window.finOpenForm = function () { var j = FIN.data && FIN.data.jaren.length ? F
 window.finZet = function (k, v) { if (FIN.form) FIN.form[k] = v; };
 window.finBewaarNieuw = function () {
   var f = FIN.form; if (!f) return;
-  var bedrag = Number(String(f.bedrag || '').replace(/\./g, '').replace(',', '.'));
-  var ob = String(f.oorspronkelijk_bedrag == null ? '' : f.oorspronkelijk_bedrag).trim();
+  var bedrag = finLeesBedrag(f.bedrag), obg = finLeesBedrag(f.oorspronkelijk_bedrag);
+  if (bedrag === null || isNaN(bedrag) || isNaN(obg)) { FIN.melding = { soort: 'fout', tekst: 'Vul een geldig bedrag in (bijvoorbeeld 12.500 of 1234,56). Er is niets opgeslagen.' }; finHerteken(); return; }
   var body = { jaar: Number(f.jaar), post: f.post, soort: f.soort, bedrag: bedrag, omschrijving: f.omschrijving || '', bron: f.bron || '', karakter: f.karakter, zekerheid: f.zekerheid, motivering: f.motivering || '', risico: f.risico || '',
-    grootboekrekening: f.grootboekrekening || '', oorspronkelijk_bedrag: ob === '' ? null : Number(ob.replace(/\./g, '').replace(',', '.')), berekeningswijze: f.berekeningswijze || '', soort_label: f.soort === 'eigen' ? (f.soort_label || '') : '' };
+    grootboekrekening: f.grootboekrekening || '', oorspronkelijk_bedrag: obg, berekeningswijze: f.berekeningswijze || '', soort_label: f.soort === 'eigen' ? (f.soort_label || '') : '' };
   // KVM-014: hetzelfde formulier wijzigt een bestaande normalisatie; die wordt daarna weer een voorstel (opnieuw goedkeuren).
   if (f.id) { body.id = f.id; body.rev = f.rev; finPost('normalisatie/wijzig', body, 'Normalisatie gewijzigd; opnieuw goedkeuren is nodig.'); }
   else finPost('normalisatie', body, 'Normalisatie als voorstel vastgelegd.');
@@ -93,7 +107,8 @@ window.finEqZet = function (k, v) { if (FIN.eqForm) FIN.eqForm[k] = v; };
 function finEqPost(id) { return ((FIN.data && FIN.data.equity_posten) || []).filter(function (x) { return x.id === id; })[0]; }
 window.finEqBewaar = function () {
   var f = FIN.eqForm; if (!f) return;
-  var bedrag = Number(String(f.bedrag || '').replace(/\./g, '').replace(',', '.'));
+  var bedrag = finLeesBedrag(f.bedrag);
+  if (bedrag === null || isNaN(bedrag)) { FIN.melding = { soort: 'fout', tekst: 'Vul een geldig bedrag in (bijvoorbeeld 12.500 of 1234,56). Er is niets opgeslagen.' }; finHerteken(); return; }
   finPost('equitypost', { soort: f.soort, bedrag: bedrag, omschrijving: f.omschrijving || '', bron: f.bron || '', peildatum: f.peildatum || null, motivering: f.motivering || '', balanspost: f.balanspost || '' }, 'Post als voorstel vastgelegd.');
 };
 window.finEqBeoordeel = function (el) {
@@ -112,7 +127,8 @@ window.finWsOpen = function () {
 window.finWsZet = function (k, v) { if (FIN.wsForm) FIN.wsForm[k] = v; };
 window.finWsBewaar = function () {
   var f = FIN.wsForm; if (!f) return;
-  var getal = function (v) { return Number(String(v == null ? '' : v).replace(/\./g, '').replace(',', '.')); };
+  var getal = finLeesBedrag;
+  if (f.grondslag === 'handmatig' && (finLeesBedrag(f.grondslag_bedrag) === null || isNaN(finLeesBedrag(f.grondslag_bedrag)))) { FIN.melding = { soort: 'fout', tekst: 'Vul een geldig grondslagbedrag in. Er is niets opgeslagen.' }; finHerteken(); return; }
   var dec = function (v) { return Number(String(v == null ? '' : v).replace(',', '.')); };
   var w = FIN.data.waarderingsset, rev = w && w.status === 'concept' ? w.rev : 0;
   finPost('waardering', { rev: rev, grondslag: f.grondslag, grondslag_jaar: Number(f.grondslag_jaar), grondslag_bedrag: f.grondslag === 'handmatig' ? getal(f.grondslag_bedrag) : undefined, grondslag_reden: f.grondslag_reden || '',
@@ -298,15 +314,17 @@ function finWkBewaar(body, ok) {
   });
 }
 function finWkLeesMaanden() {
-  var rijen = document.querySelectorAll('#fin-wk-tabel tr[data-maand]'), uit = [];
+  var rijen = document.querySelectorAll('#fin-wk-tabel tr[data-maand]'), uit = [], ongeldig = [];
   for (var i = 0; i < rijen.length; i++) {
     var r = { maand: rijen[i].getAttribute('data-maand') }, iets = false;
-    FIN_WK_POST.forEach(function (p) { var e = rijen[i].querySelector('input[data-post="' + p[0] + '"]'); var v = e && e.value.trim() !== '' ? Number(e.value.replace(/\./g, '').replace(',', '.')) : null; r[p[0]] = v; if (v !== null) iets = true; });
+    FIN_WK_POST.forEach(function (p) { var e = rijen[i].querySelector('input[data-post="' + p[0] + '"]'); var v = e ? finLeesBedrag(e.value) : null; if (v !== null && isNaN(v)) { ongeldig.push(r.maand + ' ' + p[1]); v = null; } r[p[0]] = v; if (v !== null) iets = true; });
     if (iets) uit.push(r);
   }
+  uit.ongeldig = ongeldig;
   return uit;
 }
-function finWkOpslaanMaanden() { finWkBewaar({ maanden: finWkLeesMaanden() }, 'Maandposities opgeslagen.'); }
+function finWkOngeldig(lijst) { FIN_WK.melding = { soort: 'fout', tekst: 'Ongeldig bedrag bij ' + lijst.slice(0, 5).join(', ') + (lijst.length > 5 ? ' en meer' : '') + '. Gebruik bijvoorbeeld 12.500 of 1234,56. Er is niets opgeslagen.' }; finHerteken(); }
+function finWkOpslaanMaanden() { var m = finWkLeesMaanden(); if (m.ongeldig.length) { finWkOngeldig(m.ongeldig); return; } finWkBewaar({ maanden: m }, 'Maandposities opgeslagen.'); }
 function finWkVoegToe() {
   var start = (document.getElementById('fin-wk-start') || {}).value, n = Number((document.getElementById('fin-wk-aantal') || {}).value) || 12;
   if (!/^\d{4}-\d{2}$/.test(start || '')) { FIN_WK.melding = { soort: 'fout', tekst: 'Kies een beginmaand.' }; finHerteken(); return; }
@@ -321,23 +339,26 @@ function finWkPlak() {
   t.split(/\r?\n/).forEach(function (regel, i) {
     var c = regel.split(/\t|;/).map(function (x) { return x.trim(); }); if (!c[0]) return;
     if (!/^\d{4}-\d{2}$/.test(c[0])) { if (i > 0 || !/maand/i.test(c[0])) fout = fout || 'Regel ' + (i + 1) + ': begin met de maand als JJJJ-MM.'; return; }
-    var r = { maand: c[0] }; FIN_WK_POST.forEach(function (p, k) { var v = c[k + 1]; r[p[0]] = v === undefined || v === '' ? null : Number(v.replace(/\./g, '').replace(',', '.')); }); uit.push(r);
+    var r = { maand: c[0] }; FIN_WK_POST.forEach(function (p, k) { var v = finLeesBedrag(c[k + 1]); if (v !== null && isNaN(v)) { fout = fout || 'Regel ' + (i + 1) + ': ongeldig bedrag bij ' + p[1] + '.'; v = null; } r[p[0]] = v; }); uit.push(r);
   });
   if (fout || !uit.length) { FIN_WK.melding = { soort: 'fout', tekst: fout || 'Niets herkend om te plakken.' }; finHerteken(); return; }
   finWkBewaar({ maanden: uit }, uit.length + ' maanden ingelezen en opgeslagen.');
 }
 function finWkOhwOpslaan() {
-  var o = {};
+  var o = {}, ongeldig = [];
   (FIN_WK.data.ohw_vragen || []).forEach(function (v) {
     var st = (document.getElementById('fin-wk-st-' + v.id) || {}).value, w = (document.getElementById('fin-wk-w-' + v.id) || {}).value;
-    if (!st) return; o[v.id] = { status: st }; if (st === 'waarde') o[v.id].waarde = v.soort === 'bedrag' ? String(w || '').replace(/\./g, '').replace(',', '.') : (w || '');
+    if (!st) return; o[v.id] = { status: st }; if (st === 'waarde') o[v.id].waarde = v.soort === 'bedrag' ? (finLeesBedrag(w) === null || isNaN(finLeesBedrag(w)) ? (ongeldig.push(v.label || v.id), '') : String(finLeesBedrag(w))) : (w || '');
   });
+  if (ongeldig.length) { finWkOngeldig(ongeldig); return; }
   finWkBewaar({ ohw: o }, 'OHW-uitvraag opgeslagen.');
 }
 function finWkTarget() {
   var m = (document.getElementById('fin-wk-methode') || {}).value;
   if (!m) { finWkBewaar({ target: null }, 'Target gewist.'); return; }
-  finWkBewaar({ target: { methode: m, motivering: (document.getElementById('fin-wk-motivering') || {}).value || '', handmatig_bedrag: m === 'handmatig' ? Number(String((document.getElementById('fin-wk-handmatig') || {}).value || '').replace(/\./g, '').replace(',', '.')) : null } }, 'Target vastgelegd. Haal daarna in de equity bridge de voorstellen op en keur het target goed.');
+  var hb = m === 'handmatig' ? finLeesBedrag((document.getElementById('fin-wk-handmatig') || {}).value) : null;
+  if (m === 'handmatig' && (hb === null || isNaN(hb))) { finWkOngeldig(['handmatig target']); return; }
+  finWkBewaar({ target: { methode: m, motivering: (document.getElementById('fin-wk-motivering') || {}).value || '', handmatig_bedrag: m === 'handmatig' ? hb : null } }, 'Target vastgelegd. Haal daarna in de equity bridge de voorstellen op en keur het target goed.');
 }
 function finWkHtml() {
   if (!S.code) return '';
@@ -351,7 +372,7 @@ function finWkHtml() {
   var maanden = FIN_WK.concept || d.maanden || [];
   h += '<div style="overflow-x:auto;margin-top:.4rem"><table id="fin-wk-tabel" style="border-collapse:collapse;font-size:11px;min-width:720px"><thead><tr><th style="text-align:left;padding:3px">Maand</th>'
     + FIN_WK_POST.map(function (p) { return '<th style="padding:3px">' + p[1] + '</th>'; }).join('') + '<th style="padding:3px">Netto werkkapitaal</th></tr></thead><tbody>'
-    + maanden.map(function (m) { return '<tr data-maand="' + finEsc(m.maand) + '"><td style="padding:2px 3px;white-space:nowrap">' + finEsc(m.maand) + '</td>' + FIN_WK_POST.map(function (p) { var v = m[p[0]]; return '<td><input data-post="' + p[0] + '" inputmode="decimal" aria-label="' + p[1] + ' ' + finEsc(m.maand) + '" style="width:84px;font-size:11px;background:var(--panel);color:var(--sub);border:1px solid var(--border2);border-radius:4px;padding:2px 4px" value="' + (v === null || v === undefined ? '' : finEsc(v)) + '"></td>'; }).join('') + '<td style="text-align:right;padding:2px 3px">' + (nwc[m.maand] !== undefined ? finGeld(nwc[m.maand]) : '') + '</td></tr>'; }).join('')
+    + maanden.map(function (m) { return '<tr data-maand="' + finEsc(m.maand) + '"><td style="padding:2px 3px;white-space:nowrap">' + finEsc(m.maand) + '</td>' + FIN_WK_POST.map(function (p) { var v = m[p[0]]; return '<td><input data-post="' + p[0] + '" inputmode="decimal" aria-label="' + p[1] + ' ' + finEsc(m.maand) + '" style="width:84px;font-size:11px;background:var(--panel);color:var(--sub);border:1px solid var(--border2);border-radius:4px;padding:2px 4px" value="' + finEsc(finInvoer(v)) + '"></td>'; }).join('') + '<td style="text-align:right;padding:2px 3px">' + (nwc[m.maand] !== undefined ? finGeld(nwc[m.maand]) : '') + '</td></tr>'; }).join('')
     + '</tbody></table></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:.4rem;font-size:11px"><label>Vanaf <input id="fin-wk-start" type="month" style="font-size:11px"></label><label>aantal <input id="fin-wk-aantal" type="number" min="1" max="36" value="12" style="width:52px;font-size:11px"></label><button class="btn-ghost btn-sm" style="font-size:11px" onclick="finWkVoegToe()"' + dis + '>Maanden toevoegen</button>'
     + '<button class="btn btn-sm" style="font-size:11px" onclick="finWkOpslaanMaanden()"' + dis + '>Maandposities opslaan</button></div>'
@@ -362,12 +383,12 @@ function finWkHtml() {
   var k = d.keuze || {};
   h += '<div style="font-size:12px;margin-top:.4rem"><b>Target werkkapitaal:</b> ' + (d.target ? finGeld(d.target.bedrag) + ' (' + finEsc(d.target.label) + ') · ' + finEsc(d.target.motivering) : 'nog niet gekozen') + '</div>';
   if (isTussen()) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:.3rem;font-size:11px"><label>Methode <select id="fin-wk-methode" style="font-size:11px"><option value="">(geen target)</option>' + Object.keys(d.methodes || {}).map(function (m) { return '<option value="' + m + '"' + (k.methode === m ? ' selected' : '') + '>' + finEsc(d.methodes[m]) + '</option>'; }).join('') + '</select></label>'
-    + '<label>Handmatig bedrag <input id="fin-wk-handmatig" inputmode="decimal" style="width:100px;font-size:11px" value="' + (k.handmatig_bedrag === null || k.handmatig_bedrag === undefined ? '' : finEsc(k.handmatig_bedrag)) + '"></label>'
+    + '<label>Handmatig bedrag <input id="fin-wk-handmatig" inputmode="decimal" style="width:100px;font-size:11px" value="' + finEsc(finInvoer(k.handmatig_bedrag)) + '"></label>'
     + '<label style="flex:1;min-width:220px">Motivering <input id="fin-wk-motivering" maxlength="2000" style="width:100%;font-size:11px" value="' + finEsc(k.motivering || '') + '"></label><button class="btn btn-sm" style="font-size:11px" onclick="finWkTarget()"' + dis + '>Target vastleggen</button></div>';
   var st = d.ohw_stand || {};
   h += '<details style="margin-top:.5rem"' + (st.beantwoord ? '' : ' open') + '><summary style="font-size:12px;font-weight:600">OHW als balanspost: standaarduitvraag (' + (st.beantwoord || 0) + ' van ' + (st.totaal || 0) + ' beantwoord' + (st.onbekend ? ', ' + st.onbekend + ' onbekend' : '') + ')</summary>'
     + '<div style="font-size:11px;color:var(--muted)">Kies per vraag of er een waarde is, of het nul is, onbekend, of niet van toepassing. Leeg betekent nog niet beantwoord.</div>'
-    + (d.ohw_vragen || []).map(function (v) { var x = (d.ohw || {})[v.id] || {}; return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;margin-top:.25rem"><span style="flex:1;min-width:220px">' + finEsc(v.label) + '</span><select id="fin-wk-st-' + v.id + '" style="font-size:11px"><option value="">(nog niet beantwoord)</option>' + FIN_WK_STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (x.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select><input id="fin-wk-w-' + v.id + '" ' + (v.soort === 'bedrag' ? 'inputmode="decimal" style="width:110px;font-size:11px"' : 'style="width:200px;font-size:11px"') + ' value="' + finEsc(x.waarde || '') + '" aria-label="' + finEsc(v.label) + '"></div>'; }).join('')
+    + (d.ohw_vragen || []).map(function (v) { var x = (d.ohw || {})[v.id] || {}; return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;margin-top:.25rem"><span style="flex:1;min-width:220px">' + finEsc(v.label) + '</span><select id="fin-wk-st-' + v.id + '" style="font-size:11px"><option value="">(nog niet beantwoord)</option>' + FIN_WK_STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (x.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select><input id="fin-wk-w-' + v.id + '" ' + (v.soort === 'bedrag' ? 'inputmode="decimal" style="width:110px;font-size:11px"' : 'style="width:200px;font-size:11px"') + ' value="' + finEsc(v.soort === 'bedrag' ? finInvoer(x.waarde) : (x.waarde || '')) + '" aria-label="' + finEsc(v.label) + '"></div>'; }).join('')
     + '<button class="btn-ghost btn-sm" style="font-size:11px;margin-top:.3rem" onclick="finWkOhwOpslaan()"' + dis + '>OHW-uitvraag opslaan</button></details>';
   return h;
 }
