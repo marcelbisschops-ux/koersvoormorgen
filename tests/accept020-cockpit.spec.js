@@ -250,7 +250,7 @@ test('kantoor: eigenaar ziet alle medewerkers en modules; collega alleen zichzel
   await expect(page.locator('#wr-medewerkers tbody tr')).toHaveCount(2);
   await expect(page.locator('body')).toContainText('Relaties (CRM)');
   await expect(page.locator('.wr-regel', { hasText: 'Relaties (CRM)' })).toContainText('Uit');
-  await expect(page.locator('body')).toContainText('Een medewerker toevoegen of verwijderen?');
+  await expect(page.locator('body')).toContainText('Een medewerker toevoegen of verwijderen, of de toegang tot relaties wijzigen?');
   expect(net.fouten).toEqual([]);
 });
 test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL }) => {
@@ -258,7 +258,7 @@ test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL })
   await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('#wr-medewerkers tbody tr')).toHaveCount(1);
   await expect(page.locator('#wr-medewerkers')).not.toContainText('partner@voorbeeld.invalid');
-  await expect(page.locator('body')).not.toContainText('Een medewerker toevoegen of verwijderen?');
+  await expect(page.locator('body')).not.toContainText('Een medewerker toevoegen of verwijderen, of de toegang tot relaties wijzigen?');
   await nav(page, 'Pipeline en forecast');
   await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
 });
@@ -618,10 +618,10 @@ test('stap 5 kantoorbeheer: werkverdeling op id, rechten, relatietoegang en kopp
   const vandaag = new Date(), gisteren = new Date(vandaag.getTime() - 86400000).toISOString().slice(0, 10), straks = new Date(vandaag.getTime() + 5 * 86400000).toISOString().slice(0, 10);
   const mandaten = [
     // Twee mandaten op naam van u2, één op naam van u1; een derde persoon met dezelfde naam telt niet mee (telling op id).
-    { id: 'M1', naam: 'Synth A', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', acties: [{ id: 'a1', status: 'open', eigenaar_id: 'u2', deadline: gisteren }, { id: 'a2', status: 'open', eigenaar_id: 'u1', deadline: straks }, { id: 'a3', status: 'klaar', eigenaar_id: 'u2', deadline: gisteren }], fee: {} },
-    { id: 'M2', naam: 'Synth B', type: 'aankoop', status: 'geel', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', acties: [{ id: 'a4', status: 'open', eigenaar_id: 'u2', deadline: straks }], fee: {} },
-    { id: 'M3', naam: 'Synth C', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Partner', verantwoordelijke_id: 'u1', acties: [], fee: {} },
-    { id: 'M4', naam: 'Synth D', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u9', acties: [], fee: {} }
+    MANDAAT({ id: 'M1', naam: 'Synth A', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', acties: [{ id: 'a1', status: 'open', eigenaar_id: 'u2', deadline: gisteren }, { id: 'a2', status: 'open', eigenaar_id: 'u1', deadline: straks }, { id: 'a3', status: 'klaar', eigenaar_id: 'u2', deadline: gisteren }], fee: {} }),
+    MANDAAT({ id: 'M2', naam: 'Synth B', type: 'aankoop', status: 'geel', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', acties: [{ id: 'a4', status: 'open', eigenaar_id: 'u2', deadline: straks }], fee: {} }),
+    MANDAAT({ id: 'M3', naam: 'Synth C', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Partner', verantwoordelijke_id: 'u1', acties: [], fee: {} }),
+    MANDAAT({ id: 'M4', naam: 'Synth D', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u9', acties: [], fee: {} })
   ];
   const { net } = await start(page, context, baseURL, { mandaten });
   await nav(page, 'Medewerkers, rechten en modules');
