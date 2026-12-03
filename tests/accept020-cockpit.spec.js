@@ -43,10 +43,10 @@ function backend(opts = {}) {
     const fase = r.pad.match(/^\/gebruikers\/crm\/opportunities\/([^/]+)\/fase$/);
     if (fase) { st.posts.push(['fase', fase[1], b.fase]); st.opps.forEach((o) => { if (o.id === fase[1]) o.fase = b.fase; }); return { json: { ok: true, fase: b.fase } }; }
     if (r.pad === '/adviseur/koopmandaten') return { json: { ok: true, koopmandaten: [] } };
-    if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: o.mandaten, gebruikers: [], cfg: { frequentie: 'wekelijks' }, acties: [], overleggen: [], scope: rol === 'eigenaar' ? 'kantoor' : 'eigen' } };
+    if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: rol === 'eigenaar' ? o.mandaten : [], gebruikers: [], cfg: { frequentie: 'wekelijks' }, acties: [], overleggen: [], scope: rol === 'eigenaar' ? 'kantoor' : 'eigen' } };
     if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [] } };
     if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen kantooreigenaar' } };
-    if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: null, adapters: [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
+    if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     return null;
@@ -160,7 +160,7 @@ test('kantoordashboard met opdrachten: echte totalen, onbekend apart geteld, doo
   await expect(kpi('Open acties')).toContainText('1 over de deadline');
   await expect(page.locator('.wr-staaf', { hasText: VOLGENDE })).toHaveCount(1);
   await expect(page.locator('.wr-staaf-knop', { hasText: '3. Voorbereiding' })).toContainText('1');
-  await expect(page.locator('.wr-staaf-knop', { hasText: 'Fase onbekend' })).toContainText('1');
+  await expect(page.locator('.wr-staaf-knop', { hasText: 'Fase niet vastgelegd of niet zichtbaar' })).toContainText('1');
   await expect(page.locator('.wr-kolom', { hasText: 'Signalen' })).toContainText('Synth Aankoop BV');
   await expect(page.locator('.wr-kolom', { hasText: 'Acties: te laat' })).toContainText('Synth actie te laat');
   await page.locator('.wr-staaf-knop', { hasText: '3. Voorbereiding' }).click();
@@ -308,4 +308,82 @@ test('F-4: dubbelklikken op Relatie toevoegen stuurt één aanvraag', async ({ p
   await expect(page.locator('#wr-melding-plek')).toContainText('Relatie toegevoegd.');
   expect(be.st.posts.filter((p) => p[0] === 'resolve').length).toBe(1);
   delete VERTRAGING['/gebruikers/crm/organisaties/resolve'];
+});
+
+// Review-herstel 03-12 (Breaker M1-M4, m1-m6).
+test('M1: maand zonder bekende kans toont gewogen "onbekend", nooit € 0', async ({ page, context, baseURL }) => {
+  const m = [MANDAAT({ id: 'MASYN030', naam: 'Synth Zonder Kans BV', fee: { afspraak: {}, verwacht: { bedrag: 8000, gewogen: null, moment: VOLGENDE, per_maand: [{ maand: VOLGENDE, verwacht: 8000, gewogen: null }], werkelijk: null } } })];
+  const { net } = await start(page, context, baseURL, { mandaten: m });
+  await nav(page, 'Dashboard');
+  const staaf = page.locator('.wr-staaf', { hasText: VOLGENDE });
+  await expect(staaf).toContainText('gewogen onbekend');
+  await expect(staaf).not.toContainText('gewogen € 0');
+  expect(net.fouten).toEqual([]);
+});
+
+test('M3: zonder beschikbaar pakket geen Verbinden-knop, wel uitleg', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, { adapters: [] });
+  await nav(page, 'Koppelingen');
+  await expect(page.locator('body')).toContainText('Er is nog geen pakket voor je kantoor beschikbaar');
+  await expect(page.locator('#wr-adapter')).toHaveCount(0);
+  await expect(page.locator('button', { hasText: 'Verbinden' })).toHaveCount(0);
+});
+
+test('m1: terug vanuit een traject geopend via Kantoor → Trajecten brengt je terug naar Trajecten', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await nav(page, 'Trajecten');
+  await page.locator('tr', { hasText: 'Synth Overname BV' }).first().click();
+  await page.getByRole('button', { name: 'Terug naar overzicht' }).click();
+  await expect(page.locator('.wr-nav-actief')).toHaveText('Trajecten');
+  await page.locator('.wr-wissel-knop', { hasText: 'Mijn werkruimte' }).click();
+  await expect(page.locator('.wr-nav-actief')).toHaveText('Vandaag');
+});
+
+test('M4: na sessiewissel komen trage antwoorden van de vorige gebruiker niet op Dashboard of Koppelingen', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL, { mandaten: MANDATEN });
+  VERTRAGING['/mna/werkruimte/overleg'] = 1500; VERTRAGING['/mna/werkruimte/cockpit'] = 1500; VERTRAGING['/mna/koppeling'] = 1500;
+  await nav(page, 'Dashboard');
+  await nav(page, 'Koppelingen');
+  be.zetRol('lid');
+  await page.evaluate(() => doLogout());
+  for (const k of Object.keys(VERTRAGING)) delete VERTRAGING[k];
+  await page.fill('#l-e', 'collega@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(2000);
+  await expect(page.locator('body')).not.toContainText('Synth actie te laat');
+  await expect(page.locator('body')).not.toContainText('Synth Aankoop BV');
+  await expect(page.locator('#wr-adapter')).toHaveCount(0);
+  await nav(page, 'Dashboard');
+  await expect(page.locator('.wr-kpi', { hasText: 'Lopende opdrachten' }).locator('.wr-kpi-waarde')).toHaveText('0');
+  await nav(page, 'Koppelingen');
+  await expect(page.locator('.wr-melding')).toContainText('Koppelingen beheert de kantooreigenaar.');
+  expect(net.fouten).toEqual([]);
+});
+
+test('M2: mobiel (ui=2) staat het menu niet vast over de inhoud en zijn niet-actieve groepen dicht', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await start(page, context, baseURL);
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui'))).toBe('2');
+  expect(await page.locator('.wr-nav').evaluate((e) => getComputedStyle(e).position)).toBe('static');
+  await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
+  expect(await page.locator('details.wr-groep', { hasText: 'Kantoorbeheer' }).evaluate((e) => e.open)).toBe(false);
+  await page.locator('details.wr-groep', { hasText: 'Kantoorbeheer' }).locator('summary').click();
+  await expect(page.locator('.wr-nav-knop', { hasText: 'Koppelingen' })).toBeVisible();
+});
+
+test('vorige vormgeving (?ui=1): menu en cockpit blijven bruikbaar', async ({ page, context, baseURL }) => {
+  const be = backend({ mandaten: MANDATEN });
+  const net = await onderschep(context, baseURL, be.api);
+  page.on('pageerror', (e) => net.fouten.push(String(e)));
+  await page.goto('/adv.html?ui=1&worker=' + W);
+  await page.fill('#l-e', 'partner@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui'))).not.toBe('2');
+  await nav(page, 'Dashboard');
+  await expect(page.locator('.wr-kpi', { hasText: 'Lopende opdrachten' }).locator('.wr-kpi-waarde')).toHaveText('2');
+  expect(net.fouten).toEqual([]);
 });

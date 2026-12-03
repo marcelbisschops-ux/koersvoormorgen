@@ -426,7 +426,7 @@ html[data-ui="2"] div:has(>#next-btn)>*{flex-wrap:wrap;gap:8px}
   html[data-ui="2"][data-portaal="adv"] .hdr{height:auto;flex-wrap:wrap;padding:10px 16px;gap:8px}
   html[data-ui="2"][data-portaal="adv"] .hdr-right{flex-wrap:nowrap;overflow-x:auto;max-width:100%;gap:6px}
   html[data-ui="2"][data-portaal="adv"] .hdr-right>*{flex:0 0 auto;white-space:nowrap}
-  html[data-ui="2"][data-portaal="adv"] .wr-nav{top:0;position:sticky}
+  html[data-ui="2"][data-portaal="adv"] .wr-nav{position:static}
   html[data-ui="2"][data-portaal="adv"] .card,html[data-ui="2"][data-portaal="marilyn"] .table-wrap{overflow-x:auto;max-width:100%}
   html[data-ui="2"][data-portaal="adv"] .card table{min-width:560px}
 }

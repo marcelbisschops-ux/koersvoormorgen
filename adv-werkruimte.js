@@ -42,7 +42,10 @@ function wrNav(actief) {
     + '<button type="button" class="wr-wissel-knop' + (modus === 'mijn' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'mijn') + '" onclick="wrToon(\'dashboard\')">Mijn werkruimte</button></div>';
   WR_MENU[modus].forEach(function (g) {
     if (!g[0]) { h += g[1].map(knop).join(''); return; }
-    var sleutel = modus + ':' + g[0], open = !WR.navDicht[sleutel] || g[1].some(function (i) { return i[0] === actief; });
+    // Op een smal scherm zijn de groepen standaard ingeklapt (behalve die van het actieve scherm); wat je zelf open- of
+    // dichtklapt blijft zo staan.
+    var sleutel = modus + ':' + g[0], smal = window.innerWidth <= 640, keuze = WR.navDicht[sleutel];
+    var open = g[1].some(function (i) { return i[0] === actief; }) || (keuze === undefined ? !smal : !keuze);
     h += '<details class="wr-groep"' + (open ? ' open' : '') + ' data-groep="' + wrEsc(sleutel) + '" ontoggle="WR.navDicht[this.getAttribute(\'data-groep\')]=!this.open"><summary class="wr-groep-kop">' + g[0] + '</summary>' + g[1].map(knop).join('') + '</details>';
   });
   return h + '</aside><div class="wr-inhoud">';
@@ -55,7 +58,7 @@ function wrHdr() {
 }
 function wrToon(v) {
   WR.melding = null;
-  if (v === 'dashboard') { renderDashboard(); return; }
+  if (v === 'dashboard') { renderDashboard('vandaag'); return; }
   if (v === 'trajecten') { renderDashboard('trajecten'); return; }
   VIEW = 'wr-' + v;
   if (v === 'overleg') { wrTekenOverleg(); wrLaadOverleg(); }
@@ -74,7 +77,9 @@ function wrMeld(soort, tekst) { WR.melding = { soort: soort, tekst: tekst }; }
 // ── Dashboardblok bovenaan de startpagina (WF-M: aandacht → beoordelen → hierna) ──
 function wrVandaag() {
   var el = ge('wr-vandaag'); if (!el) return;
+  var tok = G.token;
   Promise.all([wrApi('GET', '/mna/werkruimte/overleg'), wrApi('GET', '/mna/werkruimte/mijn-acties')]).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     var el2 = ge('wr-vandaag'); if (!el2) return;
     if (r[0].status !== 200) { el2.innerHTML = ''; return; }
     WR.overleg = r[0].json; WR.mijn = r[1].status === 200 ? r[1].json.acties : [];
@@ -124,7 +129,9 @@ function wrNaarOverleg(id) { WR.open = {}; WR.open[String(id).toUpperCase()] = t
 
 // ── OHW-overleg (WF-G/H) ──
 function wrLaadOverleg(stil) {
+  var tok = G.token;
   wrApi('GET', '/mna/werkruimte/overleg').then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     if (r.status === 200) WR.overleg = r.json; else WR.overleg = { fout: r.json.error || ('Overleg kon niet worden geladen (HTTP ' + r.status + ').') };
     if (!stil && VIEW === 'wr-overleg') wrTekenOverleg();
     if (stil && VIEW === 'wr-kennis') wrTekenKennis();
@@ -383,9 +390,14 @@ function wrPerMaand(lijst) {
   var maand = {};
   lijst.forEach(function (x) {
     var v = x.fee && x.fee.verwacht;
-    ((v && v.per_maand) || []).forEach(function (r) { var m = maand[r.maand] = maand[r.maand] || { n: {}, fee: 0, gew: 0 }; m.n[x.id] = 1; m.fee += Number(r.verwacht) || 0; if (r.gewogen !== null && r.gewogen !== undefined) m.gew += Number(r.gewogen); });
+    ((v && v.per_maand) || []).forEach(function (r) { var m = maand[r.maand] = maand[r.maand] || { n: {}, fee: 0, gew: 0, gewOnbekend: 0 }; m.n[x.id] = 1; m.fee += Number(r.verwacht) || 0; if (r.gewogen !== null && r.gewogen !== undefined) m.gew += Number(r.gewogen), m.gewBekend = (m.gewBekend || 0) + 1; else m.gewOnbekend++; });
   });
-  return Object.keys(maand).sort().map(function (k) { return { maand: k, mandaten: Object.keys(maand[k].n).length, fee: maand[k].fee, gew: maand[k].gew }; });
+  // gewOnbekend: aantal regels zonder gewogen waarde (kans onbekend). Nooit als € 0 tonen: zie wrGewMaand.
+  return Object.keys(maand).sort().map(function (k) { var m = maand[k]; return { maand: k, mandaten: Object.keys(m.n).length, fee: m.fee, gew: m.gew, gewBekend: m.gewBekend || 0, gewOnbekend: m.gewOnbekend }; });
+}
+function wrGewMaand(m) {
+  if (!m.gewOnbekend) return wrEuro(m.gew);
+  return m.gewBekend ? wrEuro(m.gew) + ' (deels onbekend: ' + m.gewOnbekend + ')' : 'onbekend';
 }
 function wrTotalenHtml(lijst) {
   var tw = 0, fee = 0, gew = 0, gef = 0, ont = 0, zonderFee = 0, zonderKans = 0;
@@ -396,7 +408,7 @@ function wrTotalenHtml(lijst) {
     if (g === null) zonderKans++; else gew += g;
     if (v && v.werkelijk) { gef += Number(v.werkelijk.gefactureerd) || 0; ont += Number(v.werkelijk.ontvangen) || 0; }
   });
-  var rijen = wrPerMaand(lijst).map(function (m) { return '<tr><td>' + wrEsc(m.maand) + '</td><td>' + m.mandaten + '</td><td>' + wrEsc(wrEuro(m.fee)) + '</td><td>' + wrEsc(wrEuro(m.gew)) + '</td></tr>'; }).join('');
+  var rijen = wrPerMaand(lijst).map(function (m) { return '<tr><td>' + wrEsc(m.maand) + '</td><td>' + m.mandaten + '</td><td>' + wrEsc(wrEuro(m.fee)) + '</td><td>' + wrEsc(wrGewMaand(m)) + '</td></tr>'; }).join('');
   return '<div class="wr-paneel"><h2 class="wr-h">Managementtotalen (' + lijst.length + ' mandaten in dit filter)</h2>'
     + '<div class="wr-mandaat-grid"><div><div class="wr-sub">Verwachte transactiewaarde</div>' + wrEsc(wrEuro(tw)) + '</div><div><div class="wr-sub">Verwachte omzet (fee)</div>' + wrEsc(wrEuro(fee)) + (zonderFee ? '<div class="wr-sub">' + zonderFee + ' zonder berekenbare fee</div>' : '') + '</div>'
     + '<div><div class="wr-sub">Gewogen omzetverwachting (succesfee × kans, vaste vergoedingen volledig)</div>' + wrEsc(wrEuro(gew)) + (zonderKans ? '<div class="wr-sub">' + zonderKans + ' zonder kans of fee, telt niet mee</div>' : '') + '</div>'
@@ -457,7 +469,9 @@ function wrAfronden(el) {
 
 // ── KantoorCockpit en koppeling (WF-J/T) ──
 function wrLaadCockpit() {
+  var tok = G.token;
   Promise.all([wrApi('GET', '/mna/werkruimte/cockpit'), wrApi('GET', '/mna/koppeling')]).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     WR.cockpit = r[0].status === 200 ? r[0].json : { fout: r[0].json.error || ('HTTP ' + r[0].status), status: r[0].status };
     WR.koppeling = r[1].status === 200 ? r[1].json : null;
     if (VIEW === 'wr-cockpit') wrTekenCockpit();
@@ -504,7 +518,10 @@ function wrKoppelingHtml() {
   var k = WR.koppeling; if (!k) return '';
   var v = k.verbinding, actief = v && v.status === 'actief';
   var h = '<div class="wr-paneel"><h2 class="wr-h">Koppeling met je financiële pakket</h2><div class="wr-sub">Alleen lezen: KVM leest debiteuren, facturen, creditnota’s en betalingen. Je pakket blijft de bron; KVM boekt niets. Elke debiteur koppel je zelf aan een mandaat.</div>';
-  if (!actief) {
+  var pakketten = k.adapters.filter(function (a) { return wrAdapterToegestaan(a); });
+  if (!actief && !pakketten.length) {
+    h += '<div class="wr-sub">Er is nog geen pakket voor je kantoor beschikbaar. Koppelingen met echte pakketten (zoals AFAS) worden per kantoor geactiveerd zodra de toegang is geregeld.</div>';
+  } else if (!actief) {
     h += '<div class="wr-form"><label>Pakket <select id="wr-adapter">' + k.adapters.filter(function (a) { return wrAdapterToegestaan(a); }).map(function (a) { return '<option value="' + wrEsc(a.id) + '">' + wrEsc(a.label) + (a.simulatie ? ' (simulatie)' : '') + '</option>'; }).join('') + '</select></label><button class="btn btn-sm" type="button" onclick="wrKoppel(\'verbinden\',this)">Verbinden</button></div>'
       + '<div class="wr-sub">Koppelingen met echte pakketten (zoals AFAS) worden per kantoor geactiveerd zodra de toegang is geregeld.</div>';
   } else {
@@ -535,7 +552,8 @@ function wrMap(ext, tid, el) {
 // ── Kennisbank (WF-I/S) ──
 function wrLaadKennis() {
   var f = WR.kfilter, q = '?q=' + encodeURIComponent(f.q) + (f.soort ? '&soort=' + encodeURIComponent(f.soort) : '') + (f.type ? '&type=' + encodeURIComponent(f.type) : '');
-  wrApi('GET', '/mna/kennis' + q).then(function (r) { WR.kennis = r.status === 200 ? r.json : { fout: r.json.error || ('HTTP ' + r.status) }; if (VIEW === 'wr-kennis') wrTekenKennis(); });
+  var tok = G.token;
+  wrApi('GET', '/mna/kennis' + q).then(function (r) { if (!wrZelfdeSessie(tok)) return; WR.kennis = r.status === 200 ? r.json : { fout: r.json.error || ('HTTP ' + r.status) }; if (VIEW === 'wr-kennis') wrTekenKennis(); });
 }
 function wrMandaatOpties() { return ((WR.overleg && WR.overleg.mandaten) || []).map(function (m) { return '<option value="' + wrEsc(m.id) + '">' + wrEsc(m.naam) + '</option>'; }).join(''); }
 function wrTekenKennis() {
@@ -800,7 +818,7 @@ function wrTekenKdash() {
   var o = WR.overleg, h = '<div class="wr-kop"><h1 class="wr-titel">Kantoordashboard</h1><div class="wr-sub">Kerncijfers uit je opdrachten en honoraria. Alleen vastgelegde gegevens: wat ontbreekt staat er als onbekend, niets wordt geschat.</div></div>';
   if (!o) { wrPagina('kdash', h + '<div class="wr-leeg">Laden…</div>'); return; }
   if (o.fout) { wrPagina('kdash', h + '<div class="wr-melding wr-rood-bg">' + wrEsc(o.fout) + '</div>'); return; }
-  var m = o.mandaten || [], vandaag = wrVandaagIso(), week = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  var m = o.mandaten || [], vandaag = wrVandaagIso(), week = (function () { var d = new Date(); d.setDate(d.getDate() + 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
   var telType = function (t) { return m.filter(function (x) { return x.type === t; }).length; };
   var fee = wrSom(m, wrVerwachtBedrag), gew = wrSom(m, wrGewogen);
   var gef = wrSom(m, function (x) { var v = x.fee && x.fee.verwacht; return v && v.werkelijk ? v.werkelijk.gefactureerd : null; });
@@ -813,21 +831,23 @@ function wrTekenKdash() {
     + wrKpi('Lopende opdrachten', String(m.length), m.length ? telType('verkoop') + ' verkoop · ' + telType('aankoop') + ' aankoop' + ((telType('fusie') + telType('samenwerking')) ? ' · ' + (telType('fusie') + telType('samenwerking')) + ' fusie/samenwerking' : '') : 'nog geen opdrachten')
     + wrKpi('Verwachte omzet (ongewogen)', wrBedragKpi(m, fee), m.length ? (fee.onbekend ? fee.onbekend + ' zonder berekenbare fee' : 'alle opdrachten met fee') : '')
     + wrKpi('Verwachte omzet (gewogen)', wrBedragKpi(m, gew), m.length ? (gew.onbekend ? gew.onbekend + ' zonder kans of fee' : 'succesfee × kans, vaste vergoedingen volledig') : '')
-    + wrKpi('Gefactureerd · ontvangen', m.length && gef.bekend ? wrEsc(wrEuro(gef.som)) + ' · ' + wrEsc(wrEuro(ont.som)) : wrBedragKpi(m, gef), m.length ? 'tot vandaag, uit Honoraria' : '')
+    + wrKpi('Gefactureerd · ontvangen', m.length && gef.bekend ? wrEsc(wrEuro(gef.som)) + ' · ' + wrEsc(wrEuro(ont.som)) : wrBedragKpi(m, gef), m.length ? 'tot vandaag, uit Honoraria' + (gef.onbekend ? ' · ' + gef.onbekend + ' zonder honorariumgegevens' : '') : '')
     + wrKpi('Vraagt aandacht', String(rood.length + geel.length), rood.length + ' blokkade · ' + geel.length + ' aandacht')
     + wrKpi('Open acties', String(acties.length), teLaat.length + ' over de deadline · ' + dezeWeek.length + ' deze week')
     + '</div>';
   // Grafiek 1: verwachte omzet per maand (uit Honoraria), komende twaalf maanden.
-  var nu = vandaag.slice(0, 7), maanden = wrPerMaand(m).filter(function (r) { return r.maand >= nu; }).slice(0, 12);
+  var nu = vandaag.slice(0, 7), alleMaanden = wrPerMaand(m), maanden = alleMaanden.filter(function (r) { return r.maand >= nu; }).slice(0, 12);
+  var eerder = alleMaanden.filter(function (r) { return r.maand < nu; }), later = alleMaanden.filter(function (r) { return r.maand >= nu; }).slice(12);
+  var somVan = function (l) { return l.reduce(function (a, r) { return a + r.fee; }, 0); };
   var max = Math.max.apply(null, [0].concat(maanden.map(function (r) { return r.fee; })));
   h += '<div class="wr-grid2"><section class="wr-paneel"><h2 class="wr-h">Verwachte omzet per maand</h2>'
     + (maanden.length ? '<div class="wr-staven" role="table" aria-label="Verwachte omzet per maand">' + maanden.map(function (r) {
-      var b = max ? Math.round(r.fee / max * 100) : 0, g = max ? Math.round(r.gew / max * 100) : 0;
-      return '<div class="wr-staaf" role="row"><span class="wr-staaf-lbl" role="cell">' + wrEsc(r.maand) + '</span><span class="wr-staaf-baan" role="cell" aria-label="ongewogen ' + wrEsc(wrEuro(r.fee)) + ', gewogen ' + wrEsc(wrEuro(r.gew)) + '"><span class="wr-staaf-fee" style="width:' + b + '%"></span><span class="wr-staaf-gew" style="width:' + g + '%"></span></span><span class="wr-staaf-bedrag" role="cell">' + wrEsc(wrEuro(r.fee)) + '<span class="wr-sub"> · gewogen ' + wrEsc(wrEuro(r.gew)) + '</span></span></div>';
-    }).join('') + '</div><div class="wr-sub"><span class="wr-legenda wr-staaf-fee"></span> ongewogen <span class="wr-legenda wr-staaf-gew"></span> gewogen · facturatiemaand volgens de honorariumafspraak</div>'
-      : '<div class="wr-leeg">' + (m.length ? 'Onbekend: nog geen honorariumafspraak met verwachte closingmaand vastgelegd.' : 'n.v.t.: nog geen opdrachten.') + '</div>') + '</section>';
+      var b = max ? Math.round(r.fee / max * 100) : 0, g = max && r.gewBekend ? Math.round(r.gew / max * 100) : 0;
+      return '<div class="wr-staaf" role="row"><span class="wr-staaf-lbl" role="cell">' + wrEsc(r.maand) + '</span><span class="wr-staaf-baan" role="cell" aria-label="ongewogen ' + wrEsc(wrEuro(r.fee)) + ', gewogen ' + wrEsc(wrGewMaand(r)) + '"><span class="wr-staaf-fee" style="width:' + b + '%"></span><span class="wr-staaf-gew" style="width:' + g + '%"></span></span><span class="wr-staaf-bedrag" role="cell">' + wrEsc(wrEuro(r.fee)) + '<span class="wr-sub"> · gewogen ' + wrEsc(wrGewMaand(r)) + '</span></span></div>';
+    }).join('') + '</div>' + (eerder.length ? '<div class="wr-sub">Eerdere maanden (verwacht volgens de afspraak, mogelijk al gefactureerd): ' + wrEsc(wrEuro(somVan(eerder))) + '</div>' : '') + (later.length ? '<div class="wr-sub">Na deze twaalf maanden: ' + wrEsc(wrEuro(somVan(later))) + '</div>' : '') + '<div class="wr-sub"><span class="wr-legenda wr-staaf-fee"></span> ongewogen <span class="wr-legenda wr-staaf-gew"></span> gewogen · facturatiemaand volgens de honorariumafspraak</div>'
+      : '<div class="wr-leeg">' + (!m.length ? 'n.v.t.: nog geen opdrachten.' : eerder.length ? 'Geen verwachte facturatie vanaf deze maand. Eerdere maanden: ' + wrEsc(wrEuro(somVan(eerder))) + '.' : 'Onbekend: nog geen honorariumafspraak met verwachte closingmaand vastgelegd.') + '</div>') + '</section>';
   // Grafiek 2: pipeline per fase van de M&A Journey (klik voor de opdrachten in die fase).
-  var fasen = {}; m.forEach(function (x) { var f = wrFaseVan(x), k = f ? f.nr : 0; var r = fasen[k] = fasen[k] || { nr: k, titel: f ? f.titel : 'Fase onbekend', n: 0, ids: [] }; r.n++; r.ids.push(x.id); });
+  var fasen = {}; m.forEach(function (x) { var f = wrFaseVan(x), k = f ? f.nr : 0; var r = fasen[k] = fasen[k] || { nr: k, titel: f ? f.titel : 'Fase niet vastgelegd of niet zichtbaar', n: 0, ids: [] }; r.n++; r.ids.push(x.id); });
   var flijst = Object.keys(fasen).map(function (k) { return fasen[k]; }).sort(function (a, b) { return (a.nr || 99) - (b.nr || 99); });
   var fmax = Math.max.apply(null, [0].concat(flijst.map(function (r) { return r.n; })));
   h += '<section class="wr-paneel"><h2 class="wr-h">Opdrachten per fase</h2>' + (flijst.length ? '<div class="wr-staven">' + flijst.map(function (r) {

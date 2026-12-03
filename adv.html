@@ -669,6 +669,9 @@ function modChips(){
 // Herinrichting 03-12-2026: dezelfde pagina dient als Mijn werkruimte → Vandaag (standaard) en als Kantoor → Operatie →
 // Trajecten (modus 'trajecten': alleen de trajectenlijst, zonder de persoonlijke blokken).
 function renderDashboard(modus){
+  // Terug vanuit een traject dat je via Kantoor → Trajecten opende: terug naar Trajecten, niet naar Vandaag.
+  if(modus===undefined&&G._terugNaar==='trajecten')modus='trajecten';
+  G._terugNaar=null;
   var alleenTrajecten=modus==='trajecten';
   VIEW=alleenTrajecten?'wr-trajecten':'dashboard';
   var actief=G.trajecten.filter(function(t){return t.status==='actief';}).length;
@@ -1640,6 +1643,7 @@ function nieuwTraject(){
 }
 
 function openTraject(id){
+  G._terugNaar=VIEW==='wr-trajecten'?'trajecten':(VIEW==='detail'?G._terugNaar:null);
   var t=G.trajecten.find(function(x){return x.id===id;})||{id:id};
   TRAJECT=t;
   VIEW='detail';
