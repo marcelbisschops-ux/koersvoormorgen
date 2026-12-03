@@ -36,3 +36,8 @@
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'
+
+# Eigen lettertypen (03-12-2026): ook bruikbaar vanaf het API-domein (veiligheidsdashboard) en in de PDF-weergave,
+# die de lettertypen vanaf een ander adres ophalen. Het zijn openbare OFL-bestanden, dus delen met elk adres is veilig.
+/fonts/*
+  Access-Control-Allow-Origin: *
