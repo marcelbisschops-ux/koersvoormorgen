@@ -2535,7 +2535,7 @@ log('N-215: één honorariummodel; het OHW-overleg legt alleen de verwachting va
     execFileSync(process.execPath, [path.join(ROOT, 'tests/n215-verwachting-ui.mjs')], { stdio: 'pipe', cwd: ROOT });
     const h = fs.readFileSync(path.join(ROOT, 'mna/08-handleiding.js'), 'utf8'), adv = fs.readFileSync(path.join(ROOT, 'adv.html'), 'utf8');
     const oud = /fee-afspraak met de opdrachtgever vast: retainer/;
-    if (oud.test(h) || oud.test(adv) || !/KantoorCockpit, honoraria en koppeling/.test(h) || !/KantoorCockpit, honoraria en koppeling/.test(adv)) warn('N-215: handleiding mna/adv beschrijft nog het oude feemodel');
+    if (oud.test(h) || oud.test(adv) || !/Pipeline en forecast: honoraria en optionele koppeling/.test(h) || !/Pipeline en forecast: honoraria en optionele koppeling/.test(adv)) warn('N-215: handleiding mna/adv beschrijft nog het oude feemodel');
     else ok('N-215: verwachtingsformulier (tests/n215-verwachting-ui.mjs groen) en handleiding mna en adv.');
   } catch (e) { warn('N-215: tests/n215-verwachting-ui.mjs faalt: ' + String((e && e.stdout) || (e && e.message) || e).split('\n').filter((r) => /✗/.test(r)).join('; ')); }
 }

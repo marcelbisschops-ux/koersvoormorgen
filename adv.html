@@ -1056,7 +1056,7 @@ function hbZoek(invoer){
 async function doLogout(){
   var tok=G.token;
   if(typeof bvSluit==='function')bvSluit();
-  G.token='';G.email='';P1C_CTX=null;
+  G.token='';G.email='';P1C_CTX=null;G._terugNaar=null;
   if(typeof wrReset==='function')wrReset(); // ACCEPT-020 review F-1: geen gegevens van de vorige gebruiker in dit tabblad
   try{ if(tok) await fetch(WORKER+'/gebruikers/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessie_token:tok})}); }catch(e){}
   renderLogin();
@@ -1064,10 +1064,12 @@ async function doLogout(){
 
 async function ververs(){
   try{
+    var tok=G.token; // review 03-12: een trage lijst van een vorige sessie overschrijft niet de trajecten van de nieuwe gebruiker
     var r=await post('/adviseur/trajecten',{});
     var d=await r.json();
+    if(tok!==G.token)return;
     if(d.ok&&n77bOnboarding(d).tester){renderVoorwaardenAcceptatie(d.voorwaarden||{gv_akkoord:true},n77bOnboarding(d));return;}
-    if(d.ok){G.trajecten=d.trajecten||[];G.limiet=d.traject_limiet||G.limiet||1;G.modules=d.modules||G.modules;G.isTester=!!d.is_tester;renderDashboard(VIEW==='wr-trajecten'?'trajecten':undefined);}
+    if(d.ok){G.trajecten=d.trajecten||[];G.limiet=d.traject_limiet||G.limiet||1;G.modules=d.modules||G.modules;G.isTester=!!d.is_tester;var tn=G._terugNaar;renderDashboard(VIEW==='wr-trajecten'?'trajecten':undefined);G._terugNaar=tn;}
   }catch(e){}
 }
 

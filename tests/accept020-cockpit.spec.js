@@ -46,7 +46,8 @@ function backend(opts = {}) {
     if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: rol === 'eigenaar' ? o.mandaten : [], gebruikers: [], cfg: { frequentie: 'wekelijks' }, acties: [], overleggen: [], scope: rol === 'eigenaar' ? 'kantoor' : 'eigen' } };
     if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [] } };
     if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen kantooreigenaar' } };
-    if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
+    if (r.pad === '/mna/honorarium/mandaten') return { json: { ok: true, koopmandaten: rol === 'eigenaar' ? [{ id: 'KMSYN1', naam: 'Synth Koopmandaat Partner', status: 'actief' }] : [] } };
+    if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: o.verbinding || null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     return null;
@@ -386,4 +387,57 @@ test('vorige vormgeving (?ui=1): menu en cockpit blijven bruikbaar', async ({ pa
   await nav(page, 'Dashboard');
   await expect(page.locator('.wr-kpi', { hasText: 'Lopende opdrachten' }).locator('.wr-kpi-waarde')).toHaveText('2');
   expect(net.fouten).toEqual([]);
+});
+
+// Hercontrole 03-12 (MAJOR-1/2, minor-1/2/3).
+test('M1 deels: maand met bekende en onbekende kans toont bedrag met "deels onbekend"', async ({ page, context, baseURL }) => {
+  const m = [MANDATEN[0], MANDAAT({ id: 'MASYN031', naam: 'Synth Deels BV', fee: { afspraak: {}, verwacht: { bedrag: 4000, gewogen: null, moment: VOLGENDE, per_maand: [{ maand: VOLGENDE, verwacht: 4000, gewogen: null }], werkelijk: null } } })];
+  await start(page, context, baseURL, { mandaten: m });
+  await nav(page, 'Dashboard');
+  await expect(page.locator('.wr-staaf', { hasText: VOLGENDE })).toContainText('deels onbekend: 1');
+});
+
+test('minor-2: OHW-totalen zonder enige bekende fee of kans tonen onbekend, geen € 0', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, { mandaten: [MANDAAT({ id: 'MASYN040', naam: 'Synth Leeg BV' })] });
+  await nav(page, 'OHW-overleg');
+  const blok = (t) => page.locator('.wr-mandaat-grid > div', { hasText: t }).first();
+  await expect(blok('Verwachte omzet (fee)')).toContainText('onbekend');
+  await expect(blok('Gewogen omzetverwachting')).toContainText('onbekend');
+  await expect(blok('Verwachte transactiewaarde')).toContainText('onbekend');
+});
+
+test('MAJOR-1: een eerdere demoverbinding die hier niet beschikbaar is: melding en alleen Loskoppelen', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, { adapters: [], verbinding: { systeem: 'fictief', label: 'Fictief pakket', simulatie: true, status: 'niet_beschikbaar' } });
+  await nav(page, 'Koppelingen');
+  await expect(page.locator('.wr-melding')).toContainText('niet beschikbaar en telt nergens mee');
+  await expect(page.locator('button', { hasText: 'Loskoppelen' })).toHaveCount(1);
+  await expect(page.locator('button', { hasText: 'Nu synchroniseren' })).toHaveCount(0);
+});
+
+test('MAJOR-2: trage koopmandaten van de vorige gebruiker verschijnen niet in het OHW-overleg van de volgende', async ({ page, context, baseURL }) => {
+  const { be } = await start(page, context, baseURL);
+  VERTRAGING['/mna/honorarium/mandaten'] = 1500;
+  await nav(page, 'OHW-overleg');
+  be.zetRol('lid');
+  await page.evaluate(() => doLogout());
+  delete VERTRAGING['/mna/honorarium/mandaten'];
+  await page.fill('#l-e', 'collega@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
+  await nav(page, 'OHW-overleg');
+  await expect(page.locator('#wr-km-hon')).toContainText('Geen koopmandaten.');
+  await page.waitForTimeout(1800);
+  await expect(page.locator('body')).not.toContainText('Synth Koopmandaat Partner');
+});
+
+test('minor-1: na uitloggen vanuit een traject begint de volgende gebruiker op Vandaag', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await nav(page, 'Trajecten');
+  await page.locator('tr', { hasText: 'Synth Overname BV' }).first().click();
+  await page.evaluate(() => doLogout());
+  await page.fill('#l-e', 'partner@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav-actief')).toHaveText('Vandaag');
 });
