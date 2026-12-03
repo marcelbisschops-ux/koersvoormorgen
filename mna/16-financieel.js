@@ -44,8 +44,15 @@ function finGeld(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; var 
 function finPct(n) { return typeof n === 'number' && isFinite(n) ? String(n).replace('.', ',') + '%' : ''; }
 function finLabel(lijst, w) { for (var i = 0; i < lijst.length; i++) if (lijst[i][0] === w) return lijst[i][1]; return w; }
 function finScope() { var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null; return JSON.stringify([S.code || '', S.rol || '', f ? f.id : '']); }
-function finSync() { var k = finScope(); if (FIN.scope !== k) { FIN.scope = k; FIN.status = 'idle'; FIN.data = null; FIN.bezig = false; FIN.melding = null; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.aiOpen = false; FIN.aiKeuze = {}; FIN.aiResultaat = null; } }
+function finSync() { var k = finScope(); if (FIN.scope !== k) { FIN.scope = k; FIN.gen = (FIN.gen || 0) + 1; FIN.status = 'idle'; FIN.data = null; FIN.bezig = false; FIN.melding = null; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.aiOpen = false; FIN.aiKeuze = {}; FIN.aiResultaat = null; } }
 function finHeaders() { var h = { 'Content-Type': 'application/json' }; if (isTussen()) h['x-tussen-key'] = S._bgKey || ''; return h; }
+// Scopebewaking voor opslaanverzoeken (Codex R-ACC017B P1, 03-12-2026): dossier, sessie en een volgnummer worden vóór het
+// verzoek vastgelegd. Een antwoord dat terugkomt nadat de gebruiker naar een ander dossier, een andere fase/rol of een andere
+// sessie is gegaan, of nadat een nieuwer verzoek is gestart, wordt genegeerd: geen gegevens, melding of herlaadactie in de nieuwe context.
+function finVerzoek(o) { o.gen = (o.gen || 0) + 1; return { k: finScope(), s: S._bgKey || '', g: o.gen }; }
+function finActueel(o, t) { return o.gen === t.g && o.scope === t.k && finScope() === t.k && (S._bgKey || '') === t.s; }
+// Verouderd antwoord: alleen de bezig-vlag van dít verzoek vrijgeven, en alleen als er geen nieuwer verzoek loopt en de scope gelijk is.
+function finVerworpen(o, t) { if (o.gen === t.g && o.scope === t.k && finScope() === t.k) { o.bezig = false; finHerteken(); } }
 function finHerteken() {
   var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null, bewaard = [];
   if (f && f.dataFields) f.dataFields.forEach(function (df) { var el = ge('df_' + df.id); if (el && typeof el.value === 'string') bewaard.push([df.id, veldInvoer(el)]); });
@@ -66,9 +73,11 @@ function finLaad() {
 }
 function finPost(pad, body, ok) {
   if (FIN.bezig) return;
-  FIN.bezig = true; FIN.melding = null; finHerteken();
+  finSync(); FIN.bezig = true; FIN.melding = null; finHerteken();
   body.code = S.code;
+  var t = finVerzoek(FIN);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/' + pad, { method: 'POST', headers: finHeaders(), body: JSON.stringify(body) }, 30000)).then(function (x) {
+    if (!finActueel(FIN, t)) return finVerworpen(FIN, t);
     FIN.bezig = false;
     if (x.s === 200 && x.d && x.d.ok === true && Array.isArray(x.d.jaren)) { finCentraalVervallen(); FIN.data = x.d; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.melding = { soort: 'ok', tekst: ok + (typeof x.d.nieuw === 'number' ? ' (' + x.d.nieuw + ' nieuw)' : '') }; }
     else {
@@ -306,6 +315,7 @@ var FIN_WK_POST = [['voorraad', 'Voorraad'], ['ohw', 'OHW'], ['debiteuren', 'Deb
 var FIN_WK_STATUS = [['waarde', 'Waarde'], ['nul', 'Nul'], ['onbekend', 'Onbekend'], ['nvt', 'Niet van toepassing']];
 function finWkLaad() {
   var k = finScope(); if (FIN_WK.scope === k && FIN_WK.status !== 'idle') return;
+  if (FIN_WK.scope !== k) { FIN_WK.gen = (FIN_WK.gen || 0) + 1; FIN_WK.bezig = false; FIN_WK.melding = null; }
   FIN_WK.scope = k; FIN_WK.status = 'laden';
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/werkkapitaal?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
     if (FIN_WK.scope !== k) return;
@@ -314,10 +324,12 @@ function finWkLaad() {
   });
 }
 function finWkBewaar(body, ok) {
-  if (FIN_WK.bezig || !FIN_WK.data) return;
+  if (FIN_WK.bezig || !FIN_WK.data || FIN_WK.scope !== finScope()) return;
   FIN_WK.bezig = true; FIN_WK.melding = null; finHerteken();
   body.code = S.code; body.rev = FIN_WK.data.rev;
+  var t = finVerzoek(FIN_WK);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/werkkapitaal', { method: 'POST', headers: finHeaders(), body: JSON.stringify(body) }, 30000)).then(function (x) {
+    if (!finActueel(FIN_WK, t)) return finVerworpen(FIN_WK, t);
     FIN_WK.bezig = false;
     if (x.s === 200 && x.d && x.d.werkkapitaal) { FIN_WK.data = x.d.werkkapitaal; FIN_WK.concept = null; FIN_WK.melding = { soort: 'ok', tekst: ok }; finCentraalVervallen(); }
     else { FIN_WK.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.werkkapitaal) FIN_WK.data = x.d.werkkapitaal; }
@@ -454,6 +466,253 @@ function finWsHtml(d) {
   }
   return h;
 }
+// ── ACCEPT-017b (03-12-2026): equity bridge volgens de presentatie (alleen begeleider). Twistpunten met standpunt verkoper
+// en koper, drie scenario's, cash-opbouw, closing accounts vs locked box, ontvangsten, waterfall en controles. Alle
+// bedragen rekent de backend (worker/76 via de bestaande bridge); hier alleen invoer (concept) en weergave. Leeg = onbekend.
+var FIN_EA = { scope: null, status: 'idle', data: null, concept: null, gewijzigd: false, bezig: false, melding: null, nieuwSoort: 'debt_like' };
+var FIN_EA_BEDRAG = { cash: ['operationeel', 'restricted', 'excess'], tp: ['bedrag', 'historisch', 'target_verkoper', 'target_koper', 'normalisatie', 'huur_verkoper', 'huur_koper', 'vastgoed_verkoper', 'vastgoed_koper', 'latente_belasting'],
+  mechanisme: ['cash_lockedbox', 'nwc_lockedbox', 'schuld_lockedbox', 'debtlike_lockedbox', 'leakage', 'ticking_fee'], ontvangsten: ['escrow', 'uitgesteld'] };
+var FIN_EA_KEUZE = [['open', 'Nog open'], ['verkoper', 'Standpunt verkoper'], ['koper', 'Standpunt koper'], ['beide', 'Beide correcties (normalisatie én debt-like)']];
+var FIN_EA_MECH = [['', '(nog niet gekozen)'], ['closing_accounts', 'Closing accounts'], ['locked_box', 'Locked box'], ['nader_te_bepalen', 'Nader te bepalen']];
+var FIN_EA_RC = [['nader_te_bepalen', 'Nader te bepalen'], ['aflossing_voor_closing', 'DGA lost af vóór closing'], ['verrekening_met_koopprijs', 'Verrekenen met de koopprijs']];
+var FIN_EA_LEN = [['nader_te_bepalen', 'Nader te bepalen'], ['aflossing', 'Aflossing bij closing'], ['omzetting_eigen_vermogen', 'Omzetting in eigen vermogen']];
+var FIN_EA_SCEN = [['adviseur', 'Adviseurscenario'], ['verkoper', 'Scenario verkoper'], ['koper', 'Scenario koper']];
+function finEaKopie(d) { return JSON.parse(JSON.stringify(d || {})); }
+function finEaLaad() {
+  var k = finScope(); if (FIN_EA.scope === k && FIN_EA.status !== 'idle') return;
+  if (FIN_EA.scope !== k) { FIN_EA.gen = (FIN_EA.gen || 0) + 1; FIN_EA.bezig = false; }
+  FIN_EA.scope = k; FIN_EA.status = 'laden'; FIN_EA.data = null; FIN_EA.concept = null; FIN_EA.gewijzigd = false; FIN_EA.melding = null;
+  finAntw(fetchMetTimeout(WORKER + '/mna/financieel/equityanalyse?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
+    if (FIN_EA.scope !== k) return;
+    if (x.s === 200 && x.d && x.d.equityanalyse) { FIN_EA.status = 'ok'; FIN_EA.data = x.d.equityanalyse; FIN_EA.concept = finEaKopie(x.d.equityanalyse.data); } else FIN_EA.status = 'fout';
+    finHerteken();
+  });
+}
+window.finEaOpnieuw = function () { FIN_EA.status = 'idle'; FIN_EA.scope = null; finEaLaad(); finHerteken(); };
+// Na een wijziging elders in het financiële paneel (posten, waarderingsset) opnieuw laden, maar nooit een niet-opgeslagen concept wissen.
+function finEaVervallen() { if (FIN_EA.status === 'ok' && !FIN_EA.gewijzigd) FIN_EA.status = 'idle'; }
+function finEaPad(pad) { var d = FIN_EA.concept, p = pad.split('.'); for (var i = 0; i < p.length - 1; i++) { if (d[p[i]] === null || typeof d[p[i]] !== 'object') d[p[i]] = {}; d = d[p[i]]; } return { o: d, k: p[p.length - 1] }; }
+function finEaWaarde(pad) { var d = FIN_EA.concept, p = pad.split('.'); for (var i = 0; i < p.length; i++) { if (d === null || d === undefined) return ''; d = d[p[i]]; } return d === null || d === undefined ? '' : d; }
+window.finEaZet = function (el, herteken) {
+  if (!FIN_EA.concept) return;
+  var t = el.getAttribute('data-t'), r = finEaPad(el.getAttribute('data-pad'));
+  r.o[r.k] = t === 'bool' ? (el.value === '' ? null : el.value === 'ja') : t === 'vink' ? !!el.checked : el.value;
+  FIN_EA.gewijzigd = true;
+  if (herteken) finHerteken();
+};
+window.finEaNieuwSoort = function (el) { FIN_EA.nieuwSoort = el.value; };
+window.finEaVoegToe = function () { if (!FIN_EA.concept) return; (FIN_EA.concept.twistpunten = FIN_EA.concept.twistpunten || []).push({ soort: FIN_EA.nieuwSoort, keuze: 'open', basis: 'niet' }); FIN_EA.gewijzigd = true; finHerteken(); };
+window.finEaVerwijder = function (el) { var i = Number(el.getAttribute('data-i')); if (!FIN_EA.concept || !confirm('Dit twistpunt verwijderen? (Pas na opslaan definitief.)')) return; FIN_EA.concept.twistpunten.splice(i, 1); FIN_EA.gewijzigd = true; finHerteken(); };
+window.finEaHerstel = function () { if (FIN_EA.data) { FIN_EA.concept = finEaKopie(FIN_EA.data.data); FIN_EA.gewijzigd = false; FIN_EA.melding = null; finHerteken(); } };
+// Concept → verzoek: bedragen via de bedragparser; ongeldig wordt geweigerd met melding (nooit stil 0 of overgeslagen).
+function finEaPayload() {
+  var c = finEaKopie(FIN_EA.concept), fout = [];
+  var zet = function (o, k, label) { if (!o) return; var v = finLeesBedrag(o[k]); if (v !== null && isNaN(v)) fout.push(label); else o[k] = v; };
+  FIN_EA_BEDRAG.cash.forEach(function (k) { zet(c.cash, k, k + ' cash'); });
+  (c.twistpunten || []).forEach(function (t, i) { FIN_EA_BEDRAG.tp.forEach(function (k) { if (t[k] !== undefined) zet(t, k, 'twistpunt ' + (i + 1) + ' (' + k.replace(/_/g, ' ') + ')'); }); });
+  FIN_EA_BEDRAG.mechanisme.forEach(function (k) { zet(c.mechanisme, k, k.replace(/_/g, ' ')); });
+  FIN_EA_BEDRAG.ontvangsten.forEach(function (k) { zet(c.ontvangsten, k, k); });
+  ['rc_dga_vordering', 'aandeelhouderslening', 'rc_schuld_dga'].forEach(function (k) { if (c.ontvangsten && c.ontvangsten[k]) zet(c.ontvangsten[k], 'bedrag', k.replace(/_/g, ' ')); });
+  if (c.mechanisme && c.mechanisme.keuze === '') c.mechanisme.keuze = null;
+  return { data: c, fout: fout };
+}
+window.finEaBewaar = function () {
+  if (FIN_EA.bezig || !FIN_EA.data || FIN_EA.scope !== finScope()) return;
+  var p = finEaPayload();
+  if (p.fout.length) { FIN_EA.melding = { soort: 'fout', tekst: 'Ongeldig bedrag bij ' + p.fout.slice(0, 5).join(', ') + '. Gebruik bijvoorbeeld 150.000 of 150000. Er is niets opgeslagen.' }; finHerteken(); return; }
+  FIN_EA.bezig = true; FIN_EA.melding = null; finHerteken();
+  var t = finVerzoek(FIN_EA);
+  finAntw(fetchMetTimeout(WORKER + '/mna/financieel/equityanalyse', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, rev: FIN_EA.data.rev, data: p.data }) }, 30000)).then(function (x) {
+    if (!finActueel(FIN_EA, t)) return finVerworpen(FIN_EA, t);
+    FIN_EA.bezig = false;
+    if (x.s === 200 && x.d && x.d.equityanalyse) { FIN_EA.data = x.d.equityanalyse; FIN_EA.concept = finEaKopie(x.d.equityanalyse.data); FIN_EA.gewijzigd = false; FIN_EA.melding = { soort: 'ok', tekst: 'Analyse opgeslagen (versie ' + x.d.equityanalyse.rev + ').' }; }
+    else if (x.s === 409 && x.d && x.d.equityanalyse) { FIN_EA.data = x.d.equityanalyse; FIN_EA.melding = { soort: 'fout', tekst: 'Iemand anders heeft de analyse intussen opgeslagen (versie ' + x.d.equityanalyse.rev + '). Je wijzigingen staan nog in het scherm; controleer ze en sla opnieuw op, of kies "Wijzigingen ongedaan maken".' }; }
+    else FIN_EA.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets opgeslagen.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) };
+    finHerteken();
+  });
+};
+function finEaVeld(pad, label, t, breed) {
+  var v = finEaWaarde(pad), dis = FIN_EA.bezig ? ' disabled' : '', st = 'font-size:12px;width:100%';
+  var w = breed ? 'flex:1 1 100%' : 'flex:1 1 160px';
+  if (t === 'tekst') return '<label style="font-size:11px;' + w + ';min-width:0">' + label + '<textarea rows="2" maxlength="1000" style="' + st + '" data-pad="' + finEsc(pad) + '" data-t="tekst" oninput="finEaZet(this)"' + dis + '>' + finEsc(v) + '</textarea></label>';
+  if (t === 'regel') return '<label style="font-size:11px;' + w + ';min-width:0">' + label + '<input maxlength="160" style="' + st + '" value="' + finEsc(v) + '" data-pad="' + finEsc(pad) + '" data-t="tekst" oninput="finEaZet(this)"' + dis + '></label>';
+  if (t === 'datum') return '<label style="font-size:11px;' + w + ';min-width:0">' + label + '<input type="date" style="' + st + '" value="' + finEsc(v) + '" data-pad="' + finEsc(pad) + '" data-t="tekst" onchange="finEaZet(this)"' + dis + '></label>';
+  return '<label style="font-size:11px;' + w + ';min-width:0">' + label + '<input inputmode="decimal" style="' + st + '" value="' + finEsc(typeof v === 'number' ? finInvoer(v) : v) + '" placeholder="onbekend" data-pad="' + finEsc(pad) + '" data-t="bedrag" oninput="finEaZet(this)"' + dis + '></label>';
+}
+function finEaKies(pad, label, lijst, herteken) {
+  var v = finEaWaarde(pad), dis = FIN_EA.bezig ? ' disabled' : '';
+  return '<label style="font-size:11px;flex:1 1 160px;min-width:0">' + label + '<select style="font-size:12px;width:100%" data-pad="' + finEsc(pad) + '" data-t="keuze" onchange="finEaZet(this,' + (herteken ? 'true' : 'false') + ')"' + dis + '>'
+    + lijst.map(function (o) { return '<option value="' + finEsc(o[0]) + '"' + (String(v) === o[0] ? ' selected' : '') + '>' + finEsc(o[1]) + '</option>'; }).join('') + '</select></label>';
+}
+function finEaJaNee(pad, label) {
+  var v = finEaWaarde(pad), dis = FIN_EA.bezig ? ' disabled' : '';
+  return '<label style="font-size:11px;flex:1 1 160px;min-width:0">' + label + '<select style="font-size:12px;width:100%" data-pad="' + finEsc(pad) + '" data-t="bool" onchange="finEaZet(this,true)"' + dis + '><option value=""' + (v === '' ? ' selected' : '') + '>(onbekend)</option><option value="ja"' + (v === true ? ' selected' : '') + '>Ja</option><option value="nee"' + (v === false ? ' selected' : '') + '>Nee</option></select></label>';
+}
+function finEaRij(inhoud) { return '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:.3rem">' + inhoud + '</div>'; }
+function finEaBedragTekst(v, reden) { return v === null || v === undefined ? '<span style="color:var(--muted)">onbekend' + (reden ? ' (' + finEsc(reden) + ')' : '') + '</span>' : finGeld(v); }
+function finEaTwistpuntHtml(t, i, res) {
+  var p = 'twistpunten.' + i + '.', r = (res.twistpunten || []).filter(function (x) { return x.id === t.id; })[0], dis = FIN_EA.bezig ? ' disabled' : '';
+  var soorten = FIN_EA.data.soorten || {};
+  var h = '<div class="fin-ea-tp" style="border:1px solid var(--border);border-radius:var(--r);padding:.5rem .6rem;margin-top:.4rem">'
+    + '<div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><strong style="font-size:12px">' + finEsc(soorten[t.soort] || t.soort) + '</strong><button class="btn-ghost btn-sm" style="font-size:11px" data-i="' + i + '" onclick="finEaVerwijder(this)"' + dis + '>Verwijderen</button></div>'
+    + finEaRij(finEaVeld(p + 'onderwerp', 'Onderwerp', 'regel', true));
+  var post = function (soort) {
+    var opties = [['', '(kies een goedgekeurde post)']].concat((FIN_EA.data.posten_koppelbaar || []).filter(function (x) { return x.soort === soort; }).map(function (x) { return [x.id, x.omschrijving + ' (' + finGeld(x.bedrag) + ')']; }));
+    return finEaKies(p + 'basis', 'Zit het bedrag al in de goedgekeurde bridge?', soort === 'debt_like' && t.soort === 'debt_like_vs_werkkapitaal' ? [['niet', 'Nee'], ['werkkapitaal', 'Ja, in closing- én target-werkkapitaal'], ['post', 'Ja, als goedgekeurde post']] : [['niet', 'Nee'], ['post', 'Ja, als goedgekeurde post']], true)
+      + (t.basis === 'post' ? finEaKies(p + 'gekoppelde_post_id', 'Goedgekeurde post', opties, true) : '');
+  };
+  if (t.soort === 'werkkapitaal_target') h += finEaRij(finEaVeld(p + 'target_verkoper', 'Target volgens verkoper') + finEaVeld(p + 'target_koper', 'Target volgens koper'));
+  else if (t.soort === 'debt_like' || t.soort === 'cash_like') h += finEaRij(finEaVeld(p + 'bedrag', 'Bedrag') + post(t.soort));
+  else if (t.soort === 'debt_like_vs_werkkapitaal') h += finEaRij(finEaVeld(p + 'bedrag', 'Saldo bij closing') + finEaVeld(p + 'historisch', 'Historisch normaal saldo (in het target)') + post('debt_like'));
+  else if (t.soort === 'cash_classificatie') h += '<div style="font-size:11px;color:var(--muted);margin-top:.3rem">Gebruikt de opbouw van de liquide middelen hierboven: de verkoper telt alle cash, de koper alleen excess cash.</div>';
+  else if (t.soort === 'ebitda_vs_debt_like') h += finEaRij(finEaVeld(p + 'normalisatie', 'EBITDA-normalisatie (eenmalige kosten)') + finEaVeld(p + 'bedrag', 'Nog te betalen (debt-like)') + post('debt_like'))
+    + '<label style="font-size:11px;display:block;margin-top:.3rem"><input type="checkbox" data-pad="' + p + 'normalisatie_in_basis" data-t="vink" onchange="finEaZet(this,true)"' + (t.normalisatie_in_basis ? ' checked' : '') + dis + '> De normalisatie zit al in de goedgekeurde waardering</label>';
+  else if (t.soort === 'vastgoed') h += finEaRij(finEaJaNee(p + 'in_transactie', 'Gaat het pand mee in de transactie?') + finEaVeld(p + 'huur_verkoper', 'Marktconforme huur (verkoper)') + finEaVeld(p + 'huur_koper', 'Marktconforme huur (koper)'))
+    + finEaRij(finEaVeld(p + 'vastgoed_verkoper', 'Vastgoedwaarde (verkoper)') + finEaVeld(p + 'vastgoed_koper', 'Vastgoedwaarde (koper)') + finEaVeld(p + 'latente_belasting', 'Latente belasting (standpunt koper, optioneel)'));
+  h += finEaRij(finEaVeld(p + 'standpunt_verkoper', 'Standpunt verkoper', 'tekst') + finEaVeld(p + 'standpunt_koper', 'Standpunt koper', 'tekst'))
+    + finEaRij(finEaVeld(p + 'spa_definitie', 'Vast te leggen definitie (LoI/SPA)', 'tekst') + finEaVeld(p + 'bron', 'Bron', 'regel'))
+    + finEaRij(finEaKies(p + 'keuze', 'Keuze adviseur', FIN_EA_KEUZE.filter(function (k) { return k[0] !== 'beide' || t.soort === 'ebitda_vs_debt_like'; }), false) + finEaVeld(p + 'motivering', 'Motivering keuze (verplicht bij een keuze)', 'tekst'));
+  if (r) {
+    var sp = r.standpunten || {}, cel = function (k, label) { var x = sp[k]; return x ? '<td style="padding:2px 6px">' + label + '</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(x.equity, x.onbekend) + '</td><td style="text-align:right;padding:2px 6px">' + (x.effect === null || x.effect === undefined ? '' : (x.effect > 0 ? '+' : '') + finGeld(x.effect)) + '</td>' : ''; };
+    h += '<table style="border-collapse:collapse;font-size:12px;margin-top:.4rem"><tr style="color:var(--muted)"><td style="padding:2px 6px">Opgeslagen uitkomst</td><td style="text-align:right;padding:2px 6px">Equity value</td><td style="text-align:right;padding:2px 6px">Effect</td></tr>'
+      + '<tr>' + cel('verkoper', 'Verkoper') + '</tr><tr>' + cel('koper', 'Koper') + '</tr>' + (sp.beide ? '<tr>' + cel('beide', 'Beide') + '</tr>' : '') + '</table>'
+      + (r.verschil !== null && r.verschil !== undefined ? '<div style="font-size:11px;margin-top:.2rem">Verschil tussen de standpunten: <strong>' + finGeld(Math.abs(r.verschil)) + '</strong></div>' : '');
+  } else h += '<div style="font-size:11px;color:var(--muted);margin-top:.3rem">Nog niet opgeslagen: sla de analyse op om de uitkomst te zien.</div>';
+  return h + '</div>';
+}
+function finEaWaterfallHtml(w) {
+  if (!w || !w.stappen || !w.stappen.length) return '<div style="font-size:12px;color:var(--muted)">De waterfall verschijnt zodra de bridge en de waarderingsset compleet en goedgekeurd zijn.</div>';
+  // Zwevende balken: een tussenstand loopt vanaf 0, een stap van de vorige stand naar de nieuwe stand.
+  var run = 0, max = 0, min = 0, rijen = w.stappen.map(function (s) { var van = s.totaal ? 0 : run, tot = s.totaal ? s.bedrag : run + s.bedrag; run = s.totaal ? s.bedrag : tot; max = Math.max(max, van, tot); min = Math.min(min, van, tot); return { s: s, van: van, tot: tot }; });
+  var bereik = (max - min) || 1, pos = function (x) { return (x - min) / bereik * 100; };
+  return '<div id="fin-ea-waterfall" style="margin-top:.3rem">' + rijen.map(function (r) {
+    var s = r.s, links = pos(Math.min(r.van, r.tot)), breedte = Math.max(0.5, pos(Math.max(r.van, r.tot)) - links), kl = s.totaal ? 'var(--navy,#1f3a5f)' : (s.bedrag < 0 ? 'var(--red)' : 'var(--teal)');
+    return '<div style="display:flex;gap:8px;align-items:center;font-size:12px;margin:2px 0' + (s.totaal ? ';font-weight:600' : '') + '"><span style="flex:0 0 42%;min-width:0;overflow-wrap:anywhere">' + finEsc(s.label) + '</span>'
+      + '<span style="flex:1;min-width:0;position:relative;height:10px"><span style="position:absolute;top:0;height:10px;border-radius:2px;background:' + kl + ';left:' + links.toFixed(2) + '%;width:' + breedte.toFixed(2) + '%"></span></span>'
+      + '<span style="flex:0 0 auto;text-align:right;white-space:nowrap">' + (s.totaal ? '' : (s.bedrag > 0 ? '+' : '')) + finGeld(s.bedrag) + '</span></div>';
+  }).join('') + (w.volledig ? '' : '<div style="font-size:11px;color:var(--muted)">Onvolledig: niet elk onderdeel heeft een bedrag.</div>') + '</div>';
+}
+function finEaHtml() {
+  if (!isTussen() || !S.code) return '';
+  finEaLaad();
+  var h = '<div id="fin-ea" style="margin-top:.9rem"><div style="font-size:12px;font-weight:600">Equity bridge: twistpunten, scenario\'s en ontvangsten</div>'
+    + '<div style="font-size:11px;color:var(--muted);line-height:1.5">Rekent met de goedgekeurde posten hierboven en de goedgekeurde waarderingsset; die blijven ongewijzigd. Leg per twistpunt het standpunt van verkoper en koper vast en kies als adviseur. Leeg betekent onbekend; KVM vult niets aan. Alleen voor de adviseur.</div>';
+  if (FIN_EA.melding) h += '<div style="font-size:12px;padding:.4rem .6rem;margin:.4rem 0;border-radius:var(--r);border:1px solid ' + (FIN_EA.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_EA.melding.tekst) + '</div>';
+  if (FIN_EA.status !== 'ok' || !FIN_EA.data || !FIN_EA.concept) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_EA.status === 'fout' ? 'De analyse kon niet worden geladen. <button type="button" class="btn-ghost btn-sm" style="font-size:11px" onclick="finEaOpnieuw()">Opnieuw laden</button>' : 'Laden…') + '</div></div>';
+  var d = FIN_EA.data, res = d.resultaat || {}, c = FIN_EA.concept, dis = FIN_EA.bezig ? ' disabled' : '';
+  if ((res.ontbreekt || []).length) h += '<div style="font-size:11px;color:var(--red);margin-top:.3rem">Nog nodig voor een uitkomst: ' + res.ontbreekt.map(finEsc).join('; ') + '.</div>';
+  // Scenario's
+  var sc = res.scenarios || {}, scr = function (label, x) { return '<tr><td style="padding:3px 6px">' + label + '</td><td style="text-align:right;padding:3px 6px;font-weight:600">' + finEaBedragTekst(x ? x.equity : null) + '</td><td style="padding:3px 6px;font-size:11px;color:var(--muted)">'
+    + (x && x.onbekend && x.onbekend.length ? 'Ontbreekt: ' + x.onbekend.map(finEsc).join('; ') : '') + (x && x.open && x.open.length ? (x.onbekend && x.onbekend.length ? '. ' : '') + 'Nog open (niet meegeteld): ' + x.open.map(finEsc).join(', ') : '') + '</td></tr>'; };
+  h += '<table id="fin-ea-scenarios" style="border-collapse:collapse;font-size:12px;margin-top:.4rem"><tr><td style="padding:3px 6px">Ondernemingswaarde (waarderingsset, midden)</td><td style="text-align:right;padding:3px 6px">' + finEaBedragTekst(res.ondernemingswaarde) + '</td><td></td></tr>'
+    + '<tr><td style="padding:3px 6px">Equity value goedgekeurde bridge</td><td style="text-align:right;padding:3px 6px;font-weight:600">' + finEaBedragTekst(res.basis_equity) + '</td><td></td></tr>'
+    + scr('Scenario verkoper', sc.verkoper) + scr('Scenario koper', sc.koper) + scr('Adviseurscenario', sc.adviseur) + '</table>';
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.6rem">Waterfall: van ondernemingswaarde tot directe ontvangst</div>' + finEaWaterfallHtml(res.waterfall);
+  // Controles en signalen
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.6rem">Aandachtspunten</div><div id="fin-ea-controles">' + (res.controles || []).map(function (x) {
+    return '<div style="font-size:12px;margin:2px 0"><span style="color:' + (x.status === 'ok' ? 'var(--teal)' : 'var(--amber,#8a5a00)') + '">' + (x.status === 'ok' ? '&#10003;' : '&#9888;') + '</span> <strong>' + finEsc(x.nr + ' ' + x.titel) + ':</strong> ' + finEsc(x.tekst) + '</div>'; }).join('') + '</div>'
+    + ((res.signalen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00);margin-top:.2rem">' + res.signalen.map(function (s) { return '&#9888; ' + finEsc(s.tekst); }).join('<br>') + '</div>' : '');
+  // Invoer
+  var cr = res.cash || {};
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.7rem">Opbouw liquide middelen</div>'
+    + finEaRij(finEaVeld('cash.operationeel', 'Operationele cash') + finEaVeld('cash.restricted', 'Restricted cash') + finEaVeld('cash.excess', 'Excess cash'))
+    + '<div style="font-size:11px;color:var(--muted);margin-top:.2rem">Totaal: ' + finEaBedragTekst(cr.totaal) + ' · liquide middelen in de goedgekeurde bridge: ' + finGeld(cr.liquide_in_bridge || 0) + '</div>';
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.7rem">Twistpunten</div>' + (c.twistpunten || []).map(function (t, i) { return finEaTwistpuntHtml(t, i, res); }).join('')
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.4rem;align-items:center"><select id="fin-ea-nieuw" style="font-size:12px;max-width:100%" onchange="finEaNieuwSoort(this)"' + dis + '>' + Object.keys(d.soorten || {}).map(function (k) { return '<option value="' + finEsc(k) + '"' + (k === FIN_EA.nieuwSoort ? ' selected' : '') + '>' + finEsc(d.soorten[k]) + '</option>'; }).join('') + '</select>'
+    + '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finEaVoegToe()"' + dis + '>Twistpunt toevoegen</button></div>';
+  var m = res.mechanisme || {};
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.7rem">Closing accounts of locked box</div>'
+    + finEaRij(finEaKies('mechanisme.keuze', 'Mechanisme', FIN_EA_MECH, false) + finEaVeld('mechanisme.lockedbox_datum', 'Locked-boxdatum', 'datum') + finEaVeld('mechanisme.signing_datum', 'Signing', 'datum') + finEaVeld('mechanisme.closing_datum', 'Closing', 'datum'))
+    + finEaRij(finEaVeld('mechanisme.cash_lockedbox', 'Cash op de locked-boxdatum') + finEaVeld('mechanisme.nwc_lockedbox', 'Werkkapitaal op de locked-boxdatum') + finEaVeld('mechanisme.leakage', 'Leakage') + finEaVeld('mechanisme.ticking_fee', 'Ticking fee'))
+    + finEaRij(finEaVeld('mechanisme.schuld_lockedbox', 'Rentedragende schuld op de peildatum (optioneel)') + finEaVeld('mechanisme.debtlike_lockedbox', 'Debt-like op de peildatum (optioneel)'))
+    + '<div id="fin-ea-mechanisme" style="font-size:12px;margin-top:.3rem">Closing accounts: <strong>' + finEaBedragTekst(m.closing_accounts) + '</strong> · Locked box: <strong>' + finEaBedragTekst(m.locked_box, (m.onbekend || []).join(', ')) + '</strong>'
+    + (m.verschil !== null && m.verschil !== undefined ? ' · verschil ' + finGeld(m.verschil) : '') + '</div>'
+    + ((m.uitgangspunten || []).length && m.locked_box !== null ? '<div style="font-size:11px;color:var(--muted)">' + m.uitgangspunten.map(finEsc).join(' ') + '</div>' : '');
+  var o = res.ontvangsten || {};
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.7rem">Wat ontvangt de verkoper?</div>'
+    + finEaRij(finEaKies('ontvangsten.scenario', 'Op basis van', FIN_EA_SCEN, false) + finEaVeld('ontvangsten.escrow', 'Escrow (0 als er geen is)') + finEaVeld('ontvangsten.uitgesteld', 'Uitgestelde betaling of earn-out (0 als er geen is)'))
+    + finEaRij(finEaVeld('ontvangsten.rc_dga_vordering.bedrag', 'RC-vordering op de DGA') + finEaKies('ontvangsten.rc_dga_vordering.afwikkeling', 'Afwikkeling', FIN_EA_RC, false)
+      + '<label style="font-size:11px;flex:1 1 160px;min-width:0"><input type="checkbox" data-pad="ontvangsten.rc_dga_vordering.in_equity" data-t="vink" onchange="finEaZet(this)"' + (finEaWaarde('ontvangsten.rc_dga_vordering.in_equity') === true ? ' checked' : '') + dis + '> Al als cash-like in de equity value</label>')
+    + finEaRij(finEaVeld('ontvangsten.aandeelhouderslening.bedrag', 'Aandeelhouderslening') + finEaJaNee('ontvangsten.aandeelhouderslening.in_netto_schuld', 'Zit in de netto schuld van de bridge?') + finEaKies('ontvangsten.aandeelhouderslening.afwikkeling', 'Afwikkeling', FIN_EA_LEN, false))
+    + finEaRij(finEaVeld('ontvangsten.rc_schuld_dga.bedrag', 'RC-schuld aan de DGA') + finEaJaNee('ontvangsten.rc_schuld_dga.in_netto_schuld', 'Zit in de netto schuld van de bridge?') + finEaKies('ontvangsten.rc_schuld_dga.afwikkeling', 'Afwikkeling', FIN_EA_LEN, false))
+    + '<table id="fin-ea-ontvangsten" style="border-collapse:collapse;font-size:12px;margin-top:.3rem"><tr><td style="padding:2px 6px">Equity value (' + finEsc(finLabel(FIN_EA_SCEN, o.scenario || 'adviseur')) + ')</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(o.equity) + '</td></tr>'
+    + (o.regels || []).map(function (r) { return '<tr><td style="padding:2px 6px">' + finEsc(r.label) + '</td><td style="text-align:right;padding:2px 6px">' + (r.bedrag > 0 ? '+' : '') + finGeld(r.bedrag) + '</td></tr>'; }).join('')
+    + '<tr><td style="padding:2px 6px">Totaal dat de verkoper toekomt</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(o.totaal_toekomend) + '</td></tr>'
+    + '<tr><td style="padding:2px 6px">Netto vóór belasting (na privé-betalingen)</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(o.netto_voor_belasting) + '</td></tr>'
+    + '<tr style="font-weight:600;border-top:1px solid var(--border)"><td style="padding:2px 6px">Directe ontvangst bij closing</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(o.directe_ontvangst) + '</td></tr></table>'
+    + ((o.onbekend || []).length ? '<div style="font-size:11px;color:var(--muted)">Ontbreekt: ' + o.onbekend.map(finEsc).join('; ') + '.</div>' : '')
+    + ((o.meldingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">' + o.meldingen.map(finEsc).join('<br>') + '</div>' : '');
+  h += '<div style="font-size:12px;font-weight:600;margin-top:.7rem">Definities voor LoI en SPA</div>' + finEaRij(finEaVeld('definities', 'Wat valt onder cash, debt, debt-like en werkkapitaal?', 'tekst', true));
+  h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:.5rem"><button class="btn btn-sm" style="font-size:11px" onclick="finEaBewaar()"' + dis + '>Analyse opslaan en doorrekenen</button>'
+    + (FIN_EA.gewijzigd ? '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finEaHerstel()"' + dis + '>Wijzigingen ongedaan maken</button><span style="font-size:11px;color:var(--amber,#8a5a00)">Niet opgeslagen wijzigingen; de uitkomsten hierboven horen bij versie ' + finEsc(d.rev) + '.</span>' : (d.rev ? '<span style="font-size:11px;color:var(--muted)">Versie ' + finEsc(d.rev) + (d.door ? ' · ' + finEsc(d.door) : '') + '</span>' : ''))
+    + '</div>';
+  return h + '</div>';
+}
+
+// ── ACCEPT-017c (aanvulling Marcel 30-11): aandelen- naast activa/passivatransactie. De rekenkern bestond al in de backend
+// (worker/74, GET/POST /mna/financieel/transactievorm); dit is de weergave en invoer per balanspost (alleen begeleider).
+var FIN_TV = { scope: null, status: 'idle', data: null, bezig: false, melding: null, open: false };
+function finTvLaad() {
+  var k = finScope(); if (FIN_TV.scope === k && FIN_TV.status !== 'idle') return;
+  if (FIN_TV.scope !== k) { FIN_TV.gen = (FIN_TV.gen || 0) + 1; FIN_TV.bezig = false; FIN_TV.data = null; }
+  FIN_TV.scope = k; FIN_TV.status = 'laden'; FIN_TV.melding = null;
+  finAntw(fetchMetTimeout(WORKER + '/mna/financieel/transactievorm?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
+    if (FIN_TV.scope !== k) return;
+    if (x.s === 200 && x.d && x.d.transactievorm) { FIN_TV.status = 'ok'; FIN_TV.data = x.d.transactievorm; } else FIN_TV.status = 'fout';
+    finHerteken();
+  });
+}
+window.finTvOpen = function () { FIN_TV.open = !FIN_TV.open; finHerteken(); };
+window.finTvBewaar = function () {
+  if (FIN_TV.bezig || !FIN_TV.data || FIN_TV.scope !== finScope()) return;
+  var posten = {}, fout = [];
+  document.querySelectorAll('#fin-tv-tabel tr[data-post]').forEach(function (tr) {
+    var id = tr.getAttribute('data-post'), b = finLeesBedrag((tr.querySelector('[data-v="boek"]') || {}).value), r = finLeesBedrag((tr.querySelector('[data-v="reeel"]') || {}).value), o = tr.querySelector('[data-v="over"]');
+    if ((b !== null && (isNaN(b) || b < 0)) || (r !== null && (isNaN(r) || r < 0))) { fout.push(tr.getAttribute('data-label')); return; }
+    if (b === null && r === null) return;
+    posten[id] = { boekwaarde: b, reele_waarde: r, overgaan: !!(o && o.checked) };
+  });
+  if (fout.length) { FIN_TV.melding = { soort: 'fout', tekst: 'Ongeldig bedrag bij ' + fout.slice(0, 5).join(', ') + '. Er is niets opgeslagen.' }; finHerteken(); return; }
+  FIN_TV.bezig = true; FIN_TV.melding = null; finHerteken();
+  var t = finVerzoek(FIN_TV);
+  finAntw(fetchMetTimeout(WORKER + '/mna/financieel/transactievorm', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, rev: FIN_TV.data.rev, posten: posten }) }, 30000)).then(function (x) {
+    if (!finActueel(FIN_TV, t)) return finVerworpen(FIN_TV, t);
+    FIN_TV.bezig = false;
+    if (x.s === 200 && x.d && x.d.transactievorm) { FIN_TV.data = x.d.transactievorm; FIN_TV.melding = { soort: 'ok', tekst: 'Balansposten opgeslagen.' }; }
+    else { FIN_TV.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.transactievorm) FIN_TV.data = x.d.transactievorm; }
+    finHerteken();
+  });
+};
+function finTvHtml() {
+  if (!isTussen() || !S.code) return '';
+  var h = '<div id="fin-tv" style="margin-top:.9rem"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:12px;font-weight:600">Aandelentransactie of activa/passivatransactie</span><button class="btn-ghost btn-sm" style="font-size:11px" onclick="finTvOpen()">' + (FIN_TV.open ? 'Inklappen' : 'Vergelijking openen') + '</button></div>';
+  if (!FIN_TV.open) return h + '</div>';
+  finTvLaad();
+  if (FIN_TV.melding) h += '<div style="font-size:12px;padding:.4rem .6rem;margin:.4rem 0;border-radius:var(--r);border:1px solid ' + (FIN_TV.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_TV.melding.tekst) + '</div>';
+  if (FIN_TV.status !== 'ok' || !FIN_TV.data) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_TV.status === 'fout' ? 'De vergelijking kon niet worden geladen.' : 'Laden…') + '</div></div>';
+  var d = FIN_TV.data, v = d.vergelijking || {}, ap = v.activa_passiva || {}, dis = FIN_TV.bezig ? ' disabled' : '', regels = {};
+  (v.regels || []).forEach(function (r) { regels[r.id] = r; });
+  h += '<div style="font-size:11px;color:var(--muted);line-height:1.5">Vul per balanspost de boekwaarde in (en eventueel de reële waarde) en kies of de post bij een activa/passivatransactie overgaat naar de koper. Leeg = niet ingevuld.</div>'
+    + '<div style="overflow-x:auto;max-width:100%"><table id="fin-tv-tabel" style="border-collapse:collapse;font-size:12px;margin-top:.3rem"><tr style="color:var(--muted)"><td style="padding:2px 4px">Post</td><td style="padding:2px 4px">Boekwaarde</td><td style="padding:2px 4px">Reële waarde</td><td style="padding:2px 4px">Gaat over</td></tr>'
+    + (d.posten_def || []).map(function (p) { var r = regels[p.id] || {}, x = (d.posten || {})[p.id] || {};
+      return '<tr data-post="' + finEsc(p.id) + '" data-label="' + finEsc(p.label) + '"><td style="padding:2px 4px">' + finEsc(p.label) + ' <span style="color:var(--muted)">(' + finEsc(p.kant) + ')</span></td>'
+        + '<td style="padding:2px 4px"><input inputmode="decimal" style="width:100px;font-size:12px" data-v="boek" value="' + finEsc(finInvoer(x.boekwaarde)) + '"' + dis + '></td>'
+        + '<td style="padding:2px 4px"><input inputmode="decimal" style="width:100px;font-size:12px" data-v="reeel" value="' + finEsc(finInvoer(x.reele_waarde)) + '"' + dis + '></td>'
+        + '<td style="padding:2px 4px;text-align:center"><input type="checkbox" data-v="over"' + (r.overgaan ? ' checked' : '') + dis + '></td></tr>'; }).join('') + '</table></div>'
+    + '<button class="btn btn-sm" style="font-size:11px;margin-top:.3rem" onclick="finTvBewaar()"' + dis + '>Balansposten opslaan</button>'
+    + '<table id="fin-tv-uitkomst" style="border-collapse:collapse;font-size:12px;margin-top:.4rem">'
+    + '<tr><td style="padding:2px 6px">Aandelentransactie: prijs (aandelenwaarde)</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(v.aandelen ? v.aandelen.prijs : null) + '</td></tr>'
+    + '<tr><td style="padding:2px 6px">Activa/passiva: koopprijs</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(ap.koopprijs) + '</td></tr>'
+    + '<tr><td style="padding:2px 6px">Waarvan werkkapitaalcorrectie</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(ap.werkkapitaalcorrectie) + '</td></tr>'
+    + '<tr><td style="padding:2px 6px">Netto overgenomen vermogen (reële waarde)</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(ap.ppa ? ap.ppa.netto_overgenomen : null) + '</td></tr>'
+    + '<tr><td style="padding:2px 6px">Goodwill (koopprijsallocatie)</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(ap.ppa ? ap.ppa.goodwill : null) + '</td></tr>'
+    + '<tr><td style="padding:2px 6px">Positie verkopende BV na de transactie (vóór belasting)</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(ap.bv_na_transactie) + '</td></tr>'
+    + '<tr style="font-weight:600;border-top:1px solid var(--border)"><td style="padding:2px 6px">Verschil activa/passiva t.o.v. aandelen (vóór belasting)</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(v.verschil_voor_belasting) + '</td></tr></table>'
+    + ((v.meldingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">' + v.meldingen.map(finEsc).join('<br>') + '</div>' : '')
+    + '<div style="font-size:11px;color:var(--muted);margin-top:.2rem">' + finEsc(v.fiscaal || '') + '</div>';
+  return h + '</div>';
+}
+
 // ── KVM-014 stap 7: AI-voorstellen uit documenten + meting (alleen begeleider) ─────────────────────────
 // De begeleider kiest documenten en start de analyse expliciet; de server controleert elk voorstel op een letterlijke bron
 // en slaat alleen voorstellen of geparkeerde informatieverzoeken op (nooit goedgekeurd). Timeout 60 s (fetchMetTimeout).
@@ -464,8 +723,10 @@ window.finAiStart = function () {
   var geldig = (FIN.data.ai_documenten || []).map(function (x) { return x.id; });
   var ids = Object.keys(FIN.aiKeuze || {}).filter(function (id) { return geldig.indexOf(id) >= 0; });
   if (!ids.length || ids.length > 5) { FIN.melding = { soort: 'fout', tekst: 'Kies één tot vijf documenten voor de analyse.' }; finHerteken(); return; }
-  FIN.bezig = true; FIN.melding = { soort: 'ok', tekst: 'AI-analyse loopt (meestal 20 tot 50 seconden)…' }; finHerteken();
+  finSync(); FIN.bezig = true; FIN.melding = { soort: 'ok', tekst: 'AI-analyse loopt (meestal 20 tot 50 seconden)…' }; finHerteken();
+  var vz = finVerzoek(FIN);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/normalisatie/ai-voorstellen', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, document_ids: ids }) }, 60000)).then(function (x) {
+    if (!finActueel(FIN, vz)) return finVerworpen(FIN, vz);
     FIN.bezig = false;
     if (x.s === 200 && x.d && x.d.ok === true && Array.isArray(x.d.jaren)) {
       finCentraalVervallen(); FIN.data = x.d; FIN.aiResultaat = x.d.ai || null; FIN.aiOpen = false; FIN.aiKeuze = {};
@@ -527,7 +788,7 @@ function renderFinancieleAnalyse(faseId) {
   h += finAansluitingHtml(d) + finHistorieAansluitingHtml(d)
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.6rem">' + (isTussen() ? '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finVoorstellen()"' + dis + '>Voorstellen van KVM ophalen</button>' : '')
     + '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finOpenForm()"' + dis + '>Normalisatie voorstellen</button></div>'
-    + finAiHtml(d) + (FIN.form ? finFormHtml() : '') + finMetingHtml(d) + d.normalisaties.map(finNmHtml).join('') + finPrognoseHtml(d) + finWkHtml() + finEqHtml(d) + finWsHtml(d);
+    + finAiHtml(d) + (FIN.form ? finFormHtml() : '') + finMetingHtml(d) + d.normalisaties.map(finNmHtml).join('') + finPrognoseHtml(d) + finWkHtml() + finEqHtml(d) + finWsHtml(d) + finEaHtml() + finTvHtml();
   return h + '</div>';
 }
 // Dealvoorstel (mna/04): genormaliseerde EBITDA en goedgekeurde prognose als expliciete keuze, nooit automatisch.
@@ -536,7 +797,7 @@ function renderFinancieleAnalyse(faseId) {
 window.FIN_CENTRAAL = { code: null, status: 'idle', data: null };
 // KVM-014 (keten-browsertest 27-11): na elke gelukte wijziging van normalisaties, equity bridge, prognose, waarderingsset of
 // kolommenbalans is de centrale grondslag verouderd; het waarderingsscherm laadt hem dan opnieuw in plaats van de oude te tonen.
-function finCentraalVervallen() { if (window.FIN_CENTRAAL) { window.FIN_CENTRAAL.code = null; window.FIN_CENTRAAL.status = 'idle'; window.FIN_CENTRAAL.data = null; } }
+function finCentraalVervallen() { if (window.FIN_CENTRAAL) { window.FIN_CENTRAAL.code = null; window.FIN_CENTRAAL.status = 'idle'; window.FIN_CENTRAAL.data = null; } finEaVervallen(); if (FIN_TV.status === 'ok') FIN_TV.status = 'idle'; }
 window.finCentraalVervallen = finCentraalVervallen;
 window.finCentraleGrondslag = function () {
   var c = window.FIN_CENTRAAL;
@@ -596,7 +857,10 @@ window.finDealvoorstelHint = function (doelEl) {
   if (!doelEl || !isTussen()) return;
   window.FIN_EBITDA_BRON = null;
   var terugval = function (reden) { finZetEbitdaBron('handmatig', null, reden); };
+  var code = S.code, sess = S._bgKey || '';
   finHaal().then(function (x) {
+    // Antwoord van een ander dossier of een vorige sessie nooit in het huidige dealvoorstel zetten (zelfde foutklasse als R-ACC017B P1).
+    if (S.code !== code || (S._bgKey || '') !== sess || !document.body.contains(doelEl)) return;
     if (!(x.s === 200 && x.d && x.d.ok === true && x.d.jaren && x.d.jaren.length)) { terugval('geen gereed boekjaar in de financiële analyse; de waarde komt uit het DD-veld (terugval).'); return; }
     var jl = x.d.jaren[x.d.jaren.length - 1];
     var maatschap = (typeof isMaatschap === 'function') && isMaatschap();
