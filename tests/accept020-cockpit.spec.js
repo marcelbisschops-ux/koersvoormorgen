@@ -139,7 +139,7 @@ test('kantoordashboard zonder opdrachten: n.v.t. in plaats van nul of een schatt
 
 const VOLGENDE = (() => { const d = new Date(); d.setMonth(d.getMonth() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })();
 const GISTER = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
-const MANDAAT = (x) => Object.assign({ opdrachtgever: 'Synth Opdrachtgever', adviseur: 'Synth Partner', type: 'verkoop', status: 'groen', voorstel: { status: 'groen', redenen: [] }, handmatig: null, rag_rev: 0, acties: [], besluiten: [], notities: [], laatste_notitie: null, kandidaten: 0, sinds: { wijzigingen: 0, acties: 0, besluiten: 0 }, laatste_update: 1, actueel: true, fee: { afspraak: {}, verwacht: null } }, x);
+const MANDAAT = (x) => Object.assign({ opdrachtgever: 'Synth Opdrachtgever', adviseur: 'Synth Partner', type: 'verkoop', status: 'groen', voorstel: { status: 'groen', redenen: [] }, handmatig: null, rag_rev: 0, acties: [], besluiten: [], notities: [], laatste_notitie: null, kandidaten: 0, sinds: { wijzigingen: 0, acties: 0, besluiten: 0 }, laatste_update: 1, actueel: true, fee: { afspraak: {}, verwacht: null, uitval_pct: null } }, x);
 const MANDATEN = [
   MANDAAT({ id: 'MASYN020', naam: 'Synth Overname BV', status: 'rood', voorstel: { status: 'rood', redenen: [{ tekst: 'Synth blokkade' }] },
     acties: [{ id: 'a1', titel: 'Synth actie te laat', soort: 'actie', eigenaar_id: 'u1', eigenaar_naam: 'Synth Partner', deadline: GISTER, status: 'open', rev: 1 }],
@@ -469,9 +469,17 @@ test('minor-1: na uitloggen vanuit een traject begint de volgende gebruiker op V
 const OHW = [
   MANDAAT({ id: 'MASYN020', naam: 'Synth Overname BV', verantwoordelijke: 'Synth Partner', adviseur: 'Synth Adviseur', status: 'rood',
     notities: [{ id: 'n1', datum: '2026-11-20', tekst: 'Synth bespreekpunt over de LoI', door: 'Synth Partner' }],
-    fee: { afspraak: { kans_pct: 60, transactiewaarde: 2000000, verwacht_closing: VOLGENDE }, verwacht: { bedrag: 40000, gewogen: 28000, moment: VOLGENDE, per_soort: { aanvang: 5000, introductie: 0, retainer: 15000, succesfee: 20000 }, per_maand: [{ maand: VOLGENDE, verwacht: 40000, gewogen: 28000 }], werkelijk: { gefactureerd: 20000, ontvangen: 15000, voorschot: 2500 } } } }),
+    fee: { afspraak: { kans_pct: 60, transactiewaarde: 2000000, verwacht_closing: VOLGENDE }, uitval_pct: null, verwacht: { bedrag: 40000, gewogen: 28000, moment: VOLGENDE, per_soort: { aanvang: 5000, introductie: 0, retainer: 15000, succesfee: 20000 }, per_maand: [{ maand: VOLGENDE, verwacht: 40000, gewogen: 28000 }], werkelijk: { gefactureerd: 20000, ontvangen: 15000, voorschot: 2500 } } } }),
   MANDAAT({ id: 'MASYN021', naam: 'Synth Aankoop BV', type: 'aankoop', verantwoordelijke: 'Synth Collega', adviseur: '' }),
 ];
+test('review 03-12: kantoorlid zonder financiële rechten ziet bij uitval "alleen voor de kantooreigenaar", niet "onbekend"', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, { mandaten: [MANDAAT({ id: 'MASYN060', naam: 'Synth Lid BV', fee: { afspraak: { kans_pct: 40 }, verwacht: null } })] });
+  await nav(page, 'OHW-overleg');
+  const rij = page.locator('tr.wr-ohw-rij', { hasText: 'Synth Lid BV' });
+  await expect(rij).toContainText('uitval: alleen voor de kantooreigenaar');
+  await expect(rij).not.toContainText('uitval onbekend');
+});
+
 test('stap 2 OHW: één regel per opdracht met de kolommen van de OHW-lijst, onbekend waar niets is vastgelegd', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL, { mandaten: OHW });
   await nav(page, 'OHW-overleg');

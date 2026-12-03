@@ -28,7 +28,7 @@ function cockpit(scenario) {
       resultaat: { budget_jaar: 72000, jaarforecast: 38000, marge_budget: 27.3, marge_forecast: 17.3, afwijking_jaar: -34000 }, overig: { facturatie: { realisatie_ytd: 190000 }, ontvangsten: { realisatie_ytd: 185000 }, uitgaven: { realisatie_ytd: 149000 } },
       signalen: ['Opbrengsten na 2026-10 zijn alleen de risicogewogen honoraria uit KVM; andere omzet staat niet in de forecast.'] },
     liquiditeit: mnd.map((m, i) => ({ maand: m.maand, ontvangsten: m.ontvangst_gewogen, ontvangsten_ongewogen: 0, ontvangsten_volledig: true, uitgaven: i < 2 ? 16000 : null, netto: i < 2 ? m.ontvangst_gewogen - 16000 : null, saldo: i === 0 ? 35500 : i === 1 ? 21000 : null })),
-    basis: weg ? { totaal: { gewogen: 33500 } } : null, reeksen: { realisatie: {}, budget: {} },
+    basis: weg ? { totaal: { gewogen: 33500 } } : null, reeksen: { realisatie: {}, budget: { kosten: { '2026-11': 9000 } } },
     snapshots: [{ maand: maand(0), gemaakt_op: Date.now(), door: 'Synth Partner', jaar: { jaar: 2026, opbrengsten: 220000, kosten: 182000, resultaat: 38000 }, pipeline: { gewogen: 22500 } }],
     accuracy: [{ maand: maand(-1), versies: [{ versie: maand(-1), ongewogen: 12000, gewogen: 10000 }], werkelijk_honoraria: 12000, werkelijk_omzet: 15000, afwijking: 2000, nauwkeurigheid_pct: 120 }],
     imports: [], profielen: [{ id: 'generiek', label: 'Generiek (CSV of Excel)' }, { id: 'afas', label: 'AFAS (export uit AFAS, kolomnamen als voorstel)' }], reeks_keuzes: { realisatie: ['omzet', 'facturatie', 'ontvangsten', 'kosten', 'uitgaven'], budget: ['opbrengsten', 'kosten'] } };
@@ -53,8 +53,9 @@ function backend(opts = {}) {
       if (r.pad === '/mna/partnercockpit/onderdeel') return { json: { ok: true, rev: 1 } };
       if (r.pad === '/mna/partnercockpit/import/voorbeeld') return { json: { ok: true, bestand_naam: b.bestand_naam, kolommen: ['Datum', 'Rekening', 'Bedrag'], regels: 3, voorbeeld: [['2026-11-01', '8000', '10.000,00'], ['2026-11-02', '4000', '4.000,00']], voorstel: { datum: 0, categorie: 1, bedrag: 2 }, profiel: b.profiel, categorie_waarden: [{ waarde: '8000', regels: 2 }, { waarde: '4000', regels: 1 }] } };
       if (r.pad === '/mna/partnercockpit/handmatig') {
-        const fout = (b.waarden || []).find((w) => w.bedrag !== null && !Number.isFinite(w.bedrag));
-        if (fout || !opts.handmatigOk && st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').length === 1) return { status: 422, json: { error: 'Niet opgeslagen; er is niets gewijzigd.', code: 'HANDMATIG_CONTROLEREN', fouten: [{ regel: 1, fout: 'Synthetische weigering.' }] } };
+        const n = st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').length;
+        if (n === 1) return { status: 422, json: { error: 'Niet opgeslagen; er is niets gewijzigd.', code: 'HANDMATIG_CONTROLEREN', fouten: [{ regel: 1, fout: 'Synthetische weigering.' }] } };
+        if (n === 3) return { status: 409, json: { error: 'Intussen gewijzigd.', code: 'VERSIE_CONFLICT', actueel: {} } };
         return { json: { ok: true, nieuw: true, opgeslagen: b.waarden.filter((w) => w.bedrag !== null).length, gewist: b.waarden.filter((w) => w.bedrag === null).length } };
       }
       if (r.pad === '/mna/partnercockpit/import') {
@@ -179,24 +180,50 @@ test('partnercockpit: import met kolomtoewijzing; twijfel wordt geweigerd, daarn
 test('partnercockpit: budget en realisatie handmatig invullen per maand', async ({ page, context, baseURL }) => {
   const { be, fouten } = await start(page, context, baseURL);
   const hm = page.locator('[data-testid=pc-handmatig]');
+  const posts = () => be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').map((p) => p[1]);
   await expect(hm).toContainText('Budget en realisatie handmatig invullen');
   await hm.getByLabel('Maand handmatige invoer').fill('2026-11');
+  await expect(hm.getByLabel('Kosten 2026-11')).toHaveValue('9000'); // bestaande waarde zichtbaar
+  await hm.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Je hebt niets gewijzigd');
+  expect(posts().length).toBe(0);
+  // Alleen het gewijzigde veld gaat mee, met de waarde die de gebruiker zag.
   await hm.getByLabel('Opbrengsten 2026-11').fill('25000');
-  await hm.getByLabel('Kosten 2026-11').fill('9000.5');
   await hm.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Synthetische weigering.');
+  expect(posts()[0]).toMatchObject({ soort: 'budget', waarden: [{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000, vorig: null }] });
+  expect(posts()[0].waarden.length).toBe(1);
+  // Ongeldige invoer (badInput) is nooit wissen.
+  await hm.getByLabel('Kosten 2026-11').fill('');
+  await hm.getByLabel('Kosten 2026-11').pressSequentially('1e');
+  await hm.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Kosten: geen geldig bedrag');
+  expect(posts().length).toBe(1);
+  // Bewust leegmaken = wissen, met vorige waarde.
   await hm.getByLabel('Opbrengsten 2026-11').fill('25000');
   await hm.getByLabel('Kosten 2026-11').fill('');
   await hm.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('#wr-melding-plek')).toContainText('opgeslagen');
-  const h = be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').map((p) => p[1]);
-  expect(h.length).toBe(2);
-  expect(h[0]).toMatchObject({ soort: 'budget', waarden: [{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000 }, { reeks: 'kosten', maand: '2026-11', bedrag: 9000.5 }] });
-  expect(h[1].waarden).toEqual([{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000 }, { reeks: 'kosten', maand: '2026-11', bedrag: null }]);
-  expect(h[0].idem).not.toBe(h[1].idem);
+  expect(posts()[1].waarden).toEqual([{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000, vorig: null }, { reeks: 'kosten', maand: '2026-11', bedrag: null, vorig: 9000 }]);
+  expect(posts()[0].idem).not.toBe(posts()[1].idem);
+  // Versieconflict: melding, actuele waarden opnieuw geladen.
+  await hm.getByLabel('Opbrengsten 2026-11').fill('1');
+  await hm.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Intussen gewijzigd');
+  // Wisselen met niet-opgeslagen invoer vraagt bevestiging; annuleren houdt de maand.
+  await hm.getByLabel('Opbrengsten 2026-11').fill('5');
+  page.once('dialog', (d) => d.dismiss());
+  await hm.getByLabel('Soort handmatige invoer').selectOption('realisatie');
+  await expect(hm.getByLabel('Opbrengsten 2026-11')).toHaveValue('5');
+  page.once('dialog', (d) => d.accept());
   await hm.getByLabel('Soort handmatige invoer').selectOption('realisatie');
   await expect(hm.getByLabel('Omzet 2026-11')).toBeVisible();
   await expect(hm.getByLabel('Uitgaven 2026-11')).toBeVisible();
+  // Maand buiten de geladen jaren: niet bewerkbaar (bestaande waarden onbekend).
+  await hm.getByLabel('Maand handmatige invoer').fill('2020-03');
+  await expect(page.locator('[data-testid=pc-handmatig-venster]')).toContainText('Kies bij Kerncijfers het jaar 2020');
+  await expect(hm.getByRole('button', { name: 'Opslaan' })).toHaveCount(0);
+  expect(posts().length).toBe(3);
   expect(fouten).toEqual([]);
 });
 

@@ -129,7 +129,8 @@ function wrOpenMandaat(id) {
   if (t) { openTraject(t.id); return; }
   wrNaarOverleg(id); // mandaat van een collega: in het overleg staat alles wat je mag zien
 }
-function wrNaarOverleg(id) { WR.open = {}; WR.open[String(id).toUpperCase()] = true; wrToon('overleg'); }
+// Review 03-12: fase- en persoonfilter loslaten, anders valt het aangeklikte mandaat buiten beeld.
+function wrNaarOverleg(id) { WR.open = {}; WR.open[String(id).toUpperCase()] = true; if (WR.filter) { WR.filter.fase = null; WR.filter.persoon = ''; } wrToon('overleg'); }
 
 // ── OHW-overleg (WF-G/H) ──
 function wrLaadOverleg(stil) {
@@ -215,7 +216,9 @@ function wrOhwKans(x) {
   var v = x.fee && x.fee.verwacht, k = wrAfspraak(x).kans_pct, u = x.fee && x.fee.uitval_pct;
   if (v && v.closing === 'geregistreerd') return 'closing geregistreerd';
   var pct = function (p) { return p === null || p === undefined || p === '' ? 'onbekend' : Number(p) + '%'; };
-  return wrEsc('closing ' + pct(k)) + '<div class="wr-sub">' + wrEsc('uitval ' + pct(u)) + '</div>';
+  // Uitvalkans is kantoorfinancieel: zonder die rechten stuurt de backend het veld niet mee (niet zichtbaar, niet onbekend).
+  var uit = x.fee && ('uitval_pct' in x.fee) ? 'uitval ' + pct(u) : 'uitval: alleen voor de kantooreigenaar';
+  return wrEsc('closing ' + pct(k)) + '<div class="wr-sub">' + wrEsc(uit) + '</div>';
 }
 function wrOhwRij(x) {
   var id = wrEsc(x.id), uit = !!WR.open[x.id], f = wrFaseVan(x), a = wrAfspraak(x), v = x.fee && x.fee.verwacht, w = v && v.werkelijk;
@@ -692,27 +695,47 @@ var WR_PC_RL = { omzet: 'Omzet', facturatie: 'Facturatie', ontvangsten: 'Ontvang
 function wrPcHandmatigHtml(p) {
   var hm = WR.pcHm || (WR.pcHm = { soort: 'budget', maand: new Date().toISOString().slice(0, 7), idem: wrIdem() });
   var keuzes = p.reeks_keuzes[hm.soort] || [], bestaand = (p.reeksen && p.reeksen[hm.soort]) || {};
-  var h = '<div class="wr-paneel" data-testid="pc-handmatig"><h2 class="wr-h">Budget en realisatie handmatig invullen</h2><div class="wr-sub">Zonder boekhoudexport: vul per maand de bedragen in. Een ingevuld bedrag vervangt de eerdere waarde van die maand; een leeg veld wist die maandwaarde.</div>'
-    + '<div class="wr-form"><label>Soort <select aria-label="Soort handmatige invoer" onchange="wrPcHmZet(\'soort\',this.value)"><option value="budget"' + (hm.soort === 'budget' ? ' selected' : '') + '>Budget</option><option value="realisatie"' + (hm.soort === 'realisatie' ? ' selected' : '') + '>Realisatie</option></select></label>'
-    + '<label>Maand <input type="month" aria-label="Maand handmatige invoer" value="' + wrEsc(hm.maand) + '" onchange="wrPcHmZet(\'maand\',this.value)"></label></div><div class="wr-form">'
-    + keuzes.map(function (r) { var v = bestaand[r] && bestaand[r][hm.maand]; return '<label>' + (WR_PC_RL[r] || wrEsc(r)) + ' <input type="number" step="0.01" data-reeks="' + wrEsc(r) + '" aria-label="' + (WR_PC_RL[r] || wrEsc(r)) + ' ' + wrEsc(hm.maand) + '" value="' + (v === undefined || v === null ? '' : v) + '" style="width:9rem"></label>'; }).join('')
-    + '</div>';
+  // De cockpit laadt de maanden van (jaar-1) t/m (jaar+1). Daarbuiten kennen we de huidige waarden niet: dan niet bewerken.
+  var jr = Number(String(hm.maand).slice(0, 4)), inVenster = jr >= p.jaar - 1 && jr <= p.jaar + 1;
+  var h = '<div class="wr-paneel" data-testid="pc-handmatig"><h2 class="wr-h">Budget en realisatie handmatig invullen</h2><div class="wr-sub">Zonder boekhoudexport: vul per maand de bedragen in. Alleen wat je wijzigt wordt opgeslagen; maak je een veld leeg, dan wis je die maandwaarde.</div>'
+    + '<div class="wr-form"><label>Soort <select aria-label="Soort handmatige invoer" onchange="wrPcHmZet(\'soort\',this.value,this)"><option value="budget"' + (hm.soort === 'budget' ? ' selected' : '') + '>Budget</option><option value="realisatie"' + (hm.soort === 'realisatie' ? ' selected' : '') + '>Realisatie</option></select></label>'
+    + '<label>Maand <input type="month" aria-label="Maand handmatige invoer" value="' + wrEsc(hm.maand) + '" onchange="wrPcHmZet(\'maand\',this.value,this)"></label></div>';
+  if (!inVenster) return h + '<div class="wr-melding wr-oranje-bg" data-testid="pc-handmatig-venster">De waarden van ' + wrEsc(wrMaand(hm.maand)) + ' zijn niet geladen. Kies bij Kerncijfers het jaar ' + (jr || '') + ' om deze maand te bewerken.</div></div>';
+  h += '<div class="wr-form">' + keuzes.map(function (r) { var v = bestaand[r] && bestaand[r][hm.maand], vs = v === undefined || v === null ? '' : String(v); return '<label>' + (WR_PC_RL[r] || wrEsc(r)) + ' <input type="number" step="0.01" data-reeks="' + wrEsc(r) + '" data-vorig="' + wrEsc(vs) + '" aria-label="' + (WR_PC_RL[r] || wrEsc(r)) + ' ' + wrEsc(hm.maand) + '" value="' + wrEsc(vs) + '" style="width:9rem"></label>'; }).join('') + '</div>';
   if (hm.fouten && hm.fouten.length) h += '<div class="wr-melding wr-rood-bg" data-testid="pc-handmatig-fout"><b>Niet opgeslagen; er is niets gewijzigd.</b><ul class="wr-besl">' + hm.fouten.map(function (f) { return '<li>' + wrEsc(f) + '</li>'; }).join('') + '</ul></div>';
   return h + '<div class="wr-balk"><button type="button" class="btn btn-sm" onclick="wrPcHmOpslaan(this)">Opslaan</button></div></div>';
 }
-function wrPcHmZet(k, v) { WR.pcHm[k] = v; WR.pcHm.fouten = null; WR.pcHm.idem = wrIdem(); wrTekenCockpit(); }
+// Gewijzigde velden van het handmatige paneel (getypt maar niet opgeslagen).
+function wrPcHmGewijzigd() { var p = document.querySelector('[data-testid="pc-handmatig"]'), n = 0; if (p) p.querySelectorAll('input[data-reeks]').forEach(function (i) { if (i.value !== i.getAttribute('data-vorig') || (i.validity && i.validity.badInput)) n++; }); return n; }
+function wrPcHmZet(k, v, el) {
+  if (wrPcHmGewijzigd() && !window.confirm('Je hebt bedragen ingevuld die nog niet zijn opgeslagen. Doorgaan zonder opslaan?')) { if (el) el.value = WR.pcHm[k]; return; }
+  WR.pcHm[k] = v; WR.pcHm.fouten = null; WR.pcHm.idem = wrIdem(); wrTekenCockpit();
+}
 function wrPcHmOpslaan(el) {
   if (WR.bezig) return; var hm = WR.pcHm, tok = G.token;
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(hm.maand || '')) { hm.fouten = ['Kies een maand.']; wrTekenCockpit(); return; }
-  var paneel = el.closest('[data-testid="pc-handmatig"]'), waarden = [];
-  paneel.querySelectorAll('input[data-reeks]').forEach(function (i) { waarden.push({ reeks: i.dataset.reeks, maand: hm.maand, bedrag: i.value === '' ? null : Number(i.value) }); });
+  var paneel = el.closest('[data-testid="pc-handmatig"]'), waarden = [], fout = [];
+  paneel.querySelectorAll('input[data-reeks]').forEach(function (i) {
+    var label = WR_PC_RL[i.dataset.reeks] || i.dataset.reeks;
+    // Review 03-12 (P2): ongeldige invoer (bijv. "1.000,50") levert in een getalveld een lege waarde op; nooit als wissen behandelen.
+    if (i.validity && i.validity.badInput) { fout.push(label + ': geen geldig bedrag. Gebruik cijfers met een punt voor decimalen.'); return; }
+    var vorigT = i.getAttribute('data-vorig');
+    if (i.value === vorigT) return; // ongewijzigd: niet meesturen
+    var b = i.value === '' ? null : Number(i.value);
+    if (b !== null && !isFinite(b)) { fout.push(label + ': geen geldig bedrag.'); return; }
+    waarden.push({ reeks: i.dataset.reeks, maand: hm.maand, bedrag: b, vorig: vorigT === '' ? null : Number(vorigT) });
+  });
+  if (fout.length) { hm.fouten = fout; wrTekenCockpit(); return; }
+  if (!waarden.length) { hm.fouten = ['Je hebt niets gewijzigd.']; wrTekenCockpit(); return; }
   WR.bezig = true; el.disabled = true;
   wrApi('POST', '/mna/partnercockpit/handmatig', { soort: hm.soort, idem: hm.idem, waarden: waarden }).then(function (r) {
     WR.bezig = false;
     if (!wrZelfdeSessie(tok)) return;
     if (r.status === 200) { WR.pcHm = { soort: hm.soort, maand: hm.maand, idem: wrIdem() }; wrMeld('ok', (hm.soort === 'budget' ? 'Budget' : 'Realisatie') + ' ' + wrMaand(hm.maand) + ' opgeslagen.'); wrLaadPc(); return; }
+    hm.idem = wrIdem();
+    if (r.status === 409) { hm.fouten = ['Intussen gewijzigd (bijvoorbeeld in een ander tabblad of door een import). De actuele bedragen staan nu in de velden; controleer en sla opnieuw op.']; wrLaadPc(); return; }
     hm.fouten = (r.json.fouten && r.json.fouten.length ? r.json.fouten.map(function (f) { return f.fout; }) : [r.json.error || 'Dat lukte niet.']);
-    hm.idem = wrIdem(); wrTekenCockpit();
+    wrTekenCockpit();
   });
 }
 function wrPcDetailHtml(x) {
