@@ -442,3 +442,88 @@ test('minor-1: na uitloggen vanuit een traject begint de volgende gebruiker op V
   await page.click('#l-btn');
   await expect(page.locator('.wr-nav-actief')).toHaveText('Vandaag');
 });
+
+// Stap 2 (ACCEPT-016 heropend, 03-12): OHW-overleg volgens de oorspronkelijke OHW-lijst.
+const OHW = [
+  MANDAAT({ id: 'MASYN020', naam: 'Synth Overname BV', verantwoordelijke: 'Synth Partner', adviseur: 'Synth Adviseur', status: 'rood',
+    notities: [{ id: 'n1', datum: '2026-11-20', tekst: 'Synth bespreekpunt over de LoI', door: 'Synth Partner' }],
+    fee: { afspraak: { kans_pct: 60, transactiewaarde: 2000000, verwacht_closing: VOLGENDE }, verwacht: { bedrag: 40000, gewogen: 28000, moment: VOLGENDE, per_soort: { aanvang: 5000, introductie: 0, retainer: 15000, succesfee: 20000 }, per_maand: [{ maand: VOLGENDE, verwacht: 40000, gewogen: 28000 }], werkelijk: { gefactureerd: 20000, ontvangen: 15000, voorschot: 2500 } } } }),
+  MANDAAT({ id: 'MASYN021', naam: 'Synth Aankoop BV', type: 'aankoop', verantwoordelijke: 'Synth Collega', adviseur: '' }),
+];
+test('stap 2 OHW: één regel per opdracht met de kolommen van de OHW-lijst, onbekend waar niets is vastgelegd', async ({ page, context, baseURL }) => {
+  const { net } = await start(page, context, baseURL, { mandaten: OHW });
+  await nav(page, 'OHW-overleg');
+  const kop = await page.locator('table.wr-ohw thead th').allTextContents();
+  expect(kop).toEqual(['Opdracht · opdrachtgever', 'Koop/verkoop', 'Partner · adviseur', 'Fase · voortgang', 'Transactie\u00ADwaarde', 'Honorarium', 'Verwacht totaal', 'Closing- / uitvalkans', 'Closing', 'Gewogen', 'Gefactureerd · ontvangen', 'Laatste bespreekpunt']);
+  const r1 = page.locator('tr.wr-ohw-rij', { hasText: 'Synth Overname BV' });
+  const cel = (r, k) => r.locator('td[data-kop="' + k + '"]');
+  await expect(cel(r1, 'Partner · adviseur')).toContainText('Synth Partner');
+  await expect(cel(r1, 'Partner · adviseur')).toContainText('Synth Adviseur');
+  await expect(cel(r1, 'Fase · voortgang')).toContainText('3. Voorbereiding');
+  await expect(cel(r1, 'Fase · voortgang').locator('[role="progressbar"]')).toHaveAttribute('aria-valuenow', '3');
+  await expect(cel(r1, 'Transactie\u00ADwaarde')).toContainText('2.000.000');
+  await expect(cel(r1, 'Honorarium')).toContainText('Start');
+  await expect(cel(r1, 'Honorarium')).toContainText('Retainer');
+  await expect(cel(r1, 'Honorarium')).toContainText('Succes');
+  await expect(cel(r1, 'Honorarium')).toContainText('Voorschot ontv.');
+  await expect(cel(r1, 'Honorarium')).not.toContainText('Introductie');
+  await expect(cel(r1, 'Verwacht totaal')).toContainText('40.000');
+  await expect(cel(r1, 'Closing- / uitvalkans')).toContainText('closing 60%');
+  await expect(cel(r1, 'Closing- / uitvalkans')).toContainText('uitval onbekend'); // nooit afgeleid uit de closingkans
+  await expect(cel(r1, 'Closing')).toContainText(VOLGENDE);
+  await expect(cel(r1, 'Gewogen')).toContainText('28.000');
+  await expect(cel(r1, 'Gefactureerd · ontvangen')).toContainText('20.000');
+  await expect(cel(r1, 'Gefactureerd · ontvangen')).toContainText('15.000');
+  await expect(cel(r1, 'Laatste bespreekpunt')).toContainText('Synth bespreekpunt over de LoI');
+  const r2 = page.locator('tr.wr-ohw-rij', { hasText: 'Synth Aankoop BV' });
+  for (const k of ['Fase · voortgang', 'Transactie\u00ADwaarde', 'Honorarium', 'Verwacht totaal', 'Closing- / uitvalkans', 'Closing', 'Gewogen', 'Gefactureerd · ontvangen']) await expect(cel(r2, k)).toContainText('onbekend');
+  await expect(cel(r2, 'Koop/verkoop')).toHaveText('Koop');
+  expect(net.fouten).toEqual([]);
+});
+
+test('stap 2 OHW: filter op partner of adviseur, fase-klik filtert, open klappen toont bespreekpunten en acties, Open dossier en Nieuwe opdracht', async ({ page, context, baseURL }) => {
+  const { net } = await start(page, context, baseURL, { mandaten: OHW });
+  await nav(page, 'OHW-overleg');
+  await expect(page.locator('tr.wr-ohw-rij')).toHaveCount(2);
+  await page.locator('label', { hasText: 'Partner of adviseur' }).locator('select').selectOption('Synth Collega');
+  await expect(page.locator('tr.wr-ohw-rij')).toHaveCount(1);
+  await expect(page.locator('tr.wr-ohw-rij')).toContainText('Synth Aankoop BV');
+  await page.locator('label', { hasText: 'Partner of adviseur' }).locator('select').selectOption('');
+  await page.locator('.wr-staaf-knop', { hasText: '3. Voorbereiding' }).click();
+  await expect(page.locator('tr.wr-ohw-rij')).toHaveCount(1);
+  await expect(page.locator('body')).toContainText('Gefilterd op deze fase');
+  await page.locator('.wr-staaf-knop', { hasText: '3. Voorbereiding' }).click();
+  await expect(page.locator('tr.wr-ohw-rij')).toHaveCount(2);
+  await expect(page.locator('.wr-staaf', { hasText: VOLGENDE })).toHaveCount(1);
+  await page.locator('tr.wr-ohw-rij button.wr-mandaat-naam', { hasText: 'Synth Overname BV' }).click();
+  await expect(page.locator('tr.wr-ohw-open')).toContainText('Bespreekpunten');
+  await expect(page.locator('tr.wr-ohw-open')).toContainText('Acties');
+  await page.locator('tr.wr-ohw-rij', { hasText: 'Synth Overname BV' }).locator('button', { hasText: 'Open dossier' }).click();
+  await expect(page.getByRole('button', { name: 'Terug naar overzicht' })).toBeVisible();
+  await page.getByRole('button', { name: 'Terug naar overzicht' }).click();
+  await nav(page, 'OHW-overleg');
+  await page.locator('button', { hasText: '+ Nieuwe opdracht' }).click();
+  await expect(page.locator('#nieuwtraject-adv-modal-titel')).toBeVisible();
+  expect(net.fouten).toEqual([]);
+});
+
+test('stap 2 OHW: mobiel wordt elke opdracht een kaart met kopjes', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await start(page, context, baseURL, { mandaten: OHW });
+  await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
+  await page.locator('details.wr-groep', { hasText: 'Operatie' }).locator('summary').click();
+  await page.locator('.wr-nav-knop', { hasText: 'OHW-overleg' }).click();
+  await expect(page.locator('tr.wr-ohw-rij').first()).toBeVisible();
+  expect(await page.locator('table.wr-ohw thead').evaluate((e) => getComputedStyle(e).display)).toBe('none');
+  const breed = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  expect(breed).toBe(true);
+});
+
+test('_schermafdruk OHW', async ({ page, context, baseURL }) => {
+  test.skip(!process.env.KVM_SHOT, 'alleen handmatig');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await start(page, context, baseURL, { mandaten: OHW });
+  await nav(page, 'OHW-overleg');
+  await page.locator('tr.wr-ohw-rij button.wr-mandaat-naam', { hasText: 'Synth Overname BV' }).click();
+  await page.screenshot({ path: process.env.KVM_SHOT, fullPage: true });
+});
