@@ -404,6 +404,7 @@ test('minor-2: OHW-totalen zonder enige bekende fee of kans tonen onbekend, geen
   await expect(blok('Verwachte omzet (fee)')).toContainText('onbekend');
   await expect(blok('Gewogen omzetverwachting')).toContainText('onbekend');
   await expect(blok('Verwachte transactiewaarde')).toContainText('onbekend');
+  await expect(blok('Gefactureerd tot vandaag')).toContainText('onbekend');
 });
 
 test('MAJOR-1: een eerdere demoverbinding die hier niet beschikbaar is: melding en alleen Loskoppelen', async ({ page, context, baseURL }) => {
