@@ -33,13 +33,25 @@ function backend(opts = {}) {
     }
     if (r.pad === '/gebruikers/crm/opportunities' && r.method === 'GET') return { json: st.opps };
     if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') return { json: st.orgs };
-    if (r.pad === '/gebruikers/crm/organisaties/org1') return { json: { organisatie: st.orgs[0], contactpersonen: [], activiteiten: [], opportunities: st.opps.filter((o) => o.organisatie_id === 'org1') } };
+    if (r.pad === '/gebruikers/crm/organisaties/org1') return { json: { organisatie: st.orgs[0], contactpersonen: st.contacten || [], activiteiten: [], opportunities: st.opps.filter((o) => o.organisatie_id === 'org1') } };
     if (r.pad === '/gebruikers/crm/organisaties/resolve') {
       st.posts.push(['resolve', b]);
       if (!b.negeer_suggesties && /fictief/i.test(b.naam)) return { json: { ok: true, match_type: 'naam-suggestie', suggesties: [st.orgs[0]] } };
       return { json: { ok: true, match_type: 'nieuw', organisatie: { id: 'org1', naam: b.naam } } };
     }
     if (r.pad === '/gebruikers/crm/opportunities' && r.method === 'POST') { st.posts.push(['kans', b]); st.opps.unshift({ id: 'opp2', organisatie_id: b.organisatie_id, organisatie_naam: 'Fictief Accountants BV', type: b.type, fase: 'nieuw', omschrijving: b.omschrijving, updated_at: 2 }); return { json: { ok: true } }; }
+    const kw = r.pad.match(/^\/gebruikers\/crm\/opportunities\/([^/]+)\/kans$/);
+    if (kw) {
+      st.posts.push(['kans-weging', kw[1], b]);
+      const x = st.opps.find((q) => q.id === kw[1]);
+      if ((x.kans_rev || 0) !== b.rev) return { status: 409, json: { error: 'conflict', code: 'VERSIE_CONFLICT' } };
+      Object.assign(x, { slagingskans_pct: b.slagingskans_pct, verwachte_waarde: b.verwachte_waarde, kans_rev: (x.kans_rev || 0) + 1 });
+      x.gewogen_waarde = x.slagingskans_pct === null || x.verwachte_waarde === null ? null : Math.round(x.verwachte_waarde * x.slagingskans_pct) / 100;
+      return { json: { ok: true, rev: x.kans_rev, gewogen_waarde: x.gewogen_waarde } };
+    }
+    if (r.pad === '/gebruikers/crm/organisaties/org1/profiel') { st.posts.push(['profiel', b]); st.orgs[0].profiel_json = JSON.stringify(b.profiel); st.orgs[0].profiel_rev = b.rev + 1; return { json: { ok: true, rev: b.rev + 1, profiel: b.profiel } }; }
+    if (r.pad === '/gebruikers/crm/organisaties/org1/matches') return { json: { ok: true, organisatie: { id: 'org1', naam: 'Fictief Accountants BV' }, rol: { verkoper: true, koper: false }, verkopers: [],
+      kopers: [{ soort: 'koopmandaat', id: 'mK', naam: 'Synth Mandaatkoper BV', past: 2, past_niet: 0, criteria: [{ naam: 'Regio', uitkomst: 'past', toelichting: 'Utrecht / Utrecht' }, { naam: 'Omzet', uitkomst: 'onbekend', toelichting: 'omzet verkoper onbekend' }, { naam: 'Sector', uitkomst: 'past', toelichting: 'accountancy / accountancy' }, { naam: 'Biedt en zoekt', uitkomst: 'past niet', toelichting: 'geen gedeelde trefwoorden' }] }] } };
     const fase = r.pad.match(/^\/gebruikers\/crm\/opportunities\/([^/]+)\/fase$/);
     if (fase) { st.posts.push(['fase', fase[1], b.fase]); st.opps.forEach((o) => { if (o.id === fase[1]) o.fase = b.fase; }); return { json: { ok: true, fase: b.fase } }; }
     if (r.pad === '/adviseur/koopmandaten') return { json: { ok: true, koopmandaten: [] } };
@@ -557,3 +569,46 @@ test('_schermafdruk OHW', async ({ page, context, baseURL }) => {
   await page.locator('tr.wr-ohw-rij button.wr-mandaat-naam', { hasText: 'Synth Overname BV' }).click();
   await page.screenshot({ path: process.env.KVM_SHOT, fullPage: true });
 });
+
+// Stap 4 (Commercie): kansweging, kantoorprofiel, matching in twee richtingen en van kans naar traject zonder dubbele invoer.
+test('stap 4 commercie: kansweging met gewogen pipeline, profiel, matching met past/past niet/onbekend, traject vooraf ingevuld', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL);
+  be.st.contacten = [{ id: 'c1', naam: 'Synth Contact', email: 'contact@voorbeeld.invalid' }];
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('[data-testid=kans-totaal]')).toContainText('onbekend');
+  await page.getByRole('button', { name: 'Fictief Accountants BV' }).first().click();
+  await page.getByLabel('Slagingskans Verkoop praktijk').fill('40');
+  await page.getByLabel('Verwachte waarde Verkoop praktijk').fill('60000');
+  await page.locator('.wr-kans-weging').getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Kansweging opgeslagen');
+  expect(be.st.posts.find((p) => p[0] === 'kans-weging')[2]).toEqual({ rev: 0, slagingskans_pct: 40, verwachte_waarde: 60000 });
+  await expect(page.locator('.wr-kans-weging')).toContainText('gewogen € 24.000');
+  // Profiel: leeg = onbekend, getallen als getal.
+  const pf = page.locator('[data-testid=profiel-form]');
+  await pf.locator('input[name=regio]').fill('Utrecht');
+  await pf.locator('input[name=omzet_min]').fill('800000');
+  await pf.locator('textarea[name=biedt]').fill('Salarisadministratie');
+  await pf.getByRole('button', { name: 'Profiel opslaan' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Kantoorprofiel opgeslagen');
+  expect(be.st.posts.find((p) => p[0] === 'profiel')[1]).toEqual({ rev: 0, profiel: { regio: 'Utrecht', omzet_min: 800000, biedt: 'Salarisadministratie' } });
+  // Matching.
+  await page.getByRole('button', { name: 'Passende partijen zoeken' }).click();
+  const mt = page.locator('[data-testid=matches]');
+  await expect(mt).toContainText('Synth Mandaatkoper BV');
+  await expect(mt).toContainText('2 van 4 criteria passen');
+  await expect(mt.locator('.wr-label', { hasText: 'past niet' })).toHaveCount(1);
+  await expect(mt.locator('.wr-label', { hasText: 'onbekend' })).toHaveCount(1);
+  // Van kans naar traject: het bestaande formulier, vooraf ingevuld; niets aangemaakt zonder bevestiging.
+  await page.getByRole('button', { name: 'Traject starten' }).click();
+  await expect(page.locator('#n-naam')).toHaveValue('Fictief Accountants BV');
+  await expect(page.locator('#n-opdrgever')).toHaveValue('verkoper');
+  await expect(page.locator('#n-sector')).toHaveValue('accountancy');
+  await expect(page.locator('#n-contact')).toHaveValue('Synth Contact');
+  await expect(page.locator('#n-email')).toHaveValue('contact@voorbeeld.invalid');
+  await page.locator('#n-ann').click();
+  expect(net.fouten).toEqual([]);
+  // Terug naar de lijst: gewogen pipeline nu bekend.
+  await page.getByRole('button', { name: '← Alle relaties' }).click();
+  await expect(page.locator('[data-testid=kans-totaal]')).toContainText('€ 24.000');
+});
+
