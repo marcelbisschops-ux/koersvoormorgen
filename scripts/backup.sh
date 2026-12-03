@@ -228,7 +228,6 @@ rm -f "$KEYS_JSON"
 # Manifest van de documentenmap (11 nov 2026): SHA-256 per bestand, voor een aantoonbare integriteitscontrole bij herstel.
 ( cd "$BACKUP_DIR" && find documenten -type f | sort | while IFS= read -r f; do shasum -a 256 "$f"; done > "documenten-manifest_$STAMP.sha256" ) 2>/dev/null \
   || { echo "   ✗ documentenmanifest niet vastgelegd" >&2; DEELFOUTEN="${DEELFOUTEN}documentenmanifest niet vastgelegd; "; }
-find "$BACKUP_DIR" -maxdepth 1 -name "documenten-manifest_*.sha256" -mtime +60 -delete 2>/dev/null || true
 echo "▶ 3/5  Lokale (niet-gecommitte) documentatie back-uppen ..."
 # Bevinding 13 sep 2026 (doorlichtingsopdracht, technisch overdrachtsdocument): CLAUDE.md, het
 # technisch overdrachtsdocument zelf (kantoorinzicht_documentatie.md), BACKLOG.md en alle overige
@@ -265,7 +264,6 @@ fi
 echo "   ✓ $DOC_COUNT lokale .md-bestanden gekopieerd naar $DOCS_BACKUP_DIR (bron $DOCS_BRON_DIR)"
 # Oudere kopieën van deze documentatie-back-up opruimen (>60 dagen, zelfde bewaartermijn als de
 # database-dumps hieronder) — voorkomt dat elke dagelijkse run een aparte, nooit-opgeruimde map achterlaat.
-find "$BACKUP_DIR" -maxdepth 1 -name "lokale-documentatie_*" -type d -mtime +60 -exec rm -rf {} + 2>/dev/null || true
 
 echo "▶ 4/5  Releaseherkomst productie controleren ..."
 # 18-11-2026: vervangt de controle op de backend-hoofdmap (die staat op een oude branch en zei niets over productie).
@@ -279,9 +277,11 @@ else
   /usr/bin/osascript -e 'display notification "Productie is niet herleidbaar tot GitHub. Zie ~/Library/Logs/kantoorinzicht-backup.log" with title "KVM releaseherkomst"' >/dev/null 2>&1 || true
 fi
 
-echo "▶ 5/5  Oude database-back-ups opruimen (>60 dagen) ..."
-find "$BACKUP_DIR" -maxdepth 1 -name "kantoorinzicht_*.sql" -mtime +60 -delete 2>/dev/null || true
-find "$BACKUP_DIR" -maxdepth 1 -name "kantoorinzicht_*.sql.sha256" -mtime +60 -delete 2>/dev/null || true
+echo "▶ 5/5  Bewaarbeleid back-ups (dagelijks 30 dagen, wekelijks 12 weken, maandelijks 12 maanden) ..."
+# GO Marcel 03-12-2026. Voorlopig ALLEEN melden, niets verwijderen ("verwijder voorlopig geen bestaande back-ups");
+# de oude opruiming na 60 dagen staat daarom uit. Verwijderen pas met KVM_BACKUP_OPRUIMEN=aan, na akkoord.
+BEWAAR_ARG=""; [ "${KVM_BACKUP_OPRUIMEN:-}" = "aan" ] && BEWAAR_ARG="--uitvoeren"
+/usr/bin/python3 -I "$(cd "$(dirname "$0")" && pwd)/backup-bewaarbeleid.py" "$BACKUP_DIR" $BEWAAR_ARG | sed 's/^/   /' || echo "   ⚠ bewaarbeleid kon niet worden bepaald (geen blokkade van de back-up)" >&2
 AANTAL=$(ls -1 "$BACKUP_DIR"/kantoorinzicht_*.sql 2>/dev/null | wc -l | tr -d ' ')
 echo "   ✓ $AANTAL database-back-up(s) in $BACKUP_DIR"
 
