@@ -407,6 +407,28 @@ test('minor-2: OHW-totalen zonder enige bekende fee of kans tonen onbekend, geen
   await expect(blok('Gefactureerd tot vandaag')).toContainText('onbekend');
 });
 
+// Codexreview R-ACC020-STAP1 (P2): gemengd bekend/onbekend is nooit een kaal bedrag; geheel bekend (ook 0) blijft een bedrag.
+test('P2 Codex: managementtotalen met deels onbekende gegevens tonen hoeveel ontbreekt; volledig bekend 0 blijft € 0', async ({ page, context, baseURL }) => {
+  const fee = (tw, werk) => ({ afspraak: { kans_pct: 50, transactiewaarde: tw }, verwacht: { bedrag: 1000, gewogen: 500, moment: VOLGENDE, per_maand: [{ maand: VOLGENDE, verwacht: 1000, gewogen: 500 }], werkelijk: werk } });
+  await start(page, context, baseURL, { mandaten: [MANDAAT({ id: 'MASYN050', naam: 'Synth Bekend BV', fee: fee(100000, { gefactureerd: 0, ontvangen: 0 }) }), MANDAAT({ id: 'MASYN051', naam: 'Synth Half BV', fee: fee(null, null) })] });
+  await nav(page, 'OHW-overleg');
+  const blok = (t) => page.locator('.wr-mandaat-grid > div', { hasText: t }).first();
+  await expect(blok('Verwachte transactiewaarde')).toContainText(/100\.000 \(deels onbekend: 1 van 2\)/);
+  await expect(blok('Gefactureerd tot vandaag')).toContainText(/0 \(deels onbekend: 1 van 2\)/);
+  await expect(blok('Ontvangen tot vandaag')).toContainText('deels onbekend: 1 van 2');
+  await expect(blok('Verwachte omzet (fee)')).not.toContainText('onbekend');
+});
+
+test('P2 Codex: alle mandaten met gefactureerd 0 tonen € 0, niet onbekend', async ({ page, context, baseURL }) => {
+  const fee = { afspraak: { kans_pct: 50, transactiewaarde: 0 }, verwacht: { bedrag: 1000, gewogen: 500, moment: VOLGENDE, per_maand: [{ maand: VOLGENDE, verwacht: 1000, gewogen: 500 }], werkelijk: { gefactureerd: 0, ontvangen: 0 } } };
+  await start(page, context, baseURL, { mandaten: [MANDAAT({ id: 'MASYN052', naam: 'Synth Nul BV', fee })] });
+  await nav(page, 'OHW-overleg');
+  const blok = (t) => page.locator('.wr-mandaat-grid > div', { hasText: t }).first();
+  await expect(blok('Gefactureerd tot vandaag')).toContainText('€');
+  await expect(blok('Gefactureerd tot vandaag')).not.toContainText('onbekend');
+  await expect(blok('Verwachte transactiewaarde')).not.toContainText('onbekend');
+});
+
 test('MAJOR-1: een eerdere demoverbinding die hier niet beschikbaar is: melding en alleen Loskoppelen', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL, { adapters: [], verbinding: { systeem: 'fictief', label: 'Fictief pakket', simulatie: true, status: 'niet_beschikbaar' } });
   await nav(page, 'Koppelingen');
