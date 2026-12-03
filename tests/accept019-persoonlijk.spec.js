@@ -47,7 +47,7 @@ function backend() {
     if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') return { json: st.orgs };
     if (r.pad === '/gebruikers/crm/bezoek/context') return { json: { ok: true, gebruiker: { id: 'u1', naam: 'Synth Adviseur', kantoor_id: 'k1' }, lijsten: { gesprek_type: ['Kennismaking', 'Intake'], perspectief: ['Potentiële verkoper'], resultaat: ['Positief'], vervolgactie: ['Terugbellen'] }, crm_eigenaren: [{ id: 'u1', naam: 'Synth Adviseur' }], eigenaren: [{ id: 'u1', naam: 'Synth Adviseur' }], trajecten: [], concepten: [], kans_fasen: ['nieuw'], transcriptie: { beschikbaar: false }, ai: false } };
     if (r.pad === '/gebruikers/crm/bezoek/concept') return { json: { ok: true } };
-    if (r.pad === '/gebruikers/crm/bezoek/briefing/org1') return { json: { ok: true, gesprekken: [], taken: [], kansen: [] } };
+    if (r.pad === '/gebruikers/crm/bezoek/briefing/org1') return { json: { ok: true, gesprekken: [], open_taken: [], kansen: [], contactpersonen: [] } };
     if (r.pad === '/gebruikers/crm/organisaties/org1') return { json: { organisatie: st.orgs[0], contactpersonen: [], activiteiten: [], opportunities: [] } };
     if (r.pad === '/gebruikers/crm/bezoek' && r.method === 'POST') { st.posts.push(['bezoek', b]); return { json: { ok: true, nieuw: true, bezoek: { id: 'b1' }, acties: [] } }; }
     if (r.pad === '/gebruikers/crm/bezoek/overzicht') return { json: { ok: true, maand: { verslagen: 0, acties: 0 }, recent: [], open_taken: 0, taken: [] } };
@@ -144,7 +144,7 @@ test('gespreksscript: vragen beheren en antwoorden komen in het bezoekverslag', 
   await expect(page.locator('#bv-overlay')).toContainText('Wat is de aanleiding om te verkopen?');
   await page.locator('#bv-zoek').fill('Fictief Kantoor Utr');
   await page.locator('#bv-orglijst .bv-keuze', { hasText: 'Fictief Kantoor Utrecht' }).click();
-  await page.locator('#bv-overlay button', { hasText: 'Kennismaking' }).first().click();
+  await page.locator('#bv-overlay .bv-knop', { hasText: 'Kennismaking' }).click();
   await page.locator('#bv-tekst').fill('Goed gesprek, fictief.');
   await page.locator('#bv-sc-v1').fill('Pensioen over twee jaar.');
   await expect(page.locator('#bv-overlay .bv-knop', { hasText: 'Kennismaking' })).toHaveAttribute('aria-pressed', 'true');
