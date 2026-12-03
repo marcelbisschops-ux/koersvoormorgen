@@ -391,40 +391,53 @@ function wrHonTeken(tid, r) {
 // en validatie vastgelegd als een handmatig onderdeel. Eén idem per overname, dus een dubbelklik legt niets dubbel vast.
 function wrHonStandaard(tid) {
   var el = ge('wr-hon-std-' + tid); if (!el) return;
+  // Een eerder onderbroken overname gaat verder met dezelfde idem en dezelfde onderdelen: wat al is vastgelegd,
+  // wordt nooit dubbel vastgelegd, ook niet als het kantoorsjabloon intussen is gewijzigd.
+  var lopend = (WR.honStd || {})[tid];
+  if (lopend && lopend.klaar > 0) { wrHonStdToon(tid, lopend, el); return; }
   el.innerHTML = '<div class="wr-sub">Laden…</div>';
   wrApi('GET', '/mna/honorarium/standaard').then(function (r) {
     if (r.status !== 200 || !r.json || !Array.isArray(r.json.onderdelen)) { el.innerHTML = '<div class="wr-melding wr-rood-bg">' + wrEsc((r.json && r.json.error) || 'Het standaardhonorarium kon niet worden geladen.') + '</div>'; return; }
     var l = r.json.onderdelen;
     if (!l.length) { el.innerHTML = '<div class="wr-sub">Je kantoor heeft nog geen standaardhonorarium. De kantooreigenaar legt dit vast in Kantoorbeheer, onder Kantoorinstellingen.</div>'; return; }
-    WR.honStd = WR.honStd || {}; WR.honStd[tid] = { lijst: l, idem: wrIdem() };
-    var ret = l.some(function (o) { return o.soort === 'retainer'; }), t = wrEsc(tid);
-    el.innerHTML = '<div class="wr-paneel" data-testid="hon-standaard-voorstel"><div class="wr-sub">Dit wordt toegevoegd aan de vergoedingsonderdelen van deze opdracht:</div><ul class="wr-besl">'
-      + l.map(function (o) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + '</li>'; }).join('') + '</ul>'
-      + '<form class="wr-form" onsubmit="return wrHonStandaardOk(event,\'' + t + '\')">' + (ret ? '<label>Startdatum retainer <input name="startdatum" type="date" required aria-label="Startdatum retainer"></label>' : '')
-      + '<button class="btn btn-sm" type="submit">Overnemen</button><button type="button" class="wr-link" onclick="wrHonLaad(\'' + t + '\')">Annuleren</button></form></div>';
+    WR.honStd = WR.honStd || {}; WR.honStd[tid] = { lijst: l, idem: wrIdem(), klaar: 0, startdatum: null };
+    wrHonStdToon(tid, WR.honStd[tid], el);
   });
+}
+function wrHonStdToon(tid, st, el) {
+  var l = st.lijst, t = wrEsc(tid), rest = l.slice(st.klaar);
+  var ret = rest.some(function (o) { return o.soort === 'retainer'; }) && !st.startdatum;
+  el.innerHTML = '<div class="wr-paneel" data-testid="hon-standaard-voorstel"><div class="wr-sub">' + (st.klaar ? 'De overname is onderbroken. Dit wordt nog toegevoegd:' : 'Dit wordt toegevoegd aan de vergoedingsonderdelen van deze opdracht:') + '</div><ul class="wr-besl">'
+    + rest.map(function (o) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + '</li>'; }).join('') + '</ul>'
+    + '<form class="wr-form" onsubmit="return wrHonStandaardOk(event,\'' + t + '\')">' + (ret ? '<label>Startdatum retainer <input name="startdatum" type="date" required aria-label="Startdatum retainer"></label>' : '')
+    + '<button class="btn btn-sm" type="submit">' + (st.klaar ? 'Verder overnemen' : 'Overnemen') + '</button><button type="button" class="wr-link" onclick="wrHonLaad(\'' + t + '\')">Annuleren</button></form></div>';
 }
 function wrHonStandaardOk(e, tid) {
   e.preventDefault(); if (WR.bezig) return false;
   var st = (WR.honStd || {})[tid]; if (!st) return false;
-  var f = e.target.elements, sd = f.startdatum ? f.startdatum.value : null;
+  var f = e.target.elements;
+  if (f.startdatum) st.startdatum = f.startdatum.value;
   WR.bezig = true; Array.prototype.forEach.call(f, function (x) { x.disabled = true; });
-  var i = 0, laatste = null;
+  var laatste = null;
   function volgende() {
+    var i = st.klaar;
     if (i >= st.lijst.length) { WR.bezig = false; delete WR.honStd[tid]; wrHonTeken(tid, laatste); return; }
     var o = st.lijst[i], b = { traject_id: tid, soort: o.soort, grondslag: o.grondslag, bedrag: o.bedrag, percentage: o.percentage, minimum: o.minimum, looptijd_maanden: o.looptijd_maanden,
-      startdatum: o.soort === 'retainer' ? sd : null, tail_maanden: o.tail_maanden, verrekenen_met_succesfee: !!o.verrekenen_met_succesfee, toelichting: o.toelichting || '', idem: st.idem + '-' + i };
+      startdatum: o.soort === 'retainer' ? st.startdatum : null, tail_maanden: o.tail_maanden, verrekenen_met_succesfee: !!o.verrekenen_met_succesfee, toelichting: o.toelichting || '', idem: st.idem + '-' + i };
     wrApi('POST', '/mna/honorarium/onderdeel', b).then(function (r) {
       if (r.status !== 200) {
-        WR.bezig = false; delete WR.honStd[tid];
+        // De voortgang blijft bewaard: opnieuw proberen gaat verder bij dit onderdeel, met dezelfde idem.
+        WR.bezig = false;
         var fout = (r.json && r.json.error) || ('Dat lukte niet (HTTP ' + r.status + ').');
         wrApi('GET', '/mna/honorarium/overzicht?traject_id=' + encodeURIComponent(tid)).then(function (r2) {
-          wrHonTeken(tid, r2);
-          var el = ge('wr-hon-std-' + tid); if (el) el.innerHTML = '<div class="wr-melding wr-rood-bg">' + wrEsc((WR_HON_SOORT[o.soort] || o.soort) + ' niet overgenomen: ' + fout + (i ? ' De onderdelen hierboven zijn wel toegevoegd.' : '')) + '</div>';
+          if (r2.status === 200) wrHonTeken(tid, r2);
+          var el = ge('wr-hon-std-' + tid); if (!el) return;
+          el.innerHTML = '<div class="wr-melding wr-rood-bg" data-testid="hon-standaard-fout">' + wrEsc((WR_HON_SOORT[o.soort] || o.soort) + ' niet overgenomen: ' + fout + (i ? ' De eerdere onderdelen zijn wel toegevoegd.' : '')) + '</div>'
+            + '<button type="button" class="wr-link" data-testid="hon-standaard-verder" onclick="wrHonStandaard(\'' + wrEsc(tid) + '\')">Opnieuw proberen</button>';
         });
         return;
       }
-      laatste = r; i++; volgende();
+      laatste = r; st.klaar = i + 1; volgende();
     });
   }
   volgende();

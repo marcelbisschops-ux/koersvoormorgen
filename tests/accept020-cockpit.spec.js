@@ -77,6 +77,9 @@ function backend(opts = {}) {
     if (r.pad === '/mna/honorarium/onderdeel' && r.method === 'POST') {
       st.posts.push(['hon', b]); st.hon = st.hon || [];
       if (st.hon.some((x) => x.idem === b.idem)) return honOverzicht();
+      const faal = st.honFaal && st.honFaal(b);
+      if (faal === 'storing') return { status: 503, json: { error: 'Tijdelijke storing.' } };
+      if (faal === 'verloren') { st.hon.push(Object.assign({ id: 'hon-' + (st.hon.length + 1), rev: 1 }, b)); return { status: 503, json: { error: 'Tijdelijke storing.' } }; }
       if (b.soort === 'succesfee' && st.hon.some((x) => x.soort === 'succesfee')) return { status: 409, json: { error: 'Er is al een succesfee voor dit mandaat.' } };
       if (b.soort === 'retainer' && !b.startdatum) return { status: 400, json: { error: 'startdatum retainer ontbreekt' } };
       st.hon.push(Object.assign({ id: 'hon-' + (st.hon.length + 1), rev: 1 }, b));
@@ -779,6 +782,42 @@ test('standaardhonorarium overnemen: voorstel, startdatum retainer, één keer v
   await page.locator('[data-testid=hon-standaard-voorstel] button[type=submit]').click();
   await expect(page.locator('#wr-hon-std-KMSYN1')).toContainText('Succesfee niet overgenomen: Er is al een succesfee voor dit mandaat.');
   expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+test('standaardhonorarium overnemen: na een storing gaat opnieuw proberen verder met dezelfde idem, niets dubbel', async ({ page, context, baseURL }) => {
+  const standaard = [{ soort: 'aanvang', grondslag: 'vast', bedrag: 5000, verrekenen_met_succesfee: true },
+    { soort: 'retainer', grondslag: 'vast', bedrag: 2500, looptijd_maanden: 6, verrekenen_met_succesfee: false },
+    { soort: 'succesfee', grondslag: 'vast', bedrag: 20000, tail_maanden: 12, verrekenen_met_succesfee: false }];
+  const { be, net } = await start(page, context, baseURL, { crm: false, standaard });
+  await nav(page, 'OHW-overleg');
+  await page.locator('.wr-km button', { hasText: 'Honoraria tonen' }).click();
+  // Onderdeel 2 wordt wel opgeslagen maar het antwoord gaat verloren; onderdeel 3 faalt daarna één keer.
+  let ronde = 0;
+  be.st.honFaal = (b) => { ronde++; if (ronde === 2) return 'verloren'; return null; };
+  await page.locator('[data-testid=hon-standaard]').click();
+  await page.locator('[data-testid=hon-standaard-voorstel] input[name=startdatum]').fill('2027-02-01');
+  await page.locator('[data-testid=hon-standaard-voorstel] button[type=submit]').click();
+  await expect(page.locator('[data-testid=hon-standaard-fout]')).toContainText('Retainer niet overgenomen: Tijdelijke storing. De eerdere onderdelen zijn wel toegevoegd.');
+  be.st.honFaal = (b) => (b.soort === 'succesfee' && !be.st.succesStoring ? (be.st.succesStoring = true, 'storing') : null);
+  await page.locator('[data-testid=hon-standaard-verder]').click();
+  const v = page.locator('[data-testid=hon-standaard-voorstel]');
+  await expect(v).toContainText('De overname is onderbroken');
+  await expect(v.locator('li')).toHaveCount(2); // retainer en succesfee resteren
+  await expect(v.locator('input[name=startdatum]')).toHaveCount(0); // startdatum is al gekozen
+  await v.locator('button[type=submit]').click();
+  await expect(page.locator('[data-testid=hon-standaard-fout]')).toContainText('Succesfee niet overgenomen: Tijdelijke storing.');
+  await page.locator('[data-testid=hon-standaard-verder]').click();
+  await expect(page.locator('[data-testid=hon-standaard-voorstel] li')).toHaveCount(1);
+  await page.locator('[data-testid=hon-standaard-voorstel] button[type=submit]').click();
+  await expect(page.locator('#wr-hon-KMSYN1 table.wr-tabel tbody tr')).toHaveCount(4); // drie onderdelen + totaalregel
+  expect(be.st.hon.map((x) => x.soort)).toEqual(['aanvang', 'retainer', 'succesfee']);
+  const p = be.st.posts.filter((x) => x[0] === 'hon').map((x) => x[1]);
+  const idems = p.map((x) => x.idem);
+  expect(new Set(idems).size).toBe(3); // elke herhaling met dezelfde idem als de eerste poging
+  expect(p.filter((x) => x.soort === 'retainer').every((x) => x.startdatum === '2027-02-01')).toBe(true);
+  // Na voltooiing begint een nieuwe overname met een nieuwe idem.
+  await page.locator('[data-testid=hon-standaard]').click();
+  await expect(page.locator('[data-testid=hon-standaard-voorstel]')).not.toContainText('onderbroken');
   expect(net.extern).toEqual([]);
 });
 test('standaardhonorarium overnemen zonder sjabloon: uitleg waar je het vastlegt', async ({ page, context, baseURL }) => {
