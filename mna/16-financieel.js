@@ -475,6 +475,7 @@ function finEaLaad() {
     finHerteken();
   });
 }
+window.finEaOpnieuw = function () { FIN_EA.status = 'idle'; FIN_EA.scope = null; finEaLaad(); finHerteken(); };
 // Na een wijziging elders in het financiële paneel (posten, waarderingsset) opnieuw laden, maar nooit een niet-opgeslagen concept wissen.
 function finEaVervallen() { if (FIN_EA.status === 'ok' && !FIN_EA.gewijzigd) FIN_EA.status = 'idle'; }
 function finEaPad(pad) { var d = FIN_EA.concept, p = pad.split('.'); for (var i = 0; i < p.length - 1; i++) { if (d[p[i]] === null || typeof d[p[i]] !== 'object') d[p[i]] = {}; d = d[p[i]]; } return { o: d, k: p[p.length - 1] }; }
@@ -582,7 +583,7 @@ function finEaHtml() {
   var h = '<div id="fin-ea" style="margin-top:.9rem"><div style="font-size:12px;font-weight:600">Equity bridge: twistpunten, scenario\'s en ontvangsten</div>'
     + '<div style="font-size:11px;color:var(--muted);line-height:1.5">Rekent met de goedgekeurde posten hierboven en de goedgekeurde waarderingsset; die blijven ongewijzigd. Leg per twistpunt het standpunt van verkoper en koper vast en kies als adviseur. Leeg betekent onbekend; KVM vult niets aan. Alleen voor de adviseur.</div>';
   if (FIN_EA.melding) h += '<div style="font-size:12px;padding:.4rem .6rem;margin:.4rem 0;border-radius:var(--r);border:1px solid ' + (FIN_EA.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_EA.melding.tekst) + '</div>';
-  if (FIN_EA.status !== 'ok' || !FIN_EA.data || !FIN_EA.concept) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_EA.status === 'fout' ? 'De analyse kon niet worden geladen.' : 'Laden…') + '</div></div>';
+  if (FIN_EA.status !== 'ok' || !FIN_EA.data || !FIN_EA.concept) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_EA.status === 'fout' ? 'De analyse kon niet worden geladen. <button type="button" class="btn-ghost btn-sm" style="font-size:11px" onclick="finEaOpnieuw()">Opnieuw laden</button>' : 'Laden…') + '</div></div>';
   var d = FIN_EA.data, res = d.resultaat || {}, c = FIN_EA.concept, dis = FIN_EA.bezig ? ' disabled' : '';
   if ((res.ontbreekt || []).length) h += '<div style="font-size:11px;color:var(--red);margin-top:.3rem">Nog nodig voor een uitkomst: ' + res.ontbreekt.map(finEsc).join('; ') + '.</div>';
   // Scenario's
