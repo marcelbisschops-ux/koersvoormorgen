@@ -6,7 +6,7 @@
 function wrBeginStaat() { return { modus: 'mijn', navDicht: {}, kfase: null, kdash: null, overleg: null, mijn: null, cockpit: null, koppeling: null, kennis: null, pc: null, pcScen: {}, pcJaar: null, pcOpen: {}, pcHist: {}, pcImp: null, open: {}, filter: { eigenaar: '', persoon: '', fase: null, status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
 var WR = wrBeginStaat();
 // ACCEPT-020 review F-1: bij uitloggen alle gecachte werkruimtegegevens wissen (geen gegevens van de vorige gebruiker).
-function wrReset() { WR = wrBeginStaat(); }
+function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); }
 var WR_STATUS = { groen: ['Op koers', 'wr-groen'], geel: ['Aandacht', 'wr-oranje'], rood: ['Blokkade', 'wr-rood'] };
 var WR_SOORT = { actie: 'Actie', blokkade: 'Blokkade', info: 'Ontbrekende informatie' };
 var WR_KSOORT = { werkinstructie: 'Werkinstructie', template: 'Model of template', clausule: 'Clausule', vraag: 'Vraag aan collega’s', lessons: 'Lessons learned', dd_inzicht: 'DD-inzicht', onderhandeling: 'Onderhandeling', notitie: 'Notitie', besluit: 'Besluit' };
@@ -35,9 +35,11 @@ function wrStatusLabel(s) { var x = WR_STATUS[s] || [s, 'wr-grijs']; return '<sp
 var WR_MENU = {
   kantoor: [[null, [['kdash', 'Dashboard']]], ['Commercie', [['relaties', 'Relaties, leads en matching']]], ['Operatie', [['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg']]],
     ['Financiën', [['cockpit', 'Pipeline en forecast']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
-  mijn: [[null, [['dashboard', 'Vandaag']]], ['Kennis', [['kennis', 'Kennisbank']]]]
+  // ACCEPT-019 (adv-persoonlijk.js): persoonlijke onderdelen als eigen menu-items (p-<tab>).
+  mijn: [[null, [['dashboard', 'Vandaag']]], ['Mijn werkruimte', [['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']]], ['Commercie', [['p-matches', 'Fee en kans per match'], ['p-kaart', 'Landkaart']]],
+    ['Financiën', [['p-opbrengst', 'Mijn opbrengst']]], ['Kennis', [['kennis', 'Kennisbank']]]]
 };
-function wrModusVan(actief) { return actief === 'dashboard' ? 'mijn' : actief === 'kennis' ? (WR.modus || 'mijn') : 'kantoor'; }
+function wrModusVan(actief) { return actief === 'dashboard' || /^p-/.test(actief) ? 'mijn' : actief === 'kennis' ? (WR.modus || 'mijn') : 'kantoor'; }
 function wrNav(actief) {
   var modus = WR.modus = wrModusVan(actief);
   var knop = function (i) { return '<button type="button" class="wr-nav-knop' + (i[0] === actief ? ' wr-nav-actief' : '') + '"' + (i[0] === actief ? ' aria-current="page"' : '') + ' onclick="wrToon(\'' + i[0] + '\')">' + i[1] + '</button>'; };
@@ -64,6 +66,7 @@ function wrToon(v) {
   WR.melding = null;
   if (v === 'dashboard') { renderDashboard('vandaag'); return; }
   if (v === 'trajecten') { renderDashboard('trajecten'); return; }
+  if (/^p-/.test(v) && typeof psToon === 'function') { psToon(v.slice(2)); return; }
   VIEW = 'wr-' + v;
   if (v === 'overleg') { wrTekenOverleg(); wrLaadOverleg(); }
   else if (v === 'cockpit') { wrTekenCockpit(); wrLaadCockpit(); }

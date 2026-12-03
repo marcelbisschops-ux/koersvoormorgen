@@ -106,7 +106,8 @@ const nav = async (page, tekst) => {
 test('kantoorcockpit: schakelaar Kantoor | Mijn werkruimte en alle onderdelen bereikbaar vanuit de groepen', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Mijn werkruimte');
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Kennisbank']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Notities (privé)', 'Gespreksscript', 'Fee en kans per match', 'Landkaart', 'Mijn opbrengst', 'Kennisbank']);
+  expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Mijn werkruimte', 'Commercie', 'Financiën', 'Kennis']);
   await expect(page.locator('body')).toContainText('Synth Overname BV');
   await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Kantoor');

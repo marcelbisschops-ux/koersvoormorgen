@@ -69,7 +69,7 @@ function bvPayload(f, negeer) {
     bt.vervolgacties = (f.vervolgacties || []).filter(function (a) { return a.soort; }).map(function (a) { return { soort: a.soort, omschrijving: a.omschrijving || '', eigenaar_id: a.eigenaar_id || null, deadline: a.deadline || null }; });
     return bt;
   }
-  var b = { sleutel: f.sleutel, gesprek_type: f.gesprek_type, perspectief: f.perspectief || null, resultaat: f.resultaat || null, tekst: f.tekst || '', zichtbaarheid: f.prive ? 'privé' : 'kantoor' };
+  var b = { sleutel: f.sleutel, gesprek_type: f.gesprek_type, perspectief: f.perspectief || null, resultaat: f.resultaat || null, tekst: bvTekstMetScript(f), zichtbaarheid: f.prive ? 'privé' : 'kantoor' };
   var t = f.gesprek_op ? Date.parse(f.gesprek_op) : NaN; if (!isNaN(t)) b.gesprek_op = t;
   if (f.organisatie_id) { b.organisatie_id = f.organisatie_id; b.contactpersoon_ids = (f.contactpersoon_ids || []).slice(); }
   else if (f.nieuw) b.nieuwe_organisatie = { naam: (f.nieuw.naam || '').trim(), plaats: (f.nieuw.plaats || '').trim(), kvk_nummer: (f.nieuw.kvk_nummer || '').trim() };
@@ -84,6 +84,15 @@ function bvPayload(f, negeer) {
   else if (f.kans && f.kans.actie === 'fase' && f.organisatie_id && f.kans.opportunity_id && f.kans.fase) b.kans = { actie: 'fase', opportunity_id: f.kans.opportunity_id, fase: f.kans.fase };
   if (negeer) b.negeer_suggesties = true;
   return b;
+}
+// ACCEPT-019: antwoorden op het eigen gespreksscript (adv-persoonlijk.js) komen onder het verslag in de tekst. Pure functie;
+// alleen beantwoorde vragen, in de volgorde van invullen. Zonder antwoorden blijft de tekst ongewijzigd.
+function bvTekstMetScript(f) {
+  var basis = f.tekst || '', a = f.script_antw || {};
+  var regels = Object.keys(a).map(function (k) { return a[k]; }).filter(function (x) { return x && String(x.a || '').trim(); })
+    .map(function (x) { return String(x.v || '').trim() + '\n' + String(x.a).trim(); });
+  if (!regels.length) return basis;
+  return (basis.trim() ? basis.replace(/\s+$/, '') + '\n\n' : '') + 'Gespreksscript\n' + regels.join('\n\n');
 }
 function bvValideer(f) {
   if (f.modus !== 'traject' && !f.organisatie_id && !(f.nieuw && (f.nieuw.naam || '').trim())) return 'Kies een relatie of vul de naam van een nieuwe relatie in.';
@@ -385,6 +394,7 @@ function bvHtml() {
   if (!bvTraject() && (BV.ctx.trajecten || []).length) h += '<div class="field"><label for="bv-traject">Gekoppeld mandaat</label>' + bvSelect('traject', BV.ctx.trajecten, String(f.traject_id || '').toUpperCase(), 'bvKiesMandaat(this.value)', 'Geen mandaat').replace('<select ', '<select id="bv-traject" ') + '</div>';
   h += '<div class="field"><label for="bv-tekst">Verslag in eigen woorden</label><textarea id="bv-tekst" rows="5" oninput="bvZet(\'tekst\',this.value)">' + bvEsc(f.tekst) + '</textarea>'
     + '<div class="bv-knoprij">' + (BV.ctx.ai !== false ? '<button type="button" class="btn-outline" onclick="bvVoorstelVraag()"' + (BV.bezig ? ' disabled' : '') + '>Voorstel uit notities</button>' : '') + bvInsprekenHtml() + '</div></div>';
+  if (!bvTraject() && typeof psScriptHtml === 'function') h += psScriptHtml(); // ACCEPT-019: eigen gespreksscript
   if (BV.voorstel) h += bvVoorstelHtml();
   if (!bvTraject()) h += '<label class="bv-vink"><input type="checkbox"' + (f.prive ? ' checked' : '') + ' onchange="bvZet(\'prive\',this.checked)"> Alleen voor mij zichtbaar</label>';
   // Fase C: pijplijn en relatiegegevens (alleen bij een relatie in de CRM)
