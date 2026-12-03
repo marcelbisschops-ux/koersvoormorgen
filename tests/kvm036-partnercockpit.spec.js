@@ -1,0 +1,179 @@
+// KVM-036 (GO Marcel 02-12-2026): financiële partnercockpit in de cockpit-tab van adv.html. Browsertest in Chromium
+// met lokale route-interceptie op uitsluitend de staging-host (synthetische fixture); alles daarbuiten wordt afgebroken
+// en geteld. Geen echte inloggegevens of klantdata. Test: kerncijfers, forecast, per opdracht (uitval vastleggen,
+// details en historie, factuurmoment), scenario, liquiditeit, forecastversies, import (voorbeeld, toewijzing,
+// weigering bij twijfel, gelukt) en dat een collega (geen eigenaar) niets van de partnercockpit ziet.
+//
+// Draaien: npx playwright test tests/kvm036-partnercockpit.spec.js
+import { test, expect } from '@playwright/test';
+
+const STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
+const W = encodeURIComponent(STAGING);
+const SESSIE = 'sessie-synth-' + 'd'.repeat(24);
+const TRAJECT = { id: 'MASYN036', kantoor_naam: 'Synth Overname BV', status: 'actief', tussen_code: 'TSYN0036' };
+
+function maand(k) { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); }
+function cockpit(scenario) {
+  const weg = /MASYN036%3Aweg|MASYN036:weg/.test(scenario || '');
+  const totaal = weg ? { zeker: 11000, contractueel: 0, verwacht: 0, ongewogen: 11000, gewogen: 11000, gewogen_volledig: true } : { zeker: 11000, contractueel: 6000, verwacht: 30000, ongewogen: 47000, gewogen: 33500, gewogen_volledig: true };
+  const mnd = Array.from({ length: 12 }, (_, i) => ({ maand: maand(i), zeker: i === 0 ? 2000 : 0, contractueel: i > 0 && i < 4 ? 2000 : 0, verwacht: i === 3 && !weg ? 30000 : 0, ongewogen: 0, gewogen: i === 3 && !weg ? 19500 : 1500, gewogen_volledig: true, ontvangst_ongewogen: 0, ontvangst_gewogen: i === 4 && !weg ? 18000 : 1500, ontvangst_volledig: true }));
+  return { ok: true, vandaag: new Date().toISOString().slice(0, 10), jaar: new Date().getFullYear(), cfg: { betaaltermijn_dagen: 30, startsaldo: 50000, startsaldo_datum: '2026-12-01', rev: 1 },
+    opdrachten: [{ id: 'MASYN036', naam: 'Synth Overname BV', type: 'verkoop', status: 'ok', signalen: ['Kans op tussentijdse uitval niet ingevuld: gerekend met 0%.'], kans_pct: 60, verwacht_closing: maand(3), verwachting_rev: 2,
+      uitval_pct: null, uitval_toelichting: '', uitval_rev: 0, scenario: weg ? { soort: 'weg' } : null, totaal,
+      onderdelen: [{ id: 'hon-1', soort: 'retainer', factuur_vertraging_dagen: null, betaaltermijn_dagen: 14, rev: 1 }, { id: 'hon-2', soort: 'succesfee', factuur_vertraging_dagen: null, betaaltermijn_dagen: null, rev: 0 }],
+      posten: [{ soort: 'succesfee', klasse: 'verwacht', datum: maand(3) + '-28', bedrag: 30000, gewogen: 18000, factuurdatum: maand(3) + '-28', ontvangstdatum: maand(4) + '-27', nog_te_ontvangen: 30000 }] }],
+    totaal, pipeline: { ongewogen: weg ? 0 : 36000, gewogen: weg ? 0 : 22500, volledig: true }, maanden: mnd, maanden_vooruit: mnd, achterstallig: 2000,
+    overzicht: { jaar: 2026, opbrengsten: { budget_jaar: 264000, budget_ytd: 220000, realisatie_ytd: 200000, afsluitmaand: '2026-10', forecast_rest: 20000, jaarforecast: 220000, afwijking_ytd: -20000, afwijking_jaar: -44000 },
+      kosten: { budget_jaar: 192000, budget_ytd: 160000, realisatie_ytd: 150000, afsluitmaand: '2026-10', forecast_rest: 32000, jaarforecast: 182000, afwijking_ytd: -10000, afwijking_jaar: -10000 },
+      resultaat: { budget_jaar: 72000, jaarforecast: 38000, marge_budget: 27.3, marge_forecast: 17.3, afwijking_jaar: -34000 }, overig: { facturatie: { realisatie_ytd: 190000 }, ontvangsten: { realisatie_ytd: 185000 }, uitgaven: { realisatie_ytd: 149000 } },
+      signalen: ['Opbrengsten na 2026-10 zijn alleen de risicogewogen honoraria uit KVM; andere omzet staat niet in de forecast.'] },
+    liquiditeit: mnd.map((m, i) => ({ maand: m.maand, ontvangsten: m.ontvangst_gewogen, ontvangsten_ongewogen: 0, ontvangsten_volledig: true, uitgaven: i < 2 ? 16000 : null, netto: i < 2 ? m.ontvangst_gewogen - 16000 : null, saldo: i === 0 ? 35500 : i === 1 ? 21000 : null })),
+    basis: weg ? { totaal: { gewogen: 33500 } } : null, reeksen: { realisatie: {}, budget: {} },
+    snapshots: [{ maand: maand(0), gemaakt_op: Date.now(), door: 'Synth Partner', jaar: { jaar: 2026, opbrengsten: 220000, kosten: 182000, resultaat: 38000 }, pipeline: { gewogen: 22500 } }],
+    accuracy: [{ maand: maand(-1), versies: [{ versie: maand(-1), ongewogen: 12000, gewogen: 10000 }], werkelijk_honoraria: 12000, werkelijk_omzet: 15000, afwijking: 2000, nauwkeurigheid_pct: 120 }],
+    imports: [], profielen: [{ id: 'generiek', label: 'Generiek (CSV of Excel)' }, { id: 'afas', label: 'AFAS (export uit AFAS, kolomnamen als voorstel)' }], reeks_keuzes: { realisatie: ['omzet', 'facturatie', 'ontvangsten', 'kosten', 'uitgaven'], budget: ['opbrengsten', 'kosten'] } };
+}
+
+function backend(opts = {}) {
+  const rol = opts.rol || 'eigenaar';
+  const st = { posts: [], gets: [] };
+  const api = (r) => {
+    let b = {}; try { b = r.body ? JSON.parse(r.body) : {}; } catch (e) { b = {}; }
+    if (r.pad === '/adviseur/trajecten' && r.method === 'POST') return { json: { ok: true, sessie_token: r.headers['x-gebruiker-token'] ? null : SESSIE, naam: 'Synth Partner', bedrijf: 'Synth Kantoor', trajecten: [TRAJECT], traject_limiet: 5, modules: { traject: true }, voorwaarden: { gv_akkoord: true, gv_versie: '2.0' } } };
+    if (r.pad === '/adviseur/koopmandaten') return { json: { ok: true, koopmandaten: [] } };
+    if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: [], acties: [], overleggen: [] } };
+    if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [] } };
+    if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen de kantooreigenaar beheert de financiële gegevens.' } };
+    if (r.pad === '/mna/koppeling') return rol === 'eigenaar' ? { json: { ok: true, verbinding: null, adapters: [{ id: 'fictief', label: 'Fictief pakket', simulatie: true }], debiteuren: [], mandaten: [] } } : { status: 403, json: { error: 'x' } };
+    if (r.pad === '/mna/partnercockpit' && r.method === 'GET') { st.gets.push(r.query); return rol === 'eigenaar' ? { json: cockpit(r.query) } : { status: 403, json: { error: 'De financiële partnercockpit is alleen beschikbaar voor de kantooreigenaar.' } }; }
+    if (r.pad === '/mna/partnercockpit/historie') return { json: { ok: true, historie: [{ veld: 'kans_pct', van: '50', naar: '60', door: 'Synth Partner', op: Date.now() }] } };
+    if (r.pad.startsWith('/mna/partnercockpit/') && r.method === 'POST') {
+      st.posts.push([r.pad, b]);
+      if (r.pad === '/mna/partnercockpit/opdracht') return { json: { ok: true, uitval_pct: b.uitval_pct, rev: 1 } };
+      if (r.pad === '/mna/partnercockpit/onderdeel') return { json: { ok: true, rev: 1 } };
+      if (r.pad === '/mna/partnercockpit/import/voorbeeld') return { json: { ok: true, bestand_naam: b.bestand_naam, kolommen: ['Datum', 'Rekening', 'Bedrag'], regels: 3, voorbeeld: [['2026-11-01', '8000', '10.000,00'], ['2026-11-02', '4000', '4.000,00']], voorstel: { datum: 0, categorie: 1, bedrag: 2 }, profiel: b.profiel, categorie_waarden: [{ waarde: '8000', regels: 2 }, { waarde: '4000', regels: 1 }] } };
+      if (r.pad === '/mna/partnercockpit/import') {
+        if (!b.categorie_map || b.categorie_map['4000'] !== 'kosten') return { status: 422, json: { error: 'Import niet verwerkt; er is niets gewijzigd.', code: 'HANDMATIG_CONTROLEREN', fouten: ['1 categoriewaarde(n) zonder reeks: "4000". Wijs ze toe of kies uitdrukkelijk "overige negeren".'] } };
+        return { json: { ok: true, nieuw: true, regels: 3, reeksen: ['omzet', 'kosten'], van: '2026-11', tot: '2026-11' } };
+      }
+      return { json: { ok: true } };
+    }
+    if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
+    return null;
+  };
+  return { st, api };
+}
+
+async function start(page, context, baseURL, opts) {
+  const be = backend(opts);
+  const extern = [], fouten = [];
+  const origin = new URL(baseURL).origin;
+  const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Content-Type, x-gebruiker-token', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' };
+  await context.route('**/*', async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return route.continue();
+    if (u.origin === STAGING) {
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      const r = await be.api({ method: req.method(), pad: u.pathname, query: u.search, headers: req.headers(), body: req.postData() });
+      return route.fulfill({ status: (r && r.status) || (r ? 200 : 404), headers: cors, contentType: 'application/json', body: JSON.stringify(r ? r.json : { error: 'fixture: onbekend' }) });
+    }
+    extern.push(u.origin + u.pathname);
+    return route.abort();
+  });
+  page.on('pageerror', (e) => fouten.push(String(e)));
+  await page.goto('/adv.html?worker=' + W);
+  await page.fill('#l-e', 'partner@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
+  await page.locator('.wr-nav-knop', { hasText: 'Financiële cockpit' }).click();
+  return { be, extern, fouten };
+}
+
+test('partnercockpit: kerncijfers, forecast, opdracht, liquiditeit en versies', async ({ page, context, baseURL }) => {
+  const { be, extern, fouten } = await start(page, context, baseURL);
+  const kern = page.locator('[data-testid=pc-kerncijfers]');
+  await expect(kern).toContainText('Opbrengsten');
+  await expect(kern).toContainText('€ 200.000');
+  await expect(kern).toContainText('€ 220.000');
+  await expect(kern).toContainText('− € 44.000');
+  await expect(kern).toContainText('marge 17.3%');
+  await expect(kern).toContainText('alleen de risicogewogen honoraria');
+  const fc = page.locator('[data-testid=pc-forecast]');
+  await expect(fc).toContainText('€ 33.500');
+  await expect(fc).toContainText('€ 22.500');
+  await expect(page.locator('[data-testid=pc-maanden] tbody tr')).toHaveCount(12);
+  const op = page.locator('[data-testid=pc-opdrachten]');
+  await expect(op).toContainText('Synth Overname BV');
+  await expect(op).toContainText('kans 60%');
+  await expect(op).toContainText('gerekend met 0%');
+  await page.getByLabel('Kans op uitval voor Synth Overname BV').fill('25');
+  await page.getByLabel('Kans op uitval voor Synth Overname BV').press('Tab');
+  await expect.poll(() => be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/opdracht').length).toBe(1);
+  expect(be.st.posts.find((p) => p[0] === '/mna/partnercockpit/opdracht')[1]).toEqual({ traject_id: 'MASYN036', uitval_pct: 25, rev: 0 });
+  await expect(page.locator('#wr-melding-plek')).toContainText('Kans op uitval opgeslagen');
+  // Details en historie, factuurmoment per onderdeel.
+  await op.getByRole('button', { name: 'Details en historie' }).click();
+  await expect(op).toContainText('Kans op closing: 50 → 60');
+  await expect(op).toContainText('Factuur- en betaalmoment per onderdeel');
+  const rij = op.locator('.wr-form', { hasText: 'Succesfee' });
+  await rij.locator('[data-veld=t]').fill('60');
+  await rij.getByRole('button', { name: 'Opslaan' }).click();
+  await expect.poll(() => be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/onderdeel').length).toBe(1);
+  expect(be.st.posts.find((p) => p[0] === '/mna/partnercockpit/onderdeel')[1]).toEqual({ onderdeel_id: 'hon-2', factuur_vertraging_dagen: null, betaaltermijn_dagen: 60, rev: 0 });
+  // Liquiditeit en versies.
+  const lq = page.locator('[data-testid=pc-liquiditeit]');
+  await expect(lq).toContainText('€ 35.500');
+  await expect(lq).toContainText('geen budget');
+  const vs = page.locator('[data-testid=pc-versies]');
+  await expect(vs).toContainText('120%');
+  await expect(vs).toContainText('€ 38.000');
+  expect(extern).toEqual([]);
+  expect(fouten).toEqual([]);
+});
+
+test('partnercockpit: scenario valt weg, met vergelijking en terug naar de basis', async ({ page, context, baseURL }) => {
+  const { be, fouten } = await start(page, context, baseURL);
+  await expect(page.locator('[data-testid=pc-opdrachten]')).toContainText('Synth Overname BV');
+  await page.getByLabel('Scenario voor Synth Overname BV').selectOption('weg');
+  await expect(page.locator('[data-testid=pc-scenario]')).toContainText('Scenario actief');
+  await expect(page.locator('[data-testid=pc-scenario]')).toContainText('€ 11.000');
+  expect(be.st.gets.some((q) => /scenario=MASYN036(%3A|:)weg/.test(q))).toBe(true);
+  await page.getByRole('button', { name: 'Terug naar de basis' }).click();
+  await expect(page.locator('[data-testid=pc-scenario]')).toHaveCount(0);
+  expect(be.st.posts.length).toBe(0); // een scenario schrijft niets weg
+  expect(fouten).toEqual([]);
+});
+
+test('partnercockpit: import met kolomtoewijzing; twijfel wordt geweigerd, daarna gelukt', async ({ page, context, baseURL }) => {
+  const { be, fouten } = await start(page, context, baseURL);
+  const im = page.locator('[data-testid=pc-import]');
+  await page.getByLabel('Bronprofiel').selectOption('afas');
+  await page.getByLabel('Bestand kiezen').setInputFiles({ name: 'synth-realisatie.csv', mimeType: 'text/csv', buffer: Buffer.from('Datum;Rekening;Bedrag\n2026-11-01;8000;10.000,00\n2026-11-02;4000;4.000,00\n2026-11-03;8000;1.000,00\n') });
+  await expect(im).toContainText('synth-realisatie.csv · 3 regels');
+  await expect(im).toContainText('AFAS-kolomnamen');
+  const vb = be.st.posts.find((p) => p[0] === '/mna/partnercockpit/import/voorbeeld')[1];
+  expect(vb.profiel).toBe('afas');
+  expect(Buffer.from(vb.inhoud_base64, 'base64').toString('utf8')).toContain('8000;10.000,00');
+  await expect(page.getByLabel('Kolom Datum')).toHaveValue('0');
+  await page.getByLabel('Reeks voor 8000').selectOption('omzet');
+  await im.getByRole('button', { name: 'Importeren' }).click();
+  await expect(page.locator('[data-testid=pc-importfout]')).toContainText('zonder reeks: "4000"');
+  await expect(page.locator('[data-testid=pc-importfout]')).toContainText('er is niets gewijzigd');
+  await page.getByLabel('Reeks voor 4000').selectOption('kosten');
+  await im.getByRole('button', { name: 'Importeren' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Geïmporteerd: 3 regels');
+  const imps = be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/import').map((p) => p[1]);
+  expect(imps.length).toBe(2);
+  expect(imps[1]).toMatchObject({ soort: 'realisatie', profiel: 'afas', kolommen: { datum: 0, categorie: 1, bedrag: 2 }, categorie_map: { 8000: 'omzet', 4000: 'kosten' }, teken: 'zoals', negeer_onbekend: false });
+  expect(imps[0].idem).not.toBe(imps[1].idem); // na een weigering een nieuwe sleutel
+  expect(fouten).toEqual([]);
+});
+
+test('partnercockpit: collega (geen eigenaar) ziet geen partnercockpit', async ({ page, context, baseURL }) => {
+  const { fouten } = await start(page, context, baseURL, { rol: 'lid' });
+  await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
+  await expect(page.locator('[data-testid=pc-kerncijfers]')).toHaveCount(0);
+  await expect(page.locator('[data-testid=pc-import]')).toHaveCount(0);
+  expect(fouten).toEqual([]);
+});
