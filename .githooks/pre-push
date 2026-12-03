@@ -18,6 +18,14 @@ REPO_DIR="$(git rev-parse --show-toplevel)"
 for v in $(git rev-parse --local-env-vars); do unset "$v"; done
 cd "$REPO_DIR"
 
+# Besluit 9 Marcel (04-12-2026): zonder testconfiguratie geen suite (harde stop), en de pre-push draait uitsluitend
+# tegen staging, nooit tegen productie.
+if [ "$(printf %s "${WORKER_URL:-}" | sed 's#/*$##')" != "https://kantoorinzicht-staging.marcel-bisschops.workers.dev" ]; then
+  echo "✗ Testconfiguratie ontbreekt of wijst niet naar staging (WORKER_URL) — push geweigerd. Laad eerst de staging-testconfiguratie." >&2
+  exit 1
+fi
+
+
 echo "── Rem vóór push: veiligheidsaudit + UI-testsuite ──"
 
 if ! node tests/audit-consistentie.mjs; then

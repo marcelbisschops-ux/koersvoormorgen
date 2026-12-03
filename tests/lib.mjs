@@ -6,9 +6,13 @@
 import { execFileSync } from 'node:child_process';
 import { cfTokenAantoonbaarOngeldig } from '../scripts/cf-token-status.mjs';
 
-// 20-11-2026 (Marcel): tests wijzen NIET standaard naar productie. Zonder WORKER_URL draait alles tegen staging; productie
-// alleen met een expliciete WORKER_URL=https://kantoorinzicht.marcel-bisschops.workers.dev (bijv. prod-smoke, deploy.sh).
-export const WORKER = process.env.WORKER_URL || 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
+// 20-11-2026 (Marcel): tests wijzen NIET standaard naar productie. Besluit 9 van 04-12-2026: ontbrekende testconfiguratie
+// is een HARDE STOP, ook geen stille terugval naar staging. Zonder WORKER_URL stopt elke test die deze bibliotheek gebruikt.
+// Productie alleen met een expliciete WORKER_URL (bijv. prod-smoke vanuit deploy.sh).
+if (!process.env.WORKER_URL || !/^https:\/\/[a-z0-9.-]+$/i.test(process.env.WORKER_URL.replace(/\/+$/, ''))) {
+  throw new Error('Testconfiguratie ontbreekt of is ongeldig: WORKER_URL is niet gezet. Laad eerst de staging-testconfiguratie (set -a; . tests/<staging-config>; set +a). Tests vallen nooit terug op een standaardomgeving (besluit Marcel 04-12-2026).');
+}
+export const WORKER = process.env.WORKER_URL.replace(/\/+$/, '');
 
 // N-68 (26 sep 2026, structurele credential-fix): canonieke bron is de macOS Sleutelhanger —
 // versleuteld, geen ~/.zshrc-afhankelijkheid, geen risico op een verouderde/desynchrone waarde in

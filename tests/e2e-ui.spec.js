@@ -565,7 +565,7 @@ test.describe('Login en rollen (eigen testtraject)', () => {
     const fd = new FormData();
     fd.append('code', tussenCode);
     fd.append('file', new Blob(['datum,bedrag,omschrijving\n2026-01-01,100,test'], { type: 'text/csv' }), 'test.csv');
-    const r4resp = await fetch((process.env.WORKER_URL || 'https://kantoorinzicht.marcel-bisschops.workers.dev') + '/mna/bankmutaties/upload', { method: 'POST', body: fd });
+    const r4resp = await fetch(WORKER + '/mna/bankmutaties/upload', { method: 'POST', body: fd });
     expect(r4resp.status).toBe(403);
   });
 
