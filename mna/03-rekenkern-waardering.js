@@ -1730,7 +1730,7 @@ function printDealvoorstel(bodyHtml,titel){
   var datum=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
   var kleur='#8a5a00';
   var docHtml='<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>'+titel+'<\/title>'
-    +'<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">'
+    +'<link href="'+location.origin+'/fonts/fonts.css" rel="stylesheet">'
     +'<style>'
     // Print is bewust altijd licht (papier), ongeacht het thema van de app — maar dvTabelSynergie()/
     // dvTabelScenarios() (en andere gedeelde tabelfuncties) gebruiken var(--muted)/var(--card) zodat

@@ -86,9 +86,7 @@ html,body{width:1600px;height:760px;overflow:hidden;font-family:'Inter',-apple-s
 """
 
 HEAD = ("<!doctype html><html lang=nl><head><meta charset=utf-8>"
-        "<link rel=preconnect href=https://fonts.googleapis.com>"
-        "<link rel=preconnect href=https://fonts.gstatic.com crossorigin>"
-        "<link rel=stylesheet href='https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter:wght@400;500;600&display=swap'>"
+        "<link rel=stylesheet href='/fonts/fonts.css'>"
         "<style>" + CSS + "</style></head><body>")
 FOOT = "</body></html>"
 

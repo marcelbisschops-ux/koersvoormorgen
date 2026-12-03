@@ -215,7 +215,7 @@ function printDocNaAkkoord(tekst, titel, docType) {
   // "&mdash;" in de MoU-titel) blijven werken — een entiteit is tekst, geen markup.
   var titelHtml = esc(titel).replace(/&amp;(#\d{1,7}|#x[0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});/g, '&$1;');
   var docHtml = '<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>'+titelHtml+'<\/title>'
-    +'<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">'
+    +'<link href="'+location.origin+'/fonts/fonts.css" rel="stylesheet">'
     +'<style>'
     +'*{box-sizing:border-box;margin:0;padding:0}'
     +'body{font-family:IBM Plex Sans,Helvetica,Arial,sans-serif;font-size:11pt;line-height:1.75;color:#1a1815;background:#fff;position:relative}'
