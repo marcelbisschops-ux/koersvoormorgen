@@ -60,6 +60,28 @@ function backend(opts = {}) {
     if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen kantooreigenaar' } };
     if (r.pad === '/mna/honorarium/mandaten') return { json: { ok: true, koopmandaten: rol === 'eigenaar' ? [{ id: 'KMSYN1', naam: 'Synth Koopmandaat Partner', status: 'actief' }] : [] } };
     if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: o.verbinding || null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
+    // Kantoorinstellingen en standaardhonorarium (besluit 04-12 punt 5).
+    if (r.pad === '/mna/partnercockpit/instellingen') {
+      if (rol !== 'eigenaar') return { status: 403, json: { error: 'Alleen de kantooreigenaar.' } };
+      st.cfg = st.cfg || { rev: 0, boekjaar_start_maand: 1, standaard_honorarium: [], betaaltermijn_dagen: 30, startsaldo: 50000 };
+      if (r.method === 'GET') return { json: { ok: true, cfg: st.cfg } };
+      st.posts.push(['instellingen', b]);
+      if (b.rev !== st.cfg.rev) return { status: 409, json: { error: 'Intussen door iemand anders gewijzigd.', code: 'VERSIE_CONFLICT', actueel: st.cfg } };
+      if ((b.standaard_honorarium || []).filter((x) => x.soort === 'succesfee').length > 1) return { status: 400, json: { error: 'Standaardhonorarium: hooguit één succesfee.' } };
+      st.cfg = Object.assign({}, st.cfg, { rev: st.cfg.rev + 1, boekjaar_start_maand: b.boekjaar_start_maand, standaard_honorarium: b.standaard_honorarium });
+      return { json: { ok: true, cfg: st.cfg } };
+    }
+    if (r.pad === '/mna/honorarium/standaard') return { json: { ok: true, onderdelen: (st.cfg && st.cfg.standaard_honorarium) || o.standaard || [] } };
+    const honOverzicht = () => ({ json: { ok: true, peildatum: '2026-12-04', onderdelen: st.hon || [], gebeurtenissen: [], boekingen: [], berekening: { onderdelen: (st.hon || []).map((x) => ({ id: x.id, verschuldigd: 0, posten: [] })), afwijkingen: [], totaal: { verschuldigd: 0, gefactureerd: 0, ontvangen: 0 } } } });
+    if (r.pad.startsWith('/mna/honorarium/overzicht')) return honOverzicht();
+    if (r.pad === '/mna/honorarium/onderdeel' && r.method === 'POST') {
+      st.posts.push(['hon', b]); st.hon = st.hon || [];
+      if (st.hon.some((x) => x.idem === b.idem)) return honOverzicht();
+      if (b.soort === 'succesfee' && st.hon.some((x) => x.soort === 'succesfee')) return { status: 409, json: { error: 'Er is al een succesfee voor dit mandaat.' } };
+      if (b.soort === 'retainer' && !b.startdatum) return { status: 400, json: { error: 'startdatum retainer ontbreekt' } };
+      st.hon.push(Object.assign({ id: 'hon-' + (st.hon.length + 1), rev: 1 }, b));
+      return honOverzicht();
+    }
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     if (r.pad === '/adviseur/create' && r.method === 'POST') { let fb = b; try { fb = JSON.parse(new URLSearchParams(r.body || '').get('data') || '{}'); } catch (e) {} st.posts.push(['create', fb]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
@@ -673,4 +695,97 @@ test('stap 5 kantoorbeheer: overleg niet te laden geeft onbekend, nooit 0', asyn
   await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('#wr-medewerkers tr[data-lid="u1"] td').nth(5)).toHaveText('onbekend');
   await expect(page.locator('body')).toContainText('de werkverdeling is daarom onbekend');
+});
+
+// Besluit Marcel 04-12-2026 punt 5: kantoorinstellingen (boekjaar en standaardhonorarium), alleen de kantooreigenaar.
+test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, alleen die velden gaan mee', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL, { crm: false });
+  await nav(page, 'Medewerkers, rechten en modules');
+  const ki = page.locator('[data-testid=kantoorinstellingen]');
+  await expect(ki).toContainText('Nog geen standaardhonorarium.');
+  await ki.locator('#wr-ki-start').selectOption('7');
+  const f = ki.locator('form');
+  await f.locator('select[name=soort]').selectOption('retainer');
+  await f.locator('input[name=bedrag]').fill('2500');
+  await f.locator('input[name=looptijd_maanden]').fill('6');
+  await f.locator('input[name=verrekenen]').check();
+  await f.locator('button[type=submit]').click();
+  await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(1);
+  await expect(ki).toContainText('Niet opgeslagen wijzigingen.');
+  await ki.locator('form select[name=soort]').selectOption('succesfee');
+  await ki.locator('form select[name=grondslag]').selectOption('percentage');
+  await ki.locator('form input[name=percentage]').fill('3');
+  await ki.locator('form input[name=minimum]').fill('25000');
+  await ki.locator('form input[name=tail_maanden]').fill('12');
+  await ki.locator('form button[type=submit]').click();
+  await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(2);
+  await ki.locator('[data-testid=ki-opslaan]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Kantoorinstellingen opgeslagen.');
+  const p = be.st.posts.filter((x) => x[0] === 'instellingen');
+  expect(p.length).toBe(1);
+  expect(Object.keys(p[0][1]).sort()).toEqual(['boekjaar_start_maand', 'rev', 'standaard_honorarium']);
+  expect(p[0][1].boekjaar_start_maand).toBe(7);
+  expect(p[0][1].standaard_honorarium[0]).toMatchObject({ soort: 'retainer', grondslag: 'vast', bedrag: 2500, looptijd_maanden: 6, verrekenen_met_succesfee: true });
+  expect(p[0][1].standaard_honorarium[1]).toMatchObject({ soort: 'succesfee', grondslag: 'percentage', percentage: 3, minimum: 25000, tail_maanden: 12, verrekenen_met_succesfee: false });
+  await expect(ki).not.toContainText('Niet opgeslagen wijzigingen.');
+  await expect(ki.locator('#wr-ki-start')).toHaveValue('7');
+  // Een tweede succesfee wordt door de server geweigerd; de melding komt in beeld.
+  await ki.locator('form select[name=soort]').selectOption('succesfee');
+  await ki.locator('form input[name=bedrag]').fill('10000');
+  await ki.locator('form button[type=submit]').click();
+  await ki.locator('[data-testid=ki-opslaan]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('hooguit één succesfee');
+  // Versieconflict: de actuele instellingen komen terug in beeld.
+  be.st.cfg = Object.assign({}, be.st.cfg, { rev: be.st.cfg.rev + 1, boekjaar_start_maand: 4 });
+  await ki.locator('[data-testid=ki-opslaan]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Intussen door iemand anders gewijzigd');
+  await expect(ki.locator('#wr-ki-start')).toHaveValue('4');
+  await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(2);
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+test('kantoorinstellingen: een medewerker ziet ze niet en vraagt ze niet op', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL, { rol: 'lid', crm: false });
+  await nav(page, 'Medewerkers, rechten en modules');
+  await expect(page.locator('#wr-medewerkers')).toBeVisible();
+  await expect(page.locator('[data-testid=kantoorinstellingen]')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText('Kantoorinstellingen');
+  expect(be.st.posts.filter((x) => x[0] === 'instellingen')).toEqual([]);
+  expect(net.fouten).toEqual([]);
+});
+test('standaardhonorarium overnemen: voorstel, startdatum retainer, één keer vastgelegd ook bij dubbelklik', async ({ page, context, baseURL }) => {
+  const standaard = [{ soort: 'aanvang', grondslag: 'vast', bedrag: 5000, percentage: null, minimum: null, looptijd_maanden: null, startdatum: null, tail_maanden: null, verrekenen_met_succesfee: true },
+    { soort: 'retainer', grondslag: 'vast', bedrag: 2500, percentage: null, minimum: null, looptijd_maanden: 6, startdatum: null, tail_maanden: null, verrekenen_met_succesfee: false, toelichting: 'Synth standaard' }];
+  const { be, net } = await start(page, context, baseURL, { crm: false, standaard });
+  await nav(page, 'OHW-overleg');
+  await page.locator('.wr-km button', { hasText: 'Honoraria tonen' }).click();
+  await expect(page.locator('#wr-hon-KMSYN1')).toContainText('Nog geen vergoedingsonderdelen.');
+  await page.locator('[data-testid=hon-standaard]').click();
+  const v = page.locator('[data-testid=hon-standaard-voorstel]');
+  await expect(v.locator('li')).toHaveCount(2);
+  await expect(v).toContainText('Synth standaard');
+  await v.locator('input[name=startdatum]').fill('2027-01-01');
+  await v.locator('button[type=submit]').dblclick();
+  await expect(page.locator('#wr-hon-KMSYN1 table.wr-tabel tbody tr')).toHaveCount(3); // twee onderdelen + totaalregel
+  const p = be.st.posts.filter((x) => x[0] === 'hon');
+  expect(p.length).toBe(2);
+  expect(p[0][1]).toMatchObject({ traject_id: 'KMSYN1', soort: 'aanvang', bedrag: 5000, startdatum: null, verrekenen_met_succesfee: true });
+  expect(p[1][1]).toMatchObject({ soort: 'retainer', bedrag: 2500, looptijd_maanden: 6, startdatum: '2027-01-01', toelichting: 'Synth standaard' });
+  expect(p[0][1].idem).not.toBe(p[1][1].idem);
+  // Nog een keer overnemen met een succesfee terwijl er al een is: nette melding, geen dubbel onderdeel.
+  be.st.hon.push({ id: 'hon-x', soort: 'succesfee', grondslag: 'vast', bedrag: 1, rev: 1 });
+  be.st.cfg = { rev: 1, boekjaar_start_maand: 1, standaard_honorarium: [{ soort: 'succesfee', grondslag: 'vast', bedrag: 9000, percentage: null, minimum: null, looptijd_maanden: null, startdatum: null, tail_maanden: 0, verrekenen_met_succesfee: false }] };
+  await page.locator('[data-testid=hon-standaard]').click();
+  await page.locator('[data-testid=hon-standaard-voorstel] button[type=submit]').click();
+  await expect(page.locator('#wr-hon-std-KMSYN1')).toContainText('Succesfee niet overgenomen: Er is al een succesfee voor dit mandaat.');
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+test('standaardhonorarium overnemen zonder sjabloon: uitleg waar je het vastlegt', async ({ page, context, baseURL }) => {
+  const { net } = await start(page, context, baseURL, { crm: false });
+  await nav(page, 'OHW-overleg');
+  await page.locator('.wr-km button', { hasText: 'Honoraria tonen' }).click();
+  await page.locator('[data-testid=hon-standaard]').click();
+  await expect(page.locator('#wr-hon-std-KMSYN1')).toContainText('Kantoorbeheer, onder Kantoorinstellingen');
+  expect(net.fouten).toEqual([]);
 });

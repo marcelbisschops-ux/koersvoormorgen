@@ -360,6 +360,7 @@ function wrHonTeken(tid, r) {
         + '<td><button type="button" class="wr-link" onclick="wrHonPost(null,\'' + t + '\',\'/mna/honorarium/onderdeel\',{id:\'' + wrEsc(o.id) + '\',rev:' + o.rev + ',verwijder:true})">Verwijderen</button></td></tr>';
     }).join('') + '<tr><td colspan="2"><strong>Totaal</strong>' + (b.totaal.onvolledig ? '<div class="wr-sub">Niet alle onderdelen zijn te berekenen.</div>' : '') + '</td><td><strong>' + wrEsc(wrHonEuro(b.totaal.verschuldigd)) + '</strong></td><td>' + wrEsc(wrHonEuro(b.totaal.gefactureerd)) + '</td><td>' + wrEsc(wrHonEuro(b.totaal.ontvangen)) + '</td><td><strong>' + wrEsc(wrHonEuro(b.totaal.nog_te_factureren)) + '</strong></td><td><strong>' + wrEsc(wrHonEuro(b.totaal.nog_te_ontvangen)) + '</strong></td><td><strong>' + wrEsc(wrHonEuro(b.totaal.openstaand)) + '</strong></td><td></td></tr></tbody></table></div>'
     : '<div class="wr-leeg">Nog geen vergoedingsonderdelen.</div>';
+  h += '<div id="wr-hon-std-' + t + '"><button type="button" class="wr-link" data-testid="hon-standaard" onclick="wrHonStandaard(\'' + t + '\')">Standaardhonorarium van je kantoor overnemen</button></div>';
   h += '<form class="wr-form" onsubmit="return wrHonOnderdeel(event,\'' + t + '\')"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
     + '<select name="grondslag" aria-label="Grondslag succesfee"><option value="vast">Vast bedrag</option><option value="percentage">Percentage van de transactiewaarde</option></select>'
     + '<input name="bedrag" type="number" min="0" step="any" inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
@@ -385,6 +386,49 @@ function wrHonTeken(tid, r) {
       + '<select name="soort" aria-label="Factuur of betaling"><option value="factuur">Factuur</option><option value="creditnota">Creditnota</option><option value="betaling">Betaling (van een factuur)</option><option value="voorschot">Voorschot (vooruitbetaling)</option><option value="terugbetaling">Terugbetaling</option></select><input name="datum" type="date" required aria-label="Datum">'
       + '<input name="bedrag" type="number" min="0.01" step="any" required inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag"><input name="referentie" maxlength="80" placeholder="Factuurnummer of referentie" aria-label="Referentie"><button class="btn btn-sm" type="submit">Vastleggen</button></form>' : '');
   el.innerHTML = h;
+}
+// Standaardhonorarium overnemen (besluit 04-12-2026 punt 5): het kantoorsjabloon wordt per onderdeel via dezelfde route
+// en validatie vastgelegd als een handmatig onderdeel. Eén idem per overname, dus een dubbelklik legt niets dubbel vast.
+function wrHonStandaard(tid) {
+  var el = ge('wr-hon-std-' + tid); if (!el) return;
+  el.innerHTML = '<div class="wr-sub">Laden…</div>';
+  wrApi('GET', '/mna/honorarium/standaard').then(function (r) {
+    if (r.status !== 200 || !r.json || !Array.isArray(r.json.onderdelen)) { el.innerHTML = '<div class="wr-melding wr-rood-bg">' + wrEsc((r.json && r.json.error) || 'Het standaardhonorarium kon niet worden geladen.') + '</div>'; return; }
+    var l = r.json.onderdelen;
+    if (!l.length) { el.innerHTML = '<div class="wr-sub">Je kantoor heeft nog geen standaardhonorarium. De kantooreigenaar legt dit vast in Kantoorbeheer, onder Kantoorinstellingen.</div>'; return; }
+    WR.honStd = WR.honStd || {}; WR.honStd[tid] = { lijst: l, idem: wrIdem() };
+    var ret = l.some(function (o) { return o.soort === 'retainer'; }), t = wrEsc(tid);
+    el.innerHTML = '<div class="wr-paneel" data-testid="hon-standaard-voorstel"><div class="wr-sub">Dit wordt toegevoegd aan de vergoedingsonderdelen van deze opdracht:</div><ul class="wr-besl">'
+      + l.map(function (o) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + '</li>'; }).join('') + '</ul>'
+      + '<form class="wr-form" onsubmit="return wrHonStandaardOk(event,\'' + t + '\')">' + (ret ? '<label>Startdatum retainer <input name="startdatum" type="date" required aria-label="Startdatum retainer"></label>' : '')
+      + '<button class="btn btn-sm" type="submit">Overnemen</button><button type="button" class="wr-link" onclick="wrHonLaad(\'' + t + '\')">Annuleren</button></form></div>';
+  });
+}
+function wrHonStandaardOk(e, tid) {
+  e.preventDefault(); if (WR.bezig) return false;
+  var st = (WR.honStd || {})[tid]; if (!st) return false;
+  var f = e.target.elements, sd = f.startdatum ? f.startdatum.value : null;
+  WR.bezig = true; Array.prototype.forEach.call(f, function (x) { x.disabled = true; });
+  var i = 0, laatste = null;
+  function volgende() {
+    if (i >= st.lijst.length) { WR.bezig = false; delete WR.honStd[tid]; wrHonTeken(tid, laatste); return; }
+    var o = st.lijst[i], b = { traject_id: tid, soort: o.soort, grondslag: o.grondslag, bedrag: o.bedrag, percentage: o.percentage, minimum: o.minimum, looptijd_maanden: o.looptijd_maanden,
+      startdatum: o.soort === 'retainer' ? sd : null, tail_maanden: o.tail_maanden, verrekenen_met_succesfee: !!o.verrekenen_met_succesfee, toelichting: o.toelichting || '', idem: st.idem + '-' + i };
+    wrApi('POST', '/mna/honorarium/onderdeel', b).then(function (r) {
+      if (r.status !== 200) {
+        WR.bezig = false; delete WR.honStd[tid];
+        var fout = (r.json && r.json.error) || ('Dat lukte niet (HTTP ' + r.status + ').');
+        wrApi('GET', '/mna/honorarium/overzicht?traject_id=' + encodeURIComponent(tid)).then(function (r2) {
+          wrHonTeken(tid, r2);
+          var el = ge('wr-hon-std-' + tid); if (el) el.innerHTML = '<div class="wr-melding wr-rood-bg">' + wrEsc((WR_HON_SOORT[o.soort] || o.soort) + ' niet overgenomen: ' + fout + (i ? ' De onderdelen hierboven zijn wel toegevoegd.' : '')) + '</div>';
+        });
+        return;
+      }
+      laatste = r; i++; volgende();
+    });
+  }
+  volgende();
+  return false;
 }
 function wrHonGetal(v) { return v === '' || v === null || v === undefined ? null : Number(v); }
 function wrHonOnderdeel(e, tid) {
@@ -642,8 +686,10 @@ function wrPcHtml() {
     h += '<div class="wr-melding wr-oranje-bg" data-testid="pc-scenario">Scenario actief: risicogewogen ' + wrE(p.totaal.gewogen) + ' tegenover ' + wrE(p.basis.totaal.gewogen) + ' zonder scenario (verschil ' + wrAfw(Math.round((p.totaal.gewogen - p.basis.totaal.gewogen) * 100) / 100) + '). Het scenario wordt niet opgeslagen. <button type="button" class="btn-outline wr-klein" onclick="wrPcScenarioWis()">Terug naar de basis</button></div>';
   }
   // Kerncijfers: budget vs realisatie YTD vs jaarforecast.
+  var bjS = (p.boekjaar && p.boekjaar.start_maand > 1 && Array.isArray(p.boekjaar.maanden) && p.boekjaar.maanden.length) ? p.boekjaar.start_maand : 1;
   var o = p.overzicht, jaren = [p.jaar - 1, p.jaar, p.jaar + 1].filter(function (j) { return j <= new Date().getFullYear() + 1; });
-  h += '<div class="wr-paneel" data-testid="pc-kerncijfers"><div class="wr-balk"><h2 class="wr-h" style="margin:0">Kerncijfers</h2><span class="wr-spacer"></span><label>Jaar <select aria-label="Jaar" onchange="WR.pcJaar=Number(this.value);wrLaadPc()">' + jaren.map(function (j) { return '<option value="' + j + '"' + (j === p.jaar ? ' selected' : '') + '>' + j + '</option>'; }).join('') + '</select></label></div>';
+  h += '<div class="wr-paneel" data-testid="pc-kerncijfers"><div class="wr-balk"><h2 class="wr-h" style="margin:0">Kerncijfers</h2><span class="wr-spacer"></span><label>Boekjaar <select aria-label="Jaar" onchange="WR.pcJaar=Number(this.value);wrLaadPc()">' + jaren.map(function (j) { return '<option value="' + j + '"' + (j === p.jaar ? ' selected' : '') + '>' + wrEsc(bjS > 1 ? j + '/' + (j + 1) : String(j)) + '</option>'; }).join('') + '</select></label></div>'
+    + (bjS > 1 ? '<div class="wr-sub" data-testid="pc-boekjaar">Boekjaar ' + wrEsc(p.boekjaar.label) + ': ' + wrMaand(p.boekjaar.maanden[0]) + ' tot en met ' + wrMaand(p.boekjaar.maanden[p.boekjaar.maanden.length - 1]) + '.</div>' : '');
   var rij = function (naam, x, resultaat) {
     return '<tr><th scope="row">' + naam + '</th><td>' + wrE(x.budget_ytd) + '</td><td>' + wrE(x.realisatie_ytd) + (x.afsluitmaand ? '<div class="wr-bron">t/m ' + wrMaand(x.afsluitmaand) + '</div>' : '') + '</td><td>' + wrAfw(resultaat ? null : x.afwijking_ytd) + '</td><td>' + wrE(x.budget_jaar) + '</td><td><b>' + wrE(x.jaarforecast) + '</b></td><td>' + wrAfw(x.afwijking_jaar) + '</td></tr>';
   };
@@ -1204,6 +1250,7 @@ function wrTekenKantoor() {
       + (eig ? '<div class="wr-sub">Een medewerker toevoegen of verwijderen, of de toegang tot relaties wijzigen? Neem contact op met Bisschops Financing.</div>' : '');
     h += '<h2 class="wr-h">Rollen en rechten</h2><div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th></th><th>Kantooreigenaar</th><th>Medewerker</th></tr></thead><tbody>'
       + WR_RECHTEN.map(function (r) { return '<tr><td>' + wrEsc(r[0]) + '</td><td>' + wrEsc(r[1]) + '</td><td>' + wrEsc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    if (eig) h += wrKInstHtml();
     h += '<h2 class="wr-h">Modules</h2>' + k.modules.map(function (m) { return '<div class="wr-regel">' + (m.aan ? '<span class="wr-label wr-groen">Aan</span>' : '<span class="wr-label wr-grijs">Uit</span>') + ' ' + wrEsc(m.naam) + '</div>'; }).join('')
       + '<div class="wr-sub">Een module aan- of uitzetten? Neem contact op met Bisschops Financing.</div>';
   }
@@ -1214,6 +1261,7 @@ function wrLaadKantoor() {
   wrApi('GET', '/mna/werkruimte/kantoor').then(function (r) {
     if (!wrZelfdeSessie(tok)) return;
     WR.kantoor = r.status === 200 ? r.json : { fout: (r.json && r.json.error) || 'Kantoorgegevens konden niet worden geladen.' };
+    if (WR.kantoor.rol === 'eigenaar') wrLaadKInst();
     if (VIEW === 'wr-kantoor') wrTekenKantoor();
   });
   // Werkverdeling: hetzelfde OHW-overzicht als dashboard en overleg (geen aparte bron).
@@ -1221,6 +1269,64 @@ function wrLaadKantoor() {
     if (!wrZelfdeSessie(tok)) return;
     WR.overleg = r.status === 200 ? r.json : { fout: (r.json && r.json.error) || ('OHW-overleg kon niet worden geladen (HTTP ' + r.status + ').') };
     if (VIEW === 'wr-kantoor') wrTekenKantoor();
+  });
+}
+
+// ── Kantoorinstellingen (besluit Marcel 04-12-2026 punt 5): boekjaar en standaardhonorarium, alleen kantooreigenaar ──
+// Hergebruikt de cockpitinstellingen (/mna/partnercockpit/instellingen). Er worden alleen boekjaar en standaardhonorarium
+// meegestuurd; betaaltermijn en banksaldo blijven daardoor ongewijzigd. Het standaardhonorarium is een sjabloon in
+// hetzelfde formaat als een vergoedingsonderdeel; bij een opdracht neem je het over op het honorariumscherm.
+var WR_MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+function wrLaadKInst() {
+  var tok = G.token;
+  wrApi('GET', '/mna/partnercockpit/instellingen').then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), gewijzigd: false }; }
+    else WR.kInst = { fout: (r.json && r.json.error) || ('Kantoorinstellingen konden niet worden geladen (HTTP ' + r.status + ').') };
+    if (VIEW === 'wr-kantoor') wrTekenKantoor();
+  });
+}
+function wrKInstHtml() {
+  var ki = WR.kInst, h = '<h2 class="wr-h">Kantoorinstellingen</h2><div data-testid="kantoorinstellingen">';
+  if (!ki) return h + '<div class="wr-sub">Laden…</div></div>';
+  if (ki.fout) return h + '<div class="wr-melding wr-rood-bg">' + wrEsc(ki.fout) + '</div><button type="button" class="wr-link" onclick="wrLaadKInst()">Opnieuw laden</button></div>';
+  h += '<div class="wr-form"><label>Boekjaar begint in <select id="wr-ki-start" aria-label="Eerste maand van het boekjaar" onchange="WR.kInst.start=Number(this.value);WR.kInst.gewijzigd=true">'
+    + WR_MAANDEN.map(function (m, i) { return '<option value="' + (i + 1) + '"' + (ki.start === i + 1 ? ' selected' : '') + '>' + m + '</option>'; }).join('') + '</select></label></div>'
+    + '<div class="wr-sub">Het jaaroverzicht en de jaartotalen in de partnercockpit volgen dit boekjaar.</div>'
+    + '<h3 class="wr-h3">Standaardhonorarium</h3><div class="wr-sub">Je gebruikelijke vergoedingsafspraak. Bij een opdracht neem je deze met één klik over op het honorariumscherm en pas je hem daar zo nodig aan. Een retainer krijgt de startdatum die je bij het overnemen kiest.</div>'
+    + (ki.lijst.length ? '<ul class="wr-besl" id="wr-ki-lijst">' + ki.lijst.map(function (o, i) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + ' <button type="button" class="wr-link" onclick="wrKInstWeg(' + i + ')">Verwijderen</button></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen standaardhonorarium.</div>')
+    + (ki.lijst.length < 10 ? '<form class="wr-form" onsubmit="return wrKInstToevoegen(event)"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
+      + '<select name="grondslag" aria-label="Grondslag succesfee"><option value="vast">Vast bedrag</option><option value="percentage">Percentage van de transactiewaarde</option></select>'
+      + '<input name="bedrag" type="number" min="0" step="any" inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
+      + '<input name="percentage" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Percentage" aria-label="Percentage">'
+      + '<input name="minimum" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum (€)" aria-label="Minimum succesfee in euro">'
+      + '<input name="looptijd_maanden" type="number" min="1" max="120" step="1" placeholder="Looptijd (maanden)" aria-label="Looptijd retainer in maanden">'
+      + '<input name="tail_maanden" type="number" min="0" max="60" step="1" placeholder="Tail (maanden)" aria-label="Tail-periode in maanden">'
+      + '<label class="wr-check"><input name="verrekenen" type="checkbox"> verrekenen met de succesfee</label><input name="toelichting" maxlength="200" placeholder="Toelichting" aria-label="Toelichting">'
+      + '<button class="btn btn-sm" type="submit">Onderdeel toevoegen</button></form>' : '')
+    + '<div class="wr-balk"><button type="button" class="btn btn-sm" data-testid="ki-opslaan" onclick="wrKInstOpslaan(this)">Kantoorinstellingen opslaan</button>' + (ki.gewijzigd ? ' <span class="wr-sub">Niet opgeslagen wijzigingen.</span>' : '') + '</div>';
+  return h + '</div>';
+}
+function wrKInstAfspraak(o) {
+  if (o.soort === 'succesfee') return (o.grondslag === 'percentage' ? String(o.percentage).replace('.', ',') + '% van de transactiewaarde' + (o.minimum ? ', minimaal ' + wrHonEuro(o.minimum) : '') : wrHonEuro(o.bedrag)) + ' · tail ' + (o.tail_maanden || 0) + ' maanden';
+  return wrHonEuro(o.bedrag) + (o.soort === 'retainer' ? ' per maand · ' + o.looptijd_maanden + ' maanden' : o.soort === 'introductie' ? ' per introductie' : '') + (o.verrekenen_met_succesfee ? ' · verrekenbaar met de succesfee' : '');
+}
+function wrKInstToevoegen(e) {
+  e.preventDefault();
+  var f = e.target.elements, soort = f.soort.value, o = { soort: soort, grondslag: soort === 'succesfee' ? f.grondslag.value : 'vast', bedrag: wrHonGetal(f.bedrag.value), percentage: wrHonGetal(f.percentage.value), minimum: wrHonGetal(f.minimum.value),
+    looptijd_maanden: wrHonGetal(f.looptijd_maanden.value), tail_maanden: wrHonGetal(f.tail_maanden.value), verrekenen_met_succesfee: f.verrekenen.checked && soort !== 'succesfee', toelichting: f.toelichting.value.trim() };
+  WR.kInst.lijst.push(o); WR.kInst.gewijzigd = true; wrTekenKantoor();
+  return false;
+}
+function wrKInstWeg(i) { WR.kInst.lijst.splice(i, 1); WR.kInst.gewijzigd = true; wrTekenKantoor(); }
+function wrKInstOpslaan(el) {
+  if (WR.bezig) return; WR.bezig = true; el.disabled = true;
+  var ki = WR.kInst;
+  wrApi('POST', '/mna/partnercockpit/instellingen', { rev: ki.rev, boekjaar_start_maand: ki.start, standaard_honorarium: ki.lijst }).then(function (r) {
+    WR.bezig = false;
+    if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), gewijzigd: false }; wrMeld('ok', 'Kantoorinstellingen opgeslagen.'); wrTekenKantoor(); return; }
+    if (r.status === 409 && r.json && r.json.actueel) { var a = r.json.actueel; WR.kInst = { rev: a.rev, start: a.boekjaar_start_maand || 1, lijst: (a.standaard_honorarium || []).slice(), gewijzigd: false }; wrMeld('fout', 'Intussen door iemand anders gewijzigd. Je ziet nu de actuele instellingen; voer je wijziging zo nodig opnieuw in.'); wrTekenKantoor(); return; }
+    wrMeld('fout', (r.json && r.json.error) || ('Opslaan lukte niet (HTTP ' + r.status + ').')); wrTekenKantoor();
   });
 }
 

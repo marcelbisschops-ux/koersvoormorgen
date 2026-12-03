@@ -13,11 +13,12 @@ const SESSIE = 'sessie-synth-' + 'd'.repeat(24);
 const TRAJECT = { id: 'MASYN036', kantoor_naam: 'Synth Overname BV', status: 'actief', tussen_code: 'TSYN0036' };
 
 function maand(k) { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); }
+let BJ = null; // boekjaar-fixture (besluit 04-12 punt 5), per test gezet
 function cockpit(scenario) {
   const weg = /MASYN036%3Aweg|MASYN036:weg/.test(scenario || '');
   const totaal = weg ? { zeker: 11000, contractueel: 0, verwacht: 0, ongewogen: 11000, gewogen: 11000, gewogen_volledig: true } : { zeker: 11000, contractueel: 6000, verwacht: 30000, ongewogen: 47000, gewogen: 33500, gewogen_volledig: true };
   const mnd = Array.from({ length: 12 }, (_, i) => ({ maand: maand(i), zeker: i === 0 ? 2000 : 0, contractueel: i > 0 && i < 4 ? 2000 : 0, verwacht: i === 3 && !weg ? 30000 : 0, ongewogen: 0, gewogen: i === 3 && !weg ? 19500 : 1500, gewogen_volledig: true, ontvangst_ongewogen: 0, ontvangst_gewogen: i === 4 && !weg ? 18000 : 1500, ontvangst_volledig: true }));
-  return { ok: true, vandaag: new Date().toISOString().slice(0, 10), jaar: new Date().getFullYear(), cfg: { betaaltermijn_dagen: 30, startsaldo: 50000, startsaldo_datum: '2026-12-01', rev: 1 },
+  return { ok: true, ...(BJ ? { boekjaar: BJ } : {}), vandaag: new Date().toISOString().slice(0, 10), jaar: new Date().getFullYear(), cfg: { betaaltermijn_dagen: 30, startsaldo: 50000, startsaldo_datum: '2026-12-01', rev: 1 },
     opdrachten: [{ id: 'MASYN036', naam: 'Synth Overname BV', type: 'verkoop', status: 'ok', signalen: ['Kans op tussentijdse uitval niet ingevuld: gerekend met 0%.'], kans_pct: 60, verwacht_closing: maand(3), verwachting_rev: 2,
       uitval_pct: null, uitval_toelichting: '', uitval_rev: 0, scenario: weg ? { soort: 'weg' } : null, totaal,
       onderdelen: [{ id: 'hon-1', soort: 'retainer', factuur_vertraging_dagen: null, betaaltermijn_dagen: 14, rev: 1 }, { id: 'hon-2', soort: 'succesfee', factuur_vertraging_dagen: null, betaaltermijn_dagen: null, rev: 0 }],
@@ -232,5 +233,23 @@ test('partnercockpit: collega (geen eigenaar) ziet geen partnercockpit', async (
   await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
   await expect(page.locator('[data-testid=pc-kerncijfers]')).toHaveCount(0);
   await expect(page.locator('[data-testid=pc-import]')).toHaveCount(0);
+  expect(fouten).toEqual([]);
+});
+
+test('boekjaar (besluit 04-12 punt 5): afwijkend boekjaar staat bij de kerncijfers als 2026/2027 met de maanden', async ({ page, context, baseURL }) => {
+  BJ = { jaar: new Date().getFullYear(), label: new Date().getFullYear() + '/' + (new Date().getFullYear() + 1), start_maand: 7, maanden: Array.from({ length: 12 }, (_, i) => { const m = (6 + i) % 12 + 1, j = new Date().getFullYear() + (i >= 6 ? 1 : 0); return j + '-' + String(m).padStart(2, '0'); }) };
+  try {
+    const { fouten } = await start(page, context, baseURL);
+    const j = new Date().getFullYear();
+    await expect(page.locator('[data-testid=pc-boekjaar]')).toContainText('Boekjaar ' + j + '/' + (j + 1));
+    await expect(page.locator('[data-testid=pc-boekjaar]')).toContainText('tot en met');
+    await expect(page.locator('[data-testid=pc-kerncijfers] select[aria-label=Jaar] option:checked')).toHaveText(j + '/' + (j + 1));
+    expect(fouten).toEqual([]);
+  } finally { BJ = null; }
+});
+test('boekjaar: kalenderjaar toont geen extra boekjaarregel', async ({ page, context, baseURL }) => {
+  const { fouten } = await start(page, context, baseURL);
+  await expect(page.locator('[data-testid=pc-kerncijfers]')).toBeVisible();
+  await expect(page.locator('[data-testid=pc-boekjaar]')).toHaveCount(0);
   expect(fouten).toEqual([]);
 });
