@@ -112,9 +112,9 @@ test('kantoorcockpit: schakelaar Kantoor | Mijn werkruimte en alle onderdelen be
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Kantoor');
   await expect(page.locator('.wr-titel').first()).toHaveText('Kantoordashboard');
   expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Commercie', 'Operatie', 'Financiën', 'Kantoorbeheer']);
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Dashboard', 'Relaties, leads en matching', 'Trajecten', 'OHW-overleg', 'Pipeline en forecast', 'Medewerkers en modules', 'Koppelingen', 'Kennisbank']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Dashboard', 'Relaties, leads en matching', 'Trajecten', 'OHW-overleg', 'Pipeline en forecast', 'Medewerkers, rechten en modules', 'Koppelingen', 'Kennisbank']);
   await expect(page.locator('.wr-nav-knop', { hasText: 'Kennisbank' })).toHaveCount(1);
-  for (const [k, titel] of [['OHW-overleg', 'OHW-overleg'], ['Relaties, leads en matching', 'Relaties, leads en matching'], ['Trajecten', 'Trajecten'], ['Medewerkers en modules', 'Kantoor'], ['Koppelingen', 'Koppelingen'], ['Kennisbank', 'Kennisbank']]) {
+  for (const [k, titel] of [['OHW-overleg', 'OHW-overleg'], ['Relaties, leads en matching', 'Relaties, leads en matching'], ['Trajecten', 'Trajecten'], ['Medewerkers, rechten en modules', 'Kantoorbeheer'], ['Koppelingen', 'Koppelingen'], ['Kennisbank', 'Kennisbank']]) {
     await nav(page, k);
     await expect(page.locator('.wr-titel').first()).toContainText(titel);
     await expect(page.locator('.wr-nav-actief')).toHaveText(k);
@@ -244,10 +244,10 @@ test('relatiemodule uit: duidelijke melding, zoekopdrachten blijven bereikbaar, 
 
 test('kantoor: eigenaar ziet alle medewerkers en modules; collega alleen zichzelf', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL, { rol: 'eigenaar', crm: false });
-  await nav(page, 'Medewerkers en modules');
+  await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('.wr-paneel')).toContainText('Synth Kantoor');
   await expect(page.locator('.wr-paneel')).toContainText('kantooreigenaar');
-  await expect(page.locator('.wr-tabel tbody tr')).toHaveCount(2);
+  await expect(page.locator('#wr-medewerkers tbody tr')).toHaveCount(2);
   await expect(page.locator('body')).toContainText('Relaties (CRM)');
   await expect(page.locator('.wr-regel', { hasText: 'Relaties (CRM)' })).toContainText('Uit');
   await expect(page.locator('body')).toContainText('Een medewerker toevoegen of verwijderen?');
@@ -255,9 +255,9 @@ test('kantoor: eigenaar ziet alle medewerkers en modules; collega alleen zichzel
 });
 test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL, { rol: 'lid' });
-  await nav(page, 'Medewerkers en modules');
-  await expect(page.locator('.wr-tabel tbody tr')).toHaveCount(1);
-  await expect(page.locator('.wr-tabel')).not.toContainText('partner@voorbeeld.invalid');
+  await nav(page, 'Medewerkers, rechten en modules');
+  await expect(page.locator('#wr-medewerkers tbody tr')).toHaveCount(1);
+  await expect(page.locator('#wr-medewerkers')).not.toContainText('partner@voorbeeld.invalid');
   await expect(page.locator('body')).not.toContainText('Een medewerker toevoegen of verwijderen?');
   await nav(page, 'Pipeline en forecast');
   await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
@@ -266,7 +266,7 @@ test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL })
 // ── Review 03-12 (CONDITIONAL PASS): regressietests F-1 t/m F-4 ──
 test('F-1: na uitloggen ziet een volgende gebruiker geen gegevens van de vorige (ook niet tijdens laden)', async ({ page, context, baseURL }) => {
   const { be } = await start(page, context, baseURL);
-  await nav(page, 'Medewerkers en modules');
+  await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('body')).toContainText('collega@voorbeeld.invalid');
   await nav(page, 'Relaties, leads en matching');
   await expect(page.locator('body')).toContainText('Verkoop praktijk');
@@ -277,7 +277,7 @@ test('F-1: na uitloggen ziet een volgende gebruiker geen gegevens van de vorige 
   await page.click('#l-btn');
   await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
   VERTRAGING['/mna/werkruimte/kantoor'] = 1500; VERTRAGING['/gebruikers/crm/opportunities'] = 1500;
-  await nav(page, 'Medewerkers en modules');
+  await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('body')).not.toContainText('partner@voorbeeld.invalid');
   await expect(page.locator('body')).toContainText('Laden');
   await nav(page, 'Relaties, leads en matching');
@@ -292,9 +292,9 @@ test('F-2: een traag antwoord kaapt de navigatie niet', async ({ page, context, 
   await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
   VERTRAGING['/gebruikers/crm/organisaties/org1'] = 1200;
   await page.locator('#wr-rel-inhoud button.wr-link', { hasText: 'Fictief Accountants BV' }).first().click();
-  await nav(page, 'Medewerkers en modules');
+  await nav(page, 'Medewerkers, rechten en modules');
   await page.waitForTimeout(1800);
-  await expect(page.locator('.wr-titel').first()).toHaveText('Kantoor');
+  await expect(page.locator('.wr-titel').first()).toHaveText('Kantoorbeheer');
   delete VERTRAGING['/gebruikers/crm/organisaties/org1'];
 });
 
@@ -612,3 +612,39 @@ test('stap 4 commercie: kansweging met gewogen pipeline, profiel, matching met p
   await expect(page.locator('[data-testid=kans-totaal]')).toContainText('€ 24.000');
 });
 
+
+// ── Cockpit stap 5 (03-12-2026): Kantoorbeheer als één omgeving ──
+test('stap 5 kantoorbeheer: werkverdeling op id, rechten, relatietoegang en koppelingen', async ({ page, context, baseURL }) => {
+  const vandaag = new Date(), gisteren = new Date(vandaag.getTime() - 86400000).toISOString().slice(0, 10), straks = new Date(vandaag.getTime() + 5 * 86400000).toISOString().slice(0, 10);
+  const mandaten = [
+    // Twee mandaten op naam van u2, één op naam van u1; een derde persoon met dezelfde naam telt niet mee (telling op id).
+    { id: 'M1', naam: 'Synth A', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', acties: [{ id: 'a1', status: 'open', eigenaar_id: 'u2', deadline: gisteren }, { id: 'a2', status: 'open', eigenaar_id: 'u1', deadline: straks }, { id: 'a3', status: 'klaar', eigenaar_id: 'u2', deadline: gisteren }], fee: {} },
+    { id: 'M2', naam: 'Synth B', type: 'aankoop', status: 'geel', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', acties: [{ id: 'a4', status: 'open', eigenaar_id: 'u2', deadline: straks }], fee: {} },
+    { id: 'M3', naam: 'Synth C', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Partner', verantwoordelijke_id: 'u1', acties: [], fee: {} },
+    { id: 'M4', naam: 'Synth D', type: 'verkoop', status: 'groen', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u9', acties: [], fee: {} }
+  ];
+  const { net } = await start(page, context, baseURL, { mandaten });
+  await nav(page, 'Medewerkers, rechten en modules');
+  await expect(page.locator('.wr-titel').first()).toHaveText('Kantoorbeheer');
+  const rij = (id) => page.locator('#wr-medewerkers tr[data-lid="' + id + '"] td');
+  await expect(rij('u2').nth(5)).toHaveText('2');
+  await expect(rij('u2').nth(6)).toHaveText('2');
+  await expect(rij('u2').nth(7)).toHaveText('1');
+  await expect(rij('u1').nth(5)).toHaveText('1');
+  await expect(rij('u1').nth(6)).toHaveText('1');
+  await expect(rij('u1').nth(7)).toHaveText('0');
+  await expect(rij('u1').nth(4)).toHaveText('alle relaties van het kantoor');
+  await expect(rij('u2').nth(4)).toHaveText('alleen eigen relaties');
+  await expect(page.locator('body')).toContainText('Rollen en rechten');
+  await expect(page.locator('body')).toContainText('Pipeline en forecast, budget en realisatie');
+  await page.locator('.wr-paneel button', { hasText: 'Koppelingen' }).click();
+  await expect(page.locator('.wr-titel').first()).toContainText('Koppelingen');
+  expect(net.fouten).toEqual([]);
+});
+test('stap 5 kantoorbeheer: overleg niet te laden geeft onbekend, nooit 0', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await page.route('**/mna/werkruimte/overleg*', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Werkruimte tijdelijk niet beschikbaar.' }) }));
+  await nav(page, 'Medewerkers, rechten en modules');
+  await expect(page.locator('#wr-medewerkers tr[data-lid="u1"] td').nth(5)).toHaveText('onbekend');
+  await expect(page.locator('body')).toContainText('de werkverdeling is daarom onbekend');
+});

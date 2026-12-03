@@ -34,7 +34,7 @@ function wrStatusLabel(s) { var x = WR_STATUS[s] || [s, 'wr-grijs']; return '<sp
 // met uitklapbare groepen. Alleen schermen die echt bestaan staan in het menu; er zijn geen lege knoppen.
 var WR_MENU = {
   kantoor: [[null, [['kdash', 'Dashboard']]], ['Commercie', [['relaties', 'Relaties, leads en matching']]], ['Operatie', [['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg']]],
-    ['Financiën', [['cockpit', 'Pipeline en forecast']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
+    ['Financiën', [['cockpit', 'Pipeline en forecast']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
   mijn: [[null, [['dashboard', 'Vandaag']]], ['Kennis', [['kennis', 'Kennisbank']]]]
 };
 function wrModusVan(actief) { return actief === 'dashboard' ? 'mijn' : actief === 'kennis' ? (WR.modus || 'mijn') : 'kantoor'; }
@@ -1157,17 +1157,49 @@ function wrNieuweNotitie(e, id) { var f = e.target; return wrRelatiePost(e, '/ge
 // ── ACCEPT-020: Kantoor (medewerkers en kantoorbeheer) ──
 // GET /mna/werkruimte/kantoor: een kantooreigenaar ziet alle medewerkers, een collega alleen zichzelf. Wijzigingen aan
 // medewerkers en modules lopen (nog) via Bisschops Financing; huisstijl en kosten zijn de bestaande vensters.
+var WR_CRM_TOEGANG = { team: 'alle relaties van het kantoor', eigen: 'alleen eigen relaties', geen: 'geen toegang' };
+// Rollen en rechten: beschrijft de bestaande, afgedwongen autorisatie (backend 55-werkruimte, 38-crm, 76-partnercockpit); geen instelbare rechten.
+var WR_RECHTEN = [
+  ['Opdrachten en OHW-overleg', 'alle opdrachten van het kantoor', 'alleen de eigen opdrachten'],
+  ['Acties toewijzen', 'aan iedere medewerker van het kantoor', 'aan zichzelf'],
+  ['Pipeline en forecast, budget en realisatie', 'ja', 'nee'],
+  ['Kans op uitval per opdracht', 'zien en invullen', 'niet zichtbaar'],
+  ['Medewerkers', 'alle medewerkers', 'alleen zichzelf'],
+  ['Relaties, leads en matching', 'volgens de toegang per medewerker hieronder', 'volgens de toegang per medewerker hieronder']
+];
+// Werkverdeling per medewerker uit het OHW-overleg: opdrachten op naam (verantwoordelijke_id) en open acties (eigenaar_id).
+// Telt op id, nooit op naam; ontbreekt het overleg, dan staat er onbekend.
+function wrWerkverdeling(lid) {
+  var o = WR.overleg;
+  if (!o || o.fout || !Array.isArray(o.mandaten)) return null;
+  var vandaag = wrVandaagIso(), opdr = 0, open = 0, laat = 0;
+  o.mandaten.forEach(function (x) {
+    if (x.verantwoordelijke_id === lid.id) opdr++;
+    (x.acties || []).forEach(function (a) { if (a.status === 'open' && a.eigenaar_id === lid.id) { open++; if (a.deadline && a.deadline < vandaag) laat++; } });
+  });
+  return { opdr: opdr, open: open, laat: laat };
+}
 function wrTekenKantoor() {
-  var k = WR.kantoor, h = '<div class="wr-kop"><h1 class="wr-titel">Kantoor</h1><div class="wr-sub">Je kantoor, de medewerkers en de modules die aan staan.</div></div>';
+  var k = WR.kantoor, h = '<div class="wr-kop"><h1 class="wr-titel">Kantoorbeheer</h1><div class="wr-sub">Je kantoor op één plek: medewerkers en werkverdeling, rollen en rechten, modules, huisstijl en koppelingen.</div></div>';
   if (!k) h += '<div class="wr-sub">Laden…</div>';
   else if (k.fout) h += '<div class="wr-melding wr-rood-bg">' + wrEsc(k.fout) + '</div>';
   else if (!k.kantoor) h += '<div class="wr-leeg">Aan je account is nog geen kantoor gekoppeld. Neem contact op met Bisschops Financing.</div>';
   else {
-    h += '<div class="wr-paneel"><b>' + wrEsc(k.kantoor.naam) + '</b> <span class="wr-sub">· je rol: ' + (k.rol === 'eigenaar' ? 'kantooreigenaar' : 'medewerker') + '</span>'
-      + '<div class="wr-balk"><button type="button" class="btn-outline wr-klein" onclick="renderHuisstijlModal()">Huisstijl</button>' + (G.isTester ? '' : '<button type="button" class="btn-outline wr-klein" onclick="renderKostenModal()">Kosten</button>') + '</div></div>';
-    h += '<h2 class="wr-h">Medewerkers</h2><div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Laatst ingelogd</th></tr></thead><tbody>'
-      + k.leden.map(function (l) { return '<tr><td>' + wrEsc(l.naam) + (l.ik ? ' <span class="wr-sub">(jij)</span>' : '') + '</td><td>' + wrEsc(l.email) + '</td><td>' + (l.rol === 'eigenaar' ? 'Kantooreigenaar' : 'Medewerker') + '</td><td>' + wrEsc(l.status) + '</td><td>' + wrEsc(l.laatst_ingelogd ? wrDatum(l.laatst_ingelogd) : '—') + '</td></tr>'; }).join('')
-      + '</tbody></table></div>' + (k.rol === 'eigenaar' ? '<div class="wr-sub">Een medewerker toevoegen of verwijderen? Neem contact op met Bisschops Financing.</div>' : '');
+    var eig = k.rol === 'eigenaar', ovFout = WR.overleg && WR.overleg.fout;
+    h += '<div class="wr-paneel"><b>' + wrEsc(k.kantoor.naam) + '</b> <span class="wr-sub">· je rol: ' + (eig ? 'kantooreigenaar' : 'medewerker') + '</span>'
+      + '<div class="wr-balk"><button type="button" class="btn-outline wr-klein" onclick="renderHuisstijlModal()">Huisstijl</button>' + (G.isTester ? '' : '<button type="button" class="btn-outline wr-klein" onclick="renderKostenModal()">Kosten</button>') + '<button type="button" class="btn-outline wr-klein" onclick="wrToon(\'koppelingen\')">Koppelingen</button></div></div>';
+    var cel = function (w, v) { return '<td class="wr-getal">' + (w ? String(v) : '<span class="wr-onbekend">onbekend</span>') + '</td>'; };
+    h += '<h2 class="wr-h">Medewerkers en werkverdeling</h2><div class="wr-tabel-wrap"><table class="wr-tabel" id="wr-medewerkers"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Relaties</th><th>Opdrachten</th><th>Open acties</th><th>Te laat</th><th>Laatst ingelogd</th></tr></thead><tbody>'
+      + k.leden.map(function (l) {
+        var w = wrWerkverdeling(l);
+        return '<tr data-lid="' + wrEsc(l.id) + '"><td>' + wrEsc(l.naam) + (l.ik ? ' <span class="wr-sub">(jij)</span>' : '') + '</td><td>' + wrEsc(l.email) + '</td><td>' + (l.rol === 'eigenaar' ? 'Kantooreigenaar' : 'Medewerker') + '</td><td>' + wrEsc(l.status) + '</td><td>' + wrEsc(WR_CRM_TOEGANG[l.crm_toegang] || l.crm_toegang || '') + '</td>'
+          + cel(w, w && w.opdr) + cel(w, w && w.open) + cel(w, w && w.laat) + '<td>' + wrEsc(l.laatst_ingelogd ? wrDatum(l.laatst_ingelogd) : '—') + '</td></tr>';
+      }).join('')
+      + '</tbody></table></div>'
+      + '<div class="wr-sub">Opdrachten: opdrachten op naam van de medewerker. Open acties en te laat: acties uit het OHW-overleg met de medewerker als eigenaar.' + (ovFout ? ' Het OHW-overleg kon niet worden geladen; de werkverdeling is daarom onbekend.' : !WR.overleg ? ' Werkverdeling wordt geladen…' : '') + '</div>'
+      + (eig ? '<div class="wr-sub">Een medewerker toevoegen of verwijderen, of de toegang tot relaties wijzigen? Neem contact op met Bisschops Financing.</div>' : '');
+    h += '<h2 class="wr-h">Rollen en rechten</h2><div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th></th><th>Kantooreigenaar</th><th>Medewerker</th></tr></thead><tbody>'
+      + WR_RECHTEN.map(function (r) { return '<tr><td>' + wrEsc(r[0]) + '</td><td>' + wrEsc(r[1]) + '</td><td>' + wrEsc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
     h += '<h2 class="wr-h">Modules</h2>' + k.modules.map(function (m) { return '<div class="wr-regel">' + (m.aan ? '<span class="wr-label wr-groen">Aan</span>' : '<span class="wr-label wr-grijs">Uit</span>') + ' ' + wrEsc(m.naam) + '</div>'; }).join('')
       + '<div class="wr-sub">Een module aan- of uitzetten? Neem contact op met Bisschops Financing.</div>';
   }
@@ -1178,6 +1210,12 @@ function wrLaadKantoor() {
   wrApi('GET', '/mna/werkruimte/kantoor').then(function (r) {
     if (!wrZelfdeSessie(tok)) return;
     WR.kantoor = r.status === 200 ? r.json : { fout: (r.json && r.json.error) || 'Kantoorgegevens konden niet worden geladen.' };
+    if (VIEW === 'wr-kantoor') wrTekenKantoor();
+  });
+  // Werkverdeling: hetzelfde OHW-overzicht als dashboard en overleg (geen aparte bron).
+  wrApi('GET', '/mna/werkruimte/overleg').then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    WR.overleg = r.status === 200 ? r.json : { fout: (r.json && r.json.error) || ('OHW-overleg kon niet worden geladen (HTTP ' + r.status + ').') };
     if (VIEW === 'wr-kantoor') wrTekenKantoor();
   });
 }
