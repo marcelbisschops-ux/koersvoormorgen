@@ -394,29 +394,30 @@ function wrHonStandaard(tid) {
   // Een eerder onderbroken overname gaat verder met dezelfde idem en dezelfde onderdelen: wat al is vastgelegd,
   // wordt nooit dubbel vastgelegd, ook niet als het kantoorsjabloon intussen is gewijzigd.
   var lopend = (WR.honStd || {})[tid];
-  if (lopend && lopend.klaar > 0) { wrHonStdToon(tid, lopend, el); return; }
+  if (lopend && lopend.begonnen) { wrHonStdToon(tid, lopend, el); return; }
   el.innerHTML = '<div class="wr-sub">Laden…</div>';
   wrApi('GET', '/mna/honorarium/standaard').then(function (r) {
     if (r.status !== 200 || !r.json || !Array.isArray(r.json.onderdelen)) { el.innerHTML = '<div class="wr-melding wr-rood-bg">' + wrEsc((r.json && r.json.error) || 'Het standaardhonorarium kon niet worden geladen.') + '</div>'; return; }
     var l = r.json.onderdelen;
     if (!l.length) { el.innerHTML = '<div class="wr-sub">Je kantoor heeft nog geen standaardhonorarium. De kantooreigenaar legt dit vast in Kantoorbeheer, onder Kantoorinstellingen.</div>'; return; }
-    WR.honStd = WR.honStd || {}; WR.honStd[tid] = { lijst: l, idem: wrIdem(), klaar: 0, startdatum: null };
+    WR.honStd = WR.honStd || {}; WR.honStd[tid] = { lijst: l, idem: wrIdem(), klaar: 0, startdatum: null, begonnen: false };
     wrHonStdToon(tid, WR.honStd[tid], el);
   });
 }
 function wrHonStdToon(tid, st, el) {
   var l = st.lijst, t = wrEsc(tid), rest = l.slice(st.klaar);
   var ret = rest.some(function (o) { return o.soort === 'retainer'; }) && !st.startdatum;
-  el.innerHTML = '<div class="wr-paneel" data-testid="hon-standaard-voorstel"><div class="wr-sub">' + (st.klaar ? 'De overname is onderbroken. Dit wordt nog toegevoegd:' : 'Dit wordt toegevoegd aan de vergoedingsonderdelen van deze opdracht:') + '</div><ul class="wr-besl">'
+  el.innerHTML = '<div class="wr-paneel" data-testid="hon-standaard-voorstel"><div class="wr-sub">' + (st.begonnen ? 'De overname is onderbroken. Dit wordt nog toegevoegd:' : 'Dit wordt toegevoegd aan de vergoedingsonderdelen van deze opdracht:') + '</div><ul class="wr-besl">'
     + rest.map(function (o) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + '</li>'; }).join('') + '</ul>'
     + '<form class="wr-form" onsubmit="return wrHonStandaardOk(event,\'' + t + '\')">' + (ret ? '<label>Startdatum retainer <input name="startdatum" type="date" required aria-label="Startdatum retainer"></label>' : '')
-    + '<button class="btn btn-sm" type="submit">' + (st.klaar ? 'Verder overnemen' : 'Overnemen') + '</button><button type="button" class="wr-link" onclick="wrHonLaad(\'' + t + '\')">Annuleren</button></form></div>';
+    + '<button class="btn btn-sm" type="submit">' + (st.begonnen ? 'Verder overnemen' : 'Overnemen') + '</button><button type="button" class="wr-link" onclick="wrHonLaad(\'' + t + '\')">Annuleren</button></form></div>';
 }
 function wrHonStandaardOk(e, tid) {
   e.preventDefault(); if (WR.bezig) return false;
   var st = (WR.honStd || {})[tid]; if (!st) return false;
   var f = e.target.elements;
   if (f.startdatum) st.startdatum = f.startdatum.value;
+  st.begonnen = true; // vanaf nu kan een onderdeel zijn vastgelegd, ook als het antwoord verloren gaat
   WR.bezig = true; Array.prototype.forEach.call(f, function (x) { x.disabled = true; });
   var laatste = null;
   function volgende() {
@@ -710,6 +711,13 @@ function wrPcHtml() {
     + rij('Opbrengsten', o.opbrengsten) + rij('Kosten', o.kosten)
     + '<tr><th scope="row">Resultaat</th><td></td><td></td><td></td><td>' + wrE(o.resultaat.budget_jaar) + (o.resultaat.marge_budget !== null ? '<div class="wr-bron">marge ' + wrEsc(o.resultaat.marge_budget) + '%</div>' : '') + '</td><td><b>' + wrE(o.resultaat.jaarforecast) + '</b>' + (o.resultaat.marge_forecast !== null ? '<div class="wr-bron">marge ' + wrEsc(o.resultaat.marge_forecast) + '%</div>' : '') + '</td><td>' + wrAfw(o.resultaat.afwijking_jaar) + '</td></tr>'
     + '</tbody></table></div>';
+  var kc = (p.cfg && Array.isArray(p.cfg.kosten_categorieen)) ? p.cfg.kosten_categorieen : [];
+  if (kc.length) {
+    var kcB = kc.filter(function (x) { return x.budget_jaar !== null && x.budget_jaar !== undefined; }), kcS = Math.round(kcB.reduce(function (a, x) { return a + Number(x.budget_jaar); }, 0) * 100) / 100;
+    var kbJ = o.kosten && o.kosten.budget_jaar;
+    h += '<div class="wr-sub" data-testid="pc-kostencategorieen">Kostencategorieën (uitsplitsing, niet opgeteld bij het kostenbudget): ' + kc.map(function (x) { return wrEsc(x.naam) + ' ' + (x.budget_jaar === null || x.budget_jaar === undefined ? 'onbekend' : wrE(x.budget_jaar)); }).join(' · ')
+      + '. ' + (kcB.length < kc.length ? 'Niet alle categorieën hebben een budget, dus de som is niet compleet.' : (kbJ === null || kbJ === undefined ? 'Er is geen kostenbudget voor dit boekjaar om mee te vergelijken.' : 'Som ' + wrE(kcS) + ' tegenover kostenbudget jaar ' + wrE(kbJ) + (Math.abs(kcS - kbJ) < 0.005 ? ': sluit aan.' : ' (categorieën ' + (kcS > kbJ ? 'hoger' : 'lager') + ' met ' + wrEsc(wrEuro(Math.round(Math.abs(kcS - kbJ) * 100) / 100)) + ').'))) + '</div>';
+  }
   var ov = o.overig || {};
   h += '<div class="wr-sub">Ook geïmporteerd t/m nu: facturatie ' + wrE(ov.facturatie && ov.facturatie.realisatie_ytd) + ' · ontvangsten ' + wrE(ov.ontvangsten && ov.ontvangsten.realisatie_ytd) + ' · uitgaven ' + wrE(ov.uitgaven && ov.uitgaven.realisatie_ytd) + '. Een maand telt als realisatie zodra die is geïmporteerd; daarna rekent de cockpit met de risicogewogen honoraria en het kostenbudget.</div>';
   if (o.signalen && o.signalen.length) h += '<ul class="wr-besl" style="margin-top:.5rem">' + o.signalen.map(function (x) { return '<li><span class="wr-label wr-oranje">Let op</span> ' + wrEsc(x) + '</li>'; }).join('') + '</ul>';
@@ -1294,11 +1302,12 @@ function wrLaadKInst() {
   var tok = G.token;
   wrApi('GET', '/mna/partnercockpit/instellingen').then(function (r) {
     if (!wrZelfdeSessie(tok)) return;
-    if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), gewijzigd: false }; }
+    if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = wrKInstState(c); }
     else WR.kInst = { fout: (r.json && r.json.error) || ('Kantoorinstellingen konden niet worden geladen (HTTP ' + r.status + ').') };
     if (VIEW === 'wr-kantoor') wrTekenKantoor();
   });
 }
+function wrKInstState(c) { return { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), cats: (c.kosten_categorieen || []).map(function (x) { return { naam: x.naam, budget_jaar: x.budget_jaar }; }), gewijzigd: false }; }
 function wrKInstHtml() {
   var ki = WR.kInst, h = '<h2 class="wr-h">Kantoorinstellingen</h2><div data-testid="kantoorinstellingen">';
   if (!ki) return h + '<div class="wr-sub">Laden…</div></div>';
@@ -1308,7 +1317,7 @@ function wrKInstHtml() {
     + '<div class="wr-sub">Het jaaroverzicht en de jaartotalen in de partnercockpit volgen dit boekjaar.</div>'
     + '<h3 class="wr-h3">Standaardhonorarium</h3><div class="wr-sub">Je gebruikelijke vergoedingsafspraak. Bij een opdracht neem je deze met één klik over op het honorariumscherm en pas je hem daar zo nodig aan. Een retainer krijgt de startdatum die je bij het overnemen kiest.</div>'
     + (ki.lijst.length ? '<ul class="wr-besl" id="wr-ki-lijst">' + ki.lijst.map(function (o, i) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + ' <button type="button" class="wr-link" onclick="wrKInstWeg(' + i + ')">Verwijderen</button></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen standaardhonorarium.</div>')
-    + (ki.lijst.length < 10 ? '<form class="wr-form" onsubmit="return wrKInstToevoegen(event)"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
+    + (ki.lijst.length < 10 ? '<form class="wr-form" data-testid="ki-hon-form" onsubmit="return wrKInstToevoegen(event)"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
       + '<select name="grondslag" aria-label="Grondslag succesfee"><option value="vast">Vast bedrag</option><option value="percentage">Percentage van de transactiewaarde</option></select>'
       + '<input name="bedrag" type="number" min="0" step="any" inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
       + '<input name="percentage" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Percentage" aria-label="Percentage">'
@@ -1317,6 +1326,9 @@ function wrKInstHtml() {
       + '<input name="tail_maanden" type="number" min="0" max="60" step="1" placeholder="Tail (maanden)" aria-label="Tail-periode in maanden">'
       + '<label class="wr-check"><input name="verrekenen" type="checkbox"> verrekenen met de succesfee</label><input name="toelichting" maxlength="200" placeholder="Toelichting" aria-label="Toelichting">'
       + '<button class="btn btn-sm" type="submit">Onderdeel toevoegen</button></form>' : '')
+    + '<h3 class="wr-h3">Kostencategorieën</h3><div class="wr-sub">Een uitsplitsing van je kostenbudget per boekjaar, bijvoorbeeld huisvesting of personeel. De partnercockpit rekent met het kostenbudget per maand; de categorieën worden daar niet bij opgeteld, maar ernaast gezet zodat je ziet of ze aansluiten.</div>'
+    + (ki.cats.length ? '<ul class="wr-besl" id="wr-ki-cats">' + ki.cats.map(function (c, i) { return '<li>' + wrEsc(c.naam) + ' · ' + (c.budget_jaar === null ? 'budget onbekend' : wrHonEuro(c.budget_jaar) + ' per boekjaar') + ' <button type="button" class="wr-link" onclick="wrKInstCatWeg(' + i + ')">Verwijderen</button></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen kostencategorieën.</div>')
+    + (ki.cats.length < 30 ? '<form class="wr-form" data-testid="ki-cat-form" onsubmit="return wrKInstCatToevoegen(event)"><input name="naam" maxlength="60" required placeholder="Naam categorie" aria-label="Naam kostencategorie"><input name="budget_jaar" type="number" min="0" step="any" inputmode="decimal" placeholder="Budget per boekjaar (€)" aria-label="Budget per boekjaar in euro"><button class="btn btn-sm" type="submit">Categorie toevoegen</button></form>' : '')
     + '<div class="wr-balk"><button type="button" class="btn btn-sm" data-testid="ki-opslaan" onclick="wrKInstOpslaan(this)">Kantoorinstellingen opslaan</button>' + (ki.gewijzigd ? ' <span class="wr-sub">Niet opgeslagen wijzigingen.</span>' : '') + '</div>';
   return h + '</div>';
 }
@@ -1331,14 +1343,23 @@ function wrKInstToevoegen(e) {
   WR.kInst.lijst.push(o); WR.kInst.gewijzigd = true; wrTekenKantoor();
   return false;
 }
+function wrKInstCatToevoegen(e) {
+  e.preventDefault();
+  var f = e.target.elements, naam = f.naam.value.trim(), b = wrHonGetal(f.budget_jaar.value);
+  if (!naam) return false;
+  if (WR.kInst.cats.some(function (c) { return c.naam.toLowerCase() === naam.toLowerCase(); })) { wrMeld('fout', 'Kostencategorie ' + naam + ' staat er al in.'); wrTekenKantoor(); return false; }
+  WR.kInst.cats.push({ naam: naam, budget_jaar: b === undefined ? null : b }); WR.kInst.gewijzigd = true; wrTekenKantoor();
+  return false;
+}
+function wrKInstCatWeg(i) { WR.kInst.cats.splice(i, 1); WR.kInst.gewijzigd = true; wrTekenKantoor(); }
 function wrKInstWeg(i) { WR.kInst.lijst.splice(i, 1); WR.kInst.gewijzigd = true; wrTekenKantoor(); }
 function wrKInstOpslaan(el) {
   if (WR.bezig) return; WR.bezig = true; el.disabled = true;
   var ki = WR.kInst;
-  wrApi('POST', '/mna/partnercockpit/instellingen', { rev: ki.rev, boekjaar_start_maand: ki.start, standaard_honorarium: ki.lijst }).then(function (r) {
+  wrApi('POST', '/mna/partnercockpit/instellingen', { rev: ki.rev, boekjaar_start_maand: ki.start, standaard_honorarium: ki.lijst, kosten_categorieen: ki.cats }).then(function (r) {
     WR.bezig = false;
-    if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), gewijzigd: false }; wrMeld('ok', 'Kantoorinstellingen opgeslagen.'); wrTekenKantoor(); return; }
-    if (r.status === 409 && r.json && r.json.actueel) { var a = r.json.actueel; WR.kInst = { rev: a.rev, start: a.boekjaar_start_maand || 1, lijst: (a.standaard_honorarium || []).slice(), gewijzigd: false }; wrMeld('fout', 'Intussen door iemand anders gewijzigd. Je ziet nu de actuele instellingen; voer je wijziging zo nodig opnieuw in.'); wrTekenKantoor(); return; }
+    if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = wrKInstState(c); wrMeld('ok', 'Kantoorinstellingen opgeslagen.'); wrTekenKantoor(); return; }
+    if (r.status === 409 && r.json && r.json.actueel) { WR.kInst = wrKInstState(r.json.actueel); wrMeld('fout', 'Intussen door iemand anders gewijzigd. Je ziet nu de actuele instellingen; voer je wijziging zo nodig opnieuw in.'); wrTekenKantoor(); return; }
     wrMeld('fout', (r.json && r.json.error) || ('Opslaan lukte niet (HTTP ' + r.status + ').')); wrTekenKantoor();
   });
 }

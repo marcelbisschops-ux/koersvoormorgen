@@ -13,12 +13,13 @@ const SESSIE = 'sessie-synth-' + 'd'.repeat(24);
 const TRAJECT = { id: 'MASYN036', kantoor_naam: 'Synth Overname BV', status: 'actief', tussen_code: 'TSYN0036' };
 
 function maand(k) { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + k); return d.toISOString().slice(0, 7); }
+let KC = null; // kostencategorieën-fixture (besluit 04-12 punt 5b)
 let BJ = null; // boekjaar-fixture (besluit 04-12 punt 5), per test gezet
 function cockpit(scenario) {
   const weg = /MASYN036%3Aweg|MASYN036:weg/.test(scenario || '');
   const totaal = weg ? { zeker: 11000, contractueel: 0, verwacht: 0, ongewogen: 11000, gewogen: 11000, gewogen_volledig: true } : { zeker: 11000, contractueel: 6000, verwacht: 30000, ongewogen: 47000, gewogen: 33500, gewogen_volledig: true };
   const mnd = Array.from({ length: 12 }, (_, i) => ({ maand: maand(i), zeker: i === 0 ? 2000 : 0, contractueel: i > 0 && i < 4 ? 2000 : 0, verwacht: i === 3 && !weg ? 30000 : 0, ongewogen: 0, gewogen: i === 3 && !weg ? 19500 : 1500, gewogen_volledig: true, ontvangst_ongewogen: 0, ontvangst_gewogen: i === 4 && !weg ? 18000 : 1500, ontvangst_volledig: true }));
-  return { ok: true, ...(BJ ? { boekjaar: BJ } : {}), vandaag: new Date().toISOString().slice(0, 10), jaar: new Date().getFullYear(), cfg: { betaaltermijn_dagen: 30, startsaldo: 50000, startsaldo_datum: '2026-12-01', rev: 1 },
+  return { ok: true, ...(BJ ? { boekjaar: BJ } : {}), vandaag: new Date().toISOString().slice(0, 10), jaar: new Date().getFullYear(), cfg: { betaaltermijn_dagen: 30, startsaldo: 50000, startsaldo_datum: '2026-12-01', rev: 1, ...(KC ? { kosten_categorieen: KC } : {}) },
     opdrachten: [{ id: 'MASYN036', naam: 'Synth Overname BV', type: 'verkoop', status: 'ok', signalen: ['Kans op tussentijdse uitval niet ingevuld: gerekend met 0%.'], kans_pct: 60, verwacht_closing: maand(3), verwachting_rev: 2,
       uitval_pct: null, uitval_toelichting: '', uitval_rev: 0, scenario: weg ? { soort: 'weg' } : null, totaal,
       onderdelen: [{ id: 'hon-1', soort: 'retainer', factuur_vertraging_dagen: null, betaaltermijn_dagen: 14, rev: 1 }, { id: 'hon-2', soort: 'succesfee', factuur_vertraging_dagen: null, betaaltermijn_dagen: null, rev: 0 }],
@@ -246,6 +247,25 @@ test('boekjaar (besluit 04-12 punt 5): afwijkend boekjaar staat bij de kerncijfe
     await expect(page.locator('[data-testid=pc-kerncijfers] select[aria-label=Jaar] option:checked')).toHaveText(j + '/' + (j + 1));
     expect(fouten).toEqual([]);
   } finally { BJ = null; }
+});
+const kcGeval = (naam, lijst, verwacht) => test('kostencategorieën (besluit 04-12 punt 5b): ' + naam, async ({ page, context, baseURL }) => {
+  KC = lijst;
+  try {
+    const { fouten } = await start(page, context, baseURL);
+    const kc = page.locator('[data-testid=pc-kostencategorieen]');
+    for (const t of verwacht) await expect(kc).toContainText(t);
+    await expect(page.locator('[data-testid=pc-kerncijfers] table')).toContainText('192.000'); // kostenbudget ongewijzigd, niets opgeteld
+    expect(fouten).toEqual([]);
+  } finally { KC = null; }
+});
+kcGeval('som sluit aan op het kostenbudget', [{ naam: 'Huisvesting', budget_jaar: 60000 }, { naam: 'Personeel', budget_jaar: 132000 }], ['Huisvesting', 'sluit aan']);
+kcGeval('afwijking benoemd', [{ naam: 'Huisvesting', budget_jaar: 60000 }, { naam: 'Personeel', budget_jaar: 100000 }], ['categorieën lager met', '32.000']);
+kcGeval('onbekend budget: som niet compleet', [{ naam: 'Huisvesting', budget_jaar: 60000 }, { naam: 'Reizen', budget_jaar: null }], ['Reizen onbekend', 'de som is niet compleet']);
+test('kostencategorieën: zonder categorieën geen extra regel', async ({ page, context, baseURL }) => {
+  const { fouten } = await start(page, context, baseURL);
+  await expect(page.locator('[data-testid=pc-kerncijfers]')).toBeVisible();
+  await expect(page.locator('[data-testid=pc-kostencategorieen]')).toHaveCount(0);
+  expect(fouten).toEqual([]);
 });
 test('boekjaar: kalenderjaar toont geen extra boekjaarregel', async ({ page, context, baseURL }) => {
   const { fouten } = await start(page, context, baseURL);

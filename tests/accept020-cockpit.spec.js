@@ -68,7 +68,7 @@ function backend(opts = {}) {
       st.posts.push(['instellingen', b]);
       if (b.rev !== st.cfg.rev) return { status: 409, json: { error: 'Intussen door iemand anders gewijzigd.', code: 'VERSIE_CONFLICT', actueel: st.cfg } };
       if ((b.standaard_honorarium || []).filter((x) => x.soort === 'succesfee').length > 1) return { status: 400, json: { error: 'Standaardhonorarium: hooguit één succesfee.' } };
-      st.cfg = Object.assign({}, st.cfg, { rev: st.cfg.rev + 1, boekjaar_start_maand: b.boekjaar_start_maand, standaard_honorarium: b.standaard_honorarium });
+      st.cfg = Object.assign({}, st.cfg, { rev: st.cfg.rev + 1, boekjaar_start_maand: b.boekjaar_start_maand, standaard_honorarium: b.standaard_honorarium }, Object.hasOwn(b, 'kosten_categorieen') ? { kosten_categorieen: b.kosten_categorieen } : {});
       return { json: { ok: true, cfg: st.cfg } };
     }
     if (r.pad === '/mna/honorarium/standaard') return { json: { ok: true, onderdelen: (st.cfg && st.cfg.standaard_honorarium) || o.standaard || [] } };
@@ -707,7 +707,7 @@ test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, a
   const ki = page.locator('[data-testid=kantoorinstellingen]');
   await expect(ki).toContainText('Nog geen standaardhonorarium.');
   await ki.locator('#wr-ki-start').selectOption('7');
-  const f = ki.locator('form');
+  const f = ki.locator('[data-testid=ki-hon-form]');
   await f.locator('select[name=soort]').selectOption('retainer');
   await f.locator('input[name=bedrag]').fill('2500');
   await f.locator('input[name=looptijd_maanden]').fill('6');
@@ -715,27 +715,27 @@ test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, a
   await f.locator('button[type=submit]').click();
   await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(1);
   await expect(ki).toContainText('Niet opgeslagen wijzigingen.');
-  await ki.locator('form select[name=soort]').selectOption('succesfee');
-  await ki.locator('form select[name=grondslag]').selectOption('percentage');
-  await ki.locator('form input[name=percentage]').fill('3');
-  await ki.locator('form input[name=minimum]').fill('25000');
-  await ki.locator('form input[name=tail_maanden]').fill('12');
-  await ki.locator('form button[type=submit]').click();
+  await ki.locator('[data-testid=ki-hon-form] select[name=soort]').selectOption('succesfee');
+  await ki.locator('[data-testid=ki-hon-form] select[name=grondslag]').selectOption('percentage');
+  await ki.locator('[data-testid=ki-hon-form] input[name=percentage]').fill('3');
+  await ki.locator('[data-testid=ki-hon-form] input[name=minimum]').fill('25000');
+  await ki.locator('[data-testid=ki-hon-form] input[name=tail_maanden]').fill('12');
+  await ki.locator('[data-testid=ki-hon-form] button[type=submit]').click();
   await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(2);
   await ki.locator('[data-testid=ki-opslaan]').click();
   await expect(page.locator('#wr-melding-plek')).toContainText('Kantoorinstellingen opgeslagen.');
   const p = be.st.posts.filter((x) => x[0] === 'instellingen');
   expect(p.length).toBe(1);
-  expect(Object.keys(p[0][1]).sort()).toEqual(['boekjaar_start_maand', 'rev', 'standaard_honorarium']);
+  expect(Object.keys(p[0][1]).sort()).toEqual(['boekjaar_start_maand', 'kosten_categorieen', 'rev', 'standaard_honorarium']);
   expect(p[0][1].boekjaar_start_maand).toBe(7);
   expect(p[0][1].standaard_honorarium[0]).toMatchObject({ soort: 'retainer', grondslag: 'vast', bedrag: 2500, looptijd_maanden: 6, verrekenen_met_succesfee: true });
   expect(p[0][1].standaard_honorarium[1]).toMatchObject({ soort: 'succesfee', grondslag: 'percentage', percentage: 3, minimum: 25000, tail_maanden: 12, verrekenen_met_succesfee: false });
   await expect(ki).not.toContainText('Niet opgeslagen wijzigingen.');
   await expect(ki.locator('#wr-ki-start')).toHaveValue('7');
   // Een tweede succesfee wordt door de server geweigerd; de melding komt in beeld.
-  await ki.locator('form select[name=soort]').selectOption('succesfee');
-  await ki.locator('form input[name=bedrag]').fill('10000');
-  await ki.locator('form button[type=submit]').click();
+  await ki.locator('[data-testid=ki-hon-form] select[name=soort]').selectOption('succesfee');
+  await ki.locator('[data-testid=ki-hon-form] input[name=bedrag]').fill('10000');
+  await ki.locator('[data-testid=ki-hon-form] button[type=submit]').click();
   await ki.locator('[data-testid=ki-opslaan]').click();
   await expect(page.locator('#wr-melding-plek')).toContainText('hooguit één succesfee');
   // Versieconflict: de actuele instellingen komen terug in beeld.
@@ -744,6 +744,35 @@ test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, a
   await expect(page.locator('#wr-melding-plek')).toContainText('Intussen door iemand anders gewijzigd');
   await expect(ki.locator('#wr-ki-start')).toHaveValue('4');
   await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(2);
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+test('kantoorinstellingen: kostencategorieën toevoegen en verwijderen, dubbele naam geweigerd, alleen instellingvelden mee', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL, { crm: false });
+  await nav(page, 'Medewerkers, rechten en modules');
+  const ki = page.locator('[data-testid=kantoorinstellingen]');
+  await expect(ki).toContainText('Nog geen kostencategorieën.');
+  const f = ki.locator('[data-testid=ki-cat-form]');
+  await f.locator('input[name=naam]').fill('Huisvesting');
+  await f.locator('input[name=budget_jaar]').fill('60000');
+  await f.locator('button[type=submit]').click();
+  await f.locator('input[name=naam]').fill('Reizen');
+  await f.locator('button[type=submit]').click();
+  await f.locator('input[name=naam]').fill('huisvesting');
+  await f.locator('button[type=submit]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('staat er al in');
+  await expect(ki.locator('#wr-ki-cats li')).toHaveCount(2);
+  await expect(ki.locator('#wr-ki-cats')).toContainText('Reizen · budget onbekend');
+  await ki.locator('[data-testid=ki-opslaan]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Kantoorinstellingen opgeslagen.');
+  const p = be.st.posts.filter((x) => x[0] === 'instellingen');
+  expect(p.length).toBe(1);
+  expect(p[0][1].kosten_categorieen).toEqual([{ naam: 'Huisvesting', budget_jaar: 60000 }, { naam: 'Reizen', budget_jaar: null }]);
+  expect(Object.keys(p[0][1]).sort()).toEqual(['boekjaar_start_maand', 'kosten_categorieen', 'rev', 'standaard_honorarium']);
+  await ki.locator('#wr-ki-cats li', { hasText: 'Reizen' }).getByRole('button', { name: 'Verwijderen' }).click();
+  await ki.locator('[data-testid=ki-opslaan]').click();
+  await expect(ki.locator('#wr-ki-cats li')).toHaveCount(1);
+  expect(be.st.posts.filter((x) => x[0] === 'instellingen')[1][1].kosten_categorieen).toEqual([{ naam: 'Huisvesting', budget_jaar: 60000 }]);
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });
@@ -818,6 +847,29 @@ test('standaardhonorarium overnemen: na een storing gaat opnieuw proberen verder
   // Na voltooiing begint een nieuwe overname met een nieuwe idem.
   await page.locator('[data-testid=hon-standaard]').click();
   await expect(page.locator('[data-testid=hon-standaard-voorstel]')).not.toContainText('onderbroken');
+  expect(net.extern).toEqual([]);
+});
+test('standaardhonorarium overnemen: ook als het eerste antwoord verloren gaat, hervat met dezelfde idem (niets dubbel)', async ({ page, context, baseURL }) => {
+  const standaard = [{ soort: 'aanvang', grondslag: 'vast', bedrag: 100, verrekenen_met_succesfee: false }, { soort: 'introductie', grondslag: 'vast', bedrag: 2500, verrekenen_met_succesfee: false }];
+  const { be, net } = await start(page, context, baseURL, { crm: false, standaard });
+  await nav(page, 'OHW-overleg');
+  await page.locator('.wr-km button', { hasText: 'Honoraria tonen' }).click();
+  let n = 0;
+  be.st.honFaal = () => (++n === 1 ? 'verloren' : null);
+  await page.locator('[data-testid=hon-standaard]').click();
+  await page.locator('[data-testid=hon-standaard-voorstel] button[type=submit]').click();
+  await expect(page.locator('[data-testid=hon-standaard-fout]')).toContainText('Aanvangsvergoeding niet overgenomen: Tijdelijke storing.');
+  await page.locator('[data-testid=hon-standaard-verder]').click();
+  const v = page.locator('[data-testid=hon-standaard-voorstel]');
+  await expect(v).toContainText('De overname is onderbroken');
+  await expect(v.locator('li')).toHaveCount(2);
+  await v.locator('button[type=submit]').click();
+  await expect(page.locator('#wr-hon-KMSYN1 table.wr-tabel tbody tr')).toHaveCount(3);
+  expect(be.st.hon.map((x) => x.soort)).toEqual(['aanvang', 'introductie']); // de eerste aanvang staat er één keer
+  const p = be.st.posts.filter((x) => x[0] === 'hon').map((x) => x[1]);
+  expect(p.length).toBe(3);
+  expect(p[0].idem).toBe(p[1].idem); // herhaling van het eerste onderdeel met de oorspronkelijke idem
+  expect(new Set(p.map((x) => x.idem)).size).toBe(2);
   expect(net.extern).toEqual([]);
 });
 test('standaardhonorarium overnemen zonder sjabloon: uitleg waar je het vastlegt', async ({ page, context, baseURL }) => {
