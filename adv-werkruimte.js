@@ -1103,6 +1103,45 @@ function wrOpenRelatie(id) {
     else WR.rel.org = r.json;
     wrTekenRelaties(); // tekent alleen als Relaties nog het actieve scherm is (review F-2)
   });
+  // Vestigingen (besluit 04-12-2026 punt 2): apart geladen, zodat een fout hier de relatie zelf niet blokkeert.
+  WR.rel.vst = { id: id, lijst: null };
+  wrApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/vestigingen').then(function (r) {
+    if (!wrZelfdeSessie(tok) || !WR.rel.vst || WR.rel.vst.id !== id) return;
+    var goed = r.status === 200 && r.json && Array.isArray(r.json.vestigingen);
+    WR.rel.vst = { id: id, lijst: goed ? r.json.vestigingen : null, fout: goed ? null : ((r.json && r.json.error) || 'Vestigingen konden niet worden geladen.') };
+    wrTekenRelaties();
+  });
+}
+var WR_VST_STATUS = { gevonden: ['wr-groen', 'Op de kaart'], meerdere: ['wr-oranje', 'Meerdere adressen mogelijk: vul de toevoeging in'], niet_gevonden: ['wr-oranje', 'Adres niet gevonden'], onvolledig: ['wr-grijs', 'Niet op de kaart: postcode en huisnummer nodig'], niet_bereikbaar: ['wr-oranje', 'Kaartdienst niet bereikbaar'] };
+function wrVestigingenHtml(o) {
+  var v = WR.rel.vst, id = wrEsc(o.id);
+  var h = '<h3 class="wr-h3">Vestigingen</h3><div class="wr-sub">Zakelijke adressen van deze relatie, voor de landkaart. Om een adres op de kaart te zetten gaan alleen de postcode en het huisnummer naar PDOK (de kaartdienst van de overheid).</div>';
+  if (!v || v.id !== o.id || (!v.lijst && !v.fout)) return h + '<div class="wr-sub">Laden…</div>';
+  if (v.fout) return h + '<div class="wr-melding wr-rood-bg">' + wrEsc(v.fout) + '</div>';
+  h += v.lijst.length ? '<div data-testid="vestigingen">' + v.lijst.map(function (x) {
+    var st = WR_VST_STATUS[x.geo_status] || ['wr-grijs', x.geo_status];
+    var adres = [x.straat, [x.huisnummer, x.toevoeging].filter(function (y) { return y !== null && y !== undefined && y !== ''; }).join(''), x.postcode, x.plaats].filter(function (y) { return y !== null && y !== undefined && y !== ''; }).join(' ');
+    return '<div class="wr-regel">' + (x.omschrijving ? '<b>' + wrEsc(x.omschrijving) + '</b> · ' : '') + wrEsc(adres) + ' <span class="wr-label ' + st[0] + '">' + wrEsc(st[1]) + '</span>'
+      + (x.geo_status === 'gevonden' && x.geo_weergave ? '<div class="wr-sub">' + wrEsc(x.geo_weergave) + '</div>' : '')
+      + ' <span class="wr-balk">' + (x.geo_status === 'niet_bereikbaar' ? '<button type="button" class="wr-link" data-vid="' + wrEsc(x.id) + '" onclick="wrVestigingActie(this,\'zoek\')">Opnieuw zoeken</button>' : '')
+      + '<button type="button" class="wr-link" data-vid="' + wrEsc(x.id) + '" onclick="wrVestigingActie(this,\'verwijderen\')">Verwijderen</button></span></div>';
+  }).join('') + '</div>' : '<div class="wr-leeg">Nog geen vestigingen.</div>';
+  return h + '<form class="wr-form" data-id="' + id + '" data-idem="' + wrEsc(wrIdem()) + '" data-testid="vestiging-form" onsubmit="return wrNieuweVestiging(event,this.dataset.id)"><label>Omschrijving<input name="omschrijving" maxlength="80"></label>'
+    + '<label>Straat<input name="straat" maxlength="120"></label><label>Huisnummer<input name="huisnummer" type="number" min="1" max="99999" step="1" inputmode="numeric"></label><label>Toevoeging<input name="toevoeging" maxlength="8"></label>'
+    + '<label>Postcode<input name="postcode" maxlength="7" autocomplete="off"></label><label>Plaats<input name="plaats" maxlength="80"></label><button class="btn btn-sm" type="submit">Vestiging toevoegen</button></form>';
+}
+function wrNieuweVestiging(e, id) {
+  var f = e.target, nr = f.huisnummer.value.trim();
+  return wrRelatiePost(e, '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/vestigingen', { idem: f.dataset.idem, omschrijving: f.omschrijving.value.trim(), straat: f.straat.value.trim(), huisnummer: nr === '' ? null : Number(nr), toevoeging: f.toevoeging.value.trim(), postcode: f.postcode.value.trim(), plaats: f.plaats.value.trim() }, 'Vestiging toegevoegd.');
+}
+function wrVestigingActie(el, soort) {
+  if (el.disabled) return; el.disabled = true;
+  var tok = G.token, orgId = WR.rel.org && WR.rel.org.organisatie && WR.rel.org.organisatie.id;
+  wrApi('POST', '/gebruikers/crm/vestigingen/' + encodeURIComponent(el.dataset.vid) + '/' + soort, {}).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    if (r.status !== 200) { el.disabled = false; wrMeld('fout', (r.json && r.json.error) || 'Dat lukte niet.'); wrTekenRelaties(); return; }
+    wrMeld('ok', soort === 'zoek' ? 'Adres opnieuw gezocht.' : 'Vestiging verwijderd.'); if (orgId) wrOpenRelatie(orgId);
+  });
 }
 // ── ACCEPT-020 stap 4: kansweging, kantoorprofiel, matching en van kans naar traject ──
 function wrKansPct(p) { return p === null || p === undefined ? '<span class="wr-sub">onbekend</span>' : wrEsc(p + '%'); }
@@ -1201,6 +1240,7 @@ function wrRelatieDetail(d) {
   h += '<h3 class="wr-h3">Kansen</h3>' + ((d.opportunities || []).length ? (d.opportunities || []).map(function (x) { x.organisatie_naam = o.naam; return '<div class="wr-regel">' + (x.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + ' · ' + wrEsc(x.omschrijving || '') + ' ' + wrFaseSelect(x) + (x.gekoppeld_traject_ref ? ' <span class="wr-label wr-groen">traject gestart</span>' : '') + wrKansWegingHtml(x) + '</div>'; }).join('') : '<div class="wr-leeg">Nog geen kansen.</div>')
     + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuweKans(event,this.dataset.id)"><label>Soort<select name="type"><option value="sell-side">Verkoopzijde</option><option value="buy-side">Koopzijde</option></select></label><label>Omschrijving<input name="omschrijving" maxlength="500"></label><button class="btn btn-sm" type="submit">Kans toevoegen</button></form>';
   h += wrProfielHtml(o) + wrMatchesHtml(o);
+  h += wrVestigingenHtml(o);
   h += '<h3 class="wr-h3">Contactpersonen</h3>' + ((d.contactpersonen || []).length ? d.contactpersonen.map(function (c) { return '<div class="wr-regel">' + wrEsc(c.naam) + ' <span class="wr-sub">' + [c.functie, c.email, c.telefoon].filter(Boolean).map(wrEsc).join(' · ') + '</span></div>'; }).join('') : '<div class="wr-leeg">Nog geen contactpersonen.</div>')
     + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuwContact(event,this.dataset.id)"><label>Naam<input name="naam" required maxlength="200"></label><label>Functie<input name="functie" maxlength="100"></label><label>E-mail<input name="email" type="email" maxlength="200"></label><label>Telefoon<input name="telefoon" maxlength="40"></label><button class="btn btn-sm" type="submit">Contactpersoon toevoegen</button></form>';
   h += '<h3 class="wr-h3">Historie</h3>' + ((d.activiteiten || []).length ? d.activiteiten.map(function (a) { return '<div class="wr-regel"><span class="wr-sub">' + wrEsc(wrDatum(a.created_at)) + ' · ' + wrEsc(a.type) + (a.zichtbaarheid === 'privé' ? ' · privé' : '') + '</span><div>' + wrEsc(a.tekst) + '</div></div>'; }).join('') : '<div class="wr-leeg">Nog geen notities of gesprekken.</div>')

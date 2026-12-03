@@ -45,6 +45,7 @@ function backend() {
     if (r.pad === '/mna/persoonlijk/match') { st.posts.push(['match', b]); st.match = { transactiewaarde: b.transactiewaarde, kans_pct: b.kans_pct, rev: st.match.rev + 1 }; return { json: { ok: true, verwachting: st.match } }; }
     if (r.pad === '/mna/werkruimte/fee') { st.posts.push(['fee', b]); return { json: { ok: true } }; }
     if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') return { json: st.orgs };
+    if (r.pad === '/gebruikers/crm/kaart') return { json: { ok: true, relaties: st.kaart || st.orgs.map((o) => ({ id: o.id, naam: o.naam, plaats: o.plaats, rol: { koop: false, verkoop: false }, vestigingen: [] })) } };
     if (r.pad === '/gebruikers/crm/bezoek/context') return { json: { ok: true, gebruiker: { id: 'u1', naam: 'Synth Adviseur', kantoor_id: 'k1' }, lijsten: { gesprek_type: ['Kennismaking', 'Intake'], perspectief: ['Potentiële verkoper'], resultaat: ['Positief'], vervolgactie: ['Terugbellen'] }, crm_eigenaren: [{ id: 'u1', naam: 'Synth Adviseur' }], eigenaren: [{ id: 'u1', naam: 'Synth Adviseur' }], trajecten: [], concepten: [], kans_fasen: ['nieuw'], transcriptie: { beschikbaar: false }, ai: false } };
     if (r.pad === '/gebruikers/crm/bezoek/concept') return { json: { ok: true } };
     if (r.pad === '/gebruikers/crm/bezoek/briefing/org1') return { json: { ok: true, gesprekken: [], open_taken: [], kansen: [], contactpersonen: [] } };
@@ -61,8 +62,9 @@ function backend() {
   return { st, api };
 }
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
 async function onderschep(context, baseURL, api) {
-  const extern = [], fouten = [];
+  const extern = [], fouten = [], tegels = [];
   const origin = new URL(baseURL).origin;
   const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Content-Type, x-gebruiker-token', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Cache-Control': 'no-store' };
   await context.route('**/*', async (route) => {
@@ -73,10 +75,12 @@ async function onderschep(context, baseURL, api) {
       const r = await api({ method: req.method(), pad: u.pathname, headers: req.headers(), body: req.postData() });
       return route.fulfill({ status: (r && r.status) || (r ? 200 : 404), headers: cors, contentType: 'application/json', body: JSON.stringify(r ? r.json : { error: 'fixture: onbekend' }) });
     }
+    // PDOK-kaarttegels (besluit 04-12 punt 2): nagebootst met een lege afbeelding en apart geteld; nooit echt opgehaald.
+    if (u.hostname === 'service.pdok.nl') { tegels.push(u.pathname + u.search); return route.fulfill({ status: 200, contentType: 'image/png', body: PNG }); }
     extern.push(u.origin + u.pathname);
     return route.abort();
   });
-  return { extern, fouten };
+  return { extern, fouten, tegels };
 }
 async function start(page, context, baseURL) {
   const be = backend();
@@ -181,18 +185,49 @@ test('mijn opbrengst en fee/kans per match (met overnemen voor het mandaat via d
   expect(net.extern).toEqual([]);
 });
 
-test('landkaart: relaties per provincie, onbekende plaats niet geraden, geen externe dienst', async ({ page, context, baseURL }) => {
+test('landkaart: plaats bij benadering, onbekende plaats niet geraden, alleen PDOK-kaarttegels', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
   await tab(page, 'Landkaart');
   await expect(page.locator('svg.ps-kaart-svg')).toBeVisible();
-  await expect(page.locator('svg.ps-kaart-svg circle')).toHaveCount(2);
-  await expect(page.locator('body')).toContainText('Utrecht (1)');
-  await expect(page.locator('body')).toContainText('Limburg (1)');
-  await expect(page.locator('body')).toContainText('Plaats onbekend of niet in de lijst (2)');
-  await page.locator('summary', { hasText: 'Plaats onbekend' }).click();
+  await expect(page.locator('svg.ps-kaart-svg circle[data-soort=benaderd]')).toHaveCount(2);
+  await expect(page.locator('svg.ps-kaart-svg circle[data-soort=exact]')).toHaveCount(0);
+  await page.locator('summary', { hasText: 'Zonder adres of bekende plaats (2)' }).click();
   await expect(page.locator('body')).toContainText('Nergenshuizen staat niet in de plaatsenlijst');
   await page.locator('label', { hasText: 'Ook kandidaten' }).locator('input').check();
   await expect(page.locator('svg.ps-kaart-svg circle')).toHaveCount(3);
+  expect(net.tegels.length).toBeGreaterThan(0);
+  expect(net.tegels.every((t) => /^\/brt\/achtergrondkaart\/wmts\/v2_0\/standaard\/EPSG:3857\/8\/\d+\/\d+\.png$/.test(t))).toBe(true);
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+test('landkaart: vestigingen op adres, filter koop of verkoop, adressen zonder kaartpunt met reden', async ({ page, context, baseURL }) => {
+  const be = backend();
+  be.st.kaart = [
+    { id: 'o1', naam: 'Fictief Verkoper BV', plaats: 'Utrecht', rol: { verkoop: true, koop: false }, vestigingen: [
+      { id: 'v1', omschrijving: 'Hoofdkantoor', postcode: '1234AB', huisnummer: 10, toevoeging: '', plaats: 'Utrecht', lat: 52.09, lon: 5.12, geo_status: 'gevonden', geo_weergave: 'Synthstraat 10' },
+      { id: 'v2', omschrijving: 'Nevenvestiging', postcode: '3456CD', huisnummer: 7, toevoeging: '', plaats: '', lat: null, lon: null, geo_status: 'meerdere', geo_weergave: '' }] },
+    { id: 'o2', naam: 'Fictief Koper BV', plaats: 'Maastricht', rol: { verkoop: false, koop: true }, vestigingen: [
+      { id: 'v3', omschrijving: '', postcode: '6211AA', huisnummer: 1, toevoeging: '', plaats: 'Maastricht', lat: 50.85, lon: 5.69, geo_status: 'gevonden', geo_weergave: '' }] },
+    { id: 'o3', naam: 'Fictief Zonder Adres', plaats: 'Zwolle', rol: { verkoop: false, koop: false }, vestigingen: [] }];
+  const net = await onderschep(context, baseURL, be.api);
+  page.on('pageerror', (e) => net.fouten.push(String(e)));
+  await page.goto('/adv.html?worker=' + W);
+  await page.fill('#l-e', 'adviseur@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
+  await tab(page, 'Landkaart');
+  const kaart = page.locator('svg.ps-kaart-svg');
+  await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(2);
+  await expect(kaart.locator('circle[data-soort=benaderd]')).toHaveCount(1);
+  await expect(page.locator('[data-testid=ps-niet-op-kaart]')).toContainText('meerdere adressen mogelijk');
+  await page.locator('select[aria-label="Filter koop of verkoop"]').selectOption('koop');
+  await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(1);
+  await expect(kaart.locator('circle[data-soort=exact] title')).toHaveText('Fictief Koper BV');
+  await expect(kaart.locator('circle[data-soort=benaderd]')).toHaveCount(0);
+  await page.locator('select[aria-label="Filter koop of verkoop"]').selectOption('verkoop');
+  await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(1);
+  await expect(kaart.locator('circle[data-soort=exact] title')).toHaveText('Fictief Verkoper BV · Hoofdkantoor · Synthstraat 10');
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });

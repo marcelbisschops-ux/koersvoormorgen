@@ -3,10 +3,10 @@
 // stap 6 (03-12-2026) als menu-items in Mijn werkruimte (p-notities, p-script, p-opbrengst, p-matches, p-kaart): privénotities (omzetten naar een actie in de bestaande actielijst),
 // gespreksscript voor het bezoekverslag, mijn opbrengst (uit Honoraria), fee en kans per match, en een landkaart van
 // de relaties. Rechten, idempotentie en versiecontrole staan in de backend (worker/76); dit bestand toont en roept aan.
-// Landkaart: uitsluitend in de browser, met een meegeleverde tabel van plaatsen (benaderde coördinaten van de
-// plaatskern). Er gaat niets naar een kaart- of geocodeerdienst; een plaats die niet in de tabel staat wordt niet
-// geraden maar apart vermeld. Afhankelijk van adv-werkruimte.js (wrApi, wrEsc, wrPagina, wrDatum, wrEuro, wrIdem).
-function psBeginStaat() { return { tab: 'notities', notities: null, script: null, opbrengst: null, opbrengstVan: '', matches: null, orgs: null, kandidatenOpKaart: false, bewerk: null, bevestig: null, melding: null, bezig: false }; }
+// Landkaart (besluit 04-12-2026 punt 2): achtergrondkaart van PDOK; vestigingen op adres (omgezet op de server via
+// PDOK); een relatie zonder gevonden adres bij benadering op haar plaats (meegeleverde plaatsentabel). Een plaats die niet
+// in de tabel staat wordt niet geraden maar apart vermeld. Afhankelijk van adv-werkruimte.js (wrApi, wrEsc, wrPagina, wrDatum, wrEuro, wrIdem).
+function psBeginStaat() { return { tab: 'notities', notities: null, script: null, opbrengst: null, opbrengstVan: '', matches: null, orgs: null, kaart: null, kaartFilter: 'alle', kandidatenOpKaart: false, bewerk: null, bevestig: null, melding: null, bezig: false }; }
 var PS = psBeginStaat();
 function psReset() { PS = psBeginStaat(); }
 var PS_PRIO = { hoog: ['Hoog', 'wr-rood'], normaal: ['Normaal', 'wr-blauw'], laag: ['Laag', 'wr-grijs'] };
@@ -43,7 +43,7 @@ function psLaad() {
   } else if (t === 'matches') {
     psLaadMatches().then(function () { if (psActief() && PS.tab === 'matches') psTeken(); });
   } else if (t === 'kaart') {
-    psLaadOrgs().then(function () { if (psActief()) psTeken(); });
+    psLaadKaart().then(function () { if (psActief()) psTeken(); });
     if (PS.kandidatenOpKaart && !PS.matches) psLaadMatches().then(function () { if (psActief()) psTeken(); });
   }
 }
@@ -309,9 +309,8 @@ function psMatchNaarMandaat(tid, kid) {
   });
 }
 
-// ═══ 4. Landkaart (lokaal, zonder externe dienst) ═══
+// ═══ 4. Landkaart (achtergrondkaart en adressen via PDOK, besluit 04-12-2026) ═══
 // Benaderde coördinaten (breedte, lengte) van de plaatskern en de provincie. Geografische feiten, geen externe bron.
-var PS_PROV = { GR: 'Groningen', FR: 'Friesland', DR: 'Drenthe', OV: 'Overijssel', FL: 'Flevoland', GE: 'Gelderland', UT: 'Utrecht', NH: 'Noord-Holland', ZH: 'Zuid-Holland', ZE: 'Zeeland', NB: 'Noord-Brabant', LI: 'Limburg' };
 var PS_PLAATSEN = 'GR:groningen 53.22 6.57;delfzijl 53.33 6.92;veendam 53.11 6.88;hoogezand 53.16 6.76;winschoten 53.14 7.03;stadskanaal 52.99 6.95;leek 53.16 6.38;appingedam 53.32 6.86|'
   + 'FR:leeuwarden 53.20 5.80;drachten 53.11 6.10;sneek 53.03 5.66;heerenveen 52.96 5.92;harlingen 53.17 5.42;franeker 53.19 5.54;dokkum 53.33 6.00;bolsward 53.06 5.53;joure 52.97 5.80;wolvega 52.88 5.99;lemmer 52.84 5.71|'
   + 'DR:assen 52.99 6.56;emmen 52.79 6.90;hoogeveen 52.72 6.48;meppel 52.70 6.19;coevorden 52.66 6.74;roden 53.14 6.43|'
@@ -342,40 +341,53 @@ function psPlaatsNorm(p) {
   return PS_ALIAS[s] || s;
 }
 function psPlaats(p) { var g = psGeo(), s = psPlaatsNorm(p); return s && g[s] ? g[s] : null; }
-// Projectie naar het SVG-vlak (vereenvoudigd, lengtegraad gecorrigeerd voor ~52°N).
-function psXY(lat, lon) { return [Math.round((lon - 3.2) * 0.616 * 120), Math.round((53.7 - lat) * 120)]; }
-var PS_NL = [[51.37, 3.40], [51.44, 3.57], [51.53, 3.44], [51.72, 3.70], [51.83, 3.85], [51.98, 4.12], [52.11, 4.27], [52.24, 4.43], [52.37, 4.52], [52.46, 4.58], [52.62, 4.62], [52.77, 4.66], [52.96, 4.76], [52.93, 5.03], [53.10, 5.39], [53.17, 5.41], [53.37, 5.90], [53.41, 6.20], [53.45, 6.60], [53.45, 6.83], [53.33, 6.93], [53.18, 7.21], [52.88, 7.07], [52.66, 6.75], [52.38, 7.05], [52.22, 7.03], [52.07, 6.83], [51.90, 6.75], [51.86, 6.12], [51.83, 6.00], [51.37, 6.20], [51.17, 6.10], [51.00, 5.88], [50.77, 6.02], [50.75, 5.87], [50.80, 5.64], [50.85, 5.63], [51.13, 5.77], [51.27, 5.50], [51.30, 5.24], [51.44, 4.93], [51.42, 4.75], [51.37, 4.38], [51.28, 4.20], [51.21, 3.80], [51.31, 3.38]];
-var PS_MEER = [[52.93, 5.03], [52.88, 5.36], [52.84, 5.71], [52.66, 5.60], [52.52, 5.47], [52.37, 5.20], [52.38, 4.95], [52.51, 5.05], [52.70, 5.29], [52.77, 5.11]];
+// Besluit Marcel 04-12-2026 punt 2: achtergrondkaart van PDOK (BRT-Achtergrondkaart, Kadaster). De kaarttegels worden
+// rechtstreeks bij PDOK opgehaald; zo'n tegelverzoek bevat alleen het kaartvak, geen relatie- of adresgegevens. Exacte
+// punten komen uit de vestigingen (adres via PDOK omgezet op de server, alleen bij precies één passend adres); een relatie
+// zonder gevonden adres staat bij benadering op haar plaats (vaste plaatsenlijst) of in de lijst zonder kaartpunt.
+var PS_TEGEL = 'https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/';
+var PS_Z = 8, PS_BBOX = { n: 53.62, s: 50.72, w: 3.28, o: 7.28 };
+function psMerc(lat, lon) { var w = 256 * Math.pow(2, PS_Z), r = lat * Math.PI / 180; return [(lon + 180) / 360 * w, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * w]; }
+var PS_GEO_STATUS = { gevonden: 'op de kaart', meerdere: 'meerdere adressen mogelijk: vul de toevoeging in', niet_gevonden: 'adres niet gevonden bij PDOK', onvolledig: 'postcode en huisnummer nodig voor de kaart', niet_bereikbaar: 'PDOK was niet bereikbaar: kies Opnieuw zoeken bij de relatie' };
+function psLaadKaart() {
+  return psApi('GET', '/gebruikers/crm/kaart').then(function (r) { if (r.verouderd) return; PS.kaart = r.status === 200 && r.json && Array.isArray(r.json.relaties) ? r.json.relaties : { fout: (r.json && r.json.error) || 'De kaart kon niet worden geladen.' }; });
+}
 function psKaartHtml() {
-  var o = PS.orgs;
+  var o = PS.kaart;
   if (!o) return '<div class="wr-leeg">Laden…</div>';
   if (o.fout) return '<div class="wr-melding wr-rood-bg">' + wrEsc(o.fout) + '</div>';
-  var punten = {}, perProv = {}, onbekend = [];
-  var voeg = function (naam, plaats, soort) {
-    var g = psPlaats(plaats);
-    if (!g) { onbekend.push({ naam: naam, plaats: plaats, soort: soort }); return; }
-    var k = g.naam; punten[k] = punten[k] || { g: g, orgs: [], kand: [] }; punten[k][soort === 'kandidaat' ? 'kand' : 'orgs'].push(naam);
-    (perProv[g.prov] = perProv[g.prov] || {})[k] = punten[k];
-  };
-  o.forEach(function (x) { voeg(x.naam, x.plaats, 'relatie'); });
-  if (PS.kandidatenOpKaart && Array.isArray(PS.matches)) PS.matches.forEach(function (m) { m.matches.forEach(function (k) { voeg(k.naam + ' (kandidaat ' + (m.naam || '') + ')', k.plaats, 'kandidaat'); }); });
-  var pad = function (lijst) { return lijst.map(function (p, i) { var xy = psXY(p[0], p[1]); return (i ? 'L' : 'M') + xy[0] + ' ' + xy[1]; }).join(' ') + ' Z'; };
-  var svg = '<svg class="ps-kaart-svg" viewBox="0 0 300 370" role="img" aria-label="Schematische kaart van Nederland met je relaties per plaats">'
-    + '<path d="' + pad(PS_NL) + '" fill="var(--teal-light)" stroke="var(--teal)" stroke-width="1.2"/><path d="' + pad(PS_MEER) + '" fill="var(--panel)" stroke="var(--teal)" stroke-width=".6"/>';
-  Object.keys(punten).forEach(function (k) {
-    var p = punten[k], xy = psXY(p.g.lat, p.g.lon), n = p.orgs.length + p.kand.length, r = Math.min(3 + Math.sqrt(n) * 2, 12);
-    svg += '<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="' + r.toFixed(1) + '" fill="' + (p.orgs.length ? 'var(--teal-dark)' : 'var(--gold)') + '" fill-opacity=".8" stroke="var(--panel)" stroke-width="1"><title>' + wrEsc(k + ': ' + p.orgs.concat(p.kand).join(', ')) + '</title></circle>';
+  var f = PS.kaartFilter || 'alle';
+  var rel = o.filter(function (x) { return f === 'alle' || (f === 'verkoop' && x.rol && x.rol.verkoop) || (f === 'koop' && x.rol && x.rol.koop); });
+  var exact = [], benaderd = {}, zonder = [], nietOpKaart = [];
+  rel.forEach(function (x) {
+    var gevonden = (x.vestigingen || []).filter(function (v) { return v.geo_status === 'gevonden' && v.lat !== null && v.lon !== null; });
+    gevonden.forEach(function (v) { exact.push({ lat: v.lat, lon: v.lon, titel: x.naam + (v.omschrijving ? ' · ' + v.omschrijving : '') + (v.geo_weergave ? ' · ' + v.geo_weergave : ''), rol: x.rol }); });
+    (x.vestigingen || []).filter(function (v) { return v.geo_status !== 'gevonden'; }).forEach(function (v) { nietOpKaart.push({ naam: x.naam, v: v }); });
+    if (!gevonden.length) {
+      var g = psPlaats(x.plaats) || (x.vestigingen || []).map(function (v) { return psPlaats(v.plaats); }).filter(Boolean)[0] || null;
+      if (g) { (benaderd[g.naam] = benaderd[g.naam] || { g: g, namen: [], kand: [] }).namen.push(x.naam); } else zonder.push(x);
+    }
   });
+  if (PS.kandidatenOpKaart && Array.isArray(PS.matches)) PS.matches.forEach(function (m) { m.matches.forEach(function (k) { var g = psPlaats(k.plaats); if (g) (benaderd[g.naam] = benaderd[g.naam] || { g: g, namen: [], kand: [] }).kand.push(k.naam + ' (kandidaat ' + (m.naam || '') + ')'); }); });
+  var lb = psMerc(PS_BBOX.n, PS_BBOX.w), ro = psMerc(PS_BBOX.s, PS_BBOX.o), x0 = lb[0], y0 = lb[1], bw = ro[0] - x0, bh = ro[1] - y0;
+  var svg = '<svg class="ps-kaart-svg" data-testid="ps-kaart" viewBox="' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' ' + bw.toFixed(1) + ' ' + bh.toFixed(1) + '" role="img" aria-label="Kaart van Nederland met je relaties">';
+  for (var tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + bw) / 256); tx++) for (var ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + bh) / 256); ty++)
+    svg += '<image href="' + PS_TEGEL + PS_Z + '/' + tx + '/' + ty + '.png" x="' + tx * 256 + '" y="' + ty * 256 + '" width="256" height="256"/>';
+  var kleur = function (r) { return r && r.koop && !r.verkoop ? 'var(--gold-dark)' : 'var(--teal-dark)'; };
+  Object.keys(benaderd).forEach(function (k) {
+    var p = benaderd[k], xy = psMerc(p.g.lat, p.g.lon), n = p.namen.length + p.kand.length;
+    svg += '<circle data-soort="benaderd" cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="' + Math.min(4 + Math.sqrt(n) * 2, 12).toFixed(1) + '" fill="none" stroke="' + (p.namen.length ? 'var(--teal-dark)' : 'var(--gold)') + '" stroke-width="2" stroke-dasharray="3 2"><title>' + wrEsc(k + ' (plaats bij benadering): ' + p.namen.concat(p.kand).join(', ')) + '</title></circle>';
+  });
+  exact.forEach(function (p) { var xy = psMerc(p.lat, p.lon); svg += '<circle data-soort="exact" cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="5" fill="' + kleur(p.rol) + '" stroke="#fff" stroke-width="1.5"><title>' + wrEsc(p.titel) + '</title></circle>'; });
   svg += '</svg>';
-  var h = '<div class="wr-sub" style="margin-bottom:.6rem">Je relaties uit Relaties, leads en matching, op plaats. De kaart wordt in je browser getekend met een vaste lijst van plaatsen; er gaat niets naar een kaartdienst. De kaart is schematisch.</div>'
-    + '<div class="wr-balk"><label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox"' + (PS.kandidatenOpKaart ? ' checked' : '') + ' onchange="PS.kandidatenOpKaart=this.checked;psLaad();psTeken()"> Ook kandidaten van mijn mandaten tonen</label></div>';
-  h += '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 280px;min-width:0">' + svg + '<div class="wr-sub">● relatie' + (PS.kandidatenOpKaart ? ' · <span style="color:var(--gold-dark)">●</span> alleen kandidaten' : '') + '</div></div><div style="flex:1 1 260px;min-width:0">';
-  var provs = Object.keys(PS_PROV).filter(function (p) { return perProv[p]; });
-  if (!provs.length && !onbekend.length) h += '<div class="wr-leeg">Nog geen relaties met een plaats.</div>';
-  h += provs.map(function (p) {
-    return '<details open><summary class="wr-h3">' + PS_PROV[p] + ' (' + Object.keys(perProv[p]).reduce(function (s, k) { return s + perProv[p][k].orgs.length + perProv[p][k].kand.length; }, 0) + ')</summary>'
-      + Object.keys(perProv[p]).sort().map(function (k) { var x = perProv[p][k]; return '<div class="wr-regel"><b>' + wrEsc(k.replace(/(^|[\s-])\S/g, function (c) { return c.toUpperCase(); })) + '</b><div class="wr-sub">' + wrEsc(x.orgs.concat(x.kand).join(', ')) + '</div></div>'; }).join('') + '</details>';
-  }).join('');
-  if (onbekend.length) h += '<details><summary class="wr-h3">Plaats onbekend of niet in de lijst (' + onbekend.length + ')</summary>' + onbekend.map(function (x) { return '<div class="wr-regel">' + wrEsc(x.naam) + '<div class="wr-sub">' + (x.plaats ? wrEsc(x.plaats) + ' staat niet in de plaatsenlijst' : 'geen plaats ingevuld') + '</div></div>'; }).join('') + '</details>';
+  var h = '<div class="wr-sub" style="margin-bottom:.6rem">Je relaties uit Relaties, leads en matching op de kaart. Een volle stip is een vestiging op het adres; een gestippelde cirkel is een relatie zonder gevonden adres, op haar plaats bij benadering. Vestigingen voeg je toe bij de relatie.</div>'
+    + '<div class="wr-balk"><label>Toon <select aria-label="Filter koop of verkoop" onchange="PS.kaartFilter=this.value;psTeken()">' + [['alle', 'Alle relaties'], ['verkoop', 'Verkoop'], ['koop', 'Koop']].map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === f ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>'
+    + '<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox"' + (PS.kandidatenOpKaart ? ' checked' : '') + ' onchange="PS.kandidatenOpKaart=this.checked;psLaad();psTeken()"> Ook kandidaten van mijn mandaten tonen</label></div>';
+  h += '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start"><div style="flex:1 1 320px;min-width:0">' + svg
+    + '<div class="wr-sub"><span style="color:var(--teal-dark)">●</span> verkoop of beide · <span style="color:var(--gold-dark)">●</span> koop · ◌ plaats bij benadering</div><div class="wr-sub" style="font-size:.75rem">Kaart: BRT-Achtergrondkaart, Kadaster (PDOK), CC BY 4.0.</div></div><div style="flex:1 1 260px;min-width:0">';
+  if (!rel.length) h += '<div class="wr-leeg">Geen relaties' + (f === 'alle' ? '' : ' met een ' + (f === 'koop' ? 'koop' : 'verkoop') + 'kans') + '.</div>';
+  h += '<div class="wr-regel"><b>' + exact.length + '</b> ' + (exact.length === 1 ? 'vestiging' : 'vestigingen') + ' op adres · <b>' + Object.keys(benaderd).reduce(function (s, k) { return s + benaderd[k].namen.length; }, 0) + '</b> bij benadering</div>';
+  if (nietOpKaart.length) h += '<details open data-testid="ps-niet-op-kaart"><summary class="wr-h3">Adres niet op de kaart (' + nietOpKaart.length + ')</summary>' + nietOpKaart.map(function (x) { return '<div class="wr-regel">' + wrEsc(x.naam) + (x.v.omschrijving ? ' · ' + wrEsc(x.v.omschrijving) : '') + '<div class="wr-sub">' + wrEsc([x.v.postcode, x.v.huisnummer, x.v.toevoeging].filter(function (y) { return y !== null && y !== undefined && y !== ''; }).join(' ') || x.v.plaats || '') + ': ' + wrEsc(PS_GEO_STATUS[x.v.geo_status] || x.v.geo_status) + '</div></div>'; }).join('') + '</details>';
+  if (zonder.length) h += '<details><summary class="wr-h3">Zonder adres of bekende plaats (' + zonder.length + ')</summary>' + zonder.map(function (x) { return '<div class="wr-regel">' + wrEsc(x.naam) + '<div class="wr-sub">' + (x.plaats ? wrEsc(x.plaats) + ' staat niet in de plaatsenlijst' : 'geen plaats ingevuld') + '</div></div>'; }).join('') + '</details>';
   return h + '</div></div>';
 }

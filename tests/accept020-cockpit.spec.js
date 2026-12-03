@@ -85,6 +85,18 @@ function backend(opts = {}) {
       st.hon.push(Object.assign({ id: 'hon-' + (st.hon.length + 1), rev: 1 }, b));
       return honOverzicht();
     }
+    // Vestigingen (besluit 04-12 punt 2): fixture bootst de server na, inclusief de status bij twijfel.
+    if (r.pad === '/gebruikers/crm/organisaties/org1/vestigingen') {
+      st.vst = st.vst || [];
+      if (r.method === 'POST') {
+        st.posts.push(['vestiging', b]);
+        if (!st.vst.some((v) => v.idem === b.idem)) st.vst.push({ id: 'v' + (st.vst.length + 1), idem: b.idem, omschrijving: b.omschrijving, straat: b.straat, huisnummer: b.huisnummer, toevoeging: b.toevoeging, postcode: (b.postcode || '').replace(/\s/g, '').toUpperCase(), plaats: b.plaats,
+          lat: b.toevoeging || b.huisnummer === 10 ? 52.1 : null, lon: b.toevoeging || b.huisnummer === 10 ? 5.1 : null, geo_status: !b.postcode ? 'onvolledig' : b.huisnummer === 10 || b.toevoeging ? 'gevonden' : b.huisnummer === 99 ? 'niet_bereikbaar' : 'meerdere', geo_weergave: b.huisnummer === 10 ? 'Synthstraat 10, 1234AB Synthdorp' : '' });
+      }
+      return { json: { ok: true, vestigingen: st.vst } };
+    }
+    const vA = r.pad.match(/^\/gebruikers\/crm\/vestigingen\/([^/]+)\/(zoek|verwijderen)$/);
+    if (vA) { st.posts.push(['vestiging-' + vA[2], vA[1]]); if (vA[2] === 'verwijderen') st.vst = st.vst.filter((v) => v.id !== vA[1]); else st.vst.forEach((v) => { if (v.id === vA[1]) Object.assign(v, { geo_status: 'gevonden', lat: 52, lon: 5 }); }); return { json: { ok: true, vestigingen: st.vst } }; }
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     if (r.pad === '/adviseur/create' && r.method === 'POST') { let fb = b; try { fb = JSON.parse(new URLSearchParams(r.body || '').get('data') || '{}'); } catch (e) {} st.posts.push(['create', fb]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
@@ -879,4 +891,43 @@ test('standaardhonorarium overnemen zonder sjabloon: uitleg waar je het vastlegt
   await page.locator('[data-testid=hon-standaard]').click();
   await expect(page.locator('#wr-hon-std-KMSYN1')).toContainText('Kantoorbeheer, onder Kantoorinstellingen');
   expect(net.fouten).toEqual([]);
+});
+
+// Besluit Marcel 04-12-2026 punt 2: vestigingen bij een relatie, voor de landkaart via PDOK.
+test('vestigingen: toevoegen, status bij twijfel, opnieuw zoeken en verwijderen', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL);
+  await nav(page, 'Relaties, leads en matching');
+  await page.getByRole('button', { name: 'Fictief Accountants BV' }).first().click();
+  const f = page.locator('[data-testid=vestiging-form]');
+  await expect(page.locator('body')).toContainText('Nog geen vestigingen.');
+  await expect(page.locator('body')).toContainText('alleen de postcode en het huisnummer naar PDOK');
+  await f.locator('input[name=omschrijving]').fill('Hoofdkantoor');
+  await f.locator('input[name=straat]').fill('Synthstraat');
+  await f.locator('input[name=huisnummer]').fill('10');
+  await f.locator('input[name=postcode]').fill('1234 ab');
+  await f.locator('input[name=plaats]').fill('Synthdorp');
+  await f.locator('button[type=submit]').dblclick();
+  const lijst = page.locator('[data-testid=vestigingen]');
+  await expect(lijst.locator('.wr-regel')).toHaveCount(1);
+  await expect(lijst).toContainText('Op de kaart');
+  await expect(lijst).toContainText('Synthstraat 10, 1234AB Synthdorp');
+  const posts = be.st.posts.filter((p) => p[0] === 'vestiging');
+  expect(new Set(posts.map((p) => p[1].idem)).size).toBe(1);
+  expect(posts[0][1]).toMatchObject({ omschrijving: 'Hoofdkantoor', straat: 'Synthstraat', huisnummer: 10, postcode: '1234 ab', plaats: 'Synthdorp' });
+  await f.locator('input[name=huisnummer]').fill('7');
+  await f.locator('input[name=postcode]').fill('3456CD');
+  await f.locator('button[type=submit]').click();
+  await expect(lijst.locator('.wr-regel')).toHaveCount(2);
+  await expect(lijst.locator('.wr-regel').nth(1)).toContainText('Meerdere adressen mogelijk: vul de toevoeging in');
+  await page.locator('[data-testid=vestiging-form] input[name=huisnummer]').fill('99');
+  await page.locator('[data-testid=vestiging-form] input[name=postcode]').fill('9999ZZ');
+  await page.locator('[data-testid=vestiging-form] button[type=submit]').click();
+  await expect(lijst.locator('.wr-regel').nth(2)).toContainText('Kaartdienst niet bereikbaar');
+  await lijst.locator('.wr-regel').nth(2).locator('button', { hasText: 'Opnieuw zoeken' }).click();
+  await expect(lijst.locator('.wr-regel').nth(2)).toContainText('Op de kaart');
+  await lijst.locator('.wr-regel').nth(1).locator('button', { hasText: 'Verwijderen' }).click();
+  await expect(lijst.locator('.wr-regel')).toHaveCount(2);
+  await expect(lijst).not.toContainText('Meerdere adressen mogelijk');
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
 });
