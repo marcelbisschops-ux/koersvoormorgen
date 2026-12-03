@@ -44,8 +44,15 @@ function finGeld(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; var 
 function finPct(n) { return typeof n === 'number' && isFinite(n) ? String(n).replace('.', ',') + '%' : ''; }
 function finLabel(lijst, w) { for (var i = 0; i < lijst.length; i++) if (lijst[i][0] === w) return lijst[i][1]; return w; }
 function finScope() { var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null; return JSON.stringify([S.code || '', S.rol || '', f ? f.id : '']); }
-function finSync() { var k = finScope(); if (FIN.scope !== k) { FIN.scope = k; FIN.status = 'idle'; FIN.data = null; FIN.bezig = false; FIN.melding = null; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.aiOpen = false; FIN.aiKeuze = {}; FIN.aiResultaat = null; } }
+function finSync() { var k = finScope(); if (FIN.scope !== k) { FIN.scope = k; FIN.gen = (FIN.gen || 0) + 1; FIN.status = 'idle'; FIN.data = null; FIN.bezig = false; FIN.melding = null; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.aiOpen = false; FIN.aiKeuze = {}; FIN.aiResultaat = null; } }
 function finHeaders() { var h = { 'Content-Type': 'application/json' }; if (isTussen()) h['x-tussen-key'] = S._bgKey || ''; return h; }
+// Scopebewaking voor opslaanverzoeken (Codex R-ACC017B P1, 03-12-2026): dossier, sessie en een volgnummer worden vóór het
+// verzoek vastgelegd. Een antwoord dat terugkomt nadat de gebruiker naar een ander dossier, een andere fase/rol of een andere
+// sessie is gegaan, of nadat een nieuwer verzoek is gestart, wordt genegeerd: geen gegevens, melding of herlaadactie in de nieuwe context.
+function finVerzoek(o) { o.gen = (o.gen || 0) + 1; return { k: finScope(), s: S._bgKey || '', g: o.gen }; }
+function finActueel(o, t) { return o.gen === t.g && o.scope === t.k && finScope() === t.k && (S._bgKey || '') === t.s; }
+// Verouderd antwoord: alleen de bezig-vlag van dít verzoek vrijgeven, en alleen als er geen nieuwer verzoek loopt en de scope gelijk is.
+function finVerworpen(o, t) { if (o.gen === t.g && o.scope === t.k && finScope() === t.k) { o.bezig = false; finHerteken(); } }
 function finHerteken() {
   var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null, bewaard = [];
   if (f && f.dataFields) f.dataFields.forEach(function (df) { var el = ge('df_' + df.id); if (el && typeof el.value === 'string') bewaard.push([df.id, veldInvoer(el)]); });
@@ -66,9 +73,11 @@ function finLaad() {
 }
 function finPost(pad, body, ok) {
   if (FIN.bezig) return;
-  FIN.bezig = true; FIN.melding = null; finHerteken();
+  finSync(); FIN.bezig = true; FIN.melding = null; finHerteken();
   body.code = S.code;
+  var t = finVerzoek(FIN);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/' + pad, { method: 'POST', headers: finHeaders(), body: JSON.stringify(body) }, 30000)).then(function (x) {
+    if (!finActueel(FIN, t)) return finVerworpen(FIN, t);
     FIN.bezig = false;
     if (x.s === 200 && x.d && x.d.ok === true && Array.isArray(x.d.jaren)) { finCentraalVervallen(); FIN.data = x.d; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.melding = { soort: 'ok', tekst: ok + (typeof x.d.nieuw === 'number' ? ' (' + x.d.nieuw + ' nieuw)' : '') }; }
     else {
@@ -306,6 +315,7 @@ var FIN_WK_POST = [['voorraad', 'Voorraad'], ['ohw', 'OHW'], ['debiteuren', 'Deb
 var FIN_WK_STATUS = [['waarde', 'Waarde'], ['nul', 'Nul'], ['onbekend', 'Onbekend'], ['nvt', 'Niet van toepassing']];
 function finWkLaad() {
   var k = finScope(); if (FIN_WK.scope === k && FIN_WK.status !== 'idle') return;
+  if (FIN_WK.scope !== k) { FIN_WK.gen = (FIN_WK.gen || 0) + 1; FIN_WK.bezig = false; FIN_WK.melding = null; }
   FIN_WK.scope = k; FIN_WK.status = 'laden';
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/werkkapitaal?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
     if (FIN_WK.scope !== k) return;
@@ -314,10 +324,12 @@ function finWkLaad() {
   });
 }
 function finWkBewaar(body, ok) {
-  if (FIN_WK.bezig || !FIN_WK.data) return;
+  if (FIN_WK.bezig || !FIN_WK.data || FIN_WK.scope !== finScope()) return;
   FIN_WK.bezig = true; FIN_WK.melding = null; finHerteken();
   body.code = S.code; body.rev = FIN_WK.data.rev;
+  var t = finVerzoek(FIN_WK);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/werkkapitaal', { method: 'POST', headers: finHeaders(), body: JSON.stringify(body) }, 30000)).then(function (x) {
+    if (!finActueel(FIN_WK, t)) return finVerworpen(FIN_WK, t);
     FIN_WK.bezig = false;
     if (x.s === 200 && x.d && x.d.werkkapitaal) { FIN_WK.data = x.d.werkkapitaal; FIN_WK.concept = null; FIN_WK.melding = { soort: 'ok', tekst: ok }; finCentraalVervallen(); }
     else { FIN_WK.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.werkkapitaal) FIN_WK.data = x.d.werkkapitaal; }
@@ -468,6 +480,7 @@ var FIN_EA_SCEN = [['adviseur', 'Adviseurscenario'], ['verkoper', 'Scenario verk
 function finEaKopie(d) { return JSON.parse(JSON.stringify(d || {})); }
 function finEaLaad() {
   var k = finScope(); if (FIN_EA.scope === k && FIN_EA.status !== 'idle') return;
+  if (FIN_EA.scope !== k) { FIN_EA.gen = (FIN_EA.gen || 0) + 1; FIN_EA.bezig = false; }
   FIN_EA.scope = k; FIN_EA.status = 'laden'; FIN_EA.data = null; FIN_EA.concept = null; FIN_EA.gewijzigd = false; FIN_EA.melding = null;
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/equityanalyse?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
     if (FIN_EA.scope !== k) return;
@@ -504,11 +517,13 @@ function finEaPayload() {
   return { data: c, fout: fout };
 }
 window.finEaBewaar = function () {
-  if (FIN_EA.bezig || !FIN_EA.data) return;
+  if (FIN_EA.bezig || !FIN_EA.data || FIN_EA.scope !== finScope()) return;
   var p = finEaPayload();
   if (p.fout.length) { FIN_EA.melding = { soort: 'fout', tekst: 'Ongeldig bedrag bij ' + p.fout.slice(0, 5).join(', ') + '. Gebruik bijvoorbeeld 150.000 of 150000. Er is niets opgeslagen.' }; finHerteken(); return; }
   FIN_EA.bezig = true; FIN_EA.melding = null; finHerteken();
+  var t = finVerzoek(FIN_EA);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/equityanalyse', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, rev: FIN_EA.data.rev, data: p.data }) }, 30000)).then(function (x) {
+    if (!finActueel(FIN_EA, t)) return finVerworpen(FIN_EA, t);
     FIN_EA.bezig = false;
     if (x.s === 200 && x.d && x.d.equityanalyse) { FIN_EA.data = x.d.equityanalyse; FIN_EA.concept = finEaKopie(x.d.equityanalyse.data); FIN_EA.gewijzigd = false; FIN_EA.melding = { soort: 'ok', tekst: 'Analyse opgeslagen (versie ' + x.d.equityanalyse.rev + ').' }; }
     else if (x.s === 409 && x.d && x.d.equityanalyse) { FIN_EA.data = x.d.equityanalyse; FIN_EA.melding = { soort: 'fout', tekst: 'Iemand anders heeft de analyse intussen opgeslagen (versie ' + x.d.equityanalyse.rev + '). Je wijzigingen staan nog in het scherm; controleer ze en sla opnieuw op, of kies "Wijzigingen ongedaan maken".' }; }
@@ -639,6 +654,7 @@ function finEaHtml() {
 var FIN_TV = { scope: null, status: 'idle', data: null, bezig: false, melding: null, open: false };
 function finTvLaad() {
   var k = finScope(); if (FIN_TV.scope === k && FIN_TV.status !== 'idle') return;
+  if (FIN_TV.scope !== k) { FIN_TV.gen = (FIN_TV.gen || 0) + 1; FIN_TV.bezig = false; FIN_TV.data = null; }
   FIN_TV.scope = k; FIN_TV.status = 'laden'; FIN_TV.melding = null;
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/transactievorm?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
     if (FIN_TV.scope !== k) return;
@@ -648,7 +664,7 @@ function finTvLaad() {
 }
 window.finTvOpen = function () { FIN_TV.open = !FIN_TV.open; finHerteken(); };
 window.finTvBewaar = function () {
-  if (FIN_TV.bezig || !FIN_TV.data) return;
+  if (FIN_TV.bezig || !FIN_TV.data || FIN_TV.scope !== finScope()) return;
   var posten = {}, fout = [];
   document.querySelectorAll('#fin-tv-tabel tr[data-post]').forEach(function (tr) {
     var id = tr.getAttribute('data-post'), b = finLeesBedrag((tr.querySelector('[data-v="boek"]') || {}).value), r = finLeesBedrag((tr.querySelector('[data-v="reeel"]') || {}).value), o = tr.querySelector('[data-v="over"]');
@@ -658,7 +674,9 @@ window.finTvBewaar = function () {
   });
   if (fout.length) { FIN_TV.melding = { soort: 'fout', tekst: 'Ongeldig bedrag bij ' + fout.slice(0, 5).join(', ') + '. Er is niets opgeslagen.' }; finHerteken(); return; }
   FIN_TV.bezig = true; FIN_TV.melding = null; finHerteken();
+  var t = finVerzoek(FIN_TV);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/transactievorm', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, rev: FIN_TV.data.rev, posten: posten }) }, 30000)).then(function (x) {
+    if (!finActueel(FIN_TV, t)) return finVerworpen(FIN_TV, t);
     FIN_TV.bezig = false;
     if (x.s === 200 && x.d && x.d.transactievorm) { FIN_TV.data = x.d.transactievorm; FIN_TV.melding = { soort: 'ok', tekst: 'Balansposten opgeslagen.' }; }
     else { FIN_TV.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.transactievorm) FIN_TV.data = x.d.transactievorm; }
@@ -705,8 +723,10 @@ window.finAiStart = function () {
   var geldig = (FIN.data.ai_documenten || []).map(function (x) { return x.id; });
   var ids = Object.keys(FIN.aiKeuze || {}).filter(function (id) { return geldig.indexOf(id) >= 0; });
   if (!ids.length || ids.length > 5) { FIN.melding = { soort: 'fout', tekst: 'Kies één tot vijf documenten voor de analyse.' }; finHerteken(); return; }
-  FIN.bezig = true; FIN.melding = { soort: 'ok', tekst: 'AI-analyse loopt (meestal 20 tot 50 seconden)…' }; finHerteken();
+  finSync(); FIN.bezig = true; FIN.melding = { soort: 'ok', tekst: 'AI-analyse loopt (meestal 20 tot 50 seconden)…' }; finHerteken();
+  var vz = finVerzoek(FIN);
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/normalisatie/ai-voorstellen', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, document_ids: ids }) }, 60000)).then(function (x) {
+    if (!finActueel(FIN, vz)) return finVerworpen(FIN, vz);
     FIN.bezig = false;
     if (x.s === 200 && x.d && x.d.ok === true && Array.isArray(x.d.jaren)) {
       finCentraalVervallen(); FIN.data = x.d; FIN.aiResultaat = x.d.ai || null; FIN.aiOpen = false; FIN.aiKeuze = {};
@@ -837,7 +857,10 @@ window.finDealvoorstelHint = function (doelEl) {
   if (!doelEl || !isTussen()) return;
   window.FIN_EBITDA_BRON = null;
   var terugval = function (reden) { finZetEbitdaBron('handmatig', null, reden); };
+  var code = S.code, sess = S._bgKey || '';
   finHaal().then(function (x) {
+    // Antwoord van een ander dossier of een vorige sessie nooit in het huidige dealvoorstel zetten (zelfde foutklasse als R-ACC017B P1).
+    if (S.code !== code || (S._bgKey || '') !== sess || !document.body.contains(doelEl)) return;
     if (!(x.s === 200 && x.d && x.d.ok === true && x.d.jaren && x.d.jaren.length)) { terugval('geen gereed boekjaar in de financiële analyse; de waarde komt uit het DD-veld (terugval).'); return; }
     var jl = x.d.jaren[x.d.jaren.length - 1];
     var maatschap = (typeof isMaatschap === 'function') && isMaatschap();
