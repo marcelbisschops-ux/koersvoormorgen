@@ -682,8 +682,37 @@ function wrPcHtml() {
   h += '<div class="wr-paneel" data-testid="pc-versies"><h2 class="wr-h">Forecastversies en betrouwbaarheid</h2><div class="wr-sub">Elke maand wordt de forecast bij de eerste keer openen vastgelegd en daarna niet meer gewijzigd. Achteraf zie je hoe dicht de voorspelling bij de werkelijke honoraria lag.</div>'
     + (p.snapshots.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Versie</th><th>Verwachte opbrengsten jaar</th><th>Verwacht resultaat jaar</th><th>Pipeline gewogen</th><th>Vastgelegd</th></tr></thead><tbody>' + p.snapshots.map(function (s) { return '<tr><td>' + wrMaand(s.maand) + '</td><td>' + wrE(s.jaar && s.jaar.opbrengsten) + '</td><td>' + wrE(s.jaar && s.jaar.resultaat) + '</td><td>' + wrE(s.pipeline && s.pipeline.gewogen) + '</td><td>' + wrEsc(wrDatum(s.gemaakt_op)) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="wr-leeg">Nog geen vastgelegde versies.</div>')
     + (p.accuracy.length ? '<h3 class="wr-h3">Voorspeld tegen werkelijk</h3><div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Maand</th><th>Laatste voorspelling (gewogen)</th><th>Werkelijk honoraria</th><th>Afwijking</th><th>Nauwkeurigheid</th><th>Omzet (import)</th></tr></thead><tbody>' + p.accuracy.map(function (a) { var l = a.versies[a.versies.length - 1]; return '<tr><td>' + wrMaand(a.maand) + '</td><td>' + wrE(l && l.gewogen) + '<div class="wr-bron">versie ' + wrMaand(l && l.versie) + (a.versies.length > 1 ? ', ' + a.versies.length + ' versies' : '') + '</div></td><td>' + wrE(a.werkelijk_honoraria) + '</td><td>' + wrAfw(a.afwijking) + '</td><td>' + (a.nauwkeurigheid_pct === null ? '–' : wrEsc(a.nauwkeurigheid_pct) + '%') + '</td><td>' + wrE(a.werkelijk_omzet) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="wr-sub">De vergelijking verschijnt zodra een maand met een vastgelegde versie voorbij is.</div>') + '</div>';
+  h += wrPcHandmatigHtml(p);
   h += wrPcImportHtml(p);
   return h;
+}
+// Handmatige invoer per maand: budget of realisatie zonder bestand (KVM-036). Leeg veld = die maandwaarde wissen.
+var WR_PC_RL = { omzet: 'Omzet', facturatie: 'Facturatie', ontvangsten: 'Ontvangsten', kosten: 'Kosten', uitgaven: 'Uitgaven', opbrengsten: 'Opbrengsten' };
+function wrPcHandmatigHtml(p) {
+  var hm = WR.pcHm || (WR.pcHm = { soort: 'budget', maand: new Date().toISOString().slice(0, 7), idem: wrIdem() });
+  var keuzes = p.reeks_keuzes[hm.soort] || [], bestaand = (p.reeksen && p.reeksen[hm.soort]) || {};
+  var h = '<div class="wr-paneel" data-testid="pc-handmatig"><h2 class="wr-h">Budget en realisatie handmatig invullen</h2><div class="wr-sub">Zonder boekhoudexport: vul per maand de bedragen in. Een ingevuld bedrag vervangt de eerdere waarde van die maand; een leeg veld wist die maandwaarde.</div>'
+    + '<div class="wr-form"><label>Soort <select aria-label="Soort handmatige invoer" onchange="wrPcHmZet(\'soort\',this.value)"><option value="budget"' + (hm.soort === 'budget' ? ' selected' : '') + '>Budget</option><option value="realisatie"' + (hm.soort === 'realisatie' ? ' selected' : '') + '>Realisatie</option></select></label>'
+    + '<label>Maand <input type="month" aria-label="Maand handmatige invoer" value="' + wrEsc(hm.maand) + '" onchange="wrPcHmZet(\'maand\',this.value)"></label></div><div class="wr-form">'
+    + keuzes.map(function (r) { var v = bestaand[r] && bestaand[r][hm.maand]; return '<label>' + (WR_PC_RL[r] || wrEsc(r)) + ' <input type="number" step="0.01" data-reeks="' + wrEsc(r) + '" aria-label="' + (WR_PC_RL[r] || wrEsc(r)) + ' ' + wrEsc(hm.maand) + '" value="' + (v === undefined || v === null ? '' : v) + '" style="width:9rem"></label>'; }).join('')
+    + '</div>';
+  if (hm.fouten && hm.fouten.length) h += '<div class="wr-melding wr-rood-bg" data-testid="pc-handmatig-fout"><b>Niet opgeslagen; er is niets gewijzigd.</b><ul class="wr-besl">' + hm.fouten.map(function (f) { return '<li>' + wrEsc(f) + '</li>'; }).join('') + '</ul></div>';
+  return h + '<div class="wr-balk"><button type="button" class="btn btn-sm" onclick="wrPcHmOpslaan(this)">Opslaan</button></div></div>';
+}
+function wrPcHmZet(k, v) { WR.pcHm[k] = v; WR.pcHm.fouten = null; WR.pcHm.idem = wrIdem(); wrTekenCockpit(); }
+function wrPcHmOpslaan(el) {
+  if (WR.bezig) return; var hm = WR.pcHm, tok = G.token;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(hm.maand || '')) { hm.fouten = ['Kies een maand.']; wrTekenCockpit(); return; }
+  var paneel = el.closest('[data-testid="pc-handmatig"]'), waarden = [];
+  paneel.querySelectorAll('input[data-reeks]').forEach(function (i) { waarden.push({ reeks: i.dataset.reeks, maand: hm.maand, bedrag: i.value === '' ? null : Number(i.value) }); });
+  WR.bezig = true; el.disabled = true;
+  wrApi('POST', '/mna/partnercockpit/handmatig', { soort: hm.soort, idem: hm.idem, waarden: waarden }).then(function (r) {
+    WR.bezig = false;
+    if (!wrZelfdeSessie(tok)) return;
+    if (r.status === 200) { WR.pcHm = { soort: hm.soort, maand: hm.maand, idem: wrIdem() }; wrMeld('ok', (hm.soort === 'budget' ? 'Budget' : 'Realisatie') + ' ' + wrMaand(hm.maand) + ' opgeslagen.'); wrLaadPc(); return; }
+    hm.fouten = (r.json.fouten && r.json.fouten.length ? r.json.fouten.map(function (f) { return f.fout; }) : [r.json.error || 'Dat lukte niet.']);
+    hm.idem = wrIdem(); wrTekenCockpit();
+  });
 }
 function wrPcDetailHtml(x) {
   var SL = { aanvang: 'Aanvangsvergoeding', introductie: 'Introductievergoeding', retainer: 'Retainer', succesfee: 'Succesfee' };

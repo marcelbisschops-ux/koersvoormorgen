@@ -52,6 +52,11 @@ function backend(opts = {}) {
       if (r.pad === '/mna/partnercockpit/opdracht') return { json: { ok: true, uitval_pct: b.uitval_pct, rev: 1 } };
       if (r.pad === '/mna/partnercockpit/onderdeel') return { json: { ok: true, rev: 1 } };
       if (r.pad === '/mna/partnercockpit/import/voorbeeld') return { json: { ok: true, bestand_naam: b.bestand_naam, kolommen: ['Datum', 'Rekening', 'Bedrag'], regels: 3, voorbeeld: [['2026-11-01', '8000', '10.000,00'], ['2026-11-02', '4000', '4.000,00']], voorstel: { datum: 0, categorie: 1, bedrag: 2 }, profiel: b.profiel, categorie_waarden: [{ waarde: '8000', regels: 2 }, { waarde: '4000', regels: 1 }] } };
+      if (r.pad === '/mna/partnercockpit/handmatig') {
+        const fout = (b.waarden || []).find((w) => w.bedrag !== null && !Number.isFinite(w.bedrag));
+        if (fout || !opts.handmatigOk && st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').length === 1) return { status: 422, json: { error: 'Niet opgeslagen; er is niets gewijzigd.', code: 'HANDMATIG_CONTROLEREN', fouten: [{ regel: 1, fout: 'Synthetische weigering.' }] } };
+        return { json: { ok: true, nieuw: true, opgeslagen: b.waarden.filter((w) => w.bedrag !== null).length, gewist: b.waarden.filter((w) => w.bedrag === null).length } };
+      }
       if (r.pad === '/mna/partnercockpit/import') {
         if (!b.categorie_map || b.categorie_map['4000'] !== 'kosten') return { status: 422, json: { error: 'Import niet verwerkt; er is niets gewijzigd.', code: 'HANDMATIG_CONTROLEREN', fouten: ['1 categoriewaarde(n) zonder reeks: "4000". Wijs ze toe of kies uitdrukkelijk "overige negeren".'] } };
         return { json: { ok: true, nieuw: true, regels: 3, reeksen: ['omzet', 'kosten'], van: '2026-11', tot: '2026-11' } };
@@ -86,7 +91,8 @@ async function start(page, context, baseURL, opts) {
   await page.fill('#l-w', 'synthetisch-wachtwoord');
   await page.click('#l-btn');
   await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
-  await page.locator('.wr-nav-knop', { hasText: 'Financiële cockpit' }).click();
+  await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click(); // cockpit stap 3: onder Kantoor → Financiën
+  await page.locator('.wr-nav-knop', { hasText: 'Pipeline en forecast' }).click();
   return { be, extern, fouten };
 }
 
@@ -167,6 +173,30 @@ test('partnercockpit: import met kolomtoewijzing; twijfel wordt geweigerd, daarn
   expect(imps.length).toBe(2);
   expect(imps[1]).toMatchObject({ soort: 'realisatie', profiel: 'afas', kolommen: { datum: 0, categorie: 1, bedrag: 2 }, categorie_map: { 8000: 'omzet', 4000: 'kosten' }, teken: 'zoals', negeer_onbekend: false });
   expect(imps[0].idem).not.toBe(imps[1].idem); // na een weigering een nieuwe sleutel
+  expect(fouten).toEqual([]);
+});
+
+test('partnercockpit: budget en realisatie handmatig invullen per maand', async ({ page, context, baseURL }) => {
+  const { be, fouten } = await start(page, context, baseURL);
+  const hm = page.locator('[data-testid=pc-handmatig]');
+  await expect(hm).toContainText('Budget en realisatie handmatig invullen');
+  await hm.getByLabel('Maand handmatige invoer').fill('2026-11');
+  await hm.getByLabel('Opbrengsten 2026-11').fill('25000');
+  await hm.getByLabel('Kosten 2026-11').fill('9000.5');
+  await hm.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Synthetische weigering.');
+  await hm.getByLabel('Opbrengsten 2026-11').fill('25000');
+  await hm.getByLabel('Kosten 2026-11').fill('');
+  await hm.getByRole('button', { name: 'Opslaan' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('opgeslagen');
+  const h = be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').map((p) => p[1]);
+  expect(h.length).toBe(2);
+  expect(h[0]).toMatchObject({ soort: 'budget', waarden: [{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000 }, { reeks: 'kosten', maand: '2026-11', bedrag: 9000.5 }] });
+  expect(h[1].waarden).toEqual([{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000 }, { reeks: 'kosten', maand: '2026-11', bedrag: null }]);
+  expect(h[0].idem).not.toBe(h[1].idem);
+  await hm.getByLabel('Soort handmatige invoer').selectOption('realisatie');
+  await expect(hm.getByLabel('Omzet 2026-11')).toBeVisible();
+  await expect(hm.getByLabel('Uitgaven 2026-11')).toBeVisible();
   expect(fouten).toEqual([]);
 });
 
