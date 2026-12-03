@@ -406,7 +406,8 @@ function wrGewMaand(m) {
 function wrTotalenHtml(lijst) {
   var tw = 0, twBekend = 0, werkBekend = 0, fee = 0, gew = 0, gef = 0, ont = 0, zonderFee = 0, zonderKans = 0;
   // Review 03-12 (minor-2, zelfde foutklasse als M1): niets bekend = 'onbekend', nooit € 0.
-  var bedragOf = function (b, bekend) { return !lijst.length ? 'n.v.t.' : bekend ? wrEuro(b) : 'onbekend'; };
+  // Codexreview R-ACC020-STAP1 (P2): een deels bekend totaal is nooit een kaal bedrag; het aantal mandaten zonder gegeven staat erbij.
+  var bedragOf = function (b, bekend) { var mist = lijst.length - bekend; return !lijst.length ? 'n.v.t.' : !bekend ? 'onbekend' : mist > 0 ? wrEuro(b) + ' (deels onbekend: ' + mist + ' van ' + lijst.length + ')' : wrEuro(b); };
   lijst.forEach(function (x) {
     var a = wrAfspraak(x), v = x.fee && x.fee.verwacht, b = wrVerwachtBedrag(x), g = wrGewogen(x);
     if (a.transactiewaarde !== null && a.transactiewaarde !== undefined) { tw += Number(a.transactiewaarde); twBekend++; }
