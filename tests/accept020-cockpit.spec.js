@@ -62,7 +62,7 @@ function backend(opts = {}) {
     if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: o.verbinding || null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
-    if (r.pad === '/adviseur/create' && r.method === 'POST') { st.posts.push(['create', b]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
+    if (r.pad === '/adviseur/create' && r.method === 'POST') { let fb = b; try { fb = JSON.parse(new URLSearchParams(r.body || '').get('data') || '{}'); } catch (e) {} st.posts.push(['create', fb]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
     return null;
   };
   return { st, api, zetRol: (x) => { rol = x; } };
