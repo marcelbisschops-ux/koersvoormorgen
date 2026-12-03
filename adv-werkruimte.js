@@ -1087,11 +1087,12 @@ function wrKansWegingOpslaan(e) {
   });
   return false;
 }
-// Van kans naar traject zonder dubbele invoer: het bestaande formulier 'Nieuw traject', vooraf ingevuld met de relatie.
+// Van kans naar traject zonder dubbele invoer: het bestaande formulier 'Nieuw traject', vooraf ingevuld met de relatie en
+// gekoppeld aan de kans (besluit Marcel 04-12-2026, optie A: geen pakketkeuze, gewone trajectfee-regels).
 function wrKansNaarTraject(oppId) {
   var d = WR.rel.org || {}, o = d.organisatie || {}, x = (d.opportunities || []).filter(function (k) { return k.id === oppId; })[0];
   if (!x || typeof nieuwTraject !== 'function') return;
-  nieuwTraject();
+  nieuwTraject({ organisatie_id: o.id, crm_opportunity_id: x.id, naam: o.naam, type: x.type });
   var zet = function (id, w) { var el = document.getElementById(id); if (el && w) el.value = w; };
   zet('n-naam', o.naam); zet('n-adres', o.plaats);
   zet('n-opdrgever', x.type === 'buy-side' ? 'koper' : 'verkoper');

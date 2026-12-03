@@ -62,6 +62,7 @@ function backend(opts = {}) {
     if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: o.verbinding || null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
+    if (r.pad === '/adviseur/create' && r.method === 'POST') { st.posts.push(['create', b]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
     return null;
   };
   return { st, api, zetRol: (x) => { rol = x; } };
@@ -613,6 +614,30 @@ test('stap 4 commercie: kansweging met gewogen pipeline, profiel, matching met p
   await expect(page.locator('[data-testid=kans-totaal]')).toContainText('€ 24.000');
 });
 
+
+// Besluit Marcel 04-12-2026 (optie A): Traject starten vanuit een kans koppelt het traject aan relatie en kans, zonder pakketkeuze.
+test('kans naar traject: het formulier stuurt relatie en kans mee, Niet koppelen haalt de koppeling weg', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL);
+  be.st.contacten = [{ id: 'c1', naam: 'Synth Contact', email: 'contact@voorbeeld.invalid' }];
+  await nav(page, 'Relaties, leads en matching');
+  await page.getByRole('button', { name: 'Fictief Accountants BV' }).first().click();
+  await page.getByRole('button', { name: 'Traject starten' }).click();
+  await expect(page.locator('[data-testid=n-kans]')).toContainText('Fictief Accountants BV');
+  await expect(page.locator('[data-testid=n-kans]')).toContainText('verkoopzijde');
+  await page.locator('#n-maak').click();
+  await expect(page.locator('#n-ok')).toContainText('Aangemaakt');
+  const c1 = be.st.posts.filter((p) => p[0] === 'create')[0][1].traject;
+  expect([c1.organisatie_id, c1.crm_opportunity_id, c1.opdrachtgever_rol, 'pakket' in c1]).toEqual(['org1', 'opp1', 'verkoper', false]);
+  await page.locator('#n-ann').click();
+  await page.getByRole('button', { name: 'Traject starten' }).click();
+  await page.locator('#n-kans-los').click();
+  await expect(page.locator('[data-testid=n-kans]')).toHaveCount(0);
+  await page.locator('#n-maak').click();
+  await expect(page.locator('#n-ok')).toContainText('Aangemaakt');
+  const c2 = be.st.posts.filter((p) => p[0] === 'create')[1][1].traject;
+  expect([c2.organisatie_id, c2.crm_opportunity_id]).toEqual([undefined, undefined]);
+  expect(net.fouten).toEqual([]);
+});
 
 // ── Cockpit stap 5 (03-12-2026): Kantoorbeheer als één omgeving ──
 test('stap 5 kantoorbeheer: werkverdeling op id, rechten, relatietoegang en koppelingen', async ({ page, context, baseURL }) => {
