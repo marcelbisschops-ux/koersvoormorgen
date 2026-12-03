@@ -10,9 +10,12 @@ import { test, expect } from '@playwright/test';
 const STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 const W = encodeURIComponent(STAGING);
 const SESSIE = 'sessie-synth-' + 'c'.repeat(24);
+const VERTRAGING = {}; // pad → ms, per test gezet en weer leeggemaakt
 const TRAJECT = { id: 'MASYN020', kantoor_naam: 'Synth Overname BV', status: 'actief', tussen_code: 'TSYN0020' };
 
-function backend({ rol = 'eigenaar', crm = true } = {}) {
+function backend(opts = {}) {
+  const o = Object.assign({ rol: 'eigenaar', crm: true }, opts);
+  let rol = o.rol; const crm = o.crm;
   const st = {
     orgs: [{ id: 'org1', naam: 'Fictief Accountants BV', plaats: 'Utrecht', sector: 'accountancy', kvk_nummer: '00000001', created_door: 'u1' }],
     opps: [{ id: 'opp1', organisatie_id: 'org1', organisatie_naam: 'Fictief Accountants BV', type: 'sell-side', fase: 'nieuw', omschrijving: 'Verkoop praktijk', updated_at: 1 }],
@@ -48,7 +51,7 @@ function backend({ rol = 'eigenaar', crm = true } = {}) {
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     return null;
   };
-  return { st, api };
+  return { st, api, zetRol: (x) => { rol = x; } };
 }
 
 async function onderschep(context, baseURL, api) {
@@ -60,6 +63,7 @@ async function onderschep(context, baseURL, api) {
     if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') return route.continue();
     if (u.origin === STAGING) {
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (VERTRAGING[u.pathname]) await new Promise((res) => setTimeout(res, VERTRAGING[u.pathname]));
       const r = await api({ method: req.method(), pad: u.pathname, headers: req.headers(), body: req.postData() });
       return route.fulfill({ status: (r && r.status) || (r ? 200 : 404), headers: cors, contentType: 'application/json', body: JSON.stringify(r ? r.json : { error: 'fixture: onbekend' }) });
     }
@@ -161,4 +165,64 @@ test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL })
   await expect(page.locator('body')).not.toContainText('Een medewerker toevoegen of verwijderen?');
   await nav(page, 'Financiële cockpit');
   await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
+});
+
+// ── Review 03-12 (CONDITIONAL PASS): regressietests F-1 t/m F-4 ──
+test('F-1: na uitloggen ziet een volgende gebruiker geen gegevens van de vorige (ook niet tijdens laden)', async ({ page, context, baseURL }) => {
+  const { be } = await start(page, context, baseURL);
+  await nav(page, 'Kantoor');
+  await expect(page.locator('body')).toContainText('collega@voorbeeld.invalid');
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('body')).toContainText('Verkoop praktijk');
+  be.zetRol('lid');
+  await page.evaluate(() => doLogout());
+  await page.fill('#l-e', 'collega@voorbeeld.invalid');
+  await page.fill('#l-w', 'synthetisch-wachtwoord');
+  await page.click('#l-btn');
+  await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
+  VERTRAGING['/mna/werkruimte/kantoor'] = 1500; VERTRAGING['/gebruikers/crm/opportunities'] = 1500;
+  await nav(page, 'Kantoor');
+  await expect(page.locator('body')).not.toContainText('partner@voorbeeld.invalid');
+  await expect(page.locator('body')).toContainText('Laden');
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('#wr-rel-inhoud')).toContainText('Laden');
+  await expect(page.locator('#wr-rel-inhoud')).not.toContainText('Verkoop praktijk');
+  for (const k of Object.keys(VERTRAGING)) delete VERTRAGING[k];
+});
+
+test('F-2: een traag antwoord kaapt de navigatie niet', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
+  VERTRAGING['/gebruikers/crm/organisaties/org1'] = 1200;
+  await page.locator('#wr-rel-inhoud button.wr-link', { hasText: 'Fictief Accountants BV' }).first().click();
+  await nav(page, 'Kantoor');
+  await page.waitForTimeout(1800);
+  await expect(page.locator('.wr-titel').first()).toHaveText('Kantoor');
+  delete VERTRAGING['/gebruikers/crm/organisaties/org1'];
+});
+
+test('F-3: wat je in een nieuwe zoekopdracht typt blijft staan bij hertekenen', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL);
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
+  await page.locator('#km-open-form').click();
+  await expect(page.locator('#km-form')).toBeVisible();
+  await page.locator('#km-koper').fill('Synth Koper BV');
+  await page.locator('select[aria-label="Fase van Fictief Accountants BV"]').first().selectOption('onderhandeling');
+  await expect(page.locator('#wr-melding-plek')).toContainText('Fase bijgewerkt.');
+  await expect(page.locator('#km-form')).toBeVisible();
+  await expect(page.locator('#km-koper')).toHaveValue('Synth Koper BV');
+});
+
+test('F-4: dubbelklikken op Relatie toevoegen stuurt één aanvraag', async ({ page, context, baseURL }) => {
+  const { be } = await start(page, context, baseURL);
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
+  VERTRAGING['/gebruikers/crm/organisaties/resolve'] = 600;
+  await page.locator('form[onsubmit*="wrNieuweRelatie"] input[name="naam"]').fill('Nieuwe Synth BV');
+  await page.locator('form[onsubmit*="wrNieuweRelatie"]').evaluate((f) => { f.requestSubmit(); f.requestSubmit(); });
+  await expect(page.locator('#wr-melding-plek')).toContainText('Relatie toegevoegd.');
+  expect(be.st.posts.filter((p) => p[0] === 'resolve').length).toBe(1);
+  delete VERTRAGING['/gebruikers/crm/organisaties/resolve'];
 });

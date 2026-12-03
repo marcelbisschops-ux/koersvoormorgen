@@ -3,7 +3,10 @@
 // (WF-B), dashboardblok in de volgorde aandacht → beoordelen → hierna (WF-M), kantoorbreed OHW-overleg (WF-G/H),
 // KantoorCockpit met financiële koppeling (WF-J/T) en kennisbank (WF-I/S). Rechten, verkeerslichtregels, idempotentie
 // en versiecontrole staan in de backend (worker/55, 56, 57); dit bestand toont en roept aan. Nieuwe schermen in je-vorm.
-var WR = { overleg: null, mijn: null, cockpit: null, koppeling: null, kennis: null, open: {}, filter: { eigenaar: '', status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false };
+function wrBeginStaat() { return { overleg: null, mijn: null, cockpit: null, koppeling: null, kennis: null, open: {}, filter: { eigenaar: '', status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
+var WR = wrBeginStaat();
+// ACCEPT-020 review F-1: bij uitloggen alle gecachte werkruimtegegevens wissen (geen gegevens van de vorige gebruiker).
+function wrReset() { WR = wrBeginStaat(); }
 var WR_STATUS = { groen: ['Op koers', 'wr-groen'], geel: ['Aandacht', 'wr-oranje'], rood: ['Blokkade', 'wr-rood'] };
 var WR_SOORT = { actie: 'Actie', blokkade: 'Blokkade', info: 'Ontbrekende informatie' };
 var WR_KSOORT = { werkinstructie: 'Werkinstructie', template: 'Model of template', clausule: 'Clausule', vraag: 'Vraag aan collega’s', lessons: 'Lessons learned', dd_inzicht: 'DD-inzicht', onderhandeling: 'Onderhandeling', notitie: 'Notitie', besluit: 'Besluit' };
@@ -564,55 +567,73 @@ function wrKennisDelen(e, id) {
 // ── ACCEPT-020: Relaties, leads en matching ──
 // Bestaande relatielaag (worker/38, P1-REL-1): organisaties, contactpersonen, kansen (leads) en activiteiten. De toegang
 // (module crm per kantoor, crm_toegang per account) bepaalt de backend; dit scherm toont en roept aan. Zoekopdrachten
-// (koopmandaten) zijn het bestaande blok uit adv.html (zoekopdrachtenBlok/toonZoekopdrachten), hier op één plek.
+// (koopmandaten) zijn het bestaande blok uit adv.html (zoekopdrachtenBlok/toonZoekopdrachten), in een eigen container die
+// bij hertekenen blijft staan (review F-3). Antwoorden na uitloggen of na wisselen van scherm worden genegeerd (F-1/F-2).
 var WR_FASE = { nieuw: 'Nieuwe lead', in_gesprek: 'In gesprek', onderhandeling: 'Onderhandeling', gewonnen: 'Gewonnen', verloren: 'Verloren', on_hold: 'On hold' };
 var WR_FASE_KLEUR = { nieuw: 'wr-blauw', in_gesprek: 'wr-oranje', onderhandeling: 'wr-oranje', gewonnen: 'wr-groen', verloren: 'wr-grijs', on_hold: 'wr-grijs' };
 function wrFaseLabel(f) { return '<span class="wr-label ' + (WR_FASE_KLEUR[f] || 'wr-grijs') + '">' + wrEsc(WR_FASE[f] || f) + '</span>'; }
+function wrOpRelaties() { return VIEW === 'wr-relaties'; }
+// Antwoord alleen verwerken als dezelfde sessie nog actief is.
+function wrZelfdeSessie(tok) { return !!tok && tok === G.token; }
 function wrTekenRelaties() {
-  var r = WR.rel || {}, h = '<div class="wr-kop"><h1 class="wr-titel">Relaties, leads en matching</h1><div class="wr-sub">Je relaties en kansen, en de zoekopdrachten van kopers. Een nieuwe kans start als lead.</div></div>';
-  if (r.laden) h += '<div class="wr-sub">Laden…</div>';
-  else if (r.fout) h += '<div class="wr-melding ' + (r.status === 403 ? 'wr-oranje-bg' : 'wr-rood-bg') + '">' + wrEsc(r.fout) + '</div>';
-  else if (r.org) h += wrRelatieDetail(r.org);
-  else {
-    var opp = r.opps || [], orgs = r.orgs || [], fq = r.fase || '', zq = (r.zoek || '').toLowerCase();
-    var leads = opp.filter(function (o) { return o.fase === 'nieuw'; }).length, lopend = opp.filter(function (o) { return ['in_gesprek', 'onderhandeling'].indexOf(o.fase) >= 0; }).length;
-    h += '<div class="wr-balk"><span class="wr-label wr-blauw">' + leads + ' nieuwe lead' + (leads === 1 ? '' : 's') + '</span><span class="wr-label wr-oranje">' + lopend + ' lopend</span>'
-      + '<label>Fase<select onchange="WR.rel.fase=this.value;wrTekenRelaties()"><option value="">Alle</option>' + Object.keys(WR_FASE).map(function (k) { return '<option value="' + k + '"' + (k === fq ? ' selected' : '') + '>' + WR_FASE[k] + '</option>'; }).join('') + '</select></label>'
-      + '<label>Zoeken<input type="search" value="' + wrEsc(r.zoek || '') + '" oninput="WR.rel.zoek=this.value;wrTekenRelatiesUitgesteld()" aria-label="Zoek relatie of kans"></label></div>';
-    var oppT = opp.filter(function (o) { return (!fq || o.fase === fq) && (!zq || String(o.organisatie_naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.omschrijving || '').toLowerCase().indexOf(zq) >= 0); });
-    h += '<h2 class="wr-h">Kansen en leads</h2>' + (oppT.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Relatie</th><th>Soort</th><th>Omschrijving</th><th>Fase</th><th>Bijgewerkt</th></tr></thead><tbody>'
-      + oppT.map(function (o) { return '<tr><td><button type="button" class="wr-link" onclick="wrOpenRelatie(\'' + wrEsc(o.organisatie_id) + '\')">' + wrEsc(o.organisatie_naam || '') + '</button></td><td>' + (o.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + '</td><td>' + wrEsc(o.omschrijving || '') + '</td><td>' + wrFaseSelect(o) + '</td><td>' + wrEsc(wrDatum(o.updated_at)) + '</td></tr>'; }).join('')
-      + '</tbody></table></div>' : '<div class="wr-leeg">' + (opp.length ? 'Geen kansen met dit filter.' : 'Nog geen kansen. Open een relatie en voeg een kans toe.') + '</div>');
-    var orgT = orgs.filter(function (o) { return !zq || String(o.naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.plaats || '').toLowerCase().indexOf(zq) >= 0; });
-    h += '<h2 class="wr-h">Relaties</h2><form class="wr-form" onsubmit="return wrNieuweRelatie(event)"><label>Naam<input name="naam" required maxlength="200"></label><label>KvK-nummer<input name="kvk_nummer" maxlength="20" inputmode="numeric"></label><label>Plaats<input name="plaats" maxlength="100"></label><label>Sector<input name="sector" maxlength="100"></label><button class="btn btn-sm" type="submit">Relatie toevoegen</button></form>';
-    if (r.suggesties) h += '<div class="wr-paneel"><div class="wr-sub">Er bestaan al relaties met een vergelijkbare naam. Kies een bestaande relatie of maak toch een nieuwe aan.</div>'
-      + r.suggesties.map(function (o) { return '<div class="wr-regel"><button type="button" class="wr-link" onclick="wrOpenRelatie(\'' + wrEsc(o.id) + '\')">' + wrEsc(o.naam) + '</button> <span class="wr-sub">' + wrEsc(o.plaats || '') + '</span></div>'; }).join('')
-      + '<button type="button" class="btn-outline wr-klein" onclick="wrNieuweRelatie(null,true)">Toch nieuw aanmaken</button></div>';
-    h += orgT.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Naam</th><th>Plaats</th><th>Sector</th><th>KvK</th></tr></thead><tbody>'
-      + orgT.map(function (o) { return '<tr><td><button type="button" class="wr-link" onclick="wrOpenRelatie(\'' + wrEsc(o.id) + '\')">' + wrEsc(o.naam) + '</button></td><td>' + wrEsc(o.plaats || '') + '</td><td>' + wrEsc(o.sector || '') + '</td><td>' + wrEsc(o.kvk_nummer || '') + '</td></tr>'; }).join('')
-      + '</tbody></table></div>' : '<div class="wr-leeg">' + (orgs.length ? 'Geen relaties met deze zoekterm.' : 'Nog geen relaties.') + '</div>';
+  if (!wrOpRelaties()) return;
+  var plek = document.getElementById('wr-rel-inhoud');
+  if (plek && document.getElementById('wr-rel-km')) {
+    plek.innerHTML = wrRelatiesInhoud();
+    var m = document.getElementById('wr-melding-plek');
+    if (m) m.innerHTML = WR.melding ? '<div class="wr-melding ' + (WR.melding.soort === 'fout' ? 'wr-rood-bg' : 'wr-groen-bg') + '">' + wrEsc(WR.melding.tekst) + '</div>' : '';
+    return;
   }
-  h += '<h2 class="wr-h">Matching: zoekopdrachten van kopers</h2>' + (typeof zoekopdrachtenBlok === 'function' ? zoekopdrachtenBlok() : '');
-  wrPagina('relaties', h);
+  wrPagina('relaties', '<div class="wr-kop"><h1 class="wr-titel">Relaties, leads en matching</h1><div class="wr-sub">Je relaties en kansen, en de zoekopdrachten van kopers. Een nieuwe kans start als lead.</div></div>'
+    + '<div id="wr-rel-inhoud">' + wrRelatiesInhoud() + '</div>'
+    + '<h2 class="wr-h">Matching: zoekopdrachten van kopers</h2><div id="wr-rel-km">' + (typeof zoekopdrachtenBlok === 'function' ? zoekopdrachtenBlok() : '') + '</div>');
   if (typeof toonZoekopdrachten === 'function') toonZoekopdrachten();
 }
+function wrRelatiesInhoud() {
+  var r = WR.rel || {}, h = '';
+  if (r.laden) return '<div class="wr-sub">Laden…</div>';
+  if (r.fout) return '<div class="wr-melding ' + (r.status === 403 ? 'wr-oranje-bg' : 'wr-rood-bg') + '">' + wrEsc(r.fout) + '</div>';
+  if (r.org) return wrRelatieDetail(r.org);
+  var opp = r.opps || [], orgs = r.orgs || [], fq = r.fase || '', zq = (r.zoek || '').toLowerCase();
+  var leads = opp.filter(function (o) { return o.fase === 'nieuw'; }).length, lopend = opp.filter(function (o) { return ['in_gesprek', 'onderhandeling'].indexOf(o.fase) >= 0; }).length;
+  h += '<div class="wr-balk"><span class="wr-label wr-blauw">' + leads + ' nieuwe lead' + (leads === 1 ? '' : 's') + '</span><span class="wr-label wr-oranje">' + lopend + ' lopend</span>'
+    + '<label>Fase<select onchange="WR.rel.fase=this.value;wrTekenRelaties()"><option value="">Alle</option>' + Object.keys(WR_FASE).map(function (k) { return '<option value="' + k + '"' + (k === fq ? ' selected' : '') + '>' + WR_FASE[k] + '</option>'; }).join('') + '</select></label>'
+    + '<label>Zoeken<input type="search" value="' + wrEsc(r.zoek || '') + '" oninput="WR.rel.zoek=this.value;wrTekenRelatiesUitgesteld()" aria-label="Zoek relatie of kans"></label></div>';
+  var oppT = opp.filter(function (o) { return (!fq || o.fase === fq) && (!zq || String(o.organisatie_naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.omschrijving || '').toLowerCase().indexOf(zq) >= 0); });
+  h += '<h2 class="wr-h">Kansen en leads</h2>' + (oppT.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Relatie</th><th>Soort</th><th>Omschrijving</th><th>Fase</th><th>Bijgewerkt</th></tr></thead><tbody>'
+    + oppT.map(function (o) { return '<tr><td><button type="button" class="wr-link" data-id="' + wrEsc(o.organisatie_id) + '" onclick="wrOpenRelatie(this.dataset.id)">' + wrEsc(o.organisatie_naam || '') + '</button></td><td>' + (o.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + '</td><td>' + wrEsc(o.omschrijving || '') + '</td><td>' + wrFaseSelect(o) + '</td><td>' + wrEsc(wrDatum(o.updated_at)) + '</td></tr>'; }).join('')
+    + '</tbody></table></div>' : '<div class="wr-leeg">' + (opp.length ? 'Geen kansen met dit filter.' : 'Nog geen kansen. Open een relatie en voeg een kans toe.') + '</div>');
+  var orgT = orgs.filter(function (o) { return !zq || String(o.naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.plaats || '').toLowerCase().indexOf(zq) >= 0; });
+  h += '<h2 class="wr-h">Relaties</h2><form class="wr-form" onsubmit="return wrNieuweRelatie(event)"><label>Naam<input name="naam" required maxlength="200"></label><label>KvK-nummer<input name="kvk_nummer" maxlength="20" inputmode="numeric"></label><label>Plaats<input name="plaats" maxlength="100"></label><label>Sector<input name="sector" maxlength="100"></label><button class="btn btn-sm" type="submit"' + (r.bezig ? ' disabled' : '') + '>Relatie toevoegen</button></form>';
+  if (r.suggesties) h += '<div class="wr-paneel"><div class="wr-sub">Er bestaan al relaties met een vergelijkbare naam. Kies een bestaande relatie of maak toch een nieuwe aan.</div>'
+    + r.suggesties.map(function (o) { return '<div class="wr-regel"><button type="button" class="wr-link" data-id="' + wrEsc(o.id) + '" onclick="wrOpenRelatie(this.dataset.id)">' + wrEsc(o.naam) + '</button> <span class="wr-sub">' + wrEsc(o.plaats || '') + '</span></div>'; }).join('')
+    + '<button type="button" class="btn-outline wr-klein" onclick="wrNieuweRelatie(null,true)"' + (r.bezig ? ' disabled' : '') + '>Toch nieuw aanmaken</button></div>';
+  h += orgT.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Naam</th><th>Plaats</th><th>Sector</th><th>KvK</th></tr></thead><tbody>'
+    + orgT.map(function (o) { return '<tr><td><button type="button" class="wr-link" data-id="' + wrEsc(o.id) + '" onclick="wrOpenRelatie(this.dataset.id)">' + wrEsc(o.naam) + '</button></td><td>' + wrEsc(o.plaats || '') + '</td><td>' + wrEsc(o.sector || '') + '</td><td>' + wrEsc(o.kvk_nummer || '') + '</td></tr>'; }).join('')
+    + '</tbody></table></div>' : '<div class="wr-leeg">' + (orgs.length ? 'Geen relaties met deze zoekterm.' : 'Nog geen relaties.') + '</div>';
+  return h;
+}
 var _wrRelTimer = null;
-function wrTekenRelatiesUitgesteld() { clearTimeout(_wrRelTimer); _wrRelTimer = setTimeout(function () { var el = document.activeElement, pos = el && el.selectionStart; wrTekenRelaties(); var z = document.querySelector('.wr-balk input[type=search]'); if (z) { z.focus(); try { z.setSelectionRange(pos, pos); } catch (e) {} } }, 250); }
+function wrTekenRelatiesUitgesteld() { clearTimeout(_wrRelTimer); _wrRelTimer = setTimeout(function () { if (!wrOpRelaties()) return; var el = document.activeElement, pos = el && el.selectionStart; wrTekenRelaties(); var z = document.querySelector('#wr-rel-inhoud .wr-balk input[type=search]'); if (z) { z.focus(); try { z.setSelectionRange(pos, pos); } catch (e) {} } }, 250); }
 function wrFaseSelect(o) {
-  return '<select aria-label="Fase van ' + wrEsc(o.organisatie_naam || 'kans') + '" onchange="wrZetFase(\'' + wrEsc(o.id) + '\',this.value,this)">' + Object.keys(WR_FASE).map(function (k) { return '<option value="' + k + '"' + (k === o.fase ? ' selected' : '') + '>' + WR_FASE[k] + '</option>'; }).join('') + '</select>';
+  return '<select aria-label="Fase van ' + wrEsc(o.organisatie_naam || 'kans') + '" data-id="' + wrEsc(o.id) + '" onchange="wrZetFase(this.dataset.id,this.value,this)">' + Object.keys(WR_FASE).map(function (k) { return '<option value="' + k + '"' + (k === o.fase ? ' selected' : '') + '>' + WR_FASE[k] + '</option>'; }).join('') + '</select>';
 }
 function wrLaadRelaties() {
+  var tok = G.token;
   WR.rel.laden = !WR.rel.opps; WR.rel.fout = null; if (WR.rel.laden) wrTekenRelaties();
   Promise.all([wrApi('GET', '/gebruikers/crm/opportunities'), wrApi('GET', '/gebruikers/crm/organisaties')]).then(function (r) {
+    if (!wrZelfdeSessie(tok) || !WR.rel) return;
     WR.rel.laden = false;
     if (r[0].status !== 200 || r[1].status !== 200) { var x = r[0].status !== 200 ? r[0] : r[1]; WR.rel.status = x.status; WR.rel.fout = (x.json && x.json.error) || 'Relaties konden niet worden geladen.'; }
     else { WR.rel.opps = Array.isArray(r[0].json) ? r[0].json : []; WR.rel.orgs = Array.isArray(r[1].json) ? r[1].json : []; }
-    if (VIEW === 'wr-relaties') wrTekenRelaties();
+    wrTekenRelaties();
   });
 }
 function wrZetFase(id, fase, el) {
+  var tok = G.token;
   if (el) el.disabled = true;
   wrApi('POST', '/gebruikers/crm/opportunities/' + encodeURIComponent(id) + '/fase', { fase: fase }).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     if (r.status === 200) { (WR.rel.opps || []).forEach(function (o) { if (o.id === id) o.fase = fase; }); if (WR.rel.org && WR.rel.org.opportunities) WR.rel.org.opportunities.forEach(function (o) { if (o.id === id) o.fase = fase; }); wrMeld('ok', 'Fase bijgewerkt.'); }
     else wrMeld('fout', (r.json && r.json.error) || 'De fase is niet gewijzigd.');
     wrTekenRelaties();
@@ -620,12 +641,17 @@ function wrZetFase(id, fase, el) {
 }
 function wrNieuweRelatie(e, doorzetten) {
   if (e) e.preventDefault();
+  if (WR.rel.bezig) return false; // review F-4: geen dubbele aanmaak bij dubbelklikken
   var f = e ? e.target : null;
   var body = f ? { naam: f.naam.value.trim(), kvk_nummer: f.kvk_nummer.value.trim(), plaats: f.plaats.value.trim(), sector: f.sector.value.trim() } : (WR.rel.laatsteInvoer || null);
   if (!body || !body.naam) return false;
   if (doorzetten) body.negeer_suggesties = true;
-  WR.rel.laatsteInvoer = body;
+  WR.rel.laatsteInvoer = body; WR.rel.bezig = true;
+  document.querySelectorAll('#wr-rel-inhoud form[onsubmit*="wrNieuweRelatie"] button, #wr-rel-inhoud .wr-paneel button.btn-outline').forEach(function (k) { k.disabled = true; });
+  var tok = G.token;
   wrApi('POST', '/gebruikers/crm/organisaties/resolve', body).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    WR.rel.bezig = false;
     if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'De relatie is niet aangemaakt.'); wrTekenRelaties(); return; }
     if (r.json.match_type === 'naam-suggestie') { WR.rel.suggesties = r.json.suggesties || []; wrTekenRelaties(); return; }
     WR.rel.suggesties = null; WR.rel.laatsteInvoer = null;
@@ -636,30 +662,36 @@ function wrNieuweRelatie(e, doorzetten) {
 }
 function wrOpenRelatie(id) {
   WR.rel.suggesties = null;
+  var tok = G.token;
   wrApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id)).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'De relatie kon niet worden geopend.'); WR.rel.org = null; }
     else WR.rel.org = r.json;
-    VIEW = 'wr-relaties'; wrTekenRelaties();
+    wrTekenRelaties(); // tekent alleen als Relaties nog het actieve scherm is (review F-2)
   });
 }
 function wrRelatieDetail(d) {
   var o = d.organisatie || {}, id = wrEsc(o.id);
   var h = '<button type="button" class="wr-link" onclick="WR.rel.org=null;wrTekenRelaties()">← Alle relaties</button><h2 class="wr-h">' + wrEsc(o.naam) + '</h2><div class="wr-sub">' + [o.plaats, o.sector, o.kvk_nummer ? 'KvK ' + o.kvk_nummer : ''].filter(Boolean).map(wrEsc).join(' · ') + '</div>';
   h += '<h3 class="wr-h3">Kansen</h3>' + ((d.opportunities || []).length ? (d.opportunities || []).map(function (x) { x.organisatie_naam = o.naam; return '<div class="wr-regel">' + (x.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + ' · ' + wrEsc(x.omschrijving || '') + ' ' + wrFaseSelect(x) + '</div>'; }).join('') : '<div class="wr-leeg">Nog geen kansen.</div>')
-    + '<form class="wr-form" onsubmit="return wrNieuweKans(event,\'' + id + '\')"><label>Soort<select name="type"><option value="sell-side">Verkoopzijde</option><option value="buy-side">Koopzijde</option></select></label><label>Omschrijving<input name="omschrijving" maxlength="500"></label><button class="btn btn-sm" type="submit">Kans toevoegen</button></form>';
+    + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuweKans(event,this.dataset.id)"><label>Soort<select name="type"><option value="sell-side">Verkoopzijde</option><option value="buy-side">Koopzijde</option></select></label><label>Omschrijving<input name="omschrijving" maxlength="500"></label><button class="btn btn-sm" type="submit">Kans toevoegen</button></form>';
   h += '<h3 class="wr-h3">Contactpersonen</h3>' + ((d.contactpersonen || []).length ? d.contactpersonen.map(function (c) { return '<div class="wr-regel">' + wrEsc(c.naam) + ' <span class="wr-sub">' + [c.functie, c.email, c.telefoon].filter(Boolean).map(wrEsc).join(' · ') + '</span></div>'; }).join('') : '<div class="wr-leeg">Nog geen contactpersonen.</div>')
-    + '<form class="wr-form" onsubmit="return wrNieuwContact(event,\'' + id + '\')"><label>Naam<input name="naam" required maxlength="200"></label><label>Functie<input name="functie" maxlength="100"></label><label>E-mail<input name="email" type="email" maxlength="200"></label><label>Telefoon<input name="telefoon" maxlength="40"></label><button class="btn btn-sm" type="submit">Contactpersoon toevoegen</button></form>';
+    + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuwContact(event,this.dataset.id)"><label>Naam<input name="naam" required maxlength="200"></label><label>Functie<input name="functie" maxlength="100"></label><label>E-mail<input name="email" type="email" maxlength="200"></label><label>Telefoon<input name="telefoon" maxlength="40"></label><button class="btn btn-sm" type="submit">Contactpersoon toevoegen</button></form>';
   h += '<h3 class="wr-h3">Historie</h3>' + ((d.activiteiten || []).length ? d.activiteiten.map(function (a) { return '<div class="wr-regel"><span class="wr-sub">' + wrEsc(wrDatum(a.created_at)) + ' · ' + wrEsc(a.type) + (a.zichtbaarheid === 'privé' ? ' · privé' : '') + '</span><div>' + wrEsc(a.tekst) + '</div></div>'; }).join('') : '<div class="wr-leeg">Nog geen notities of gesprekken.</div>')
-    + '<form class="wr-form" onsubmit="return wrNieuweNotitie(event,\'' + id + '\')"><label>Soort<select name="type"><option value="notitie">Notitie</option><option value="gesprek">Gesprek</option><option value="mail">Mail</option><option value="taak">Taak</option></select></label><label>Tekst<input name="tekst" required maxlength="4000"></label><label>Zichtbaar voor<select name="zichtbaarheid"><option value="kantoor">Kantoor</option><option value="privé">Alleen mij</option></select></label><button class="btn btn-sm" type="submit">Vastleggen</button></form>';
+    + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuweNotitie(event,this.dataset.id)"><label>Soort<select name="type"><option value="notitie">Notitie</option><option value="gesprek">Gesprek</option><option value="mail">Mail</option><option value="taak">Taak</option></select></label><label>Tekst<input name="tekst" required maxlength="4000"></label><label>Zichtbaar voor<select name="zichtbaarheid"><option value="kantoor">Kantoor</option><option value="privé">Alleen mij</option></select></label><button class="btn btn-sm" type="submit">Vastleggen</button></form>';
   return h;
 }
 function wrRelatiePost(e, pad, body, ok) {
   e.preventDefault();
-  var knop = e.target.querySelector('button[type=submit]'); if (knop) knop.disabled = true;
+  var knop = e.target.querySelector('button[type=submit]');
+  if (knop && knop.disabled) return false;
+  if (knop) knop.disabled = true;
+  var tok = G.token, orgId = WR.rel.org && WR.rel.org.organisatie && WR.rel.org.organisatie.id;
   wrApi('POST', pad, body).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     if (knop) knop.disabled = false;
     if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'Niet opgeslagen.'); wrTekenRelaties(); return; }
-    wrMeld('ok', ok); WR.rel.opps = null; wrOpenRelatie(WR.rel.org.organisatie.id); wrLaadRelaties();
+    wrMeld('ok', ok); WR.rel.opps = null; if (orgId) wrOpenRelatie(orgId); wrLaadRelaties();
   });
   return false;
 }
@@ -687,7 +719,9 @@ function wrTekenKantoor() {
   wrPagina('kantoor', h);
 }
 function wrLaadKantoor() {
+  var tok = G.token;
   wrApi('GET', '/mna/werkruimte/kantoor').then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
     WR.kantoor = r.status === 200 ? r.json : { fout: (r.json && r.json.error) || 'Kantoorgegevens konden niet worden geladen.' };
     if (VIEW === 'wr-kantoor') wrTekenKantoor();
   });
