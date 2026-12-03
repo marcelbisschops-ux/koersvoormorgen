@@ -25,7 +25,7 @@ function wrApi(methode, pad, body) {
   var tok = G.token;
   return fetchMetTimeout(WORKER + pad, opts, 20000).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); })
     .catch(function () { return { status: 0, json: { error: 'Geen verbinding. Er is niets gewijzigd; probeer het opnieuw.' } }; })
-    .then(function (x) { return wrZelfdeSessie(tok) ? x : new Promise(function () {}); });
+    .then(function (x) { return tok === G.token ? x : new Promise(function () {}); }); // ook zonder token: nette foutmelding
 }
 function wrStatusLabel(s) { var x = WR_STATUS[s] || [s, 'wr-grijs']; return '<span class="wr-label ' + x[1] + '">' + wrEsc(x[0]) + '</span>'; }
 
@@ -404,7 +404,7 @@ function wrGewMaand(m) {
   return m.gewBekend ? wrEuro(m.gew) + ' (deels onbekend: ' + m.gewOnbekend + ')' : 'onbekend';
 }
 function wrTotalenHtml(lijst) {
-  var tw = 0, twBekend = 0, fee = 0, gew = 0, gef = 0, ont = 0, zonderFee = 0, zonderKans = 0;
+  var tw = 0, twBekend = 0, werkBekend = 0, fee = 0, gew = 0, gef = 0, ont = 0, zonderFee = 0, zonderKans = 0;
   // Review 03-12 (minor-2, zelfde foutklasse als M1): niets bekend = 'onbekend', nooit € 0.
   var bedragOf = function (b, bekend) { return !lijst.length ? 'n.v.t.' : bekend ? wrEuro(b) : 'onbekend'; };
   lijst.forEach(function (x) {
@@ -412,13 +412,13 @@ function wrTotalenHtml(lijst) {
     if (a.transactiewaarde !== null && a.transactiewaarde !== undefined) { tw += Number(a.transactiewaarde); twBekend++; }
     if (b === null) zonderFee++; else fee += b;
     if (g === null) zonderKans++; else gew += g;
-    if (v && v.werkelijk) { gef += Number(v.werkelijk.gefactureerd) || 0; ont += Number(v.werkelijk.ontvangen) || 0; }
+    if (v && v.werkelijk) { gef += Number(v.werkelijk.gefactureerd) || 0; ont += Number(v.werkelijk.ontvangen) || 0; werkBekend++; }
   });
   var rijen = wrPerMaand(lijst).map(function (m) { return '<tr><td>' + wrEsc(m.maand) + '</td><td>' + m.mandaten + '</td><td>' + wrEsc(wrEuro(m.fee)) + '</td><td>' + wrEsc(wrGewMaand(m)) + '</td></tr>'; }).join('');
   return '<div class="wr-paneel"><h2 class="wr-h">Managementtotalen (' + lijst.length + ' mandaten in dit filter)</h2>'
     + '<div class="wr-mandaat-grid"><div><div class="wr-sub">Verwachte transactiewaarde</div>' + wrEsc(bedragOf(tw, twBekend)) + '</div><div><div class="wr-sub">Verwachte omzet (fee)</div>' + wrEsc(bedragOf(fee, lijst.length - zonderFee)) + (zonderFee ? '<div class="wr-sub">' + zonderFee + ' zonder berekenbare fee</div>' : '') + '</div>'
     + '<div><div class="wr-sub">Gewogen omzetverwachting (succesfee × kans, vaste vergoedingen volledig)</div>' + wrEsc(bedragOf(gew, lijst.length - zonderKans)) + (zonderKans ? '<div class="wr-sub">' + zonderKans + ' zonder kans of fee, telt niet mee</div>' : '') + '</div>'
-    + '<div><div class="wr-sub">Gefactureerd tot vandaag</div>' + wrEsc(wrEuro(gef)) + '</div><div><div class="wr-sub">Ontvangen tot vandaag</div>' + wrEsc(wrEuro(ont)) + '</div></div>'
+    + '<div><div class="wr-sub">Gefactureerd tot vandaag</div>' + wrEsc(bedragOf(gef, werkBekend)) + '</div><div><div class="wr-sub">Ontvangen tot vandaag</div>' + wrEsc(bedragOf(ont, werkBekend)) + '</div></div>'
     + (rijen ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Verwachte facturatiemaand</th><th>Mandaten</th><th>Verwachte omzet</th><th>Gewogen</th></tr></thead><tbody>' + rijen + '</tbody></table></div>' : '<div class="wr-sub">Nog geen verwachte facturatie: leg per mandaat bij Honoraria de afspraak en bij Verwachte transactie de closingmaand vast.</div>') + '</div>';
 }
 function wrNotitie(e, tid) {
