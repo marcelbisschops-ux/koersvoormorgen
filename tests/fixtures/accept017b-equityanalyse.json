@@ -1,0 +1,738 @@
+{
+ "bron": "Gegenereerd met backend worker/76 + worker/46 (ACCEPT-017b); niet met de hand wijzigen.",
+ "posten": [
+  {
+   "id": "EQS",
+   "soort": "rentedragende_schuld",
+   "bedrag": 1000000,
+   "balanspost": null,
+   "status": "goedgekeurd",
+   "motivering": "Gecontroleerd",
+   "omschrijving": "Bankschuld"
+  },
+  {
+   "id": "EQL",
+   "soort": "liquide_middelen",
+   "bedrag": 600000,
+   "balanspost": null,
+   "status": "goedgekeurd",
+   "motivering": "Gecontroleerd",
+   "omschrijving": "Liquide middelen"
+  },
+  {
+   "id": "EQD",
+   "soort": "debt_like",
+   "bedrag": 150000,
+   "balanspost": "overig",
+   "status": "goedgekeurd",
+   "motivering": "Gecontroleerd",
+   "omschrijving": "Vpb tot closing"
+  },
+  {
+   "id": "EQN",
+   "soort": "werkkapitaal_normaal",
+   "bedrag": 350000,
+   "balanspost": null,
+   "status": "goedgekeurd",
+   "motivering": "Gecontroleerd",
+   "omschrijving": "Target werkkapitaal"
+  },
+  {
+   "id": "EQA",
+   "soort": "werkkapitaal_actueel",
+   "bedrag": 250000,
+   "balanspost": null,
+   "status": "goedgekeurd",
+   "motivering": "Gecontroleerd",
+   "omschrijving": "Werkkapitaal closing"
+  }
+ ],
+ "equity_bridge": {
+  "rentedragende_schuld": 1000000,
+  "liquide_middelen": 600000,
+  "cash_like": 0,
+  "debt_like": 150000,
+  "werkkapitaal_normaal": 350000,
+  "werkkapitaal_actueel": 250000,
+  "werkkapitaal_actueel_gecorrigeerd": 250000,
+  "dubbeltelling_correctie": 0,
+  "werkkapitaal_correctie": -100000,
+  "netto_schuld": 400000,
+  "aftrek_totaal": 650000,
+  "ontbreekt": [],
+  "aantal_goedgekeurd": 5,
+  "waarschuwingen": []
+ },
+ "v1": {
+  "ok": true,
+  "equityanalyse": {
+   "data": {
+    "cash": {
+     "operationeel": 100000,
+     "restricted": 150000,
+     "excess": 350000,
+     "toelichting": ""
+    },
+    "definities": "Cash: vrij beschikbare middelen.",
+    "twistpunten": [
+     {
+      "id": "tpvpb",
+      "soort": "debt_like_vs_werkkapitaal",
+      "onderwerp": "Vpb",
+      "keuze": "koper",
+      "bedrag": 150000,
+      "historisch": 150000,
+      "target_verkoper": null,
+      "target_koper": null,
+      "normalisatie": null,
+      "normalisatie_in_basis": false,
+      "huur_verkoper": null,
+      "huur_koper": null,
+      "vastgoed_verkoper": null,
+      "vastgoed_koper": null,
+      "latente_belasting": null,
+      "in_transactie": null,
+      "basis": "post",
+      "gekoppelde_post_id": "EQD",
+      "standpunt_verkoper": "Werkkapitaal",
+      "standpunt_koper": "Debt-like",
+      "spa_definitie": "Vpb tot closing is debt-like",
+      "bron": "Aangifte",
+      "motivering": "Pre-closing winst"
+     }
+    ],
+    "mechanisme": {
+     "keuze": "closing_accounts",
+     "lockedbox_datum": null,
+     "signing_datum": null,
+     "closing_datum": null,
+     "cash_lockedbox": 550000,
+     "nwc_lockedbox": 150000,
+     "schuld_lockedbox": null,
+     "debtlike_lockedbox": null,
+     "leakage": null,
+     "ticking_fee": null,
+     "toelichting": ""
+    },
+    "ontvangsten": {
+     "scenario": "adviseur",
+     "rc_dga_vordering": {
+      "bedrag": null,
+      "in_equity": false,
+      "afwikkeling": "nader_te_bepalen"
+     },
+     "aandeelhouderslening": {
+      "bedrag": null,
+      "in_netto_schuld": null,
+      "afwikkeling": "nader_te_bepalen"
+     },
+     "rc_schuld_dga": {
+      "bedrag": null,
+      "in_netto_schuld": null,
+      "afwikkeling": "nader_te_bepalen"
+     },
+     "escrow": 250000,
+     "uitgesteld": 300000
+    }
+   },
+   "resultaat": {
+    "ondernemingswaarde": 5500000,
+    "multiple": 5.5,
+    "basis_equity": 4850000,
+    "bridge_aftrek": 650000,
+    "ontbreekt": [],
+    "cash": {
+     "operationeel": 100000,
+     "restricted": 150000,
+     "excess": 350000,
+     "toelichting": "",
+     "totaal": 600000,
+     "liquide_in_bridge": 600000
+    },
+    "twistpunten": [
+     {
+      "id": "tpvpb",
+      "soort": "debt_like_vs_werkkapitaal",
+      "onderwerp": "Vpb",
+      "keuze": "koper",
+      "standpunten": {
+       "verkoper": {
+        "equity": 5000000,
+        "effect": 150000
+       },
+       "koper": {
+        "equity": 4850000,
+        "effect": 0
+       }
+      },
+      "verschil": 150000
+     }
+    ],
+    "scenarios": {
+     "verkoper": {
+      "equity": 5000000,
+      "onbekend": [],
+      "open": [],
+      "stappen": [
+       {
+        "id": "tpvpb",
+        "onderwerp": "Vpb",
+        "standpunt": "verkoper",
+        "effect": 150000
+       }
+      ]
+     },
+     "koper": {
+      "equity": 4850000,
+      "onbekend": [],
+      "open": [],
+      "stappen": [
+       {
+        "id": "tpvpb",
+        "onderwerp": "Vpb",
+        "standpunt": "koper",
+        "effect": 0
+       }
+      ]
+     },
+     "adviseur": {
+      "equity": 4850000,
+      "onbekend": [],
+      "open": [],
+      "stappen": [
+       {
+        "id": "tpvpb",
+        "onderwerp": "Vpb",
+        "standpunt": "koper",
+        "effect": 0
+       }
+      ]
+     }
+    },
+    "mechanisme": {
+     "keuze": "closing_accounts",
+     "closing_accounts": 4850000,
+     "locked_box": 4700000,
+     "verschil": 150000,
+     "onbekend": [],
+     "uitgangspunten": [
+      "Rentedragende schuld op de peildatum niet apart opgegeven: gelijk gehouden aan de closingpositie.",
+      "Debt-like posten op de peildatum niet apart opgegeven: gelijk gehouden aan de closingpositie.",
+      "Geen leakage vastgelegd: de uitkomst gaat uit van geen leakage.",
+      "Geen ticking fee vastgelegd: de uitkomst gaat uit van geen ticking fee."
+     ]
+    },
+    "ontvangsten": {
+     "scenario": "adviseur",
+     "equity": 4850000,
+     "equity_na_afwikkeling": 4850000,
+     "regels": [],
+     "totaal_toekomend": 4850000,
+     "prive_betaling": 0,
+     "netto_voor_belasting": 4850000,
+     "directe_ontvangst": 4300000,
+     "onbekend": [],
+     "meldingen": [],
+     "escrow": 250000,
+     "uitgesteld": 300000
+    },
+    "waterfall": {
+     "stappen": [
+      {
+       "label": "Ondernemingswaarde",
+       "bedrag": 5500000,
+       "totaal": true
+      },
+      {
+       "label": "Rentedragende schuld",
+       "bedrag": -1000000
+      },
+      {
+       "label": "Liquide middelen",
+       "bedrag": 600000
+      },
+      {
+       "label": "Debt-like posten",
+       "bedrag": -150000
+      },
+      {
+       "label": "Werkkapitaalcorrectie",
+       "bedrag": -100000
+      },
+      {
+       "label": "Equity value (goedgekeurde bridge)",
+       "bedrag": 4850000,
+       "totaal": true
+      },
+      {
+       "label": "Equity value (adviseurscenario)",
+       "bedrag": 4850000,
+       "totaal": true
+      },
+      {
+       "label": "Escrow (geblokkeerde rekening)",
+       "bedrag": -250000
+      },
+      {
+       "label": "Uitgestelde betaling / earn-out",
+       "bedrag": -300000
+      },
+      {
+       "label": "Directe ontvangst bij closing",
+       "bedrag": 4300000,
+       "totaal": true
+      }
+     ],
+     "volledig": true
+    },
+    "controles": [
+     {
+      "nr": "01",
+      "titel": "Duidelijke definities",
+      "status": "ok",
+      "tekst": "Definities vastgelegd."
+     },
+     {
+      "nr": "02",
+      "titel": "Economische realiteit",
+      "status": "ok",
+      "tekst": "Elke post en elk twistpunt is onderbouwd."
+     },
+     {
+      "nr": "03",
+      "titel": "Geen dubbeltellingen",
+      "status": "ok",
+      "tekst": "Geen dubbeltelling gevonden tussen netto schuld, werkkapitaal, debt-like posten en EBITDA-normalisaties."
+     },
+     {
+      "nr": "04",
+      "titel": "Target en closing-NWC",
+      "status": "ok",
+      "tekst": "Target en closing gebruiken dezelfde bron; seizoen getoetst over twaalf maanden."
+     },
+     {
+      "nr": "05",
+      "titel": "Peildatum en mechanisme",
+      "status": "ok",
+      "tekst": "Mechanisme en peildatum vastgelegd."
+     },
+     {
+      "nr": "06",
+      "titel": "Aansluiting documentatie",
+      "status": "ok",
+      "tekst": "Neem definities en mechanisme letterlijk over in LoI en SPA. KVM controleert de tekst van LoI/SPA hier niet automatisch."
+     }
+    ],
+    "signalen": [
+     {
+      "code": "restricted_cash",
+      "tekst": "Er is restricted cash vastgelegd, maar de bridge telt alle liquide middelen mee. Voeg het twistpunt \"Classificatie liquide middelen\" toe of pas de post liquide middelen aan."
+     }
+    ]
+   },
+   "rev": 1,
+   "door": "Synth Begeleider",
+   "op": 1,
+   "soorten": {
+    "werkkapitaal_target": "Werkkapitaaltarget (verkoper vs koper)",
+    "debt_like": "Extra debt-like post (bijv. pensioen, bonus, claim)",
+    "cash_like": "Cash-like post (bijv. RC-vordering DGA, belastingteruggave)",
+    "debt_like_vs_werkkapitaal": "Werkkapitaal of debt-like (bijv. Vpb, vakantiegeld)",
+    "cash_classificatie": "Classificatie liquide middelen (operationeel / restricted / excess)",
+    "ebitda_vs_debt_like": "EBITDA-normalisatie naast debt-like post",
+    "vastgoed": "Vastgoed binnen of buiten de transactie, met huurcorrectie"
+   },
+   "mechanismes": [
+    "closing_accounts",
+    "locked_box",
+    "nader_te_bepalen"
+   ],
+   "rc_afwikkelingen": [
+    "aflossing_voor_closing",
+    "verrekening_met_koopprijs",
+    "nader_te_bepalen"
+   ],
+   "lening_afwikkelingen": [
+    "aflossing",
+    "omzetting_eigen_vermogen",
+    "nader_te_bepalen"
+   ],
+   "posten_koppelbaar": [
+    {
+     "id": "EQD",
+     "soort": "debt_like",
+     "bedrag": 150000,
+     "omschrijving": "Vpb tot closing"
+    }
+   ]
+  }
+ },
+ "v2": {
+  "ok": true,
+  "equityanalyse": {
+   "data": {
+    "cash": {
+     "operationeel": 100000,
+     "restricted": 150000,
+     "excess": 350000,
+     "toelichting": ""
+    },
+    "definities": "Cash: vrij beschikbare middelen.",
+    "twistpunten": [
+     {
+      "id": "tpvpb",
+      "soort": "debt_like_vs_werkkapitaal",
+      "onderwerp": "Vpb",
+      "keuze": "koper",
+      "bedrag": 150000,
+      "historisch": 150000,
+      "target_verkoper": null,
+      "target_koper": null,
+      "normalisatie": null,
+      "normalisatie_in_basis": false,
+      "huur_verkoper": null,
+      "huur_koper": null,
+      "vastgoed_verkoper": null,
+      "vastgoed_koper": null,
+      "latente_belasting": null,
+      "in_transactie": null,
+      "basis": "post",
+      "gekoppelde_post_id": "EQD",
+      "standpunt_verkoper": "Werkkapitaal",
+      "standpunt_koper": "Debt-like",
+      "spa_definitie": "Vpb tot closing is debt-like",
+      "bron": "Aangifte",
+      "motivering": "Pre-closing winst"
+     },
+     {
+      "id": "tpnieuw",
+      "soort": "debt_like",
+      "onderwerp": "Pensioen",
+      "keuze": "koper",
+      "bedrag": 120000,
+      "historisch": null,
+      "target_verkoper": null,
+      "target_koper": null,
+      "normalisatie": null,
+      "normalisatie_in_basis": false,
+      "huur_verkoper": null,
+      "huur_koper": null,
+      "vastgoed_verkoper": null,
+      "vastgoed_koper": null,
+      "latente_belasting": null,
+      "in_transactie": null,
+      "basis": "niet",
+      "gekoppelde_post_id": null,
+      "standpunt_verkoper": "In waardering",
+      "standpunt_koper": "Debt-like",
+      "spa_definitie": "",
+      "bron": "",
+      "motivering": "Nog te betalen na closing"
+     }
+    ],
+    "mechanisme": {
+     "keuze": "closing_accounts",
+     "lockedbox_datum": null,
+     "signing_datum": null,
+     "closing_datum": null,
+     "cash_lockedbox": 550000,
+     "nwc_lockedbox": 150000,
+     "schuld_lockedbox": null,
+     "debtlike_lockedbox": null,
+     "leakage": null,
+     "ticking_fee": null,
+     "toelichting": ""
+    },
+    "ontvangsten": {
+     "scenario": "adviseur",
+     "rc_dga_vordering": {
+      "bedrag": null,
+      "in_equity": false,
+      "afwikkeling": "nader_te_bepalen"
+     },
+     "aandeelhouderslening": {
+      "bedrag": null,
+      "in_netto_schuld": null,
+      "afwikkeling": "nader_te_bepalen"
+     },
+     "rc_schuld_dga": {
+      "bedrag": null,
+      "in_netto_schuld": null,
+      "afwikkeling": "nader_te_bepalen"
+     },
+     "escrow": 250000,
+     "uitgesteld": 300000
+    }
+   },
+   "resultaat": {
+    "ondernemingswaarde": 5500000,
+    "multiple": 5.5,
+    "basis_equity": 4850000,
+    "bridge_aftrek": 650000,
+    "ontbreekt": [],
+    "cash": {
+     "operationeel": 100000,
+     "restricted": 150000,
+     "excess": 350000,
+     "toelichting": "",
+     "totaal": 600000,
+     "liquide_in_bridge": 600000
+    },
+    "twistpunten": [
+     {
+      "id": "tpvpb",
+      "soort": "debt_like_vs_werkkapitaal",
+      "onderwerp": "Vpb",
+      "keuze": "koper",
+      "standpunten": {
+       "verkoper": {
+        "equity": 5000000,
+        "effect": 150000
+       },
+       "koper": {
+        "equity": 4850000,
+        "effect": 0
+       }
+      },
+      "verschil": 150000
+     },
+     {
+      "id": "tpnieuw",
+      "soort": "debt_like",
+      "onderwerp": "Pensioen",
+      "keuze": "koper",
+      "standpunten": {
+       "verkoper": {
+        "equity": 4850000,
+        "effect": 0
+       },
+       "koper": {
+        "equity": 4730000,
+        "effect": -120000
+       }
+      },
+      "verschil": 120000
+     }
+    ],
+    "scenarios": {
+     "verkoper": {
+      "equity": 5000000,
+      "onbekend": [],
+      "open": [],
+      "stappen": [
+       {
+        "id": "tpvpb",
+        "onderwerp": "Vpb",
+        "standpunt": "verkoper",
+        "effect": 150000
+       },
+       {
+        "id": "tpnieuw",
+        "onderwerp": "Pensioen",
+        "standpunt": "verkoper",
+        "effect": 0
+       }
+      ]
+     },
+     "koper": {
+      "equity": 4730000,
+      "onbekend": [],
+      "open": [],
+      "stappen": [
+       {
+        "id": "tpvpb",
+        "onderwerp": "Vpb",
+        "standpunt": "koper",
+        "effect": 0
+       },
+       {
+        "id": "tpnieuw",
+        "onderwerp": "Pensioen",
+        "standpunt": "koper",
+        "effect": -120000
+       }
+      ]
+     },
+     "adviseur": {
+      "equity": 4730000,
+      "onbekend": [],
+      "open": [],
+      "stappen": [
+       {
+        "id": "tpvpb",
+        "onderwerp": "Vpb",
+        "standpunt": "koper",
+        "effect": 0
+       },
+       {
+        "id": "tpnieuw",
+        "onderwerp": "Pensioen",
+        "standpunt": "koper",
+        "effect": -120000
+       }
+      ]
+     }
+    },
+    "mechanisme": {
+     "keuze": "closing_accounts",
+     "closing_accounts": 4850000,
+     "locked_box": 4700000,
+     "verschil": 150000,
+     "onbekend": [],
+     "uitgangspunten": [
+      "Rentedragende schuld op de peildatum niet apart opgegeven: gelijk gehouden aan de closingpositie.",
+      "Debt-like posten op de peildatum niet apart opgegeven: gelijk gehouden aan de closingpositie.",
+      "Geen leakage vastgelegd: de uitkomst gaat uit van geen leakage.",
+      "Geen ticking fee vastgelegd: de uitkomst gaat uit van geen ticking fee."
+     ]
+    },
+    "ontvangsten": {
+     "scenario": "adviseur",
+     "equity": 4730000,
+     "equity_na_afwikkeling": 4730000,
+     "regels": [],
+     "totaal_toekomend": 4730000,
+     "prive_betaling": 0,
+     "netto_voor_belasting": 4730000,
+     "directe_ontvangst": 4180000,
+     "onbekend": [],
+     "meldingen": [],
+     "escrow": 250000,
+     "uitgesteld": 300000
+    },
+    "waterfall": {
+     "stappen": [
+      {
+       "label": "Ondernemingswaarde",
+       "bedrag": 5500000,
+       "totaal": true
+      },
+      {
+       "label": "Rentedragende schuld",
+       "bedrag": -1000000
+      },
+      {
+       "label": "Liquide middelen",
+       "bedrag": 600000
+      },
+      {
+       "label": "Debt-like posten",
+       "bedrag": -150000
+      },
+      {
+       "label": "Werkkapitaalcorrectie",
+       "bedrag": -100000
+      },
+      {
+       "label": "Equity value (goedgekeurde bridge)",
+       "bedrag": 4850000,
+       "totaal": true
+      },
+      {
+       "label": "Pensioen (standpunt koper)",
+       "bedrag": -120000
+      },
+      {
+       "label": "Equity value (adviseurscenario)",
+       "bedrag": 4730000,
+       "totaal": true
+      },
+      {
+       "label": "Escrow (geblokkeerde rekening)",
+       "bedrag": -250000
+      },
+      {
+       "label": "Uitgestelde betaling / earn-out",
+       "bedrag": -300000
+      },
+      {
+       "label": "Directe ontvangst bij closing",
+       "bedrag": 4180000,
+       "totaal": true
+      }
+     ],
+     "volledig": true
+    },
+    "controles": [
+     {
+      "nr": "01",
+      "titel": "Duidelijke definities",
+      "status": "aandacht",
+      "tekst": "Bij 1 beslist twistpunt ontbreekt de SPA-definitie."
+     },
+     {
+      "nr": "02",
+      "titel": "Economische realiteit",
+      "status": "ok",
+      "tekst": "Elke post en elk twistpunt is onderbouwd."
+     },
+     {
+      "nr": "03",
+      "titel": "Geen dubbeltellingen",
+      "status": "ok",
+      "tekst": "Geen dubbeltelling gevonden tussen netto schuld, werkkapitaal, debt-like posten en EBITDA-normalisaties."
+     },
+     {
+      "nr": "04",
+      "titel": "Target en closing-NWC",
+      "status": "ok",
+      "tekst": "Target en closing gebruiken dezelfde bron; seizoen getoetst over twaalf maanden."
+     },
+     {
+      "nr": "05",
+      "titel": "Peildatum en mechanisme",
+      "status": "ok",
+      "tekst": "Mechanisme en peildatum vastgelegd."
+     },
+     {
+      "nr": "06",
+      "titel": "Aansluiting documentatie",
+      "status": "ok",
+      "tekst": "Neem definities en mechanisme letterlijk over in LoI en SPA. KVM controleert de tekst van LoI/SPA hier niet automatisch."
+     }
+    ],
+    "signalen": [
+     {
+      "code": "restricted_cash",
+      "tekst": "Er is restricted cash vastgelegd, maar de bridge telt alle liquide middelen mee. Voeg het twistpunt \"Classificatie liquide middelen\" toe of pas de post liquide middelen aan."
+     }
+    ]
+   },
+   "rev": 2,
+   "door": "Synth Begeleider",
+   "op": 1,
+   "soorten": {
+    "werkkapitaal_target": "Werkkapitaaltarget (verkoper vs koper)",
+    "debt_like": "Extra debt-like post (bijv. pensioen, bonus, claim)",
+    "cash_like": "Cash-like post (bijv. RC-vordering DGA, belastingteruggave)",
+    "debt_like_vs_werkkapitaal": "Werkkapitaal of debt-like (bijv. Vpb, vakantiegeld)",
+    "cash_classificatie": "Classificatie liquide middelen (operationeel / restricted / excess)",
+    "ebitda_vs_debt_like": "EBITDA-normalisatie naast debt-like post",
+    "vastgoed": "Vastgoed binnen of buiten de transactie, met huurcorrectie"
+   },
+   "mechanismes": [
+    "closing_accounts",
+    "locked_box",
+    "nader_te_bepalen"
+   ],
+   "rc_afwikkelingen": [
+    "aflossing_voor_closing",
+    "verrekening_met_koopprijs",
+    "nader_te_bepalen"
+   ],
+   "lening_afwikkelingen": [
+    "aflossing",
+    "omzetting_eigen_vermogen",
+    "nader_te_bepalen"
+   ],
+   "posten_koppelbaar": [
+    {
+     "id": "EQD",
+     "soort": "debt_like",
+     "bedrag": 150000,
+     "omschrijving": "Vpb tot closing"
+    }
+   ]
+  }
+ }
+}
