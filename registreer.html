@@ -2,6 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<script src="./assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Account activeren · Koers voor Morgen</title>
 <meta name="description" content="Activeer uw account voor het Koers voor Morgen-platform of stel een nieuw wachtwoord in.">
@@ -69,7 +70,7 @@
 
   <script>
   (function(){
-    var WORKER = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+    var WORKER = KVM_OMGEVING.worker; // N-224
     var app = document.getElementById('app');
 
     function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }

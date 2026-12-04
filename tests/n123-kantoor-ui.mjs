@@ -16,6 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { kvmOmgeving } from './lib-omgeving.mjs';
 
 const KEY = 'SYNTH-ADMIN-KEY-N123';
 
@@ -237,7 +238,7 @@ async function maakOmgeving(root) {
   const srv = maakWorker();
   const st = { toasts: [], confirms: [], confirmAntwoord: true };
   const ctx = vm.createContext({
-    document: doc, fetch: srv.fetch, location: { search: '' }, URLSearchParams, URL,
+    KVM_OMGEVING: kvmOmgeving(''), document: doc, fetch: srv.fetch, location: { search: '' }, URLSearchParams, URL,
     confirm: (m) => { st.confirms.push(String(m)); return st.confirmAntwoord; },
     alert: () => {}, prompt: () => null, window: { open() {} }, navigator: { clipboard: { writeText: () => Promise.resolve() } },
     setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, console,

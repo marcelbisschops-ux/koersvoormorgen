@@ -8,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { kvmOmgeving } from './lib-omgeving.mjs';
 
 // ── Minimale DOM-fixture ─────────────────────────────────────────────────────
 const VOID = new Set(['input', 'br', 'img', 'hr', 'meta', 'link']);
@@ -214,7 +215,7 @@ export async function draaiKvm024Checks(root) {
   const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
   const maak = async () => {
     const doc = maakDocument(html.slice(bodyStart + 6, scriptStart));
-    const ctx = vm.createContext({ document: doc, fetch: fetchNep, location: { search: '' }, URLSearchParams, URL, confirm: () => false, alert: () => {}, prompt: () => null,
+    const ctx = vm.createContext({ KVM_OMGEVING: kvmOmgeving(''), document: doc, fetch: fetchNep, location: { search: '' }, URLSearchParams, URL, confirm: () => false, alert: () => {}, prompt: () => null,
       window: { open() {} }, navigator: { clipboard: { writeText: () => Promise.resolve() } }, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, console });
     vm.runInContext(srcScript, ctx, { filename: 'marilyn.html' });
     ctx.toast = () => {};
@@ -273,7 +274,7 @@ export async function draaiKvm024Checks(root) {
   // Zonder geldige sleutel: geen menu en geen dashboardverzoeken.
   calls.length = 0;
   const doc2 = maakDocument(html.slice(bodyStart + 6, scriptStart));
-  const ctx2 = vm.createContext({ document: doc2, fetch: fetchNep, location: { search: '' }, URLSearchParams, URL, confirm: () => false, alert: () => {}, prompt: () => null, window: { open() {} }, navigator: {}, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, console });
+  const ctx2 = vm.createContext({ KVM_OMGEVING: kvmOmgeving(''), document: doc2, fetch: fetchNep, location: { search: '' }, URLSearchParams, URL, confirm: () => false, alert: () => {}, prompt: () => null, window: { open() {} }, navigator: {}, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, console });
   vm.runInContext(srcScript, ctx2); ctx2.toast = () => {};
   doc2.getElementById('ak').value = 'verkeerd'; doc2.getElementById('login-btn').click(); await settle();
   check(!doc2.getElementById('mar-nav') && !doc2.getElementById('t-veiligheid') && !calls.some((c) => DASH[c.pad]), 'verkeerde sleutel: geen menu, geen dashboardverzoeken');

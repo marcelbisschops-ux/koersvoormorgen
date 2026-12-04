@@ -2,6 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -29,9 +30,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #c49a4a;outline-offse
 <main class="ak-wrap"><div class="ak-kaart" id="ak" aria-live="polite"><p>Laden…</p></div></main>
 <script>
 (function () {
-  var LIJST = ['https://kantoorinzicht.marcel-bisschops.workers.dev', 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev'];
-  var q = new URLSearchParams(location.search), wp = q.get('worker') || '';
-  var WORKER = LIJST.indexOf(wp) >= 0 ? wp : LIJST[0];
+  var WORKER = KVM_OMGEVING.worker; // N-224: ene omgevingsconfiguratie
   var h = new URLSearchParams((location.hash || '').replace(/^#/, ''));
   var t = (h.get('t') || '').trim();
   // Token alleen in het geheugen: uit de adresbalk halen (fragment gaat nooit naar een server of in een verwijzing).

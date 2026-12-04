@@ -20,7 +20,7 @@
 
   <script>
   (function(){
-    var WORKER = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+    var WORKER = KVM_OMGEVING.worker; // N-224
     var app = document.getElementById('app');
 
     function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }

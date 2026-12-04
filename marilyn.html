@@ -3,6 +3,7 @@
 <html lang="nl" data-portaal="marilyn">
 <head>
 <meta charset="UTF-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <title>Koers voor Morgen · Beheer</title>
@@ -138,9 +139,8 @@ tr:hover td{background:rgba(61,107,99,.04)}
 // instelling. Security-fix 17 aug 2026 (extern codereview): een willekeurige ?worker=-waarde
 // accepteren betekende dat een gekaapte link de admin-sleutel naar een server van een aanvaller
 // kon sturen; met deze whitelist zijn alleen deze twee, door onszelf beheerde, bestemmingen mogelijk.
-const _WORKER_WHITELIST=['https://kantoorinzicht.marcel-bisschops.workers.dev','https://kantoorinzicht-staging.marcel-bisschops.workers.dev'];
-const _WORKER_PARAM=new URLSearchParams(location.search).get('worker')||'';
-const WORKER=_WORKER_WHITELIST.includes(_WORKER_PARAM)?_WORKER_PARAM:'https://kantoorinzicht.marcel-bisschops.workers.dev';
+const _WORKER_WHITELIST=[KVM_OMGEVING.PROD,KVM_OMGEVING.STAGING];
+const WORKER=KVM_OMGEVING.worker; // N-224: ene omgevingsconfiguratie
 // White-label basis — centrale merkconfig voor de beheerkant (zelfde patroon als de rest).
 const BRAND={platform:'Koers voor Morgen',bedrijf:'Bisschops Financing B.V.',suffix:'Beheer',kort:'Bisschops Financing',adres:'Grotestraat 13, 5841AA Oploo'};
 // Vaste taalregels voor elke AI-prompt in marilyn.html (5 aug 2026, zelfde tekst als index.html/mna.html).

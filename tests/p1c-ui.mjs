@@ -67,8 +67,8 @@ export async function draaiP1cUiChecks(root = process.cwd()) {
       'adresbalk: context weg, bekende staging-worker blijft');
     check(a.p1cSchoneUrl('/adv.html', '?traject=MATST001&worker=' + encodeURIComponent('https://evil.example'), WHITELIST) === '/adv.html'
       && a.p1cSchoneUrl('/adv.html', '?traject=MATST001', WHITELIST) === '/adv.html', 'adresbalk: onbekende worker of geen worker → alleen het pad');
-    check(/var _WORKER_WHITELIST=\['https:\/\/kantoorinzicht\.marcel-bisschops\.workers\.dev','https:\/\/kantoorinzicht-staging\.marcel-bisschops\.workers\.dev'\];/.test(html)
-      && /var WORKER=_WORKER_WHITELIST\.includes\(_WORKER_PARAM\)\?_WORKER_PARAM:/.test(html), 'adv.html houdt de bestaande worker-whitelist');
+    check(html.includes('var _WORKER_WHITELIST=[KVM_OMGEVING.PROD,KVM_OMGEVING.STAGING];') && html.includes('var WORKER=KVM_OMGEVING.worker;')
+      && html.includes('<script src="/assets/kvm-omgeving.js"></script>'), 'adv.html houdt de worker-whitelist, via de omgevingsconfiguratie (N-224)');
     check(/var P1C_CTX=p1cLeesContext\(location\.search\);\s*if\(P1C_CTX\)\{try\{history\.replaceState\(null,'',p1cSchoneUrl\(location\.pathname,location\.search,_WORKER_WHITELIST\)\);/.test(html),
       'context wordt bij laden gelezen en direct uit de adresbalk gehaald');
     check(!/localStorage|sessionStorage|document\.cookie|postMessage|indexedDB|sendBeacon/.test(html), 'adv.html: geen opslag, cookie, postMessage of beacon (token en context alleen in geheugen)');

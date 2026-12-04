@@ -8,11 +8,9 @@
 // ?worker= werken (testsuites en de pre-push-controle gebruiken dat).
 var WORKER=kvmKiesWorker(location.hostname,new URLSearchParams(location.search).get('worker'));
 function kvmKiesWorker(host,gevraagd){
-  var PROD='https://kantoorinzicht.marcel-bisschops.workers.dev', STAGING='https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
-  host=String(host||'').toLowerCase();
-  if(host==='koersvoormorgen.nl'||/\.koersvoormorgen\.nl$/.test(host)) return gevraagd||PROD;
-  if(/\.pages\.dev$/.test(host)) return STAGING;
-  return gevraagd||STAGING;
+  // N-224 (04-12-2026): de regel staat in assets/kvm-omgeving.js (ene omgevingsconfiguratie, in mna.html geladen).
+  // Zonder dat bestand (alleen losse rekenscripts in node) staging, nooit productie.
+  return (typeof KVM_OMGEVING!=='undefined')?KVM_OMGEVING.kies(host,gevraagd):'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 }
 // N-120 batch F: de inlogcode die de verkoper van dit traject krijgt. De server bepaalt die (verkoper_inlogcode:
 // traject-ID zolang het oude inlogmodel geldt, anders de eigen verkopercode). Een oudere server stuurt het veld niet

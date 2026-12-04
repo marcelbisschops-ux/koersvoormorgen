@@ -19,6 +19,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { kvmOmgeving } from './lib-omgeving.mjs';
 
 const STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 const T = 'TSYNTH01';
@@ -1130,7 +1131,7 @@ export async function draaiKoopmandaatTargetflowUiChecks(root = process.cwd()) {
     const script = (html.match(/<script>([\s\S]*?)<\/script>/) || [])[1];
     const draai = async (tekst) => {
       const doc = maakDocument('<span id="intro-kop">Introductieovereenkomst</span><div id="root"></div>');
-      const ctx = vm.createContext({ URLSearchParams, location: { search: '?token=' + 'a'.repeat(43), pathname: '/introductie.html' }, history: { replaceState() {} }, document: doc,
+      const ctx = vm.createContext({ KVM_OMGEVING: kvmOmgeving(''), URLSearchParams, location: { search: '?token=' + 'a'.repeat(43), pathname: '/introductie.html' }, history: { replaceState() {} }, document: doc,
         fetch: async () => ({ ok: true, status: 200, json: async () => ({ ok: true, overeenkomst: { versie: 1, tekst, inhoud_hash: 'h', verloopt_op: T0, partijen: { target_naam: 'Synth Alfa BV' } }, status: 'open' }) }) });
       vm.runInContext(script, ctx);
       await flush();

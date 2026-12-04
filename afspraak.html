@@ -2,6 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<script src="./assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plan een afspraak · Koers voor Morgen</title>
 <meta name="description" content="Plan zelf een gesprek op een dinsdag- of donderdagmiddag, of stel een eigen dag en tijd voor.">
@@ -147,7 +148,7 @@
 
   <script>
   (function(){
-    var API = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+    var API = KVM_OMGEVING.worker; // N-224
     var app = document.getElementById('afspraak-app');
     var stepsEl = document.getElementById('afspr-steps');
     var state = { slots: [], gekozenDatum: null, gekozenTijd: null, modus: 'slot' };

@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { kvmOmgeving } from './lib-omgeving.mjs';
 
 const PROD = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
 const STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
@@ -75,6 +76,7 @@ async function draaiPagina(root, search, fetchImpl) {
   const calls = [];
   const vervangen = [];
   const ctx = {
+    KVM_OMGEVING: kvmOmgeving(search),
     URLSearchParams,
     location: { search, pathname: '/introductie.html', hash: '', origin: 'http://localhost:8799' },
     history: { replaceState: (s, t, u) => { vervangen.push(String(u)); } },
@@ -119,12 +121,12 @@ export async function draaiN115UiChecks(root = process.cwd()) {
   // ── A. Statisch: introductie.html ──
   const regel = (src, re) => { const m = src.match(re); return m ? m[0].trim() : null; };
   const marilyn = fs.readFileSync(path.join(root, 'marilyn.html'), 'utf8');
-  ['^\\s*const _WORKER_WHITELIST=.*$', '^\\s*const _WORKER_PARAM=.*$', '^\\s*const WORKER=.*$'].forEach((p) => {
+  ['^\\s*const _WORKER_WHITELIST=.*$', '^\\s*const WORKER=.*$'].forEach((p) => {
     const re = new RegExp(p, 'm');
     const a = regel(marilyn, re), b = regel(code, re);
     check(a && b && a === b, 'introductie.html gebruikt exact dezelfde workerregel als marilyn.html: ' + (a || p));
   });
-  check(!/<script[^>]*\bsrc=/i.test(html), 'introductie.html laadt geen externe scripts');
+  check(!/<script[^>]*\bsrc=(?!"\/assets\/kvm-omgeving\.js")/i.test(html), 'introductie.html laadt geen externe scripts (alleen de eigen omgevingsconfiguratie, N-224)');
   check(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(code), 'introductie.html bouwt de DOM uitsluitend met textContent/createElement (geen HTML-injectie)');
   check(!/localStorage|sessionStorage|document\.cookie|console\.|sendBeacon|gtag|googletagmanager|analytics|plausible|hotjar/i.test(code), 'introductie.html bevat geen opslag, logging of analytics');
   check(/<meta name="referrer" content="no-referrer">/.test(html), 'introductie.html lekt het token niet via de Referer-header');

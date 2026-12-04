@@ -34,6 +34,7 @@ import vm from 'vm';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { createHash, webcrypto } from 'crypto';
 import { kvm005Blok } from './lib-kvm005-geldvelden.mjs';
+import { kvmOmgeving } from './lib-omgeving.mjs';
 
 const CODES = { verkoper: 'VSYN0001', koper: 'KSYN0002', tussen: 'TSYN0003' };
 const REF = 'TR-ABCD-EFGH-JKLM-NPQR';
@@ -442,7 +443,7 @@ function laadDemo(root, { search = '', antwoord = () => Promise.resolve({ ok: fa
     documentElement: { requestFullscreen: () => { fullscreen++; return Promise.resolve(); } },
     exitFullscreen: () => Promise.resolve(),
   };
-  const ctx = vm.createContext({ document, location: { search }, URLSearchParams, fetch: (url, opts) => { fetches.push({ url, opts }); return antwoord(); } });
+  const ctx = vm.createContext({ KVM_OMGEVING: kvmOmgeving(search), document, location: { search }, URLSearchParams, fetch: (url, opts) => { fetches.push({ url, opts }); return antwoord(); } });
   vm.runInContext(demoScript(lees(root, 'demo.html')), ctx, { filename: 'demo.html#script' });
   const slides = vm.runInContext('SLIDES', ctx);
   return { ctx, els, kinderen, fetches, doc, slides, fullscreen: () => fullscreen, huidige: () => vm.runInContext('huidige', ctx) };
@@ -1401,12 +1402,13 @@ export async function draaiDocumentOutputSecurityChecks(root = process.cwd()) {
   tryCheck('demo bestand', () => {
     const src = lees(root, 'demo.html');
     check(src.includes('<meta name="robots" content="noindex, nofollow">'), 'demo.html: noindex, nofollow behouden');
-    check((src.match(/<script/g) || []).length === 2 && (src.match(/<script src=/g) || []).length === 1 && src.includes('<script src="mna/22-journey.js"></script>') && src.includes('<script>\n') && (src.match(/<link /g) || []).join() === '<link ' && src.includes('<link rel="stylesheet" href="/assets/fonts.css">'),
-      'demo.html: één inline script plus uitsluitend de gedeelde journeycomponent (mna/22-journey.js), alleen de bestaande lokale fonts.css');
+    check((src.match(/<script/g) || []).length === 3 && (src.match(/<script src=/g) || []).length === 2 && src.includes('<script src="/assets/kvm-omgeving.js"></script>') && src.includes('<script src="mna/22-journey.js"></script>') && src.includes('<script>\n') && (src.match(/<link /g) || []).join() === '<link ' && src.includes('<link rel="stylesheet" href="/assets/fonts.css">'),
+      'demo.html: één inline script plus uitsluitend de omgevingsconfiguratie (N-224) en de gedeelde journeycomponent (mna/22-journey.js), alleen de bestaande lokale fonts.css');
     const jrDemo = src.slice(src.indexOf('const DEMO_JOURNEY='), src.indexOf('let huidige=0;'));
     check(jrDemo.length > 1000 && !/fetch\(|WORKER|"bron"/.test(jrDemo) && /\(fictief\)/.test(jrDemo), 'demo.html #97: journey uitsluitend uit ingebedde fictieve gegevens, geen backendaanroep, geen bronvermelding');
-    check(src.includes("const _WORKER_WHITELIST=['" + DEMO_PROD + "','" + DEMO_STAGING + "'];") && src.includes("const WORKER=_WORKER_WHITELIST.includes(_WORKER_PARAM)?_WORKER_PARAM:'" + DEMO_PROD + "';"),
-      'demo.html: WORKER-whitelist en productiestandaard ongewijzigd');
+    check(src.includes('const WORKER=KVM_OMGEVING.worker;') && kvmOmgeving('').worker === DEMO_PROD && kvmOmgeving('?worker=https%3A%2F%2Fevil.example').worker === DEMO_PROD
+      && kvmOmgeving('?worker=' + encodeURIComponent(DEMO_STAGING)).worker === DEMO_STAGING && kvmOmgeving('', 'maes.kantoorinzicht-frontend.pages.dev').worker === DEMO_STAGING,
+      'demo.html: WORKER via de omgevingsconfiguratie (N-224): productiestandaard op koersvoormorgen.nl, whitelist, demo/preview altijd staging');
     const urls = [...new Set(src.match(/https?:\/\/[^\s'"`<)]+/g) || [])];
     const vreemd = urls.filter((u) => ![DEMO_PROD, DEMO_STAGING, ...DEMO_BRONNEN].includes(u));
     check(!vreemd.length, 'demo.html: geen andere externe URL\'s dan de workers en de vier bronlinks' + (vreemd.length ? ' — ' + vreemd.join(', ') : ''));

@@ -3,6 +3,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gebruiksvoorwaarden Platform - Koers voor Morgen</title>
 <link rel="stylesheet" href="/assets/fonts.css">
@@ -40,7 +41,7 @@ Koers voor Morgen is een product van Bisschops Financing B.V. (KvK 08208520) &mi
 </div>
 </div>
 <script>
-fetch('https://kantoorinzicht.marcel-bisschops.workers.dev/gebruiker/voorwaarden').then(function(r){return r.json();}).then(function(d){
+fetch(KVM_OMGEVING.worker+'/gebruiker/voorwaarden').then(function(r){return r.json();}).then(function(d){
   var gv=(d&&d.gv)||{};
   document.getElementById('meta').textContent='Voor adviseurs die gebruikmaken van het M&A-platform · Versie '+(gv.versie||'-');
   var tekst=String(gv.tekst||'Kon de tekst niet laden.');

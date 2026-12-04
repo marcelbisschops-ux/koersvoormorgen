@@ -3,6 +3,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -57,9 +58,8 @@ a{color:var(--teal)}
 'use strict';
 // Zelfde whitelist als marilyn.html (security-fix 17 aug 2026): een willekeurige ?worker=-waarde
 // zou het linktoken naar een vreemde server sturen. Alleen de bekende staging-worker is toegestaan.
-const _WORKER_WHITELIST=['https://kantoorinzicht.marcel-bisschops.workers.dev','https://kantoorinzicht-staging.marcel-bisschops.workers.dev'];
-const _WORKER_PARAM=new URLSearchParams(location.search).get('worker')||'';
-const WORKER=_WORKER_WHITELIST.includes(_WORKER_PARAM)?_WORKER_PARAM:'https://kantoorinzicht.marcel-bisschops.workers.dev';
+const _WORKER_WHITELIST=[KVM_OMGEVING.PROD,KVM_OMGEVING.STAGING];
+const WORKER=KVM_OMGEVING.worker; // N-224: ene omgevingsconfiguratie
 
 var TOKEN=new URLSearchParams(location.search).get('token')||'';
 try{

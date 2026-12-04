@@ -5,7 +5,9 @@
   /* bezoek-telemetrie: één beacon per paginaweergave naar de eigen worker (first-party,
      cookieloos, geen derde partij). Geen retry, geen invloed op de paginalading. */
   try {
-    var pvUrl = "https://kantoorinzicht.marcel-bisschops.workers.dev/pageview";
+    /* N-224: backend uit de ene omgevingsconfiguratie (assets/kvm-omgeving.js); zonder die configuratie geen beacon. */
+    if (!window.KVM_OMGEVING) throw 0;
+    var pvUrl = window.KVM_OMGEVING.worker + "/pageview";
     var pvData = JSON.stringify({ path: location.pathname, ref: document.referrer || "" });
     if (navigator.sendBeacon) {
       navigator.sendBeacon(pvUrl, pvData);

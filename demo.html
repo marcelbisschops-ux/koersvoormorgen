@@ -3,6 +3,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex, nofollow">
@@ -235,9 +236,8 @@ body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
 
 <script src="mna/22-journey.js"></script>
 <script>
-const _WORKER_WHITELIST=['https://kantoorinzicht.marcel-bisschops.workers.dev','https://kantoorinzicht-staging.marcel-bisschops.workers.dev'];
-const _WORKER_PARAM=new URLSearchParams(location.search).get('worker')||'';
-const WORKER=_WORKER_WHITELIST.includes(_WORKER_PARAM)?_WORKER_PARAM:'https://kantoorinzicht.marcel-bisschops.workers.dev';
+const _WORKER_WHITELIST=[KVM_OMGEVING.PROD,KVM_OMGEVING.STAGING];
+const WORKER=KVM_OMGEVING.worker; // N-224: ene omgevingsconfiguratie
 
 // ── Poort: dezelfde beheersleutel als marilyn.html, gevalideerd via een echte, bestaande
 // admin-only aanroep — geen apart wachtwoord om te onthouden of te beheren. De sleutel blijft

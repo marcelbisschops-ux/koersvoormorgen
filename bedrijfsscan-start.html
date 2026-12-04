@@ -3,6 +3,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Strategische Bedrijfsscan - Koers voor Morgen</title>
 <!-- BUILD: 27 May 10:45 -->
@@ -319,7 +320,7 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 <script>
 
 /* ======== CONFIG ======== */
-const WORKER = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+const WORKER = KVM_OMGEVING.worker; // N-224
 // White-label basis — centrale merkconfig voor de publieke scan (zelfde patroon als de rest).
 const BRAND = { platform:'Koers voor Morgen', bedrijf:'Bisschops Financing B.V.', bedrijfKort:'Bisschops Financing BV' };
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}

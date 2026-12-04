@@ -3,6 +3,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
+<script src="/assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Overname aandragen — Koersvoormorgen</title>
 <meta name="description" content="Kent u een onderneming met verkoop- of overnameplannen? Draag het hier aan.">
@@ -79,7 +80,7 @@ h1{font-family:'Playfair Display',serif;font-size:1.9rem;font-weight:600;color:v
 </div>
 
 <script>
-var WORKER='https://kantoorinzicht.marcel-bisschops.workers.dev';
+var WORKER=KVM_OMGEVING.worker; // N-224
 function ge(id){return document.getElementById(id);}
 var emailRe=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

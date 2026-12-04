@@ -79,6 +79,7 @@ SKELETON = """<!doctype html>
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<script src="{{{{ROOT}}}}assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{desc}">

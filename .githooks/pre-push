@@ -41,6 +41,12 @@ if ! node tests/n216-geen-spraakherkenning.mjs; then
   exit 1
 fi
 
+# N-224 (Marcel 04-12-2026): demo/preview (*.pages.dev) mag nooit met productie praten; één omgevingsconfiguratie.
+if ! node tests/n224-omgevingsscheiding.mjs; then
+  echo "✗ N-224: omgevingsscheiding geschonden — push geweigerd." >&2
+  exit 1
+fi
+
 # Release- en back-upprocedure (02-12-2026): snelle scripttests zonder netwerk, vóór de lange UI-suite.
 for t in tests/deploy-voorcontrole.test.sh tests/releaseherkomst-schone-werkboom.test.sh tests/backup-deelstatus.test.sh tests/backup-export-watchdog.test.sh; do
   if ! bash "$t" >/tmp/kvm-scripttest.$$ 2>&1; then
