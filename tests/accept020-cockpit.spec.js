@@ -32,7 +32,15 @@ function backend(opts = {}) {
       return { json: { ok: true, kantoor: { naam: 'Synth Kantoor', status: 'actief' }, rol, leden, modules: [{ id: 'traject', naam: 'Trajecten', aan: true }, { id: 'crm', naam: 'Relaties (CRM)', aan: crm }] } };
     }
     if (r.pad === '/gebruikers/crm/opportunities' && r.method === 'GET') return { json: st.opps };
-    if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') return { json: st.orgs };
+    if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') {
+      st.lijstQ = (st.lijstQ || []).concat([r.zoek || '']);
+      const q = new URLSearchParams(r.zoek || '');
+      return { json: st.orgs.filter((o) => (q.get('status') ? (q.get('status') === 'alle' || (o.status || 'actief') === q.get('status')) : (o.status || 'actief') !== 'gearchiveerd') && (q.get('toewijzing') !== 'niet_toegewezen' || o.niet_toegewezen)) };
+    }
+    // A20-REL: medewerkers, toewijzen en status.
+    if (r.pad === '/gebruikers/crm/medewerkers') return { json: { medewerkers: [{ id: 'u1', naam: 'Synth Partner' }, { id: 'u2', naam: 'Synth Collega' }], mag_toewijzen: rol === 'eigenaar' } };
+    if (r.pad === '/gebruikers/crm/organisaties/org1/toewijzen') { st.posts.push(['toewijzen', b]); const m = { u1: 'Synth Partner', u2: 'Synth Collega' }; Object.assign(st.orgs[0], { verantwoordelijke_id: b.verantwoordelijke_id, verantwoordelijke_naam: m[b.verantwoordelijke_id] || null, niet_toegewezen: b.verantwoordelijke_id ? 0 : 1 }); return { json: { ok: true } }; }
+    if (r.pad === '/gebruikers/crm/organisaties/org1/status') { st.posts.push(['status', b]); Object.assign(st.orgs[0], { status: b.status, status_reden: b.status === 'actief' ? null : b.reden || null, status_datum: b.status === 'actief' ? null : (b.datum || '2026-12-04') }); return { json: { ok: true } }; }
     if (r.pad === '/gebruikers/crm/organisaties/org1') return { json: { organisatie: st.orgs[0], contactpersonen: st.contacten || [], activiteiten: [], opportunities: st.opps.filter((o) => o.organisatie_id === 'org1') } };
     if (r.pad === '/gebruikers/crm/organisaties/resolve') {
       st.posts.push(['resolve', b]);
@@ -115,7 +123,7 @@ async function onderschep(context, baseURL, api) {
     if (u.origin === STAGING) {
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       if (VERTRAGING[u.pathname]) await new Promise((res) => setTimeout(res, VERTRAGING[u.pathname]));
-      const r = await api({ method: req.method(), pad: u.pathname, headers: req.headers(), body: req.postData() });
+      const r = await api({ method: req.method(), pad: u.pathname, zoek: u.search, headers: req.headers(), body: req.postData() });
       return route.fulfill({ status: (r && r.status) || (r ? 200 : 404), headers: cors, contentType: 'application/json', body: JSON.stringify(r ? r.json : { error: 'fixture: onbekend' }) });
     }
     extern.push(u.origin + u.pathname);
@@ -144,7 +152,7 @@ const nav = async (page, tekst) => {
 test('kantoorcockpit: schakelaar Kantoor | Mijn werkruimte en alle onderdelen bereikbaar vanuit de groepen', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Mijn werkruimte');
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Notities (privé)', 'Gespreksscript', 'Fee en kans per match', 'Landkaart', 'Mijn opbrengst', 'Kennisbank']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Notities (privé)', 'Gespreksscript', 'Mijn relaties', 'Fee en kans per match', 'Landkaart', 'Mijn opbrengst', 'Kennisbank']);
   expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Mijn werkruimte', 'Commercie', 'Financiën', 'Kennis']);
   await expect(page.locator('body')).toContainText('Synth Overname BV');
   await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
@@ -246,9 +254,9 @@ test('relaties, leads en matching: lijst, filter, kans toevoegen, fase wijzigen,
   await expect(page.locator('body')).toContainText('1 nieuwe lead');
   await expect(page.locator('.wr-tabel').first()).toContainText('Verkoop praktijk');
   await expect(page.locator('#km-lijst')).toHaveCount(1);
-  await page.locator('.wr-balk select').selectOption('gewonnen');
+  await page.locator('.wr-balk select').first().selectOption('gewonnen');
   await expect(page.locator('body')).toContainText('Geen kansen met dit filter.');
-  await page.locator('.wr-balk select').selectOption('');
+  await page.locator('.wr-balk select').first().selectOption('');
   await page.locator('select[aria-label="Fase van Fictief Accountants BV"]').first().selectOption('in_gesprek');
   await expect(page.locator('#wr-melding-plek')).toContainText('Fase bijgewerkt.');
   expect(be.st.posts).toContainEqual(['fase', 'opp1', 'in_gesprek']);
@@ -271,6 +279,55 @@ test('relaties, leads en matching: lijst, filter, kans toevoegen, fase wijzigen,
   expect(be.st.posts.filter((p) => p[0] === 'resolve')[1][1].negeer_suggesties).toBe(true);
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
+});
+
+// A20-REL (04-12-2026): centraal relatiebeheer, toewijzen en afvoeren; ook bereikbaar vanuit Mijn werkruimte.
+test('relatiebeheer: verantwoordelijke toewijzen, archiveren en terugvinden, Mijn relaties', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL);
+  be.st.orgs[0].verantwoordelijke_id = 'u2'; be.st.orgs[0].verantwoordelijke_naam = 'Synth Collega';
+  be.st.orgs.push({ id: 'org2', naam: 'Fictief Zonder Eigenaar BV', plaats: 'Venlo', niet_toegewezen: 1 });
+  await nav(page, 'Relaties, leads en matching');
+  await expect(page.locator('.wr-balk')).toContainText('1 niet toegewezen');
+  const rij = page.locator('.wr-tabel tr', { hasText: 'Fictief Zonder Eigenaar BV' });
+  await expect(rij).toContainText('Niet toegewezen');
+  await expect(page.locator('.wr-tabel tr', { hasText: 'Fictief Accountants BV' }).last()).toContainText('Synth Collega');
+  await page.getByLabel('Verantwoordelijke').selectOption('niet_toegewezen');
+  await expect.poll(() => be.st.lijstQ.filter((q) => q === '?toewijzing=niet_toegewezen').length).toBeGreaterThan(1);
+  await page.getByLabel('Verantwoordelijke').selectOption('');
+  // Toewijzen door de kantooreigenaar.
+  await page.locator('.wr-link', { hasText: 'Fictief Accountants BV' }).first().click();
+  await page.locator('form[onsubmit*="wrWijsRelatieToe"] select').selectOption('u1');
+  await page.locator('form[onsubmit*="wrWijsRelatieToe"] button').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Relatieverantwoordelijke opgeslagen.');
+  expect(be.st.posts.find((p) => p[0] === 'toewijzen')[1]).toEqual({ verantwoordelijke_id: 'u1' });
+  // Archiveren met reden: weg uit de standaardlijst, terug te vinden via het statusfilter.
+  await page.locator('form[onsubmit*="wrZetRelStatus"] select').selectOption('gearchiveerd');
+  await page.locator('form[onsubmit*="wrZetRelStatus"] input[name="reden"]').fill('Praktijk verkocht');
+  await page.locator('form[onsubmit*="wrZetRelStatus"] button').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Status opgeslagen.');
+  expect(be.st.posts.find((p) => p[0] === 'status')[1]).toEqual({ status: 'gearchiveerd', reden: 'Praktijk verkocht', datum: '' });
+  await expect(page.locator('.wr-paneel').first()).toContainText('Gearchiveerd');
+  await page.locator('.wr-link', { hasText: 'Alle relaties' }).click();
+  await expect(page.locator('.wr-tabel').last()).not.toContainText('Fictief Accountants BV');
+  await page.getByLabel('Status').selectOption('gearchiveerd');
+  await expect(page.locator('.wr-tabel').last()).toContainText('Fictief Accountants BV');
+  // Mijn relaties in de persoonlijke cockpit: zelfde relatiebestand, standaard gefilterd op mij.
+  await page.locator('.wr-wissel-knop', { hasText: 'Mijn werkruimte' }).click();
+  await page.locator('.wr-nav-knop', { hasText: 'Mijn relaties' }).click();
+  await expect(page.locator('.wr-titel')).toHaveText('Mijn relaties');
+  await expect.poll(() => be.st.lijstQ.includes('?toewijzing=mij')).toBe(true);
+  await expect(page.locator('form[onsubmit*="wrNieuweRelatie"]')).toBeVisible();
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+
+test('relatiebeheer: een medewerker ziet de verantwoordelijke maar kan niet toewijzen', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, { rol: 'lid' });
+  await nav(page, 'Relaties, leads en matching');
+  await page.locator('.wr-link', { hasText: 'Fictief Accountants BV' }).first().click();
+  await expect(page.locator('form[onsubmit*="wrWijsRelatieToe"]')).toHaveCount(0);
+  await expect(page.locator('.wr-paneel').first()).toContainText('Relatieverantwoordelijke:');
+  await expect(page.locator('form[onsubmit*="wrZetRelStatus"]')).toBeVisible();
 });
 
 test('relatiemodule uit: duidelijke melding, zoekopdrachten blijven bereikbaar, geen fout', async ({ page, context, baseURL }) => {
