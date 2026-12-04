@@ -55,6 +55,8 @@ SCRIPT_REPO="$(git -C "$(cd "$(dirname "$0")" && pwd)" rev-parse --show-toplevel
 FE_DIR="${KVM_FE_DIR:-$SCRIPT_REPO}"
 BE_DIR="${KVM_BE_DIR:-$HOME/Documents/GitHub/koersvoormorgen-backend/backend}"
 WORKER_URL="https://kantoorinzicht.marcel-bisschops.workers.dev"
+# Vaste productie-URL: draai_regressietest exporteert WORKER_URL=staging, dus na de regressie wijst WORKER_URL naar staging.
+PROD_WORKER_URL="https://kantoorinzicht.marcel-bisschops.workers.dev"
 PAGES_PROJECT="kantoorinzicht-frontend"
 WAT="${1:-alles}"
 REGRESSIE_STATUS="onbekend"
@@ -103,6 +105,17 @@ controleer_productieherkomst() {
   exit 1
 }
 
+# N-220 (04-12-2026): na een deploy met een hogere SCHEMA_VERSION voert de eerste niet-/health-aanvraag de volledige
+# initDB-migratie uit (~100 s). Zelf opwarmen, zodat noch de regressietest noch de eerste gebruiker daarop wacht.
+# /health slaat initDB bewust over; /mna/versie is openbaar en zonder gegevens. Tweede aanvraag moet snel en 200 zijn.
+warm_op() { # $1 = worker-basis-URL; geeft 1 terug als de worker na opwarmen niet snel antwoordt
+  local eerste tweede
+  eerste=$(curl -s -o /dev/null -m 300 -w '%{http_code} %{time_total}s' "$1/mna/versie") || eerste="mislukt"
+  tweede=$(curl -s -o /dev/null -m 30 -w '%{http_code} %{time_total}' "$1/mna/versie") || tweede="000 99"
+  echo "Opwarmen $1: eerste aanvraag $eerste, tweede ${tweede% *} ${tweede#* }s"
+  [ "${tweede% *}" = "200" ] && awk -v t="${tweede#* }" 'BEGIN{exit !(t+0 < 10)}'
+}
+
 deploy_backend_staging() {
   echo ""
   echo "════════ BACKEND · STAGING ════════"
@@ -111,6 +124,8 @@ deploy_backend_staging() {
   npx wrangler deploy cloudflare-worker.js --env=staging --tag "${HERKOMST_COMMIT:0:12}" --message "commit $HERKOMST_COMMIT"
   echo ""
   echo "Staging live: https://kantoorinzicht-staging.marcel-bisschops.workers.dev/health"
+  warm_op "https://kantoorinzicht-staging.marcel-bisschops.workers.dev" \
+    || echo "🟠 Staging reageert na opwarmen nog niet snel (N-220); de regressietest kan daardoor op een time-out falen."
   echo "Test daar de gewijzigde route(s) vóór je verdergaat."
 }
 
@@ -177,8 +192,9 @@ deploy_backend_prod() {
   npx wrangler deploy cloudflare-worker.js --tag "${HERKOMST_COMMIT:0:12}" --message "commit $HERKOMST_COMMIT (main)"
   echo ""
   echo -n "Health check: "
-  curl -s "$WORKER_URL/health" || echo "(health-check mislukt — controleer handmatig)"
+  curl -s "$PROD_WORKER_URL/health" || echo "(health-check mislukt — controleer handmatig)"
   echo ""
+  warm_op "$PROD_WORKER_URL" || echo "🟠 Productie reageert na opwarmen nog niet snel (N-220); controleer handmatig vóór gebruikers."
   controleer_productieherkomst --expect-worker-commit "$HERKOMST_COMMIT"
   if [ "${KVM_SKIP_PREDEPLOY:-}" != "1" ]; then
     bash ./predeploy.sh --rapporteer-productie
