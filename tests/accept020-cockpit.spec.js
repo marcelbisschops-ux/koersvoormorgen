@@ -31,6 +31,30 @@ function backend(opts = {}) {
         : [{ id: 'u2', naam: 'Synth Collega', email: 'collega@voorbeeld.invalid', rol: 'lid', status: 'actief', laatst_ingelogd: null, crm_toegang: 'eigen', ik: true }];
       return { json: { ok: true, kantoor: { naam: 'Synth Kantoor', status: 'actief' }, rol, leden, modules: [{ id: 'traject', naam: 'Trajecten', aan: true }, { id: 'crm', naam: 'Relaties (CRM)', aan: crm }] } };
     }
+    // A20-MED (04-12): medewerkersbeheer door de kantooreigenaar; fixture bootst de serverregels na.
+    if (r.pad.startsWith('/mna/kantoor/medewerkers')) {
+      if (rol !== 'eigenaar') return { status: 403, json: { error: 'Alleen de kantooreigenaar beheert medewerkers.' } };
+      st.med = st.med || [
+        { id: 'u1', naam: 'Synth Partner', email: 'partner@voorbeeld.invalid', rol: 'eigenaar', status: 'actief', relatietoegang: 'team', laatst_ingelogd: null, gedeactiveerd_op: null, werk: { opdrachten: 1, koopmandaten: 0, relaties: 1, kansen: 0, acties: 1 } },
+        { id: 'u2', naam: 'Synth Collega', email: 'collega@voorbeeld.invalid', rol: 'lid', status: 'actief', relatietoegang: 'eigen', laatst_ingelogd: null, gedeactiveerd_op: null, werk: { opdrachten: 2, koopmandaten: 1, relaties: 3, kansen: 1, acties: 2 } },
+      ];
+      if (r.method === 'GET') return { json: { ok: true, ik: 'u1', medewerkers: st.med } };
+      if (r.pad === '/mna/kantoor/medewerkers/uitnodigen') { st.posts.push(['med-uitnodigen', b]); const n = { id: 'u3', naam: b.naam, email: b.email, rol: b.rol, status: 'uitgenodigd', relatietoegang: b.relatietoegang, laatst_ingelogd: null, gedeactiveerd_op: null, werk: { opdrachten: 0, koopmandaten: 0, relaties: 0, kansen: 0, acties: 0 } }; st.med.push(n); return { json: { ok: true, medewerker: n, mail_verzonden: true } }; }
+      const mm = r.pad.match(/^\/mna\/kantoor\/medewerkers\/([^/]+)\/([a-z-]+)$/);
+      const x = mm && st.med.find((y) => y.id === mm[1]);
+      if (!x) return { status: 404, json: { error: 'Medewerker niet gevonden in je kantoor.' } };
+      st.posts.push(['med-' + mm[2], mm[1], b]);
+      if (mm[2] === 'wijzig') { Object.assign(x, { naam: b.naam, rol: b.rol, relatietoegang: b.relatietoegang }); return { json: { ok: true, medewerker: x } }; }
+      if (mm[2] === 'deactiveer') {
+        const w = x.werk, heeft = w.opdrachten + w.koopmandaten + w.relaties + w.kansen + w.acties > 0;
+        if (heeft && !b.overdragen_aan) return { status: 409, json: { error: 'Kies aan wie de relaties, kansen, opdrachten, koopmandaten en open acties worden overgedragen.', code: 'OVERDRACHT_NODIG', werk: w } };
+        const naar = st.med.find((y) => y.id === b.overdragen_aan);
+        x.status = 'inactief'; x.gedeactiveerd_op = Date.now(); x.werk = { opdrachten: 0, koopmandaten: 0, relaties: 0, kansen: 0, acties: 0 };
+        return { json: { ok: true, medewerker: x, overgedragen: heeft ? w : null, overgedragen_aan: naar ? { id: naar.id, naam: naar.naam } : null } };
+      }
+      if (mm[2] === 'heractiveer') { x.status = 'actief'; x.gedeactiveerd_op = null; return { json: { ok: true, medewerker: x } }; }
+      return { json: { ok: true, mail_verzonden: true } };
+    }
     if (r.pad === '/gebruikers/crm/opportunities' && r.method === 'GET') return { json: st.opps };
     if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') {
       st.lijstQ = (st.lijstQ || []).concat([r.zoek || '']);
@@ -351,7 +375,9 @@ test('kantoor: eigenaar ziet alle medewerkers en modules; collega alleen zichzel
   await expect(page.locator('#wr-medewerkers tbody tr')).toHaveCount(2);
   await expect(page.locator('body')).toContainText('Relaties (CRM)');
   await expect(page.locator('.wr-regel', { hasText: 'Relaties (CRM)' })).toContainText('Uit');
-  await expect(page.locator('body')).toContainText('Een medewerker toevoegen of verwijderen, of de toegang tot relaties wijzigen?');
+  // A20-MED (04-12): de eigenaar beheert medewerkers zelf; alleen modules lopen via Bisschops Financing.
+  await expect(page.locator('form.wr-med-nieuw')).toBeVisible();
+  await expect(page.locator('body')).toContainText('Modules gelden voor het hele kantoor; die zet Bisschops Financing aan of uit.');
   expect(net.fouten).toEqual([]);
 });
 test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL }) => {
@@ -816,6 +842,62 @@ test('stap 5 kantoorbeheer: werkverdeling op id, rechten, relatietoegang en kopp
   await expect(page.locator('.wr-titel').first()).toContainText('Koppelingen');
   expect(net.fouten).toEqual([]);
 });
+test('A20-MED kantoorbeheer: eigenaar nodigt uit, wijzigt rol en relatietoegang, deactiveert met overdracht en heractiveert', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL);
+  await nav(page, 'Medewerkers, rechten en modules');
+  await expect(page.locator('form.wr-med-nieuw')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Een medewerker toevoegen of verwijderen');
+  // Uitnodigen.
+  const nieuw = page.locator('form.wr-med-nieuw');
+  await nieuw.locator('input[name=naam]').fill('Synth Nieuwe Collega');
+  await nieuw.locator('input[name=email]').fill('nieuw@voorbeeld.invalid');
+  await nieuw.locator('select[name=relatietoegang]').selectOption('beheer');
+  await nieuw.locator('button[type=submit]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Uitnodiging verstuurd aan nieuw@voorbeeld.invalid.');
+  expect(be.st.posts.find((p) => p[0] === 'med-uitnodigen')[1]).toEqual({ naam: 'Synth Nieuwe Collega', email: 'nieuw@voorbeeld.invalid', rol: 'lid', relatietoegang: 'beheer' });
+  // Wijzigen via Beheren.
+  await page.locator('#wr-medewerkers tr[data-lid="u2"] button', { hasText: 'Beheren' }).click();
+  const beheer = page.locator('.wr-med-beheer[data-id="u2"]');
+  await beheer.locator('select[name=rol]').selectOption('eigenaar');
+  await beheer.locator('select[name=relatietoegang]').selectOption('team');
+  await beheer.locator('button', { hasText: 'Opslaan' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Medewerker bijgewerkt.');
+  expect(be.st.posts.find((p) => p[0] === 'med-wijzig')).toEqual(['med-wijzig', 'u2', { naam: 'Synth Collega', rol: 'eigenaar', relatietoegang: 'team' }]);
+  // Deactiveren: overzicht van het werk, ontvanger verplicht, bevestiging verplicht.
+  if (!(await page.locator('.wr-med-beheer[data-id="u2"]').count())) await page.locator('#wr-medewerkers tr[data-lid="u2"] button', { hasText: 'Beheren' }).click();
+  await expect(beheer).toContainText('2 lopende opdrachten, 1 koopmandaat, 3 relaties, 1 kans, 2 open acties');
+  const naar = beheer.locator('select[name=naar]');
+  expect(await naar.locator('option').allTextContents()).toEqual(['Kies een collega', 'Synth Partner']);
+  await beheer.locator('button', { hasText: 'Deactiveren' }).click();
+  expect(be.st.posts.filter((p) => p[0] === 'med-deactiveer').length).toBe(0);
+  await naar.selectOption('u1');
+  await beheer.locator('input[name=bevestig]').check();
+  await beheer.locator('button', { hasText: 'Deactiveren' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Medewerker gedeactiveerd; werk overgedragen aan Synth Partner.');
+  expect(be.st.posts.find((p) => p[0] === 'med-deactiveer')).toEqual(['med-deactiveer', 'u2', { overdragen_aan: 'u1' }]);
+  // Heractiveren.
+  await page.locator('#wr-medewerkers tr[data-lid="u2"] button', { hasText: 'Beheren' }).click();
+  await expect(page.locator('.wr-med-beheer[data-id="u2"]')).toContainText('Gegevens en historie zijn bewaard.');
+  await page.locator('.wr-med-beheer[data-id="u2"] button', { hasText: 'Heractiveren' }).click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Medewerker weer actief.');
+  // Jezelf deactiveren kan niet.
+  await page.locator('#wr-medewerkers tr[data-lid="u1"] button', { hasText: 'Beheren' }).click();
+  await expect(page.locator('.wr-med-beheer[data-id="u1"]')).toContainText('Je kunt jezelf niet deactiveren.');
+  await expect(page.locator('.wr-med-beheer[data-id="u1"] input[name=bevestig]')).toHaveCount(0);
+  expect(net.fouten).toEqual([]);
+});
+
+test('A20-MED kantoorbeheer: een medewerker ziet geen beheer en vraagt het niet op', async ({ page, context, baseURL }) => {
+  const verzoeken = []; page.on('request', (q) => verzoeken.push(q.url()));
+  const { net } = await start(page, context, baseURL, { rol: 'lid' });
+  await nav(page, 'Medewerkers, rechten en modules');
+  await expect(page.locator('#wr-medewerkers')).toBeVisible();
+  await expect(page.locator('form.wr-med-nieuw')).toHaveCount(0);
+  await expect(page.locator('#wr-medewerkers button', { hasText: 'Beheren' })).toHaveCount(0);
+  expect(verzoeken.filter((u) => u.includes('/mna/kantoor/medewerkers'))).toEqual([]);
+  expect(net.fouten).toEqual([]);
+});
+
 test('stap 5 kantoorbeheer: overleg niet te laden geeft onbekend, nooit 0', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
   await page.route('**/mna/werkruimte/overleg*', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Werkruimte tijdelijk niet beschikbaar.' }) }));
