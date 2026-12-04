@@ -58,7 +58,7 @@ try {
   check('deactiveren met overdracht aan eigenaar', d.status === 200 && d.json.medewerker.status === 'inactief' && d.json.overgedragen.relaties === 1);
   check('sessie van de vertrekker werkt niet meer', (await api('GET', '/gebruikers/crm/organisaties', H(lid.token))).status === 401);
   const det = await api('GET', '/gebruikers/crm/organisaties/' + orgId, H(eig.token));
-  check('relatie staat op naam van de eigenaar, overdracht in de historie', det.status === 200 && det.json.verantwoordelijke_id === eig.id && (det.json.activiteiten || []).some((a) => /Overgedragen van/.test(a.tekst || '')));
+  check('relatie staat op naam van de eigenaar, overdracht in de historie', det.status === 200 && det.json.organisatie && det.json.organisatie.verantwoordelijke_id === eig.id && (det.json.activiteiten || []).some((a) => /Overgedragen van/.test(a.tekst || '')), JSON.stringify({ s: det.status, v: det.json && det.json.organisatie && det.json.organisatie.verantwoordelijke_id === eig.id, act: ((det.json && det.json.activiteiten) || []).map((a) => a.type + ':' + String(a.tekst || '').slice(0, 60)) }));
   const h = await api('POST', '/mna/kantoor/medewerkers/' + lid.id + '/heractiveer', { ...H(eig.token), body: {} });
   check('heractiveren', h.status === 200 && h.json.medewerker.status === 'actief');
 } finally {
