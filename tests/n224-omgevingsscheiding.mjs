@@ -91,5 +91,39 @@ if (!fs.readFileSync(path.join(ROOT, 'mna.html'), 'utf8').includes('assets/kvm-o
 if (!fs.readFileSync(path.join(ROOT, 'build.py'), 'utf8').includes('assets/kvm-omgeving.js')) fout('build.py zet de configuratie niet in de <head>');
 ok('geen eigen ?worker=-afhandeling buiten de configuratie; mna en build.py gebruiken de configuratie');
 
+// 5. Zonder JavaScript (Codex R-N224 P1): de edge-laag (functions/_middleware.js) zet op *.pages.dev elke statische
+//    productie-formulieractie in de HTML zelf om en stuurt een CSP form-action mee; op productie verandert niets.
+//    HTMLRewriter bestaat alleen in de Cloudflare-runtime; hier een minimale nabootsing voor form[action].
+globalThis.HTMLRewriter = class {
+  constructor() { this.h = []; }
+  on(sel, handler) { if (sel === 'form[action]') this.h.push(handler); return this; }
+  transform(resp) {
+    const hs = this.h;
+    const tekst = (async () => (await resp.text()).replace(/<form\b([^>]*?)\baction="([^"]*)"/gi, (m, voor, act) => {
+      let nieuw = act; const el = { getAttribute: () => nieuw, setAttribute: (_k, v) => { nieuw = v; } };
+      hs.forEach((x) => x.element(el)); return '<form' + voor + 'action="' + nieuw + '"';
+    }))();
+    return new Response(new ReadableStream({ async start(c) { c.enqueue(new TextEncoder().encode(await tekst)); c.close(); } }), { status: resp.status, headers: resp.headers });
+  }
+};
+const mw = await import(path.join(ROOT, 'functions/_middleware.js'));
+const statisch = bestanden.filter((f) => f.endsWith('.html') && !f.startsWith('_src/') && fs.readFileSync(path.join(ROOT, f), 'utf8').includes('action="' + PROD));
+if (!statisch.length) fout('geen pagina met statisch productieformulier gevonden; controleer de test');
+for (const f of statisch) {
+  const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  const via = async (host) => mw.onRequest({ request: new Request('https://' + host + '/' + f), next: async () => new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }) });
+  const demo = await via('maes.kantoorinzicht-frontend.pages.dev');
+  const demoHtml = await demo.text();
+  if (demoHtml.includes('action="' + PROD)) fout(f + ': productie-formulieractie blijft op de demo staan zonder JavaScript');
+  if (!demoHtml.includes('action="' + STAGING + '/')) fout(f + ': formulier op de demo niet naar staging omgezet');
+  const csp = demo.headers.get('Content-Security-Policy') || '';
+  if (!/form-action 'self' https:\/\/kantoorinzicht-staging\./.test(csp) || csp.includes(PROD)) fout(f + ': demo mist CSP form-action die productie uitsluit (' + csp + ')');
+  const prod = await via('koersvoormorgen.nl');
+  if ((await prod.text()) !== html || prod.headers.get('Content-Security-Policy')) fout(f + ': productiepagina onterecht gewijzigd door de edge-laag');
+}
+const css = await mw.onRequest({ request: new Request('https://abc.kantoorinzicht-frontend.pages.dev/assets/x.css'), next: async () => new Response('a{}', { headers: { 'Content-Type': 'text/css' } }) });
+if ((await css.text()) !== 'a{}') fout('niet-HTML op de demo onterecht herschreven');
+ok(`zonder JavaScript: ${statisch.length} pagina's met statisch formulier op de demo edge-side naar staging, CSP form-action sluit productie uit; productie ongewijzigd`);
+
 if (fouten) { console.log(`\n✗ N-224 omgevingsscheiding: ${fouten} fout(en)`); process.exit(1); }
 console.log('\n✓ N-224 omgevingsscheiding groen');

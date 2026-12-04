@@ -72,10 +72,30 @@ function isGeblokkeerd(ruwPathname) {
   return false;
 }
 
+// N-224 (04-12-2026, Codex-review R-N224 P1): demo en previews (*.pages.dev) mogen nooit naar productie posten, ook niet
+// zonder JavaScript. assets/kvm-omgeving.js zet statische formulieren in de browser om; deze edge-laag doet hetzelfde in de
+// HTML zelf (HTMLRewriter) en zet daarnaast een CSP form-action die alleen de eigen site en staging toestaat, zodat de
+// browser een productie-POST vanaf de demo ook weigert als de omzetting om welke reden ook niet plaatsvindt.
+// Productie (koersvoormorgen.nl) wordt niet geraakt. Bewaakt door tests/n224-omgevingsscheiding.mjs.
+const N224_PROD = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+const N224_STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
+function isDemoHost(hostname) { return /\.pages\.dev$/i.test(String(hostname || '')); }
+function demoFormAction(action) {
+  const a = String(action || '');
+  return a === N224_PROD || a.startsWith(N224_PROD + '/') ? N224_STAGING + a.slice(N224_PROD.length) : a;
+}
+function demoAfscherming(response) {
+  const r = new Response(response.body, response);
+  r.headers.append('Content-Security-Policy', "form-action 'self' " + N224_STAGING);
+  if (!/text\/html/i.test(r.headers.get('Content-Type') || '') || typeof HTMLRewriter === 'undefined') return r;
+  return new HTMLRewriter().on('form[action]', { element(el) { el.setAttribute('action', demoFormAction(el.getAttribute('action'))); } }).transform(r);
+}
+
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   if (isGeblokkeerd(url.pathname)) {
     return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
   }
-  return context.next();
+  const antwoord = await context.next();
+  return isDemoHost(url.hostname) ? demoAfscherming(antwoord) : antwoord;
 }
