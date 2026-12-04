@@ -183,8 +183,13 @@ function wrTekenOverleg() {
   var fg = wrFaseGrafiek(lijst, WR.filter.fase, 'wrOhwFaseKies', 'Pipeline per fase');
   if (WR.filter.fase !== null && !fg.fasen[WR.filter.fase]) WR.filter.fase = null;
   var tabel = WR.filter.fase === null ? lijst : lijst.filter(function (x) { return fg.fasen[WR.filter.fase].ids.indexOf(x.id) >= 0; });
+  // A16-OVL (acceptatie 04-12): bovenaan per adviseur waar iedereen mee bezig is, direct bij te werken; de financiële
+  // overzichten, prognoses en de volledige opdrachtentabel staan daaronder (zelfde gegevens en berekeningen).
+  h += wrOhwPerAdviseurHtml(tabel);
+  h += '<h2 class="wr-h">Financieel overzicht en prognose</h2>';
   h += wrTotalenHtml(lijst);
   h += '<div class="wr-grid2">' + wrMaandGrafiekHtml(lijst) + fg.html + (WR.filter.fase !== null ? '<div class="wr-sub">Gefilterd op deze fase. Klik nogmaals om alle fasen te tonen.</div>' : '') + '</section></div>';
+  h += '<h2 class="wr-h">Alle opdrachten met financiële details</h2>';
   if (!tabel.length) h += '<div class="wr-leeg">Geen mandaten binnen dit filter.</div>';
   else h += wrOhwTabelHtml(tabel);
   h += '<h2 class="wr-h">Honoraria koopmandaten</h2><div id="wr-km-hon"><div class="wr-sub">Laden…</div></div>';
@@ -205,6 +210,67 @@ function wrKmHonLaad() {
         + '<div id="wr-hon-' + id + '"><button type="button" class="wr-link" onclick="wrHonLaad(\'' + id + '\')">Honoraria tonen (vergoedingen, introducties, facturen en betalingen)</button></div></div>';
     }).join('');
   });
+}
+// ── A16-OVL: per adviseur (uitklapbaar), compact en direct bewerkbaar binnen de bestaande rechten ──
+// Opdrachten zonder (actieve) verantwoordelijke staan in een eigen groep. Closingkans en verwachte closing gaan via de
+// bestaande verwachting (/mna/werkruimte/fee), de uitvalkans via de partnercockpit (alleen met financiële rechten) en de
+// deadline via de bestaande actie; telkens met compare-and-swap, zodat een gelijktijdige wijziging niet verloren gaat.
+function wrOhwVolgendeActie(x) {
+  var open = (x.acties || []).filter(function (a) { return a.status === 'open'; });
+  open.sort(function (a, b) { return (a.deadline || '9999') < (b.deadline || '9999') ? -1 : (a.deadline || '9999') > (b.deadline || '9999') ? 1 : 0; });
+  return open[0] || null;
+}
+function wrOhwAandacht(x) {
+  if (x.handmatig && x.handmatig.reden) return x.handmatig.reden;
+  var r = ((x.voorstel && x.voorstel.redenen) || []).filter(function (y) { return y.niveau !== 'groen'; })[0];
+  return r ? r.tekst : '';
+}
+function wrOhwPerAdviseurHtml(l) {
+  var groepen = {}, volgorde = [];
+  l.forEach(function (x) { var k = x.verantwoordelijke_id || ''; if (!groepen[k]) { groepen[k] = { naam: x.verantwoordelijke_id ? (x.verantwoordelijke || 'onbekend') : 'Niet toegewezen', lijst: [] }; volgorde.push(k); } groepen[k].lijst.push(x); });
+  volgorde.sort(function (a, b) { return a === '' ? 1 : b === '' ? -1 : groepen[a].naam.localeCompare(groepen[b].naam, 'nl'); });
+  var h = '<h2 class="wr-h">Per adviseur</h2>';
+  if (!volgorde.length) return h + '<div class="wr-leeg">Geen opdrachten binnen dit filter.</div>';
+  var onb = '<span class="wr-sub">onbekend</span>';
+  return h + volgorde.map(function (k) {
+    var g = groepen[k], rood = g.lijst.filter(function (x) { return x.status === 'rood'; }).length, geel = g.lijst.filter(function (x) { return x.status === 'geel'; }).length;
+    var kop = '<summary><b>' + wrEsc(g.naam) + '</b> <span class="wr-sub">' + g.lijst.length + ' opdracht' + (g.lijst.length === 1 ? '' : 'en') + '</span>'
+      + (rood ? ' <span class="wr-label wr-rood">' + rood + ' blokkade' + (rood === 1 ? '' : 's') + '</span>' : '') + (geel ? ' <span class="wr-label wr-oranje">' + geel + ' aandacht</span>' : '') + '</summary>';
+    var rijen = g.lijst.map(function (x) {
+      var id = wrEsc(x.id), fz = wrFaseVan(x), a = wrAfspraak(x), act = wrOhwVolgendeActie(x), aand = wrOhwAandacht(x), fin = x.fee && ('uitval_pct' in x.fee);
+      var kans = a.kans_pct === null || a.kans_pct === undefined ? '' : a.kans_pct;
+      return '<tr class="wr-rand-' + wrEsc(x.status) + '">'
+        + '<td data-kop="Opdracht"><button type="button" class="wr-mandaat-naam" data-id="' + id + '" onclick="WR.open[this.dataset.id]=true;wrTekenOverleg();var r=document.querySelector(\'.wr-ohw [data-id=&quot;\'+this.dataset.id+\'&quot;]\');if(r)r.scrollIntoView({block:\'center\'})">' + wrEsc(x.naam) + '</button> ' + wrStatusLabel(x.status) + '</td>'
+        + '<td data-kop="Fase · voortgang">' + (fz ? wrEsc(fz.nr + '. ' + fz.titel) + '<div class="wr-voortgang" role="progressbar" aria-valuemin="0" aria-valuemax="14" aria-valuenow="' + fz.nr + '" aria-label="Fase ' + fz.nr + ' van 14"><span style="width:' + Math.round(fz.nr / 14 * 100) + '%"></span></div>' : onb) + '</td>'
+        + '<td data-kop="Aandachtspunt">' + (aand ? wrEsc(aand) : '<span class="wr-sub">geen</span>') + '</td>'
+        + '<td data-kop="Volgende actie · verantwoordelijke">' + (act ? wrEsc(act.titel) + '<div class="wr-sub">' + wrEsc(act.eigenaar_naam || '') + '</div>' : '<span class="wr-sub">geen open actie</span>') + '</td>'
+        + '<td data-kop="Deadline">' + (act ? '<input type="date" aria-label="Deadline van ' + wrEsc(act.titel) + '" value="' + wrEsc(act.deadline || '') + '" data-aid="' + wrEsc(act.id) + '" data-rev="' + act.rev + '" onchange="wrActieWijzig(this.dataset.aid,Number(this.dataset.rev),{deadline:this.value||null},this)">' : '–') + '</td>'
+        + '<td data-kop="Closingkans (%)"><input type="number" min="0" max="100" step="1" inputmode="numeric" class="wr-smal" aria-label="Closingkans van ' + wrEsc(x.naam) + '" value="' + wrEsc(kans) + '" data-id="' + id + '" onchange="wrOhwFeeVeld(this,\'kans_pct\')"></td>'
+        + '<td data-kop="Verwachte closing"><input type="month" aria-label="Verwachte closing van ' + wrEsc(x.naam) + '" value="' + wrEsc(a.verwacht_closing || '') + '" data-id="' + id + '" onchange="wrOhwFeeVeld(this,\'verwacht_closing\')"></td>'
+        + '<td data-kop="Uitvalkans (%)">' + (fin ? '<input type="number" min="0" max="100" step="1" inputmode="numeric" class="wr-smal" aria-label="Uitvalkans van ' + wrEsc(x.naam) + '" value="' + wrEsc(x.fee.uitval_pct === null || x.fee.uitval_pct === undefined ? '' : x.fee.uitval_pct) + '" data-id="' + id + '" data-rev="' + (x.fee.uitval_rev || 0) + '" onchange="wrOhwUitval(this)">' : '<span class="wr-sub">alleen kantooreigenaar</span>') + '</td>'
+        + '</tr>';
+    }).join('');
+    return '<details class="wr-ohw-adv"' + (WR.ohwDicht && WR.ohwDicht[k] ? '' : ' open') + ' data-k="' + wrEsc(k) + '" ontoggle="WR.ohwDicht=WR.ohwDicht||{};WR.ohwDicht[this.dataset.k]=!this.open">' + kop
+      + '<div class="wr-tabel-wrap"><table class="wr-tabel wr-ohw-kort"><thead><tr><th>Opdracht</th><th>Fase · voortgang</th><th>Aandachtspunt</th><th>Volgende actie · verantwoordelijke</th><th>Deadline</th><th>Closingkans (%)</th><th>Verwachte closing</th><th>Uitvalkans (%)</th></tr></thead><tbody>' + rijen + '</tbody></table></div></details>';
+  }).join('');
+}
+function wrOhwFeeVeld(el, veld) {
+  if (WR.bezig) return;
+  var x = ((WR.overleg && WR.overleg.mandaten) || []).filter(function (y) { return y.id === el.dataset.id; })[0]; if (!x) return;
+  var a = wrAfspraak(x), v = el.value;
+  if (veld === 'kans_pct' && v !== '' && !(/^\d+$/.test(v) && Number(v) <= 100)) { wrMeld('fout', 'Closingkans: een heel getal van 0 tot en met 100.'); wrTekenOverleg(); return; }
+  var b = { traject_id: x.id, rev: a.rev || 0, verwacht_closing: a.verwacht_closing || null, transactiewaarde: a.transactiewaarde === null || a.transactiewaarde === undefined ? null : Number(a.transactiewaarde), kans_pct: a.kans_pct === null || a.kans_pct === undefined ? null : Number(a.kans_pct) };
+  if (a.toelichting) b.toelichting = a.toelichting;
+  b[veld] = v === '' ? null : (veld === 'kans_pct' ? Number(v) : v);
+  WR.bezig = true; el.disabled = true;
+  wrApi('POST', '/mna/werkruimte/fee', b).then(function (r) { wrNa(r, veld === 'kans_pct' ? 'Closingkans opgeslagen.' : 'Verwachte closing opgeslagen.'); });
+}
+function wrOhwUitval(el) {
+  if (WR.bezig) return;
+  var v = el.value;
+  if (v !== '' && !(/^\d+$/.test(v) && Number(v) <= 100)) { wrMeld('fout', 'Uitvalkans: een heel getal van 0 tot en met 100.'); wrTekenOverleg(); return; }
+  WR.bezig = true; el.disabled = true;
+  wrApi('POST', '/mna/partnercockpit/opdracht', { traject_id: el.dataset.id, uitval_pct: v === '' ? null : Number(v), rev: Number(el.dataset.rev) }).then(function (r) { wrNa(r, 'Uitvalkans opgeslagen.'); });
 }
 function wrOhwFaseKies(nr) { WR.filter.fase = WR.filter.fase === nr ? null : nr; wrTekenOverleg(); }
 function wrOhwPersonen(l) { var n = {}; l.forEach(function (x) { if (x.verantwoordelijke) n[x.verantwoordelijke] = 1; if (x.adviseur) n[x.adviseur] = 1; }); return Object.keys(n).sort(function (a, b) { return a.localeCompare(b, 'nl'); }); }

@@ -105,6 +105,11 @@ function backend(opts = {}) {
     }
     const vA = r.pad.match(/^\/gebruikers\/crm\/vestigingen\/([^/]+)\/(zoek|verwijderen)$/);
     if (vA) { st.posts.push(['vestiging-' + vA[2], vA[1]]); if (vA[2] === 'verwijderen') st.vst = st.vst.filter((v) => v.id !== vA[1]); else st.vst.forEach((v) => { if (v.id === vA[1]) Object.assign(v, { geo_status: 'gevonden', lat: 52, lon: 5 }); }); return { json: { ok: true, vestigingen: st.vst } }; }
+    // A16-OVL (04-12): wijzigingen vanuit de groep Per adviseur.
+    if (r.pad === '/mna/werkruimte/fee' && r.method === 'POST') { st.posts.push(['fee', b]); return { json: { ok: true } }; }
+    const actW = r.pad.match(/^\/mna\/werkruimte\/actie\/([^/]+)$/);
+    if (actW && r.method === 'POST') { st.posts.push(['actie', actW[1], b]); return { json: { ok: true } }; }
+    if (r.pad === '/mna/partnercockpit/opdracht' && r.method === 'POST') { st.posts.push(['uitval', b]); return { json: { ok: true } }; }
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     if (r.pad === '/adviseur/create' && r.method === 'POST') { let fb = b; try { fb = JSON.parse(new URLSearchParams(r.body || '').get('data') || '{}'); } catch (e) {} st.posts.push(['create', fb]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
@@ -642,6 +647,54 @@ test('stap 2 OHW: filter op partner of adviseur, fase-klik filtert, open klappen
   await nav(page, 'OHW-overleg');
   await page.locator('button', { hasText: '+ Nieuwe opdracht' }).click();
   await expect(page.locator('#nieuwtraject-adv-modal-titel')).toBeVisible();
+  expect(net.fouten).toEqual([]);
+});
+
+test('A16 OHW: bovenaan per adviseur uitklapbaar, niet toegewezen apart, direct wijzigbaar; financieel verder naar beneden', async ({ page, context, baseURL }) => {
+  const m = [
+    MANDAAT({ id: 'MASYN020', naam: 'Synth Overname BV', verantwoordelijke: 'Synth Partner', verantwoordelijke_id: 'u1', status: 'rood', voorstel: { status: 'rood', redenen: [{ tekst: 'Synth blokkade' }] },
+      acties: [{ id: 'a1', titel: 'Synth actie te laat', soort: 'actie', eigenaar_id: 'u1', eigenaar_naam: 'Synth Partner', deadline: GISTER, status: 'open', rev: 1 }],
+      fee: { afspraak: { kans_pct: 60, transactiewaarde: 2000000, verwacht_closing: VOLGENDE, toelichting: 'Synth toelichting', rev: 3 }, uitval_pct: 10, uitval_rev: 2, verwacht: null } }),
+    MANDAAT({ id: 'MASYN021', naam: 'Synth Aankoop BV', type: 'aankoop', verantwoordelijke: 'Synth Collega', verantwoordelijke_id: 'u2', fee: { afspraak: { kans_pct: 40 }, verwacht: null } }),
+    MANDAAT({ id: 'MASYN022', naam: 'Synth Los BV', verantwoordelijke: '', verantwoordelijke_id: null }),
+  ];
+  const { be, net } = await start(page, context, baseURL, { mandaten: m });
+  await nav(page, 'OHW-overleg');
+  const groepen = page.locator('details.wr-ohw-adv');
+  await expect(groepen).toHaveCount(3);
+  expect(await groepen.locator('summary b').allTextContents()).toEqual(['Synth Collega', 'Synth Partner', 'Niet toegewezen']);
+  await expect(groepen.nth(1).locator('summary')).toContainText('1 blokkade');
+  await expect(groepen.nth(2)).toContainText('Synth Los BV');
+  // Volgorde op de pagina: eerst Per adviseur, daarna het financiële overzicht en de volledige tabel.
+  const koppen = await page.locator('h2.wr-h').allTextContents();
+  const i = (t) => koppen.findIndex((k) => k.includes(t));
+  expect(i('Per adviseur')).toBeGreaterThanOrEqual(0);
+  expect(i('Per adviseur')).toBeLessThan(i('Financieel overzicht en prognose'));
+  expect(i('Financieel overzicht en prognose')).toBeLessThan(i('Alle opdrachten met financiële details'));
+  const rij = groepen.nth(1).locator('tr', { hasText: 'Synth Overname BV' });
+  await expect(rij.locator('td[data-kop="Aandachtspunt"]')).toContainText('Synth blokkade');
+  await expect(rij.locator('td[data-kop="Volgende actie · verantwoordelijke"]')).toContainText('Synth actie te laat');
+  // Closingkans wijzigen: alleen dat veld verandert, de rest van de afspraak gaat ongewijzigd mee.
+  await rij.getByLabel('Closingkans van Synth Overname BV').fill('75');
+  await rij.getByLabel('Closingkans van Synth Overname BV').press('Tab');
+  await expect.poll(() => be.st.posts.filter((p) => p[0] === 'fee').length).toBe(1);
+  const fee = be.st.posts.find((p) => p[0] === 'fee')[1];
+  expect(fee).toMatchObject({ traject_id: 'MASYN020', rev: 3, kans_pct: 75, transactiewaarde: 2000000, verwacht_closing: VOLGENDE, toelichting: 'Synth toelichting' });
+  // Uitvalkans (kantooreigenaar) met de eigen versie van de opdracht.
+  await rij.getByLabel('Uitvalkans van Synth Overname BV').fill('20');
+  await rij.getByLabel('Uitvalkans van Synth Overname BV').press('Tab');
+  await expect.poll(() => be.st.posts.filter((p) => p[0] === 'uitval').length).toBe(1);
+  expect(be.st.posts.find((p) => p[0] === 'uitval')[1]).toEqual({ traject_id: 'MASYN020', uitval_pct: 20, rev: 2 });
+  // Zonder financiële rechten geen invoerveld voor uitval.
+  await expect(groepen.nth(0).locator('td[data-kop="Uitvalkans (%)"]')).toContainText('alleen kantooreigenaar');
+  // Ongeldige kans wordt geweigerd zonder verzoek.
+  await rij.getByLabel('Closingkans van Synth Overname BV').fill('150');
+  await rij.getByLabel('Closingkans van Synth Overname BV').press('Tab');
+  await expect(page.locator('body')).toContainText('Closingkans: een heel getal van 0 tot en met 100.');
+  expect(be.st.posts.filter((p) => p[0] === 'fee').length).toBe(1);
+  // Groep dichtklappen blijft dicht na opnieuw tekenen.
+  await groepen.nth(0).locator('summary').click();
+  await expect(groepen.nth(0)).not.toHaveAttribute('open', '');
   expect(net.fouten).toEqual([]);
 });
 
