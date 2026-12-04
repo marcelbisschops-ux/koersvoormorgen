@@ -678,12 +678,14 @@ test('A16 OHW: bovenaan per adviseur uitklapbaar, niet toegewezen apart, direct 
   await rij.getByLabel('Closingkans van Synth Overname BV').fill('75');
   await rij.getByLabel('Closingkans van Synth Overname BV').press('Tab');
   await expect.poll(() => be.st.posts.filter((p) => p[0] === 'fee').length).toBe(1);
+  await expect(page.locator('#wr-melding-plek')).toContainText('Closingkans opgeslagen.');
   const fee = be.st.posts.find((p) => p[0] === 'fee')[1];
   expect(fee).toMatchObject({ traject_id: 'MASYN020', rev: 3, kans_pct: 75, transactiewaarde: 2000000, verwacht_closing: VOLGENDE, toelichting: 'Synth toelichting' });
   // Uitvalkans (kantooreigenaar) met de eigen versie van de opdracht.
   await rij.getByLabel('Uitvalkans van Synth Overname BV').fill('20');
   await rij.getByLabel('Uitvalkans van Synth Overname BV').press('Tab');
   await expect.poll(() => be.st.posts.filter((p) => p[0] === 'uitval').length).toBe(1);
+  await expect(page.locator('#wr-melding-plek')).toContainText('Uitvalkans opgeslagen.');
   expect(be.st.posts.find((p) => p[0] === 'uitval')[1]).toEqual({ traject_id: 'MASYN020', uitval_pct: 20, rev: 2 });
   // Zonder financiële rechten geen invoerveld voor uitval.
   await expect(groepen.nth(0).locator('td[data-kop="Uitvalkans (%)"]')).toContainText('alleen kantooreigenaar');
