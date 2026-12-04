@@ -244,7 +244,10 @@ tr:hover td{background:var(--bg);cursor:pointer}
 // sturen; met deze whitelist zijn alleen deze twee, door onszelf beheerde, bestemmingen mogelijk.
 var _WORKER_WHITELIST=['https://kantoorinzicht.marcel-bisschops.workers.dev','https://kantoorinzicht-staging.marcel-bisschops.workers.dev'];
 var _WORKER_PARAM=new URLSearchParams(location.search).get('worker')||'';
-var WORKER=_WORKER_WHITELIST.includes(_WORKER_PARAM)?_WORKER_PARAM:'https://kantoorinzicht.marcel-bisschops.workers.dev';
+// DEMO-MAES 04-12-2026: op een *.pages.dev-adres (demo/preview) is staging de standaard, net als kvmKiesWorker in
+// mna/01; op koersvoormorgen.nl blijft productie de standaard. Een expliciete ?worker= uit de whitelist blijft voorgaan.
+var _WORKER_STANDAARD=/\.pages\.dev$/i.test(location.hostname)?_WORKER_WHITELIST[1]:_WORKER_WHITELIST[0];
+var WORKER=_WORKER_WHITELIST.includes(_WORKER_PARAM)?_WORKER_PARAM:_WORKER_STANDAARD;
 
 // ===== P1C (N-95, 3 okt 2026) — promotie van een koopmandaat-target en eigen trajectdoorgang =====
 // mna.html (koopmandaat) opent dit portaal met ?promotie={mandaatcode}&target={id} of ?traject={id}.
