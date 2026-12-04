@@ -4,6 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 // globalSetup controleert daarom dat de draaiende server exact deze werkboom serveert en stopt anders met een fout.
 // Centraal suiteslot (27-11-2026): scripts/fe-suite-slot.sh kiest 8799 of 8801 (beide in de staging-CORS) en zet KVM_FE_PORT.
 const PORT = Number(process.env.KVM_FE_PORT || 8799);
+// Eén vaste dag per testrun: de knoppentest kiest trajecttype/sector op dagnummer. Zonder dit kon een run rond
+// middernacht UTC in verschillende workers andere testtitels krijgen ('Test not found in the worker process').
+if (!process.env.KNOPPENTEST_DAG) process.env.KNOPPENTEST_DAG = String(Math.floor(Date.now() / 864e5));
 
 export default defineConfig({
   testDir: './tests',
