@@ -365,12 +365,13 @@ html[data-ui="2"][data-portaal="adv"] .hdr-brand{color:#C9D3E0}
 html[data-ui="2"][data-portaal="adv"] .hdr-dot{background:#3CC2AE}
 html[data-ui="2"][data-portaal="adv"] .hdr-user{color:#9FB2C8}
 html[data-ui="2"][data-portaal="adv"] .hdr-name{color:#fff}
-html[data-ui="2"][data-portaal="adv"] .hdr .btn-outline,html[data-ui="2"][data-portaal="adv"] .hdr button{background:#16263D;border:1px solid #2B4366;color:#fff}
+html[data-ui="2"][data-portaal="adv"] .hdr .btn-outline,html[data-ui="2"][data-portaal="adv"] .hdr button{white-space:nowrap;background:#16263D;border:1px solid #2B4366;color:#fff}
 html[data-ui="2"][data-portaal="adv"] .main{max-width:1240px;padding:28px 32px}
 @media (min-width:961px){
   html[data-ui="2"][data-portaal="adv"] body:has(.wr-nav){padding-left:232px}
   html[data-ui="2"][data-portaal="adv"] body:has(.wr-nav) .hdr{margin-left:-232px;padding-left:calc(2rem + 232px)}
-  html[data-ui="2"][data-portaal="adv"] .wr-nav{position:fixed;left:0;top:0;bottom:0;width:232px;flex-direction:column;gap:2px;padding:76px 12px 16px;background:var(--k2-nav);border:0;overflow-y:auto;z-index:11}
+  /* UX-11 (04-12): expliciete hoogte, anders eindigde de navy zijbalk halverwege het scherm. */
+  html[data-ui="2"][data-portaal="adv"] .wr-nav{position:fixed;left:0;top:0;bottom:0;height:100vh;width:232px;flex-direction:column;gap:2px;padding:76px 12px 16px;background:var(--k2-nav);border:0;overflow-y:auto;z-index:11}
   html[data-ui="2"][data-portaal="adv"] .wr-nav-knop{text-align:left;border:0;border-radius:9px;padding:10px 12px;color:var(--k2-nav-tekst);font:500 14px var(--k2-font)}
   html[data-ui="2"][data-portaal="adv"] .wr-nav-knop:hover{background:#16263D;color:#fff}
   html[data-ui="2"][data-portaal="adv"] .wr-nav-knop.wr-nav-actief{background:var(--k2-nav-actief);color:#fff;border:0}

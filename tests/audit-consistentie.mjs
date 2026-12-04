@@ -1767,7 +1767,7 @@ log('34. Productpunt 31: doorzoekbare handleiding en "Leg mij dit uit" (ingebedd
         check(/Leg mij dit uit/.test(knop) && /legMijDitUit\('fase'\)/.test(knop) && g.legUitKnop('onbekend<img>') === '', 'knop: vaste onderwerpen, onbekend scherm geeft geen knop en nooit ingevoegde invoer');
         const s06 = fs.readFileSync(path.join(root, 'mna/06-schermen.js'), 'utf8'), s04 = fs.readFileSync(path.join(root, 'mna/04-begeleider-dashboard.js'), 'utf8');
         const adv = fs.readFileSync(path.join(root, 'adv.html'), 'utf8');
-        check(/legUitKnop\('fase'\)/.test(s06) && /legUitKnop\('begeleider'\)/.test(s04) && /legMijDitUitAdv\('traject'\)/.test(adv), 'knop staat op het fasescherm, het begeleidersdashboard en het adviseursdashboard');
+        check(/legUitKnop\('fase'\)/.test(s06) && /legUitKnop\('begeleider'\)/.test(s04) && (/legMijDitUitAdv\('traject'\)/.test(adv) || /legMijDitUitAdv\(\\'traject\\'\)/.test(fs.readFileSync(path.join(ROOT, 'adv-werkruimte.js'), 'utf8'))), 'knop staat op het fasescherm, het begeleidersdashboard en het adviseursdashboard');
       } catch (e) { check(false, 'knophelper: kon niet worden getest: ' + String((e && e.message) || e)); }
 
       // ── C. adv.html ──

@@ -203,7 +203,7 @@ test.describe('P1C · promotie via de bestaande adviseurslogin (adv.html)', () =
     await page.goto('/adv.html?worker=' + W);
     await expect(page.locator('#p1c-login-hint')).toHaveCount(0);
     await logIn(page);
-    await expect(page.locator('body')).toContainText('M&A Trajecten');
+    await expect(page.locator('body')).toContainText('Lopende trajecten');
     expect(net.staging.some((r) => r.pad.includes('/promoveer'))).toBe(false);
   });
 });

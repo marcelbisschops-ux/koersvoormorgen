@@ -94,7 +94,7 @@ test.describe('N-77b · expliciet testerakkoord in adv.html', () => {
     const net = await onderschep(context, baseURL, b.api);
     await page.goto('/adv.html?worker=' + W);
     await logIn(page);
-    await expect(page.locator('body')).toContainText('M&A Trajecten');
+    await expect(page.locator('body')).toContainText('Lopende trajecten');
     await expect(page.locator('body')).toContainText('Synth Traject BV');
     // N-170: het dashboard laadt sinds WF-001 (goedgekeurd, live 05-11-2026) ook de kantoorwerkruimte (alleen lezen).
     // Die twee verzoeken horen bij het dashboard, niet bij testerakkoord; verder mag er niets bij komen.
@@ -121,7 +121,7 @@ test.describe('N-77b · expliciet testerakkoord in adv.html', () => {
     await expect(page.locator('#vw-tv-link')).toHaveAttribute('href', DOC);
     await expect(page.locator('#vw-tv-link')).toHaveAttribute('rel', 'noopener');
     await expect(page.locator('.vw-tv-v').first()).toHaveText('1.3');
-    await expect(page.locator('body')).not.toContainText('M&A Trajecten');
+    await expect(page.locator('body')).not.toContainText('Lopende trajecten');
     const get = net.staging.find((r) => r.method === 'GET' && r.pad === '/gebruiker/voorwaarden');
     expect(get.headers['x-gebruiker-token']).toBe(SESSIE);
     expect(accepts(net)).toEqual([]);
@@ -180,11 +180,11 @@ test.describe('N-77b · expliciet testerakkoord in adv.html', () => {
     await page.click('#vw-ok');
     await expect(page.locator('#vw-err')).toContainText('niet door de server bevestigd');
     await expect(page.locator('#vw-ok')).toBeEnabled();
-    await expect(page.locator('body')).not.toContainText('M&A Trajecten');
+    await expect(page.locator('body')).not.toContainText('Lopende trajecten');
 
     await page.click('#vw-ok');
     await expect(page.locator('#vw-err')).toContainText('status 500');
-    await expect(page.locator('body')).not.toContainText('M&A Trajecten');
+    await expect(page.locator('body')).not.toContainText('Lopende trajecten');
 
     huidig = '1.4'; // server is intussen op een nieuwe versie
     await page.click('#vw-ok');
@@ -207,7 +207,7 @@ test.describe('N-77b · expliciet testerakkoord in adv.html', () => {
     await page.goto('/adv.html?worker=' + W);
     await logIn(page, { mfa: true });
     await expect(page.locator('#vw-tv')).toBeVisible();
-    await expect(page.locator('body')).not.toContainText('M&A Trajecten');
+    await expect(page.locator('body')).not.toContainText('Lopende trajecten');
     await page.check('#vw-tv');
     await page.click('#vw-ok');
     await expect(page.locator('body')).toContainText('Synth Traject BV');

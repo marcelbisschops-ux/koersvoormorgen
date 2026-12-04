@@ -57,7 +57,7 @@ function psLaadMatches() {
   return psApi('GET', '/mna/persoonlijk/matches').then(function (r) { if (r.verouderd) return; PS.matches = r.status === 200 ? r.json.mandaten : { fout: r.json.error || 'Matches konden niet worden geladen.' }; });
 }
 
-var PS_TITEL = { notities: ['Notities (privé)', 'Notities die alleen jij ziet. Zet een notitie om in een actie bij een mandaat of relatie.'], script: ['Gespreksscript', 'Je eigen vragen voor een bezoek of gesprek; ze verschijnen bij Quick Visit.'], opbrengst: ['Mijn opbrengst', 'Je persoonlijke aandeel in de honoraria, berekend met de honorariumafspraken.'], matches: ['Fee en kans per match', 'Per kandidaat de verwachte transactiewaarde en kans, met de fee uit de honorariumafspraak.'], kaart: ['Landkaart', 'Je relaties op de kaart, op basis van de plaats in de relatiegegevens.'] };
+var PS_TITEL = { notities: ['Notities (privé)', 'Notities die alleen jij ziet. Zet een notitie om in een actie bij een mandaat of relatie.'], script: ['Gespreksscript', 'Je eigen vragen voor een bezoek of gesprek; ze verschijnen bij Quick Visit.'], opbrengst: ['Mijn opbrengst', 'Je persoonlijke aandeel in de honoraria, berekend met de honorariumafspraken.'], matches: ['Matching', 'Per kandidaat de verwachte transactiewaarde en kans, met de fee uit de honorariumafspraak.'], kaart: ['Landkaart', 'Je relaties op de kaart, op basis van de plaats in de relatiegegevens.'] };
 function psTeken() {
   // ACCEPT-019 in Mijn werkruimte: elk onderdeel is een eigen menu-item (p-<tab>); geen tweede tabbalk.
   var t = PS_TITEL[PS.tab] || ['Mijn werkruimte', ''];

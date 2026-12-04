@@ -6,7 +6,7 @@
 function wrBeginStaat() { return { modus: 'mijn', navDicht: {}, kfase: null, kdash: null, overleg: null, mijn: null, cockpit: null, koppeling: null, kennis: null, pc: null, pcScen: {}, pcJaar: null, pcOpen: {}, pcHist: {}, pcImp: null, open: {}, filter: { eigenaar: '', persoon: '', fase: null, status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
 var WR = wrBeginStaat();
 // ACCEPT-020 review F-1: bij uitloggen alle gecachte werkruimtegegevens wissen (geen gegevens van de vorige gebruiker).
-function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); }
+function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); if (typeof ckReset === 'function') ckReset(); }
 var WR_STATUS = { groen: ['Op koers', 'wr-groen'], geel: ['Aandacht', 'wr-oranje'], rood: ['Blokkade', 'wr-rood'] };
 var WR_SOORT = { actie: 'Actie', blokkade: 'Blokkade', info: 'Ontbrekende informatie' };
 var WR_KSOORT = { werkinstructie: 'Werkinstructie', template: 'Model of template', clausule: 'Clausule', vraag: 'Vraag aan collega’s', lessons: 'Lessons learned', dd_inzicht: 'DD-inzicht', onderhandeling: 'Onderhandeling', notitie: 'Notitie', besluit: 'Besluit' };
@@ -36,10 +36,12 @@ var WR_MENU = {
   kantoor: [[null, [['kdash', 'Dashboard']]], ['Commercie', [['relaties', 'Relaties, leads en matching']]], ['Operatie', [['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg']]],
     ['Financiën', [['cockpit', 'Pipeline en forecast']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
   // ACCEPT-019 (adv-persoonlijk.js): persoonlijke onderdelen als eigen menu-items (p-<tab>).
-  mijn: [[null, [['dashboard', 'Vandaag']]], ['Mijn werkruimte', [['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']]], ['Commercie', [['mijnrel', 'Mijn relaties'], ['p-matches', 'Fee en kans per match'], ['p-kaart', 'Landkaart']]],
-    ['Financiën', [['p-opbrengst', 'Mijn opbrengst']]], ['Kennis', [['kennis', 'Kennisbank']]]]
+  // ACCEPT-UX-0412 (04-12-2026): persoonlijke navigatie vanuit het dagelijkse werk; notities, script en landkaart ondersteunend,
+  // kennisbank alleen in de kantoorwerkruimte.
+  mijn: [[null, [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst']]],
+    ['Hulpmiddelen', [['p-kaart', 'Landkaart'], ['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']]]]
 };
-function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnrel' || /^p-/.test(actief) ? 'mijn' : actief === 'kennis' ? (WR.modus || 'mijn') : 'kantoor'; }
+function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnrel' || actief === 'gesprekken' || actief === 'mtrajecten' || actief === 'macties' || /^p-/.test(actief) ? 'mijn' : 'kantoor'; }
 function wrNav(actief) {
   var modus = WR.modus = wrModusVan(actief);
   var knop = function (i) { return '<button type="button" class="wr-nav-knop' + (i[0] === actief ? ' wr-nav-actief' : '') + '"' + (i[0] === actief ? ' aria-current="page"' : '') + ' onclick="wrToon(\'' + i[0] + '\')">' + i[1] + '</button>'; };
@@ -57,15 +59,25 @@ function wrNav(actief) {
   return h + '</aside><div class="wr-inhoud">';
 }
 function wrNavSluit() { return '</div></div>'; }
+// UX-11 (04-12): één kop op alle schermen van de werkruimte (was: twee verschillende koppen).
 function wrHdr() {
   return '<div class="hdr"><div class="hdr-brand"><div class="hdr-dot"></div>' + BRAND.platform + ' ' + BRAND.suffix + '</div><div class="hdr-right">'
     + '<span class="hdr-user">Ingelogd als <span class="hdr-name">' + wrEsc(G.naam) + '</span>' + (G.bedrijf ? ' &middot; ' + wrEsc(G.bedrijf) : '') + '</span>'
-    + '<button class="btn-outline" onclick="renderAdvHandleiding()">&#128214; Handleiding</button><button class="btn-outline" onclick="doLogout()">Uitloggen</button></div></div>';
+    + '<button class="btn-outline" onclick="renderAdvHandleiding()">&#128214; Handleiding</button>'
+    + '<a class="btn-outline" href="/platform/beveiliging-en-gegevens" target="_blank" rel="noopener" style="text-decoration:none">&#128274; Beveiliging &amp; continuïteit</a>'
+    + (typeof legMijDitUitAdv === 'function' ? '<button class="btn-outline" data-leg-uit="dashboard" onclick="legMijDitUitAdv(\'traject\')" title="Uitleg bij dit scherm in de handleiding">&#10067; Leg mij dit uit</button>' : '')
+    + (typeof renderHuisstijlModal === 'function' ? '<button class="btn-outline" onclick="renderHuisstijlModal()">&#127912; Huisstijl</button>' : '')
+    + (!G.isTester && typeof renderKostenModal === 'function' ? '<button class="btn-outline" onclick="renderKostenModal()">&#128176; Kosten</button>' : '')
+    + '<button class="btn-outline" onclick="doLogout()">Uitloggen</button></div></div>';
 }
 function wrToon(v) {
-  WR.melding = null;
+  // UX-11: een melding hoort bij het scherm waarop hij ontstond en verdwijnt bij navigatie (ook in Mijn werkruimte en de cockpit).
+  WR.melding = null; if (typeof PS !== 'undefined' && PS) PS.melding = null; if (typeof CK !== 'undefined' && CK) { CK.melding = null; CK.actie = false; }
   if (v === 'dashboard') { renderDashboard('vandaag'); return; }
   if (v === 'trajecten') { renderDashboard('trajecten'); return; }
+  if (v === 'mtrajecten') { renderDashboard('mtrajecten'); return; }
+  if (v === 'macties' && typeof ckTekenActies === 'function') { VIEW = 'wr-macties'; ckTekenActies(); ckLaadActies(); return; }
+  if (v === 'gesprekken' && typeof gsToon === 'function') { gsToon(); return; }
   if (/^p-/.test(v) && typeof psToon === 'function') { psToon(v.slice(2)); return; }
   VIEW = 'wr-' + v;
   if (v === 'overleg') { wrTekenOverleg(); wrLaadOverleg(); }
@@ -87,47 +99,7 @@ function wrPagina(actief, inhoud) {
 }
 function wrMeld(soort, tekst) { WR.melding = { soort: soort, tekst: tekst }; }
 
-// ── Dashboardblok bovenaan de startpagina (WF-M: aandacht → beoordelen → hierna) ──
-function wrVandaag() {
-  var el = ge('wr-vandaag'); if (!el) return;
-  var tok = G.token;
-  Promise.all([wrApi('GET', '/mna/werkruimte/overleg'), wrApi('GET', '/mna/werkruimte/mijn-acties')]).then(function (r) {
-    if (!wrZelfdeSessie(tok)) return;
-    var el2 = ge('wr-vandaag'); if (!el2) return;
-    if (r[0].status !== 200) { el2.innerHTML = ''; return; }
-    WR.overleg = r[0].json; WR.mijn = r[1].status === 200 ? r[1].json.acties : [];
-    var m = WR.overleg.mandaten || [], vandaag = wrVandaagIso();
-    var aandacht = m.filter(function (x) { return x.status !== 'groen'; }).sort(function (a, b) { return (a.status === 'rood' ? 0 : 1) - (b.status === 'rood' ? 0 : 1); });
-    var mijnTe = WR.mijn.filter(function (a) { return a.deadline && a.deadline < vandaag; });
-    var beoordelen = m.filter(function (x) { return (x.handmatig && x.handmatig.status !== x.voorstel.status) || !x.actueel; });
-    var hierna = WR.mijn.filter(function (a) { return !(a.deadline && a.deadline < vandaag); }).slice(0, 6);
-    var mandaatLink = function (x, tekst) { return '<button type="button" class="wr-link" onclick="wrOpenMandaat(\'' + wrEsc(x.id) + '\')">' + wrEsc(tekst || x.naam) + '</button>'; };
-    var h = '';
-    // WF-H: herinnering vóór het overleg (in-app), alleen met wat jij moet bijwerken.
-    if (WR.overleg.herinnering) {
-      var eigen = m.filter(function (x) { return (G.trajecten || []).some(function (t) { return String(t.id).toUpperCase() === x.id; }); });
-      var oud = eigen.filter(function (x) { return !x.actueel; });
-      h += '<div class="wr-melding wr-oranje-bg wr-herinnering" role="status"><b>Overleg ' + wrEsc(wrOverlegTekst(WR.overleg)) + '.</b> '
-        + (oud.length ? 'Werk vooraf je mandaten bij: ' + oud.map(function (x) { return '<button type="button" class="wr-link" onclick="wrOpenMandaat(\'' + wrEsc(x.id) + '\')">' + wrEsc(x.naam) + '</button>'; }).join(', ') + '. ' : 'Je mandaten zijn actueel. ')
-        + (WR.mijn.length ? 'Je hebt ' + WR.mijn.length + ' open actie' + (WR.mijn.length === 1 ? '' : 's') + '.' : '') + '</div>';
-    }
-    h += '<div class="wr-vandaag" aria-label="Vandaag">';
-    h += '<section class="wr-kolom"><h2 class="wr-h">Vraagt aandacht</h2>';
-    if (!aandacht.length && !mijnTe.length) h += '<div class="wr-leeg">Niets dat nu aandacht vraagt.</div>';
-    h += aandacht.slice(0, 6).map(function (x) { var r0 = (x.voorstel.redenen || [])[0] || {}; return '<div class="wr-regel">' + wrStatusLabel(x.status) + ' ' + mandaatLink(x) + '<div class="wr-sub">' + wrEsc(x.handmatig ? 'Handmatig: ' + (x.handmatig.reden || '') : r0.tekst) + '</div></div>'; }).join('');
-    var actieLink = function (a) { return '<button type="button" class="wr-link" onclick="wrNaarOverleg(\'' + wrEsc(a.traject_id) + '\')">' + wrEsc(a.titel) + '</button>'; };
-    h += mijnTe.map(function (a) { return '<div class="wr-regel"><span class="wr-label wr-rood">Over de deadline</span> ' + actieLink(a) + '<div class="wr-sub">' + wrEsc(a.naam) + ' · deadline ' + wrEsc(wrDatum(a.deadline)) + '</div></div>'; }).join('');
-    h += '</section><section class="wr-kolom"><h2 class="wr-h">Wat moet je beoordelen</h2>';
-    if (!beoordelen.length) h += '<div class="wr-leeg">Geen statussen om te beoordelen.</div>';
-    h += beoordelen.slice(0, 6).map(function (x) { return '<div class="wr-regel">' + mandaatLink(x) + '<div class="wr-sub">' + (!x.actueel ? 'Dossier niet actueel: werk het bij of bespreek het in het overleg.' : 'Je status (' + wrEsc((WR_STATUS[x.handmatig.status] || [x.handmatig.status])[0]) + ') wijkt af van het voorstel (' + wrEsc((WR_STATUS[x.voorstel.status] || [x.voorstel.status])[0]) + '). Klopt je reden nog?') + '</div><button type="button" class="btn-outline wr-klein" onclick="wrNaarOverleg(\'' + wrEsc(x.id) + '\')">Naar het overleg</button></div>'; }).join('');
-    h += '</section><section class="wr-kolom"><h2 class="wr-h">Wat gebeurt hierna</h2>';
-    h += '<div class="wr-regel"><span class="wr-sub">Volgend overleg: ' + wrEsc(wrOverlegTekst(WR.overleg)) + '</span></div>';
-    if (!hierna.length) h += '<div class="wr-leeg">Geen open acties op jouw naam.</div>';
-    h += hierna.map(function (a) { return '<div class="wr-regel">' + actieLink(a) + '<div class="wr-sub">' + wrEsc(a.naam) + (a.deadline ? ' · deadline ' + wrEsc(wrDatum(a.deadline)) : '') + '</div></div>'; }).join('');
-    h += '</section></div>';
-    el2.innerHTML = h;
-  });
-}
+// De startpagina "Vandaag" staat sinds ACCEPT-UX-0412 in adv-cockpit.js (ckPaginaHtml/ckLaad).
 function wrOverlegTekst(o) {
   var c = (o && o.cfg) || {};
   if (o && o.volgend_overleg) return new Date(o.volgend_overleg).toLocaleString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

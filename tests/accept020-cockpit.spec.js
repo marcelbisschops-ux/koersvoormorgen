@@ -87,6 +87,18 @@ function backend(opts = {}) {
     const fase = r.pad.match(/^\/gebruikers\/crm\/opportunities\/([^/]+)\/fase$/);
     if (fase) { st.posts.push(['fase', fase[1], b.fase]); st.opps.forEach((o) => { if (o.id === fase[1]) o.fase = b.fase; }); return { json: { ok: true, fase: b.fase } }; }
     if (r.pad === '/adviseur/koopmandaten') return { json: { ok: true, koopmandaten: [] } };
+    // ACCEPT-UX-0412: persoonlijke cockpit en gesprekken (alleen in de cockpittest gevuld).
+    if (o.cockpit) {
+      if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, actor: { id: 'u1', naam: 'Synth Partner' }, mandaten: [{ id: 'MASYN020', naam: 'Synth Overname BV', status: 'geel', verantwoordelijke_id: 'u1', actueel: true, voorstel: { status: 'geel', redenen: [] }, acties: [] }], gebruikers: [{ id: 'u1', naam: 'Synth Partner' }, { id: 'u2', naam: 'Synth Collega' }], cfg: { frequentie: 'wekelijks' } } };
+      if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [{ id: 'a1', titel: 'Synth teaser versturen', naam: 'Synth Overname BV', traject_id: 'MASYN020', deadline: '2020-01-01' }] } };
+      if (r.pad === '/mna/werkruimte/actie' && r.method === 'POST') { st.posts.push(['nieuwe-actie', b]); return { json: { ok: true, actie: { id: 'a2' } } }; }
+      if (r.pad === '/gebruikers/crm/taken') return { json: { ok: true, taken: [{ id: 't1', titel: 'Synth terugbellen', organisatie_naam: 'Fictief Accountants BV', deadline: '2099-01-02' }] } };
+      if (r.pad === '/mna/persoonlijk/matches') return { json: { ok: true, mandaten: [{ traject_id: 'MASYN020', naam: 'Synth Overname BV', matches: [{ id: 'k1', naam: 'Synth Koper BV', stap: 'NDA', kans_pct: 40, afloop: null, fee: {} }, { id: 'k2', naam: 'Synth Afgevallen BV', afloop: 'afgewezen', fee: {} }] }] } };
+      if (r.pad === '/mna/persoonlijk/opbrengst') return { json: { ok: true, totaal: { verwacht: { bedrag: 80000 }, gewogen: { bedrag: 32000 }, gefactureerd: { bedrag: 12000 }, ontvangen: { bedrag: 6000 }, verschuldigd: { bedrag: 12000 }, zonder_afspraak: 0 }, mandaten: [], adviseur: { id: 'u1' } } };
+      if (r.pad === '/gebruikers/crm/bezoek/overzicht') return { json: { ok: true, recent: [{ id: 'g1', organisatie_id: null, organisatie_naam: '', gesprek_type: 'Intern overleg', gesprek_op: 1764800000000 }], meting: {} } };
+      if (r.pad === '/gebruikers/crm/bezoek/lijst') { st.gsQ = (st.gsQ || []).concat([r.zoek || '']); return { json: { ok: true, types: ['Kennismaking', 'Intern overleg', 'Gespreksnotitie'], gesprekken: [{ id: 'g1', organisatie_id: null, organisatie_naam: '', gesprek_type: 'Intern overleg', gesprek_op: 1764800000000, kort: 'Synth planning <img src=x>', vervolgacties: 1 }] } }; }
+      if (r.pad === '/gebruikers/crm/bezoek/gesprek/g1') return { json: { ok: true, gesprek: { id: 'g1', organisatie_id: null, organisatie_naam: '', gesprek_type: 'Intern overleg', gesprek_op: 1764800000000, tekst: 'Synth planning <img src=x>', contactpersonen: [], vervolg: [{ titel: 'Synth intern bespreken' }] } } };
+    }
     if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: rol === 'eigenaar' ? o.mandaten : [], gebruikers: [], cfg: { frequentie: 'wekelijks' }, acties: [], overleggen: [], scope: rol === 'eigenaar' ? 'kantoor' : 'eigen' } };
     if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [] } };
     if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen kantooreigenaar' } };
@@ -173,16 +185,18 @@ async function start(page, context, baseURL, opts) {
   return { be, net };
 }
 // Herinrichting 03-12: na inloggen sta je in Mijn werkruimte; kantoorschermen staan onder de schakelaar Kantoor.
+// Exacte naam: 'Trajecten' (kantoor) mag niet op 'Mijn trajecten' (persoonlijk) vallen.
 const nav = async (page, tekst) => {
-  if (!(await page.locator('.wr-nav-knop', { hasText: tekst }).count())) await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
-  await page.locator('.wr-nav-knop', { hasText: tekst }).first().click();
+  const exact = new RegExp('^' + tekst.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$');
+  if (!(await page.locator('.wr-nav-knop', { hasText: exact }).count())) await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
+  await page.locator('.wr-nav-knop', { hasText: exact }).first().click();
 };
 
 test('kantoorcockpit: schakelaar Kantoor | Mijn werkruimte en alle onderdelen bereikbaar vanuit de groepen', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Mijn werkruimte');
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Notities (privé)', 'Gespreksscript', 'Mijn relaties', 'Fee en kans per match', 'Landkaart', 'Mijn opbrengst', 'Kennisbank']);
-  expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Mijn werkruimte', 'Commercie', 'Financiën', 'Kennis']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Gesprekken', 'Relaties', 'Matching', 'Mijn trajecten', 'Mijn acties en agenda', 'Mijn opbrengst', 'Landkaart', 'Notities (privé)', 'Gespreksscript']);
+  expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Hulpmiddelen']);
   await expect(page.locator('body')).toContainText('Synth Overname BV');
   await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Kantoor');
@@ -342,7 +356,7 @@ test('relatiebeheer: verantwoordelijke toewijzen, archiveren en terugvinden, Mij
   await expect(page.locator('.wr-tabel').last()).toContainText('Fictief Accountants BV');
   // Mijn relaties in de persoonlijke cockpit: zelfde relatiebestand, standaard gefilterd op mij.
   await page.locator('.wr-wissel-knop', { hasText: 'Mijn werkruimte' }).click();
-  await page.locator('.wr-nav-knop', { hasText: 'Mijn relaties' }).click();
+  await page.locator('.wr-nav-knop', { hasText: /^Relaties$/ }).click();
   await expect(page.locator('.wr-titel')).toHaveText('Mijn relaties');
   await expect.poll(() => be.st.lijstQ.includes('?toewijzing=mij')).toBe(true);
   await expect(page.locator('form[onsubmit*="wrNieuweRelatie"]')).toBeVisible();
@@ -1124,4 +1138,68 @@ test('vestigingen: toevoegen, status bij twijfel, opnieuw zoeken en verwijderen'
   await expect(lijst).not.toContainText('Meerdere adressen mogelijk');
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
+});
+
+// ACCEPT-UX-0412 (UX-2/UX-3/UX-11): persoonlijke cockpit vanuit het dagelijkse werk, gesprekken, melding bij navigatie.
+test('persoonlijke cockpit: vier snelle acties, zes blokken, actie vastleggen, gesprekken en meldingen', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { be, net } = await start(page, context, baseURL, { cockpit: true });
+  await expect(page.locator('.wr-titel').first()).toHaveText('Vandaag');
+  for (const k of ['ck-gesprek', 'ck-match', 'ck-traject', 'ck-actie']) await expect(page.getByTestId(k)).toBeVisible();
+  for (const b of ['trajecten', 'matches', 'acties', 'gesprekken', 'kansen', 'opbrengst']) await expect(page.getByTestId('ck-blok-' + b)).toBeVisible();
+  await expect(page.getByTestId('ck-blok-matches')).toContainText('Synth Koper BV');
+  await expect(page.getByTestId('ck-blok-matches')).not.toContainText('Synth Afgevallen BV');
+  await expect(page.getByTestId('ck-blok-acties')).toContainText('Te laat');
+  await expect(page.getByTestId('ck-blok-acties')).toContainText('Synth terugbellen');
+  await expect(page.getByTestId('ck-blok-gesprekken')).toContainText('Zonder relatie');
+  await expect(page.getByTestId('ck-blok-opbrengst')).toContainText('€ 6.000');
+  // Primaire inhoud past op één desktopscherm.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(900);
+  // Actie vastleggen: eigenaar standaard jijzelf.
+  await page.getByTestId('ck-actie').click();
+  const f = page.getByTestId('ck-actie-form');
+  await expect(f.locator('select[name=eigenaar]')).toHaveValue('u1');
+  await f.locator('input[name=titel]').fill('Synth informatiememorandum nalopen');
+  await f.locator('button[type=submit]').click();
+  await expect(page.locator('#ck-melding')).toContainText('Actie vastgelegd.');
+  const post = be.st.posts.find((x) => x[0] === 'nieuwe-actie');
+  expect(post && post[1].traject_id === 'MASYN020' && post[1].eigenaar_id === 'u1' && post[1].titel === 'Synth informatiememorandum nalopen' && !!post[1].idem).toBeTruthy();
+  // Melding verdwijnt bij navigatie (UX-11).
+  await page.getByTestId('ck-blok-gesprekken').locator('.ck-blok-kop').click();
+  await expect(page.locator('.wr-titel').first()).toHaveText('Gesprekken');
+  await page.locator('.wr-nav-knop', { hasText: 'Vandaag' }).click();
+  await expect(page.locator('#ck-melding')).toHaveText('');
+  // Gesprekken: lijst, zoeken, detail naast de lijst, ge-escaped.
+  await page.locator('.wr-nav-knop', { hasText: 'Gesprekken' }).click();
+  await expect(page.locator('.gs-lijst')).toContainText('Zonder relatie');
+  await page.locator('.wr-balk input[type=search]').fill('planning');
+  await expect.poll(() => (be.st.gsQ || []).some((q) => q.includes('q=planning'))).toBeTruthy();
+  await page.locator('.gs-lijst tr[data-id="g1"]').click();
+  await expect(page.locator('.gs-detail')).toContainText('Synth intern bespreken');
+  expect(await page.locator('.gs-detail img, .gs-lijst img').count()).toBe(0);
+  // Mijn acties en agenda.
+  await page.locator('.wr-nav-knop', { hasText: 'Mijn acties en agenda' }).click();
+  await expect(page.locator('.wr-tabel')).toContainText('Synth teaser versturen');
+  await expect(page.locator('.wr-tabel')).toContainText('Synth terugbellen');
+  // Kennisbank alleen in de kantoorwerkruimte.
+  await page.locator('.wr-nav-knop', { hasText: 'Vandaag' }).click();
+  await expect(page.locator('.wr-nav-knop', { hasText: 'Kennisbank' })).toHaveCount(0);
+  // Persoonlijke melding (gespreksscript) verdwijnt bij navigatie.
+  await page.evaluate(() => { PS.melding = { soort: 'ok', tekst: 'Gespreksscript opgeslagen.' }; });
+  await page.locator('.wr-nav-knop', { hasText: 'Gespreksscript' }).click();
+  await page.locator('.wr-nav-knop', { hasText: 'Matching' }).click();
+  await expect(page.locator('.wr-melding', { hasText: 'Gespreksscript opgeslagen.' })).toHaveCount(0);
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+
+test('persoonlijke cockpit op telefoonbreedte: snelle acties en blokken onder elkaar, geen horizontaal scrollen', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { net } = await start(page, context, baseURL, { cockpit: true });
+  await expect(page.getByTestId('ck-blok-opbrengst')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+  await page.locator('.wr-nav-knop', { hasText: 'Gesprekken' }).click();
+  await expect(page.locator('.gs-lijst')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBeTruthy();
+  expect(net.fouten).toEqual([]);
 });

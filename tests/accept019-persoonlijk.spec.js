@@ -144,7 +144,7 @@ test('gespreksscript: vragen beheren en antwoorden komen in het bezoekverslag', 
   expect(be.st.posts.find((p) => p[0] === 'script')[1]).toEqual({ vragen: ['Wat is de aanleiding om te verkopen?', 'Welk tijdpad heb je voor ogen?'], rev: 0 });
   // Bezoekverslag vanaf het dashboard: de vragen staan erin, het antwoord komt in de verslagtekst.
   await page.locator('.wr-nav-knop', { hasText: 'Vandaag' }).click();
-  await page.locator('button', { hasText: 'Bezoekverslag' }).first().click();
+  await page.getByTestId('ck-gesprek').click();
   await expect(page.locator('#bv-overlay')).toContainText('Wat is de aanleiding om te verkopen?');
   await page.locator('#bv-zoek').fill('Fictief Kantoor Utr');
   await page.locator('#bv-orglijst .bv-keuze', { hasText: 'Fictief Kantoor Utrecht' }).click();
@@ -167,7 +167,7 @@ test('mijn opbrengst en fee/kans per match (met overnemen voor het mandaat via d
   await expect(page.locator('body')).toContainText('geen verdeelsleutel');
   await expect(page.locator('.wr-tabel')).toContainText('Synth Verkoop BV');
   await expect(page.locator('body')).toContainText('€ 45.000');
-  await tab(page, 'Fee en kans per match');
+  await tab(page, 'Matching');
   await expect(page.locator('.wr-tabel')).toContainText('Synth Koper Alfa');
   await expect(page.locator('.wr-tabel')).toContainText('€ 45.000');
   await page.locator('#ps-tw-k1').fill('3000000');
@@ -235,7 +235,7 @@ test('landkaart: vestigingen op adres, filter koop of verkoop, adressen zonder k
 test('telefoonbreedte 390 px: alle tabbladen zonder horizontaal scrollen', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { net } = await start(page, context, baseURL);
-  for (const t of ['Notities (privé)', 'Gespreksscript', 'Mijn opbrengst', 'Fee en kans per match', 'Landkaart']) {
+  for (const t of ['Notities (privé)', 'Gespreksscript', 'Mijn opbrengst', 'Matching', 'Landkaart']) {
     await tab(page, t);
     await expect(page.locator('.wr-nav-actief')).toHaveText(t);
     await expect(page.locator('.wr-titel').first()).toHaveText(t);

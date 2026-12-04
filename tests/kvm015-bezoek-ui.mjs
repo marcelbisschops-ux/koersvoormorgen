@@ -25,7 +25,13 @@ const context = { ok: true, gebruiker: { id: 'U1', naam: 'Synth', kantoor_id: 'K
 // ── Pure functies ──
 const f = ctx.bvLeegFormulier({ traject_id: 'SYNT1' });
 ok(f.sleutel && f.traject_id === 'SYNT1' && f.gesprek_type === '' && f.resultaat === '', 'leeg formulier: eigen sleutel, vooraf ingevuld mandaat, geen standaardresultaat (nooit gokken)');
-ok(ctx.bvValideer(f) === 'Kies een relatie of vul de naam van een nieuwe relatie in.', 'validatie: relatie verplicht');
+ok(ctx.bvValideer(f) === 'Kies een relatie, vul de naam van een nieuwe relatie in of kies Zonder relatie.', 'validatie: relatie of expliciet zonder relatie verplicht');
+{ // ACCEPT-UX-0412 (UX-3): zonder relatie alleen op expliciete keuze; dan geen contactpersonen en geen kans in de payload.
+  const fz = ctx.bvLeegFormulier({ zonder_relatie: true }); fz.gesprek_type = 'Intake'; fz.nieuw_contact = { naam: 'Synth X', functie: '', email: '', telefoon: '' }; fz.kans = { actie: 'nieuw', type: 'sell-side', fase: '', opportunity_id: '' };
+  const bz = ctx.bvPayload(fz);
+  ok(ctx.bvValideer(fz) === null || ctx.bvValideer(fz) === undefined || ctx.bvValideer(fz) === '', 'validatie: zonder relatie is toegestaan');
+  ok(bz.zonder_relatie === true && !bz.organisatie_id && !bz.nieuwe_organisatie && !bz.nieuwe_contacten && !bz.kans, 'payload zonder relatie: geen relatie, contactpersoon of kans', bz);
+}
 f.nieuw = { naam: 'Synth BV', plaats: '', kvk_nummer: '123' };
 ok(ctx.bvValideer(f) === 'Kies het type gesprek.', 'validatie: type gesprek verplicht');
 f.gesprek_type = 'Intake';
@@ -63,7 +69,7 @@ antwoorden = [{ status: 200, json: context }, { status: 200, json: [{ id: 'org9'
 ctx.bvOpen({ traject_id: 'synt1' });
 await wacht(); await wacht();
 let h = el['bv-overlay'].innerHTML;
-ok(h.includes('Relatie (verplicht)') && h.includes('Type gesprek (verplicht)') && h.includes('+ Vervolgactie') && !h.includes('<img') && h.includes('&lt;img'), 'formulier getekend, mandaatnaam en eigenaarnaam ge-escaped', h.match(/<img[^>]*>/));
+ok(h.includes('Zonder relatie vastleggen') && h.includes('Type gesprek (verplicht)') && h.includes('+ Vervolgactie') && !h.includes('<img') && h.includes('&lt;img'), 'formulier getekend, mandaatnaam en eigenaarnaam ge-escaped', h.match(/<img[^>]*>/));
 ok(!/placeholder=/.test(h), 'geen voorbeeldtekst in velden');
 ok(ctx.BV.f.traject_id === 'synt1' || ctx.BV.f.traject_id === 'SYNT1', 'mandaat uit de vooraf-invulling blijft staan als het in de scope valt');
 ctx.bvZoek('bakk');
@@ -122,7 +128,7 @@ ok(/bvOpen\(/.test(ctx.bvStartKnop({ traject_id: 'A' })) && ctx.bvStartKnop({ zo
 const adv = fs.readFileSync(path.join(ROOT, 'adv.html'), 'utf8');
 const hb = fs.readFileSync(path.join(ROOT, 'mna/08-handleiding.js'), 'utf8');
 ok(adv.indexOf('<script src="adv-werkruimte.js"></script>') < adv.indexOf('<script src="adv-bezoek.js"></script>'), 'adv-bezoek.js geladen na adv-werkruimte.js');
-ok((adv.match(/bvStartKnop\(/g) || []).length === 2, 'startknop op het dashboard en bij een mandaat');
+ok((adv.match(/bvStartKnop\(/g) || []).length === 1 && /function ckGesprek\(\) \{ if \(typeof bvOpen === 'function'\) bvOpen\(\{\}\)/.test(fs.readFileSync(path.join(ROOT, 'adv-cockpit.js'), 'utf8')), 'startknop bij een mandaat; Gesprek vastleggen in de cockpit opent Quick Visit');
 ok(/Bezoekverslag \(Quick Visit\)/.test(adv) && /Bezoekverslag \(Quick Visit\)/.test(hb), 'handleiding bijgewerkt in adv.html en mna/08-handleiding.js');
 ok(!/—/.test(fs.readFileSync(path.join(ROOT, 'adv-bezoek.js'), 'utf8').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')), 'geen gedachtestreepje in zichtbare teksten');
 
@@ -186,7 +192,7 @@ ctx.bvOpenBegeleider(); await wacht(); await wacht();
 const ctxReq = posts[voorPosts];
 ok(ctxReq.url.endsWith('/mna/bezoek/context/SYNTA1') && ctxReq.opts.headers['x-tussen-key'] === 'TUSSEN-SYNTH' && !ctxReq.opts.headers['x-gebruiker-token'], 'begeleider: context met tussencode, zonder adviseurstoken');
 h = el['bv-overlay'].innerHTML;
-ok(h.includes('Bezoekverslag · &lt;img') && h.includes('Gesproken met') && !h.includes('Relatie (verplicht)') && !h.includes('Pijplijn') && !h.includes('Alleen voor mij'), 'begeleider: titel met mandaat (ge-escaped), geen relatiekeuze of pijplijn');
+ok(h.includes('Bezoekverslag · &lt;img') && h.includes('Gesproken met') && !h.includes('Zonder relatie vastleggen') && !h.includes('Pijplijn') && !h.includes('Alleen voor mij'), 'begeleider: titel met mandaat (ge-escaped), geen relatiekeuze of pijplijn');
 ok(ctx.bvValideer(ctx.BV.f) === 'Kies het type gesprek.', 'begeleider: alleen type gesprek verplicht');
 ctx.bvZet('deelnemers', 'Synth DGA'); ctx.bvKies('gesprek_type', 'Voortgangsgesprek'); ctx.bvActieErbij(); ctx.bvActieZet(0, 'soort', 'Informatie opvragen');
 ok(ctx.BV.f.vervolgacties[0].eigenaar_id === 'UA', 'begeleider: standaard de eerste verantwoordelijke van het mandaat');
@@ -223,7 +229,7 @@ ok(dh.includes('<strong>3</strong>') && dh.includes('52 s') && dh.includes('Afge
 ok(ctx.bvDashboardHtml({ recent: [], meting: { mediaan_invoertijd_sec: null } }, []).includes('<strong>-</strong>'), 'invoertijd zonder meting: geen verzonnen getal');
 const mna = fs.readFileSync(path.join(ROOT, 'mna.html'), 'utf8'), m04 = fs.readFileSync(path.join(ROOT, 'mna/04-begeleider-dashboard.js'), 'utf8');
 ok(mna.indexOf('<script src="mna/08-handleiding.js"></script>') < mna.indexOf('<script src="adv-bezoek.js"></script>') && /onclick="bvOpenBegeleider\(\)"/.test(m04), 'mna.html laadt de module en het begeleidersdashboard heeft de knop');
-ok(adv.includes('<div id="bv-dashboard"></div>') && /bvDashboardBlok\(\)/.test(adv), 'dashboardblok in het adviseursportaal');
+ok(/ckLaad\(\)/.test(adv) && /bezoek\/overzicht/.test(fs.readFileSync(path.join(ROOT, 'adv-cockpit.js'), 'utf8')), 'recente gesprekken in de persoonlijke cockpit');
 ok(!/SpeechRecognition|webkitSpeech/.test(fs.readFileSync(path.join(ROOT, 'adv-bezoek.js'), 'utf8')), 'geen spraakherkenning van de browser');
 console.log(n + ' proeven, ' + fout + ' fout');
 process.exit(fout ? 1 : 0);

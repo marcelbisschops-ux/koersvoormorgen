@@ -58,7 +58,7 @@ function bvLeegFormulier(vooraf, opts) {
   return { modus: opts.modus === 'traject' ? 'traject' : 'crm', deelnemers: '', kans: { actie: '', type: '', fase: '', opportunity_id: '' }, profiel: { plaats: '', sector: '', kvk_nummer: '' }, profiel_bevestigd: [],
     sleutel: bvSleutel(), organisatie_id: vooraf.organisatie_id || '', organisatie_naam: vooraf.organisatie_naam || '', zoek: vooraf.zoek || '', nieuw: null,
     contactpersoon_ids: [], nieuw_contact: { naam: '', functie: '', email: '', telefoon: '' }, traject_id: vooraf.traject_id || '', gesprek_type: '', perspectief: '', resultaat: '',
-    gesprek_op: bvNuLokaal(), tekst: '', prive: false, vervolgacties: [] };
+    gesprek_op: bvNuLokaal(), tekst: '', prive: false, vervolgacties: [], zonder: !!vooraf.zonder_relatie };
 }
 
 // Pure functie: wat er naar de server gaat. Lege velden gaan niet mee; nooit gokken (geen standaardresultaat).
@@ -71,16 +71,19 @@ function bvPayload(f, negeer) {
   }
   var b = { sleutel: f.sleutel, gesprek_type: f.gesprek_type, perspectief: f.perspectief || null, resultaat: f.resultaat || null, tekst: bvTekstMetScript(f), zichtbaarheid: f.prive ? 'privé' : 'kantoor' };
   var t = f.gesprek_op ? Date.parse(f.gesprek_op) : NaN; if (!isNaN(t)) b.gesprek_op = t;
-  if (f.organisatie_id) { b.organisatie_id = f.organisatie_id; b.contactpersoon_ids = (f.contactpersoon_ids || []).slice(); }
+  // ACCEPT-UX-0412 (UX-3): zonder relatie (intern overleg, notitie) alleen op expliciete keuze; dan geen contacten of kans.
+  if (f.zonder && !f.organisatie_id) { b.zonder_relatie = true; }
+  else if (f.organisatie_id) { b.organisatie_id = f.organisatie_id; b.contactpersoon_ids = (f.contactpersoon_ids || []).slice(); }
   else if (f.nieuw) b.nieuwe_organisatie = { naam: (f.nieuw.naam || '').trim(), plaats: (f.nieuw.plaats || '').trim(), kvk_nummer: (f.nieuw.kvk_nummer || '').trim() };
-  if (f.nieuw_contact && (f.nieuw_contact.naam || '').trim()) b.nieuwe_contacten = [{ naam: f.nieuw_contact.naam.trim(), functie: (f.nieuw_contact.functie || '').trim(), email: (f.nieuw_contact.email || '').trim(), telefoon: (f.nieuw_contact.telefoon || '').trim() }];
+  if (!b.zonder_relatie && f.nieuw_contact && (f.nieuw_contact.naam || '').trim()) b.nieuwe_contacten = [{ naam: f.nieuw_contact.naam.trim(), functie: (f.nieuw_contact.functie || '').trim(), email: (f.nieuw_contact.email || '').trim(), telefoon: (f.nieuw_contact.telefoon || '').trim() }];
   if (f.traject_id) b.traject_id = f.traject_id;
   b.vervolgacties = (f.vervolgacties || []).filter(function (a) { return a.soort; }).map(function (a) { return { soort: a.soort, omschrijving: a.omschrijving || '', eigenaar_id: a.eigenaar_id || null, deadline: a.deadline || null }; });
   if (f.organisatie_id && f.profiel) {
     var pr = {}; ['plaats', 'sector', 'kvk_nummer'].forEach(function (k) { var w = (f.profiel[k] || '').trim(); if (w) pr[k] = w; });
     if (Object.keys(pr).length) { b.profiel = pr; if ((f.profiel_bevestigd || []).length) b.profiel_bevestigd = f.profiel_bevestigd.slice(); }
   }
-  if (f.kans && f.kans.actie === 'nieuw' && f.kans.type) b.kans = { actie: 'nieuw', type: f.kans.type, fase: f.kans.fase || 'nieuw' };
+  if (b.zonder_relatie) { /* geen kans zonder relatie */ }
+  else if (f.kans && f.kans.actie === 'nieuw' && f.kans.type) b.kans = { actie: 'nieuw', type: f.kans.type, fase: f.kans.fase || 'nieuw' };
   else if (f.kans && f.kans.actie === 'fase' && f.organisatie_id && f.kans.opportunity_id && f.kans.fase) b.kans = { actie: 'fase', opportunity_id: f.kans.opportunity_id, fase: f.kans.fase };
   if (negeer) b.negeer_suggesties = true;
   return b;
@@ -95,7 +98,7 @@ function bvTekstMetScript(f) {
   return (basis.trim() ? basis.replace(/\s+$/, '') + '\n\n' : '') + 'Gespreksscript\n' + regels.join('\n\n');
 }
 function bvValideer(f) {
-  if (f.modus !== 'traject' && !f.organisatie_id && !(f.nieuw && (f.nieuw.naam || '').trim())) return 'Kies een relatie of vul de naam van een nieuwe relatie in.';
+  if (f.modus !== 'traject' && !f.zonder && !f.organisatie_id && !(f.nieuw && (f.nieuw.naam || '').trim())) return 'Kies een relatie, vul de naam van een nieuwe relatie in of kies Zonder relatie.';
   if (!f.gesprek_type) return 'Kies het type gesprek.';
   if (f.modus !== 'traject' && f.kans && f.kans.actie === 'nieuw' && !f.kans.type) return 'Kies of de kans aan de verkoop- of aankoopkant zit.';
   if (f.profiel && f.profiel.kvk_nummer && !/^\d{8}$/.test(f.profiel.kvk_nummer.trim())) return 'Een KvK-nummer heeft 8 cijfers.';
@@ -182,7 +185,8 @@ function bvKiesOrg(id) {
   bvGewijzigd(); bvLaadContacten(); bvTeken();
 }
 function bvNieuweOrg() { BV.f.nieuw = { naam: (BV.f.zoek || '').trim(), plaats: '', kvk_nummer: '' }; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.contacten = []; bvGewijzigd(); bvTeken(); }
-function bvAndereOrg() { BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
+function bvZonderOrg() { BV.f.zonder = true; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
+function bvAndereOrg() { BV.f.zonder = false; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
 function bvLaadContacten() {
   var venster = BV, id = BV.f.organisatie_id; if (!id) return;
   bvApi('GET', '/gebruikers/crm/bezoek/briefing/' + encodeURIComponent(id)).then(function (r) {
@@ -228,7 +232,8 @@ function bvOpslaan(negeer) {
       var gelijktijdig = (r.json.gelijktijdige_wijzigingen || []).length;
       toast(gelijktijdig ? 'Bezoekverslag opgeslagen. Een wijziging aan de relatie of pijplijn is overgeslagen omdat iemand die intussen wijzigde.'
         : 'Bezoekverslag opgeslagen' + (n ? ' met ' + n + (n === 1 ? ' vervolgactie' : ' vervolgacties') : '') + '.', gelijktijdig ? 'warn' : 'ok');
-      if (typeof wrVandaag === 'function') wrVandaag();
+      if (typeof VIEW !== 'undefined' && VIEW === 'dashboard' && typeof ckLaad === 'function') ckLaad();
+      if (typeof VIEW !== 'undefined' && VIEW === 'wr-gesprekken' && typeof gsLaad === 'function') gsLaad();
       if (BV_NA_OPSLAAN) try { BV_NA_OPSLAAN(r.json); } catch (e) { /* niets */ }
       bvDashboardBlok();
       return;
@@ -367,14 +372,16 @@ function bvHtml() {
     h += '<div class="field"><label for="bv-deeln">Gesproken met</label><input id="bv-deeln" value="' + bvEsc(f.deelnemers) + '" oninput="bvZet(\'deelnemers\',this.value)"></div>';
   } else {
     // Relatie
-    h += '<div class="field"><label for="bv-zoek">Relatie (verplicht)</label>';
-    if (f.organisatie_id) h += '<div class="bv-gekozen"><strong>' + bvEsc(f.organisatie_naam) + '</strong> <button type="button" class="btn-outline sm" onclick="bvAndereOrg()">Andere relatie</button></div>';
+    h += '<div class="field"><label for="bv-zoek">Relatie</label>';
+    if (f.zonder && !f.organisatie_id) h += '<div class="bv-gekozen" data-testid="bv-zonder"><strong>Zonder relatie</strong> <span class="bv-sub">intern overleg of vrije notitie</span> <button type="button" class="btn-outline sm" onclick="bvAndereOrg()">Toch een relatie kiezen</button></div>';
+    else if (f.organisatie_id) h += '<div class="bv-gekozen"><strong>' + bvEsc(f.organisatie_naam) + '</strong> <button type="button" class="btn-outline sm" onclick="bvAndereOrg()">Andere relatie</button></div>';
     else if (f.nieuw) {
       h += '<div class="bv-gekozen">Nieuwe relatie <button type="button" class="btn-outline sm" onclick="bvAndereOrg()">Zoek bestaande</button></div>'
         + '<input id="bv-zoek" aria-label="Naam nieuwe relatie" value="' + bvEsc(f.nieuw.naam) + '" oninput="bvZetSub(\'nieuw\',\'naam\',this.value)">'
         + '<div class="row2"><div class="field"><label for="bv-plaats">Plaats</label><input id="bv-plaats" value="' + bvEsc(f.nieuw.plaats) + '" oninput="bvZetSub(\'nieuw\',\'plaats\',this.value)"></div>'
         + '<div class="field"><label for="bv-kvk">KvK-nummer</label><input id="bv-kvk" inputmode="numeric" maxlength="8" value="' + bvEsc(f.nieuw.kvk_nummer) + '" oninput="bvZetSub(\'nieuw\',\'kvk_nummer\',this.value)"></div></div>';
-    } else h += '<input id="bv-zoek" autocomplete="off" aria-label="Zoek op naam of plaats" value="' + bvEsc(f.zoek) + '" oninput="bvZoek(this.value)"><div id="bv-orglijst">' + bvOrgLijstHtml() + '</div>';
+    } else h += '<input id="bv-zoek" autocomplete="off" aria-label="Zoek op naam of plaats" value="' + bvEsc(f.zoek) + '" oninput="bvZoek(this.value)"><div id="bv-orglijst">' + bvOrgLijstHtml() + '</div>'
+      + '<button type="button" class="btn-outline sm bv-zonder-knop" data-testid="bv-zonder-knop" onclick="bvZonderOrg()">Zonder relatie vastleggen</button>';
     h += '</div>';
     if (f.organisatie_id) h += bvBriefingHtml();
     // Contactpersonen
