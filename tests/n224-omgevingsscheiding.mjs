@@ -32,12 +32,14 @@ const gevallen = [
   ['koersvoormorgen.nl', '?worker=' + encodeURIComponent(STAGING), STAGING],
   ['koersvoormorgen.nl', '?worker=https%3A%2F%2Fevil.example', PROD],
   ['localhost', '', STAGING],
+  ['localhost', '?worker=https%3A%2F%2Fevil.example', STAGING],
+  ['localhost', '?worker=' + encodeURIComponent(PROD), PROD],
 ];
 for (const [host, q, verwacht] of gevallen) {
   const uit = laad(host, q).worker;
   if (uit !== verwacht) fout(`keuze ${host}${q}: ${uit} (verwacht ${verwacht})`);
 }
-ok(`keuzeregel: ${gevallen.length} gevallen gecontroleerd (pages.dev altijd staging, productie alleen eigen backends)`);
+ok(`keuzeregel: ${gevallen.length} gevallen gecontroleerd (pages.dev altijd staging; elders alleen onze eigen twee backends)`);
 const f1 = [{ action: PROD + '/contact' }, { action: PROD + '/adviseur/proef/aanvraag' }];
 laad('maes.kantoorinzicht-frontend.pages.dev', '', f1);
 if (!f1.every((f) => f.action.startsWith(STAGING + '/'))) fout('formulieren op de demo zijn niet naar staging omgezet');

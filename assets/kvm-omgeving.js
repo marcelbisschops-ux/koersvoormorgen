@@ -4,7 +4,7 @@
      backends (voorkomt dat een gekaapte link inloggegevens naar een vreemde server stuurt).
    - *.pages.dev (demo-alias maes, previews): ALTIJD staging, ook als ?worker= iets anders vraagt. Zo kan de demo nooit
      productie raken (geen echte aanvragen, mail, ondertekening of facturen: staging heeft daar geen sleutels voor).
-   - Overig (lokaal): staging, tenzij ?worker= expliciet iets anders vraagt (testsuites gebruiken dat).
+   - Overig (lokaal, testsuites): staging; een expliciete ?worker= mag alleen naar een van onze twee eigen backends.
    Laad dit bestand in <head>, vóór elk ander script dat KVM_OMGEVING gebruikt. Bewaakt door tests/n224-omgevingsscheiding.mjs. */
 (function (w) {
   var PROD = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
@@ -14,7 +14,7 @@
     gevraagd = String(gevraagd || '');
     if (host === 'koersvoormorgen.nl' || /\.koersvoormorgen\.nl$/.test(host)) return (gevraagd === PROD || gevraagd === STAGING) ? gevraagd : PROD;
     if (/\.pages\.dev$/.test(host)) return STAGING;
-    return gevraagd || STAGING;
+    return (gevraagd === PROD || gevraagd === STAGING) ? gevraagd : STAGING;
   }
   var gevraagd = '';
   try { gevraagd = new URLSearchParams(w.location.search).get('worker') || ''; } catch (e) {}

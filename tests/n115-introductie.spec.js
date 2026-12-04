@@ -87,8 +87,9 @@ test.describe('N-115 · introductie.html (target)', () => {
     await page.goto('/introductie.html?token=' + TOKEN + '&worker=' + encodeURIComponent('https://evil.example'));
     await expect(page.locator('.err')).toBeVisible();
     expect(net.extern.some((x) => x.includes('evil.example'))).toBe(false);
-    expect(net.extern.some((x) => x.startsWith(PROD + '/mna/koopmandaat/introductie/'))).toBe(true); // onderschept en afgebroken
-    expect(net.staging).toEqual([]);
+    // N-224: een vreemde ?worker= valt buiten koersvoormorgen.nl terug op staging (nooit op een vreemde server of productie).
+    expect(net.extern).toEqual([]);
+    expect(net.staging.some((x) => x.pad.startsWith('/mna/koopmandaat/introductie/'))).toBe(true);
   });
 });
 
