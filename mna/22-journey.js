@@ -70,6 +70,13 @@ function jrKopersbanner(d, opts) {
   }
   return h + '</div>';
 }
+// P3 (Marcel 09-12-2026): een opdracht kan bij het IM of een ander afgesproken eindpunt stoppen. Staan de laatste fasen
+// (minimaal twee, tot en met de laatste) op niet van toepassing, dan is de laatste fase daarvoor het eindpunt. Pure functie.
+function jrEindpunt(d) {
+  var f = (d && d.fasen) || [], i = f.length - 1;
+  while (i >= 0 && f[i].status === 'nvt') i--;
+  return (i >= 0 && f.length - 1 - i >= 2) ? f[i] : null;
+}
 // Pure weergave. opts: { gekozen: fasenr, docs: true (begeleider: plek voor documentkaarten), titel }
 function jrHtml(d, opts) {
   opts = opts || {};
@@ -79,7 +86,8 @@ function jrHtml(d, opts) {
   var ui2 = jrUi2(d, opts);
   var h = '<div class="jr' + (ui2 ? ' jr2' : '') + '" data-rol="' + jrEsc(rol) + '">';
   h += '<div class="jr-kop"><div>' + (opts.titel === '' ? '' : '<div class="jr-titel">' + jrEsc(opts.titel || 'M&A Journey') + '</div>')
-    + '<div class="jr-sub">' + jrEsc(JR_VORM[d.transactievorm] || '') + (d.niveau === 'koopmandaat' ? ' &middot; koopmandaat met meerdere doelwitten' : '') + '</div></div>';
+    + '<div class="jr-sub">' + jrEsc(JR_VORM[d.transactievorm] || '') + (d.niveau === 'koopmandaat' ? ' &middot; koopmandaat met meerdere doelwitten' : '') + '</div>'
+    + (jrEindpunt(d) ? '<div class="jr-eindpunt">Opdracht eindigt na fase ' + jrEindpunt(d).nr + ': ' + jrEsc(jrEindpunt(d).titel) + '</div>' : '') + '</div>';
   if (d.volgende_stap && rol !== 'koper') h += '<div class="jr-volgende"><span>Volgende stap' + (rol === 'begeleider' ? '' : ' voor u') + '</span><b>' + jrEsc(d.volgende_stap.label) + '</b></div>';
   else if (rol === 'koper' && d.nda_geldig === false) h += '';
   h += '</div>';

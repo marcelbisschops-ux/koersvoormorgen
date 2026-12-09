@@ -75,7 +75,7 @@ function k2WaarderingKpi() {
   var w = dw.w, fmt = function (t) { return new Date(Number(t)).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }); };
   var laag = k2Bedrag(w.range_laag), hoog = k2Bedrag(w.range_hoog);
   var verouderd = Number(dw.fin) > 0 && Number(w.created_at) > 0 && Number(w.created_at) < Number(dw.fin);
-  var toel = 'Indicatief' + (laag && hoog ? ' · ' + laag + ' tot ' + hoog : '') + (w.methode ? ' · ' + w.methode : '') + (Number(w.created_at) > 0 ? ' · peildatum ' + fmt(w.created_at) : '')
+  var toel = 'Indicatief' + (laag && hoog ? ' · ' + laag + ' tot ' + hoog : '') + (w.methode ? ' · ' + w.methode : '') + (Number(w.created_at) > 0 ? ' · vastgesteld ' + fmt(w.created_at) : '')
     + (verouderd ? ' · verouderd sinds ' + fmt(dw.fin) + ': financiële gegevens daarna gewijzigd' : '');
   return k2Kpi2('Indicatieve waardering', k2Bedrag(w.range_midden), toel, 'analyse');
 }

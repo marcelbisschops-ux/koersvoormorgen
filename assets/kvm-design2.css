@@ -160,6 +160,7 @@ html[data-ui="2"] .k2-kpi{position:relative}
 html[data-ui="2"] .k2-kpi__waarde--leeg{font-size:16px;font-weight:600;color:var(--k2-tekst-3)}
 html[data-ui="2"] .k2-kpi__link{position:absolute;top:12px;right:12px;font:600 12px var(--k2-font);color:var(--k2-accent);background:none;border:0;padding:4px 6px;border-radius:6px;cursor:pointer}
 html[data-ui="2"] .k2-kpi__link:hover{background:var(--k2-accent-vlak)}
+html[data-ui="2"] .k2-kpi:has(> .k2-kpi__link) > .k2-kpi__label{padding-right:58px}
 html[data-ui="2"] .k2-rij-2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start}
 html[data-ui="2"] .k2-rij-3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
 html[data-ui="2"] .k2-kaart__actie{background:none;border:0;cursor:pointer;padding:4px 6px;border-radius:6px}
@@ -279,6 +280,7 @@ html[data-ui="2"] .jr2 .jr-chip,html[data-ui="2"] .jr-chip{font-family:var(--k2-
   html[data-ui="2"] .k2-kpi{padding:12px}
   html[data-ui="2"] .k2-kpi__waarde{font-size:19px}
   html[data-ui="2"] .k2-kpi__link{position:static;align-self:flex-start;padding:2px 0}
+  html[data-ui="2"] .k2-kpi:has(> .k2-kpi__link) > .k2-kpi__label{padding-right:0}
   html[data-ui="2"] .k2-cockpit-kop .k2-knop{margin-left:0;width:100%}
 }
 @media (max-width:1180px){

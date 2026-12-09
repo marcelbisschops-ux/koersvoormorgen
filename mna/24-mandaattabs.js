@@ -168,7 +168,7 @@ function mtZijbalk() {
   var t = S.traject || {};
   var h = '<div class="mt-zij-kop"><span class="mt-zij-merk">Koers voor <b>Morgen</b></span><span class="mt-zij-traject" title="' + mtEsc(t.kantoor_naam || '') + '">' + mtEsc(t.kantoor_naam || 'Traject') + '</span>'
     + (t.traject_type ? '<span class="mt-zij-type">' + mtEsc(t.traject_type) + '</span>' : '')
-    + (mtUi2() && typeof WORKER !== 'undefined' && /staging/.test(WORKER) ? '<span class="mt-zij-omgeving">Testomgeving (staging)</span>' : '') + '</div><ul class="mt-zij-lijst">';
+    + (mtUi2() && typeof WORKER !== 'undefined' && /staging/.test(WORKER) && !/\.pages\.dev$/.test(location.hostname) ? '<span class="mt-zij-omgeving">Testomgeving (staging)</span>' : '') + '</div><ul class="mt-zij-lijst">';
   items.forEach(function (s) {
     h += '<li><button type="button" class="mt-zij-knop" data-mt-naar="' + s[0] + '"' + (actief === s[0] ? ' aria-current="page"' : '') + '><span class="mt-zij-ico" aria-hidden="true">' + (mtUi2() ? mtIcoon(s[0]) : s[2]) + '</span><span>' + mtEsc(s[1]) + '</span></button></li>';
   });
