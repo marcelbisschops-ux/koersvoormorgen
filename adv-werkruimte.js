@@ -652,7 +652,7 @@ function wrTekenCockpit() {
   if (c.fout) { wrPagina('cockpit', h + '<div class="wr-melding ' + (c.status === 403 ? 'wr-oranje-bg' : 'wr-rood-bg') + '">' + wrEsc(c.status === 403 ? 'Pipeline en forecast is alleen beschikbaar voor de kantooreigenaar.' : c.fout) + '</div>'); return; }
   h += wrPcHtml();
   var v = c.verbinding;
-  h += '<h2 class="wr-h" style="margin-top:1.2rem">Stand per mandaat uit je financiële pakket</h2><div class="wr-paneel wr-verbinding"><b>Financieel pakket:</b> ' + (v && v.status === 'actief' ? wrEsc(v.label) + (v.simulatie ? ' <span class="wr-label wr-oranje">Simulatie met fictieve gegevens</span>' : '') + ' · laatste synchronisatie ' + (v.laatste_succes ? wrEsc(wrDatum(v.laatste_succes)) : 'nog niet') + (v.laatste_fout ? ' <span class="wr-label wr-rood">' + wrEsc(v.laatste_fout) + '</span>' : '') : 'geen koppeling actief')
+  h += '<h2 class="wr-h" style="margin-top:1.2rem">Stand per mandaat uit je financiële pakket</h2><div class="wr-paneel wr-verbinding"><b>Financieel pakket:</b> ' + (v && v.status === 'actief' ? wrEsc(v.label) + (v.simulatie ? ' <span class="wr-label wr-oranje">Simulatie</span>' : '') + ' · laatste synchronisatie ' + (v.laatste_succes ? wrEsc(wrDatum(v.laatste_succes)) : 'nog niet') + (v.laatste_fout ? ' <span class="wr-label wr-rood">' + wrEsc(v.laatste_fout) + '</span>' : '') : 'geen koppeling actief')
     + (c.niet_gekoppelde_facturen ? ' · <span class="wr-label wr-oranje">' + c.niet_gekoppelde_facturen + ' facturen nog niet aan een mandaat gekoppeld</span>' : '') + '</div>';
   var tot = { fee: 0, gef: 0, ont: 0, open: 0 };
   h += '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Mandaat</th><th>Verwachte fee</th><th>Boekhoudkundig OHW</th><th>Gefactureerd</th><th>Ontvangen</th><th>Openstaand</th></tr></thead><tbody>'
@@ -1584,8 +1584,10 @@ function wrSom(lijst, f) {
   var n = 0, s = 0; lijst.forEach(function (x) { var v = f(x); if (v !== null && v !== undefined) { n++; s += Number(v); } });
   return { bekend: n, onbekend: lijst.length - n, som: s };
 }
-function wrKpi(titel, waarde, sub, extra) {
-  return '<div class="wr-kpi"' + (extra || '') + '><div class="wr-kpi-titel">' + titel + '</div><div class="wr-kpi-waarde">' + waarde + '</div>' + (sub ? '<div class="wr-sub">' + sub + '</div>' : '') + '</div>';
+// ACCEPT-UX-0412 (UX-7): een KPI-tegel met doel is doorklikbaar (muis en toetsenbord) naar het onderliggende overzicht.
+function wrKpi(titel, waarde, sub, extra, doel) {
+  var klik = doel ? ' role="button" tabindex="0" data-doel="' + wrEsc(doel) + '" onclick="wrToon(this.dataset.doel)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();wrToon(this.dataset.doel)}" title="Open het overzicht"' : '';
+  return '<div class="wr-kpi' + (doel ? ' wr-kpi-klik' : '') + '"' + klik + (extra || '') + '><div class="wr-kpi-titel">' + titel + '</div><div class="wr-kpi-waarde">' + waarde + '</div>' + (sub ? '<div class="wr-sub">' + sub + '</div>' : '') + '</div>';
 }
 function wrBedragKpi(m, s) {
   if (!m.length) return '<span class="wr-onbekend">n.v.t.</span>';
@@ -1636,12 +1638,12 @@ function wrTekenKdash() {
   var teLaat = acties.filter(function (r) { return r.a.deadline && r.a.deadline < vandaag; });
   var dezeWeek = acties.filter(function (r) { return r.a.deadline && r.a.deadline >= vandaag && r.a.deadline <= week; });
   h += '<div class="wr-kpis">'
-    + wrKpi('Lopende opdrachten', String(m.length), m.length ? telType('verkoop') + ' verkoop · ' + telType('aankoop') + ' aankoop' + ((telType('fusie') + telType('samenwerking')) ? ' · ' + (telType('fusie') + telType('samenwerking')) + ' fusie/samenwerking' : '') : 'nog geen opdrachten')
-    + wrKpi('Verwachte omzet (ongewogen)', wrBedragKpi(m, fee), m.length ? (fee.onbekend ? fee.onbekend + ' zonder berekenbare fee' : 'alle opdrachten met fee') : '')
-    + wrKpi('Verwachte omzet (gewogen)', wrBedragKpi(m, gew), m.length ? (gew.onbekend ? gew.onbekend + ' zonder kans of fee' : 'succesfee × kans, vaste vergoedingen volledig') : '')
-    + wrKpi('Gefactureerd · ontvangen', m.length && gef.bekend ? wrEsc(wrEuro(gef.som)) + ' · ' + wrEsc(wrEuro(ont.som)) : wrBedragKpi(m, gef), m.length ? 'tot vandaag, uit Honoraria' + (gef.onbekend ? ' · ' + gef.onbekend + ' zonder honorariumgegevens' : '') : '')
-    + wrKpi('Vraagt aandacht', String(rood.length + geel.length), rood.length + ' blokkade · ' + geel.length + ' aandacht')
-    + wrKpi('Open acties', String(acties.length), teLaat.length + ' over de deadline · ' + dezeWeek.length + ' deze week')
+    + wrKpi('Lopende opdrachten', String(m.length), m.length ? telType('verkoop') + ' verkoop · ' + telType('aankoop') + ' aankoop' + ((telType('fusie') + telType('samenwerking')) ? ' · ' + (telType('fusie') + telType('samenwerking')) + ' fusie/samenwerking' : '') : 'nog geen opdrachten', '', 'trajecten')
+    + wrKpi('Verwachte omzet (ongewogen)', wrBedragKpi(m, fee), m.length ? (fee.onbekend ? fee.onbekend + ' zonder berekenbare fee' : 'alle opdrachten met fee') : '', '', 'cockpit')
+    + wrKpi('Verwachte omzet (gewogen)', wrBedragKpi(m, gew), m.length ? (gew.onbekend ? gew.onbekend + ' zonder kans of fee' : 'succesfee × kans, vaste vergoedingen volledig') : '', '', 'cockpit')
+    + wrKpi('Gefactureerd', m.length && gef.bekend ? wrEsc(wrEuro(gef.som)) : wrBedragKpi(m, gef), m.length ? (gef.bekend ? 'waarvan ontvangen ' + wrEsc(wrEuro(ont.som)) + ' · ' : '') + 'tot vandaag, uit Honoraria' + (gef.onbekend ? ' · ' + gef.onbekend + ' zonder honorariumgegevens' : '') : '', '', 'cockpit')
+    + wrKpi('Vraagt aandacht', String(rood.length + geel.length), rood.length + ' blokkade · ' + geel.length + ' aandacht', '', 'overleg')
+    + wrKpi('Open acties', String(acties.length), teLaat.length + ' over de deadline · ' + dezeWeek.length + ' deze week', '', 'overleg')
     + '</div>';
   var fg = wrFaseGrafiek(m, WR.kfase, 'wrKfaseKies', 'Opdrachten per fase'), fasen = fg.fasen;
   h += '<div class="wr-grid2">' + wrMaandGrafiekHtml(m) + fg.html;

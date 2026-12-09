@@ -57,7 +57,7 @@ function psLaadMatches() {
   return psApi('GET', '/mna/persoonlijk/matches').then(function (r) { if (r.verouderd) return; PS.matches = r.status === 200 ? r.json.mandaten : { fout: r.json.error || 'Matches konden niet worden geladen.' }; });
 }
 
-var PS_TITEL = { notities: ['Notities (privé)', 'Notities die alleen jij ziet. Zet een notitie om in een actie bij een mandaat of relatie.'], script: ['Gespreksscript', 'Je eigen vragen voor een bezoek of gesprek; ze verschijnen bij Quick Visit.'], opbrengst: ['Mijn opbrengst', 'Je persoonlijke aandeel in de honoraria, berekend met de honorariumafspraken.'], matches: ['Matching', 'Per kandidaat de verwachte transactiewaarde en kans, met de fee uit de honorariumafspraak.'], kaart: ['Landkaart', 'Je relaties op de kaart, op basis van de plaats in de relatiegegevens.'] };
+var PS_TITEL = { notities: ['Notities (privé)', 'Notities die alleen jij ziet. Zet een notitie om in een actie bij een mandaat of relatie.'], script: ['Gespreksscript', 'Je eigen vragen voor een bezoek of gesprek; ze verschijnen bij Quick Visit.'], opbrengst: ['Mijn opbrengst', 'Je persoonlijke aandeel in de honoraria, berekend met de honorariumafspraken.'], matches: ['Matching', 'Per kandidaat de verwachte transactiewaarde en kans. De fee volgt uit de honorariumafspraak en de verwachte closing van het mandaat; zonder eigen waarde geldt de transactiewaarde van het mandaat.'], kaart: ['Landkaart', 'Je relaties op de kaart, op basis van de plaats in de relatiegegevens.'] };
 function psTeken() {
   // ACCEPT-019 in Mijn werkruimte: elk onderdeel is een eigen menu-item (p-<tab>); geen tweede tabbalk.
   var t = PS_TITEL[PS.tab] || ['Mijn werkruimte', ''];
@@ -265,14 +265,17 @@ function psMatchesHtml() {
   if (l.fout) return '<div class="wr-melding wr-rood-bg">' + wrEsc(l.fout) + '</div>';
   if (!l.length) return '<div class="wr-leeg">Nog geen kandidaten bij je mandaten. Kandidaten voeg je toe in het traject onder Kandidaten.</div>';
   var eur = function (v) { return v === null || v === undefined ? '<span class="wr-sub">onbekend</span>' : wrEuro(v); };
-  var h = '<div class="wr-sub" style="margin-bottom:.6rem">Per kandidaat een verwachte transactiewaarde en kans. De fee wordt berekend met de honorariumafspraak van het mandaat (Honoraria) en de verwachte closing uit het OHW-overleg; er wordt geen aparte fee bijgehouden. Zonder eigen waarde geldt de verwachte transactiewaarde van het mandaat.</div>';
+  var h = '';
+  // ACCEPT-UX-0412 (UX-4): leesbare stap en afloop in plaats van technische codes (zelfde woorden als Kandidaten in het traject).
+  var stapTekst = { longlist: 'Longlist', teaser: 'Teaser verstuurd', reactie: 'Interesse gemeld', nda: 'NDA', im: 'IM gedeeld', shortlist: 'Shortlist', akkoord: 'Akkoord opdrachtgever', gesprek: 'In gesprek', bod: 'Bod ontvangen', loi: 'LOI getekend' };
+  var afloopTekst = { afgewezen_kandidaat: 'geen interesse', geen_reactie: 'geen reactie', niet_doorgaan: 'niet doorgaan', bezwaar: 'bezwaar' };
   return h + l.map(function (m) {
     var a = m.afspraak;
     var kop = '<div class="wr-mandaat"><div class="wr-mandaat-kop"><b>' + wrEsc(m.naam || m.traject_id) + '</b><span class="wr-sub">Mandaat: ' + (a ? 'transactiewaarde ' + (a.transactiewaarde !== null && a.transactiewaarde !== undefined ? wrEuro(a.transactiewaarde) : 'onbekend') + ' · closing ' + wrEsc(a.verwacht_closing || 'onbekend') + ' · kans ' + (a.kans_pct !== null && a.kans_pct !== undefined ? a.kans_pct + '%' : 'onbekend') : 'nog geen verwachting vastgelegd in het OHW-overleg') + '</span></div>'
       + (m.honorariumafspraak ? '' : '<div class="wr-melding wr-oranje-bg">Leg eerst bij Honoraria van dit mandaat de vergoeding vast; zonder afspraak is de fee onbekend.</div>');
     var rijen = m.matches.map(function (k) {
       var bev = PS.bevestig === 'mandaat:' + k.id;
-      return '<tr class="ps-match"><td>' + wrEsc(k.naam) + '<div class="wr-sub">' + wrEsc([k.plaats, k.stap, k.afloop ? 'afgesloten: ' + k.afloop : ''].filter(Boolean).join(' · ')) + '</div></td>'
+      return '<tr class="ps-match"><td>' + wrEsc(k.naam) + '<div class="wr-sub">' + wrEsc([k.plaats, stapTekst[k.stap] || k.stap, k.afloop ? 'afgesloten: ' + (afloopTekst[k.afloop] || k.afloop) : ''].filter(Boolean).join(' · ')) + '</div></td>'
         + '<td><input type="number" min="0" step="1000" inputmode="numeric" aria-label="Verwachte transactiewaarde ' + wrEsc(k.naam) + '" id="ps-tw-' + wrEsc(k.id) + '" value="' + wrEsc(k.transactiewaarde === null ? '' : k.transactiewaarde) + '" placeholder="' + (k.transactiewaarde_bron === 'mandaat' ? 'van mandaat' : '') + '"></td>'
         + '<td><input type="number" min="0" max="100" step="5" inputmode="numeric" aria-label="Kans ' + wrEsc(k.naam) + '" id="ps-kans-' + wrEsc(k.id) + '" value="' + wrEsc(k.kans_pct === null ? '' : k.kans_pct) + '" style="width:4.5rem"></td>'
         + '<td class="ps-getal">' + eur(k.fee.bedrag) + (k.fee.bedrag === null && k.fee.uitleg ? '<div class="wr-sub">' + wrEsc(k.fee.uitleg) + '</div>' : '') + '</td><td class="ps-getal">' + eur(k.fee.gewogen) + '</td>'

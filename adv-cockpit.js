@@ -10,7 +10,7 @@ function ckSnelHtml() {
   return '<div class="ck-snel" role="group" aria-label="Snelle acties">'
     + k('gesprek', '+ Gesprek vastleggen', 'ckGesprek()', true)
     + k('match', '+ Match maken', "wrToon('p-matches')")
-    + k('traject', '+ Traject starten', 'nieuwTraject()')
+    + k('traject', '+ Nieuw traject', 'nieuwTraject()')
     + k('actie', '+ Actie vastleggen', 'ckActieToggle()')
     + '</div>';
 }
@@ -33,6 +33,8 @@ function ckLaad() {
     CK.data = { overleg: ok(r[0]), acties: ok(r[1]) ? r[1].json.acties || [] : null, bezoek: ok(r[2]), taken: ok(r[3]) ? r[3].json.taken || [] : [], kansen: r[4].status === 200 && Array.isArray(r[4].json) ? r[4].json : null, matches: ok(r[5]) ? r[5].json.mandaten || [] : null, opbrengst: ok(r[6]) };
     if (CK.data.overleg) { WR.overleg = CK.data.overleg; WR.mijn = CK.data.acties || []; }
     ckTeken();
+    // Review R-UX-0412-A (P2): een actieformulier dat vóór de laadrespons is geopend, nu alsnog tekenen (ingevoerde velden blijven staan).
+    if (CK.actie) ckActieTeken();
   });
 }
 
@@ -117,7 +119,9 @@ function ckActieTeken() {
   if (m) m.innerHTML = CK.melding ? '<div class="wr-melding ' + (CK.melding.soort === 'fout' ? 'wr-rood-bg' : 'wr-groen-bg') + '">' + wrEsc(CK.melding.tekst) + '</div>' : '';
   if (!CK.actie) { el.innerHTML = ''; return; }
   var o = CK.data && CK.data.overleg;
-  if (!o) { el.innerHTML = '<div class="wr-paneel">Laden…</div>'; return; }
+  if (!o) { el.innerHTML = CK.data ? '<div class="wr-paneel">De trajecten konden niet worden geladen. Ververs de pagina en probeer het opnieuw.</div>' : '<div class="wr-paneel">Laden…</div>'; return; }
+  var oud = el.querySelector('form'), bewaard = null;
+  if (oud) { bewaard = {}; ['traject', 'titel', 'eigenaar', 'deadline'].forEach(function (n) { if (oud.elements[n]) bewaard[n] = oud.elements[n].value; }); bewaard.idem = oud.getAttribute('data-idem'); }
   var mand = (o.mandaten || []), ik = o.actor && o.actor.id;
   if (!mand.length) { el.innerHTML = '<div class="wr-paneel">Een actie hoort bij een traject. Start eerst een traject.</div>'; return; }
   el.innerHTML = '<form class="wr-paneel ck-actie-form" data-testid="ck-actie-form" onsubmit="return ckActieOpslaan(event)"><b>Actie vastleggen</b>'
@@ -126,6 +130,7 @@ function ckActieTeken() {
     + '<label>Eigenaar<select name="eigenaar">' + (o.gebruikers || []).map(function (u) { return '<option value="' + wrEsc(u.id) + '"' + (u.id === ik ? ' selected' : '') + '>' + wrEsc(u.naam) + '</option>'; }).join('') + '</select></label>'
     + '<label>Deadline<input type="date" name="deadline"></label>'
     + '<div class="ck-actie-knoppen"><button class="btn btn-sm" type="submit">Opslaan</button><button class="btn-outline" type="button" onclick="ckActieToggle()">Annuleren</button></div></form>';
+  if (bewaard) { var f = el.querySelector('form'); Object.keys(bewaard).forEach(function (n) { if (n === 'idem') { if (bewaard.idem) f.setAttribute('data-idem', bewaard.idem); } else if (f.elements[n] && bewaard[n]) f.elements[n].value = bewaard[n]; }); }
 }
 function ckActieOpslaan(e) {
   e.preventDefault(); if (CK.bezig) return false;

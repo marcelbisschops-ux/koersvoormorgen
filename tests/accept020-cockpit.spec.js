@@ -258,7 +258,10 @@ test('kantoordashboard met opdrachten: echte totalen, onbekend apart geteld, doo
   await expect(kpi('Verwachte omzet (ongewogen)').locator('.wr-kpi-waarde')).toHaveText(/10\.000/);
   await expect(kpi('Verwachte omzet (ongewogen)')).toContainText('1 zonder berekenbare fee');
   await expect(kpi('Verwachte omzet (gewogen)').locator('.wr-kpi-waarde')).toHaveText(/6\.000/);
-  await expect(kpi('Gefactureerd · ontvangen').locator('.wr-kpi-waarde')).toHaveText(/2\.000.*1\.000/);
+  await expect(kpi('Gefactureerd').locator('.wr-kpi-waarde')).toHaveText(/2\.000/);
+  await expect(kpi('Gefactureerd')).toContainText(/ontvangen .*1\.000/);
+  // UX-7: tegels zijn doorklikbaar naar het onderliggende overzicht.
+  await expect(kpi('Lopende opdrachten')).toHaveAttribute('role', 'button');
   await expect(kpi('Vraagt aandacht').locator('.wr-kpi-waarde')).toHaveText('1');
   await expect(kpi('Open acties')).toContainText('1 over de deadline');
   await expect(page.locator('.wr-staaf', { hasText: VOLGENDE })).toHaveCount(1);
@@ -1191,6 +1194,25 @@ test('persoonlijke cockpit: vier snelle acties, zes blokken, actie vastleggen, g
   await expect(page.locator('.wr-melding', { hasText: 'Gespreksscript opgeslagen.' })).toHaveCount(0);
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
+});
+
+// Review R-UX-0412-A (P2): '+ Actie vastleggen' vóór de laadrespons opent na de respons alsnog het formulier, met behoud van invoer.
+test('persoonlijke cockpit: actieformulier vóór de laadrespons geopend wordt na de respons getekend', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let los; const vrij = new Promise((r) => { los = r; });
+  await page.route('**/mna/werkruimte/overleg*', async (route) => { await vrij; await route.fallback(); });
+  const { net } = await start(page, context, baseURL, { cockpit: true });
+  await expect(page.locator('.wr-titel').first()).toHaveText('Vandaag');
+  await page.getByTestId('ck-actie').click();
+  await expect(page.locator('#ck-actie')).toContainText('Laden');
+  los();
+  const f = page.getByTestId('ck-actie-form');
+  await expect(f).toBeVisible();
+  await expect(f.locator('select[name=eigenaar]')).toHaveValue('u1');
+  await f.locator('input[name=titel]').fill('Synth invoer blijft staan');
+  await page.evaluate(() => ckActieTeken());
+  await expect(f.locator('input[name=titel]')).toHaveValue('Synth invoer blijft staan');
+  expect(net.fouten).toEqual([]);
 });
 
 test('persoonlijke cockpit op telefoonbreedte: snelle acties en blokken onder elkaar, geen horizontaal scrollen', async ({ page, context, baseURL }) => {

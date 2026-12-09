@@ -29,4 +29,25 @@
     };
     if (w.document.readyState === 'loading') w.document.addEventListener('DOMContentLoaded', omzetten); else omzetten();
   }
+  // DEMO-002 (05-12-2026): op de demo-alias en previews (*.pages.dev, altijd staging) één vaste balk bovenaan, zodat
+  // namen en documenten in de demo gewoon professioneel kunnen ogen. Productie en lokaal (testsuites) blijven ongemoeid.
+  if (/\.pages\.dev$/.test(String(w.location.hostname || '').toLowerCase()) && w.document) {
+    var balk = function () {
+      var d = w.document;
+      if (!d.body || d.getElementById('kvm-demobalk')) return;
+      var b = d.createElement('div');
+      b.id = 'kvm-demobalk';
+      b.setAttribute('role', 'note');
+      b.textContent = 'Demonstratieomgeving – uitsluitend fictieve gegevens';
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;height:24px;line-height:24px;text-align:center;font:600 12px/24px system-ui,-apple-system,sans-serif;letter-spacing:.02em;background:#b45309;color:#fff;z-index:2147483000;pointer-events:none';
+      d.body.insertBefore(b, d.body.firstChild);
+      try {
+        var s = new w.CSSStyleSheet();
+        s.replaceSync('body{padding-top:24px!important}.hdr,#mt-zij{top:24px!important}#mt-zij{height:calc(100vh - 24px)!important}' +
+          'html[data-ui="2"][data-portaal="adv"] .wr-nav,html[data-ui="2"][data-portaal="marilyn"] .tabs{top:24px!important;bottom:0!important;height:calc(100vh - 24px)!important}');
+        d.adoptedStyleSheets = (d.adoptedStyleSheets || []).concat([s]);
+      } catch (e) {}
+    };
+    if (w.document.readyState === 'loading') w.document.addEventListener('DOMContentLoaded', balk); else balk();
+  }
 })(window);
