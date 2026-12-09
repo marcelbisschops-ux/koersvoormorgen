@@ -206,6 +206,10 @@ test('landkaart: plaats bij benadering, onbekende plaats niet geraden, alleen PD
   await page.locator('[data-testid=ps-kaart-zoek]').fill('');
   await page.locator('[data-testid=ps-kaart-zoek]').press('Enter');
   await expect(lijst).toHaveCount(alle);
+  // Kaartpunt bij benadering: klik filtert kaart en lijst op die plaats.
+  await page.locator('svg.ps-kaart-svg circle[data-soort=benaderd]').first().click();
+  await expect(page.locator('[data-testid=ps-kaart-zoek]')).not.toHaveValue('');
+  expect(await lijst.count()).toBeLessThan(alle);
   expect(net.tegels.length).toBeGreaterThan(0);
   expect(net.tegels.every((t) => /^\/brt\/achtergrondkaart\/wmts\/v2_0\/standaard\/EPSG:3857\/8\/\d+\/\d+\.png$/.test(t))).toBe(true);
   expect(net.fouten).toEqual([]);
@@ -239,6 +243,9 @@ test('landkaart: vestigingen op adres, filter koop of verkoop, adressen zonder k
   await page.locator('select[aria-label="Filter koop of verkoop"]').selectOption('verkoop');
   await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(1);
   await expect(kaart.locator('circle[data-soort=exact] title')).toHaveText('Fictief Verkoper BV · Hoofdkantoor · Synthstraat 10');
+  // Kaartpunt op adres: klik opent de relatie.
+  await kaart.locator('circle[data-soort=exact]').first().dispatchEvent('click');
+  await expect(page.locator('.wr-titel')).toHaveText('Mijn relaties');
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });

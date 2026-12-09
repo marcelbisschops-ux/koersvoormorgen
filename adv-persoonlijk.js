@@ -383,13 +383,14 @@ function psKaartHtml() {
   var rel = o.filter(function (x) { return f === 'alle' || (f === 'verkoop' && x.rol && x.rol.verkoop) || (f === 'koop' && x.rol && x.rol.koop); });
   // 09-12-2026 (UX-5): commerciële selectie op naam of plaats; kaart en lijst tonen dezelfde selectie.
   var zk = String(PS.kaartZoek || '').trim().toLowerCase();
-  if (zk) rel = rel.filter(function (x) { return [x.naam, x.plaats].concat((x.vestigingen || []).map(function (v) { return v.plaats; })).some(function (t) { return String(t || '').toLowerCase().indexOf(zk) >= 0; }); });
+  var zkN = zk ? psPlaatsNorm(zk) : '';
+  if (zk) rel = rel.filter(function (x) { return [x.naam, x.plaats].concat((x.vestigingen || []).map(function (v) { return v.plaats; })).some(function (t) { return String(t || '').toLowerCase().indexOf(zk) >= 0 || (t && psPlaatsNorm(t) === zkN); }); });
   var opKaart = {};
   var exact = [], benaderd = {}, zonder = [], nietOpKaart = [];
   rel.forEach(function (x) {
     var gevonden = (x.vestigingen || []).filter(function (v) { return v.geo_status === 'gevonden' && v.lat !== null && v.lon !== null; });
     opKaart[x.id] = gevonden.length ? 'adres' : '';
-    gevonden.forEach(function (v) { exact.push({ lat: v.lat, lon: v.lon, titel: x.naam + (v.omschrijving ? ' · ' + v.omschrijving : '') + (v.geo_weergave ? ' · ' + v.geo_weergave : ''), rol: x.rol }); });
+    gevonden.forEach(function (v) { exact.push({ id: x.id, lat: v.lat, lon: v.lon, titel: x.naam + (v.omschrijving ? ' · ' + v.omschrijving : '') + (v.geo_weergave ? ' · ' + v.geo_weergave : ''), rol: x.rol }); });
     (x.vestigingen || []).filter(function (v) { return v.geo_status !== 'gevonden'; }).forEach(function (v) { nietOpKaart.push({ naam: x.naam, v: v }); });
     if (!gevonden.length) {
       var g = psPlaats(x.plaats) || (x.vestigingen || []).map(function (v) { return psPlaats(v.plaats); }).filter(Boolean)[0] || null;
@@ -404,9 +405,9 @@ function psKaartHtml() {
   var kleur = function (r) { return r && r.koop && !r.verkoop ? 'var(--gold-dark)' : 'var(--teal-dark)'; };
   Object.keys(benaderd).forEach(function (k) {
     var p = benaderd[k], xy = psMerc(p.g.lat, p.g.lon), n = p.namen.length + p.kand.length;
-    svg += '<circle data-soort="benaderd" cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="' + Math.min(4 + Math.sqrt(n) * 2, 12).toFixed(1) + '" fill="none" stroke="' + (p.namen.length ? 'var(--teal-dark)' : 'var(--gold)') + '" stroke-width="2" stroke-dasharray="3 2"><title>' + wrEsc(k + ' (plaats bij benadering): ' + p.namen.concat(p.kand).join(', ')) + '</title></circle>';
+    svg += '<circle data-soort="benaderd" data-plaats="' + wrEsc(p.g.naam) + '" role="button" tabindex="0" style="cursor:pointer;pointer-events:all" onclick="PS.kaartZoek=this.dataset.plaats;psTeken()" onkeydown="if(event.key===\'Enter\')this.onclick()" cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="' + Math.min(4 + Math.sqrt(n) * 2, 12).toFixed(1) + '" fill="none" stroke="' + (p.namen.length ? 'var(--teal-dark)' : 'var(--gold)') + '" stroke-width="2" stroke-dasharray="3 2"><title>' + wrEsc(k + ' (plaats bij benadering): ' + p.namen.concat(p.kand).join(', ')) + '</title></circle>';
   });
-  exact.forEach(function (p) { var xy = psMerc(p.lat, p.lon); svg += '<circle data-soort="exact" cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="5" fill="' + kleur(p.rol) + '" stroke="#fff" stroke-width="1.5"><title>' + wrEsc(p.titel) + '</title></circle>'; });
+  exact.forEach(function (p) { var xy = psMerc(p.lat, p.lon); svg += '<circle data-soort="exact" data-id="' + wrEsc(p.id) + '" role="button" tabindex="0" style="cursor:pointer" onclick="wrToon(\'mijnrel\');wrOpenRelatie(this.dataset.id)" onkeydown="if(event.key===\'Enter\')this.onclick()" cx="' + xy[0].toFixed(1) + '" cy="' + xy[1].toFixed(1) + '" r="5" fill="' + kleur(p.rol) + '" stroke="#fff" stroke-width="1.5"><title>' + wrEsc(p.titel) + '</title></circle>'; });
   svg += '</svg>';
   var h = '<div class="wr-sub" style="margin-bottom:.6rem">Je relaties uit Relaties, leads en matching op de kaart. Een volle stip is een vestiging op het adres; een gestippelde cirkel is een relatie zonder gevonden adres, op haar plaats bij benadering. Vestigingen voeg je toe bij de relatie.</div>'
     + '<div class="wr-balk"><label>Toon <select aria-label="Filter koop of verkoop" onchange="PS.kaartFilter=this.value;psTeken()">' + [['alle', 'Alle relaties'], ['verkoop', 'Verkoop'], ['koop', 'Koop']].map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === f ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>'
