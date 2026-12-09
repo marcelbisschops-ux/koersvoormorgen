@@ -195,6 +195,17 @@ test('landkaart: plaats bij benadering, onbekende plaats niet geraden, alleen PD
   await expect(page.locator('body')).toContainText('Nergenshuizen staat niet in de plaatsenlijst');
   await page.locator('label', { hasText: 'Ook kandidaten' }).locator('input').check();
   await expect(page.locator('svg.ps-kaart-svg circle')).toHaveCount(3);
+  // 09-12-2026 (UX-5): lijst naast de kaart met dezelfde selectie; zoeken beperkt kaart en lijst tegelijk.
+  const lijst = page.locator('[data-testid=ps-kaart-lijst] tbody tr');
+  const alle = await lijst.count();
+  expect(alle).toBeGreaterThan(1);
+  await page.locator('[data-testid=ps-kaart-zoek]').fill('Nergenshuizen');
+  await page.locator('[data-testid=ps-kaart-zoek]').press('Enter');
+  await expect(lijst).toHaveCount(1);
+  await expect(lijst.first()).toContainText('nee');
+  await page.locator('[data-testid=ps-kaart-zoek]').fill('');
+  await page.locator('[data-testid=ps-kaart-zoek]').press('Enter');
+  await expect(lijst).toHaveCount(alle);
   expect(net.tegels.length).toBeGreaterThan(0);
   expect(net.tegels.every((t) => /^\/brt\/achtergrondkaart\/wmts\/v2_0\/standaard\/EPSG:3857\/8\/\d+\/\d+\.png$/.test(t))).toBe(true);
   expect(net.fouten).toEqual([]);
