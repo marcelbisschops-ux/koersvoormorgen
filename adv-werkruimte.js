@@ -180,7 +180,7 @@ function wrOhwHistorieHtml(lijst, c) {
   lijst.forEach(function (x) {
     (x.notities || []).forEach(function (n) { r.push({ t: n.datum || (n.op ? new Date(n.op).toISOString().slice(0, 10) : ''), soort: 'Bespreekpunt', tekst: n.tekst, door: n.door, x: x }); });
     (x.besluiten || []).forEach(function (b) { r.push({ t: b.op ? new Date(b.op).toISOString().slice(0, 10) : '', soort: 'Besluit', tekst: b.tekst, door: b.door, x: x }); });
-    (x.acties || []).filter(function (a) { return a.status && a.status !== 'open'; }).forEach(function (a) { r.push({ t: a.afgerond_op ? new Date(a.afgerond_op).toISOString().slice(0, 10) : '', soort: 'Actie afgerond', tekst: a.titel, door: a.eigenaar_naam, x: x }); });
+    (x.acties || []).filter(function (a) { return a.status && a.status !== 'open'; }).forEach(function (a) { r.push({ t: a.afgerond_op ? new Date(a.afgerond_op).toISOString().slice(0, 10) : '', soort: 'Actie afgerond', tekst: a.titel, door: a.afgerond_door || a.eigenaar_naam, x: x }); });
   });
   r.sort(function (a, b) { return String(b.t).localeCompare(String(a.t)); });
   var h = '<h2 class="wr-h">Historie</h2><div class="wr-sub">Laatste overleg: ' + (c.laatste_overleg ? wrEsc(wrDatum(c.laatste_overleg)) : 'nog niet gehouden') + '. Bespreekpunten, besluiten en afgeronde acties van de opdrachten in dit filter, nieuwste eerst.</div>';
@@ -1313,6 +1313,9 @@ function wrMatchesHtml(o) {
 function wrRelatieDetail(d) {
   var o = d.organisatie || {}, id = wrEsc(o.id);
   var h = '<button type="button" class="wr-link" onclick="WR.rel.org=null;wrTekenRelaties()">← Alle relaties</button><h2 class="wr-h">' + wrEsc(o.naam) + '</h2><div class="wr-sub">' + [o.plaats, o.sector, o.kvk_nummer ? 'KvK ' + o.kvk_nummer : ''].filter(Boolean).map(wrEsc).join(' · ') + '</div>';
+  // CRM-PLAATS-1012: plaats aanpassen in regulier relatiebeheer (met controle op een gelijktijdige wijziging).
+  h += '<details class="wr-groep" data-testid="rel-plaats"><summary class="wr-groep-kop">Plaats wijzigen</summary><form class="wr-form" data-id="' + id + '" data-oud="' + wrEsc(o.plaats || '') + '" onsubmit="return wrPlaatsOpslaan(event,this)">'
+    + '<label>Plaats<input name="plaats" required maxlength="80" value="' + wrEsc(o.plaats || '') + '"></label><button type="submit" class="btn">Opslaan</button></form></details>';
   h += wrRelBeheerHtml(o);
   h += '<h3 class="wr-h3">Kansen</h3>' + ((d.opportunities || []).length ? (d.opportunities || []).map(function (x) { x.organisatie_naam = o.naam; return '<div class="wr-regel">' + (x.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + ' · ' + wrEsc(x.omschrijving || '') + ' ' + wrFaseSelect(x) + (x.gekoppeld_traject_ref ? ' <span class="wr-label wr-groen">traject gestart</span>' : '') + wrKansWegingHtml(x) + '</div>'; }).join('') : '<div class="wr-leeg">Nog geen kansen.</div>')
     + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuweKans(event,this.dataset.id)"><label>Soort<select name="type"><option value="sell-side">Verkoopzijde</option><option value="buy-side">Koopzijde</option></select></label><label>Omschrijving<input name="omschrijving" maxlength="500"></label><button class="btn btn-sm" type="submit">Kans toevoegen</button></form>';
@@ -1338,6 +1341,19 @@ function wrRelBeheerHtml(o) {
 }
 function wrZetRelStatus(e, id) { var f = e.target; return wrRelatiePost(e, '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/status', { status: f.status.value, reden: f.reden.value.trim(), datum: f.datum.value }, 'Status opgeslagen.'); }
 function wrWijsRelatieToe(e, id) { var f = e.target; return wrRelatiePost(e, '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/toewijzen', { verantwoordelijke_id: f.verantwoordelijke_id.value || null }, 'Relatieverantwoordelijke opgeslagen.'); }
+function wrPlaatsOpslaan(e, f) {
+  e.preventDefault();
+  var knop = f.querySelector('button[type=submit]'); if (knop.disabled) return false; knop.disabled = true;
+  var tok = G.token, id = f.dataset.id;
+  wrApi('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/gegevens', { plaats: f.plaats.value, plaats_oud: f.dataset.oud || '' }).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    knop.disabled = false;
+    if (r.status === 200) wrMeld('ok', r.json && r.json.gewijzigd ? 'Plaats opgeslagen.' : 'Plaats was al zo ingevuld.');
+    else wrMeld('fout', (r.json && r.json.error) || 'Niet opgeslagen.');
+    WR.rel.opps = null; wrOpenRelatie(id); wrLaadRelaties();
+  });
+  return false;
+}
 function wrRelatiePost(e, pad, body, ok) {
   e.preventDefault();
   var knop = e.target.querySelector('button[type=submit]');

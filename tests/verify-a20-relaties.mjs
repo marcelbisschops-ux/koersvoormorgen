@@ -23,7 +23,7 @@ async function nieuw(naam, extra) {
   return { id: u.json.id, token: l.json && l.json.sessie_token };
 }
 
-let kantoorId, eig, lid, orgId;
+let kantoorId, eig, lid, orgId, org2Id;
 try {
   kop('SETUP · fictief kantoor met eigenaar en lid, CRM-module aan');
   eig = await nieuw('Eigenaar');
@@ -50,6 +50,30 @@ try {
   const t2 = await api('POST', '/gebruikers/crm/organisaties/' + orgId + '/toewijzen', { ...H(eig.token), body: { verantwoordelijke_id: eig.id } });
   check('eigenaar draagt relatie over aan zichzelf', t2.status === 200 && /Eigenaar/.test(t2.json.verantwoordelijke_naam || ''));
 
+  kop('PLAATS · wijzigen in regulier relatiebeheer (CRM-PLAATS-1012)');
+  const PL = (tok, body) => api('POST', '/gebruikers/crm/organisaties/' + orgId + '/gegevens', { ...H(tok), body });
+  const p1 = await PL(lid.token, { plaats: '  Roermond ', plaats_oud: 'Venlo' });
+  check('lid wijzigt plaats Venlo → Roermond (getrimd)', p1.status === 200 && p1.json.plaats === 'Roermond' && p1.json.gewijzigd === true, JSON.stringify(p1.json));
+  const p2 = await PL(eig.token, { plaats: 'Weert', plaats_oud: 'Venlo' });
+  check('verouderde oude waarde → 409 met actuele plaats, niets overschreven', p2.status === 409 && p2.json.code === 'VERSIE_CONFLICT' && p2.json.actueel.plaats === 'Roermond');
+  check('lege of ongeldige plaats geweigerd (400)', (await PL(eig.token, { plaats: '  ', plaats_oud: 'Roermond' })).status === 400
+    && (await PL(eig.token, { plaats: 'a<b', plaats_oud: 'Roermond' })).status === 400 && (await PL(eig.token, { plaats: 'x'.repeat(81), plaats_oud: 'Roermond' })).status === 400
+    && (await PL(eig.token, { plaats: 'Weert' })).status === 400);
+  const [r1p, r2p] = await Promise.all([PL(eig.token, { plaats: 'Weert', plaats_oud: 'Roermond' }), PL(lid.token, { plaats: 'Echt', plaats_oud: 'Roermond' })]);
+  const winnaar = r1p.status === 200 ? 'Weert' : r2p.status === 200 ? 'Echt' : null;
+  check('gelijktijdig wijzigen: precies één wint, de ander 409', [r1p.status, r2p.status].sort().join(',') === '200,409' && !!winnaar, r1p.status + '/' + r2p.status);
+  const dp = await api('GET', '/gebruikers/crm/organisaties/' + orgId, H(eig.token));
+  check('dossier toont winnende plaats; historie bevat precies twee plaatswijzigingen', dp.status === 200 && dp.json.organisatie.plaats === winnaar
+    && dp.json.activiteiten.filter((x) => x.type === 'gegevenswijziging' && /^Plaats: /.test(x.tekst)).length === 2);
+  check('zelfde plaats opnieuw: ok zonder wijziging', (await PL(eig.token, { plaats: winnaar, plaats_oud: winnaar })).json.gewijzigd === false);
+  const r2o = await api('POST', '/gebruikers/crm/organisaties/resolve', { ...H(eig.token), body: { naam: 'DAILY_QA A20 Relatie Twee BV', kvk_nummer: '8' + String(stamp).slice(-7), plaats: 'Venlo' } });
+  org2Id = r2o.json && r2o.json.organisatie && r2o.json.organisatie.id;
+  d1("UPDATE bf_gebruikers SET crm_toegang='eigen' WHERE id='" + lid.id + "'");
+  const p403 = await api('POST', '/gebruikers/crm/organisaties/' + org2Id + '/gegevens', { ...H(lid.token), body: { plaats: 'Weert', plaats_oud: 'Venlo' } });
+  d1("UPDATE bf_gebruikers SET crm_toegang='team' WHERE id='" + lid.id + "'");
+  check("crm_toegang 'eigen' op andermans relatie → 403", p403.status === 403);
+  check('onbekende relatie → 404', (await api('POST', '/gebruikers/crm/organisaties/onbekend123/gegevens', { ...H(eig.token), body: { plaats: 'X', plaats_oud: '' } })).status === 404);
+
   kop('AFVOEREN · archiveren, vindbaar, reactiveren');
   const s1 = await api('POST', '/gebruikers/crm/organisaties/' + orgId + '/status', { ...H(lid.token), body: { status: 'gearchiveerd', reden: 'DAILY_QA test' } });
   check('lid archiveert (team-toegang)', s1.status === 200 && s1.json.status === 'gearchiveerd' && !!s1.json.status_datum);
@@ -60,9 +84,9 @@ try {
     && (await api('POST', '/gebruikers/crm/organisaties/' + orgId + '/verwijderen', { ...H(eig.token), body: {} })).status === 409);
 } finally {
   kop('OPRUIMEN (alleen zelf aangemaakte testgegevens)');
-  if (orgId) { for (const t of ['crm_activiteiten', 'crm_contactpersonen', 'crm_opportunities']) d1('DELETE FROM ' + t + " WHERE organisatie_id='" + orgId + "'"); d1("DELETE FROM crm_organisaties WHERE id='" + orgId + "'"); }
+  for (const o of [orgId, org2Id]) if (o) { for (const t of ['crm_activiteiten', 'crm_contactpersonen', 'crm_opportunities']) d1('DELETE FROM ' + t + " WHERE organisatie_id='" + o + "'"); d1("DELETE FROM crm_organisaties WHERE id='" + o + "'"); }
   for (const g of [eig, lid]) if (g && g.id) await api('POST', '/gebruikers/deactiveer/' + g.id, { adminKey: ADMIN });
   if (kantoorId) { d1("DELETE FROM kantoor_modules WHERE kantoor_id='" + kantoorId + "'"); d1("DELETE FROM kantoren WHERE id='" + kantoorId + "'"); }
-  if (orgId) { const rest = d1("SELECT COUNT(*) AS n FROM crm_organisaties WHERE id='" + orgId + "'"); check('testrelatie opgeruimd (D1-telling)', rest[0] && rest[0].n === 0); }
+  if (orgId) { const rest = d1("SELECT COUNT(*) AS n FROM crm_organisaties WHERE id IN ('" + orgId + "','" + (org2Id || '') + "')"); check('testrelaties opgeruimd (D1-telling)', rest[0] && rest[0].n === 0); }
   samenvatting();
 }

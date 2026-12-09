@@ -21,6 +21,8 @@ async function maakAdviseur(naam, kantoor_id) {
   return { id: u.json.id, email, token: l.json && l.json.sessie_token, traject: c.json && c.json.code };
 }
 const H = (a) => ({ headers: { 'x-gebruiker-token': a.token } });
+// Deadlines relatief aan vandaag: een vaste datum raakt verlopen en maakt het verkeerslicht dan terecht rood i.p.v. geel.
+const dag = (d) => new Date(Date.now() + d * 86400000).toISOString().slice(0, 10), DL1 = dag(10), DL2 = dag(15);
 try {
   const A = await maakAdviseur('Eigenaar');
   const kantoor = 'K' + A.id;
@@ -34,8 +36,8 @@ try {
   r = await api('GET', '/mna/werkruimte/overleg', H(B));
   ck('overleg: lid ziet alleen eigen traject', r.status === 200 && r.json.mandaten.length === 1 && r.json.mandaten[0].id === B.traject);
   ck('overleg zonder sessie: 401', (await api('GET', '/mna/werkruimte/overleg')).status === 401);
-  const a1 = await api('POST', '/mna/werkruimte/actie', { ...H(A), body: { traject_id: B.traject, titel: 'Synth jaarcijfers opvragen', soort: 'info', eigenaar_id: B.id, deadline: '2026-11-20', idem: 'i' + ts } });
-  const a1b = await api('POST', '/mna/werkruimte/actie', { ...H(A), body: { traject_id: B.traject, titel: 'Synth jaarcijfers opvragen', soort: 'info', eigenaar_id: B.id, deadline: '2026-11-20', idem: 'i' + ts } });
+  const a1 = await api('POST', '/mna/werkruimte/actie', { ...H(A), body: { traject_id: B.traject, titel: 'Synth jaarcijfers opvragen', soort: 'info', eigenaar_id: B.id, deadline: DL1, idem: 'i' + ts } });
+  const a1b = await api('POST', '/mna/werkruimte/actie', { ...H(A), body: { traject_id: B.traject, titel: 'Synth jaarcijfers opvragen', soort: 'info', eigenaar_id: B.id, deadline: DL1, idem: 'i' + ts } });
   ck('actie toewijzen aan collega; dubbel verzoek maakt geen tweede actie', a1.status === 200 && a1.json.nieuw === true && a1b.json.nieuw === false && a1b.json.actie.id === a1.json.actie.id);
   ck('actie op extern traject geweigerd (403)', (await api('POST', '/mna/werkruimte/actie', { ...H(A), body: { traject_id: X.traject, titel: 'x', eigenaar_id: A.id, idem: 'j' + ts } })).status === 403);
   ck('extern kantoor kan actie niet wijzigen (404)', (await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(X), body: { rev: 1, status: 'klaar' } })).status === 404);
@@ -49,8 +51,22 @@ try {
   const z2 = await api('POST', '/mna/werkruimte/rag', { ...H(B), body: { traject_id: B.traject, status: 'rood', rev: 0, reden: 'verouderd scherm' } });
   ck('afwijken zonder reden geweigerd; met reden vastgelegd; verouderd scherm 409', z0.status === 400 && z1.status === 200 && z1.json.status === 'groen' && z2.status === 409);
   const u1 = await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(B), body: { rev: 1, status: 'klaar' } });
-  const u2 = await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(A), body: { rev: 1, deadline: '2026-11-25' } });
+  const u2 = await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(A), body: { rev: 1, deadline: DL2 } });
   ck('gelijktijdige wijziging: tweede schrijver krijgt 409 met actuele waarde, afronding blijft', u1.status === 200 && u2.status === 409 && u2.json.actueel.status === 'klaar');
+  // AFROND-DATUM-1012: afrondingsdatum en afronder liggen vast bij de overgang naar 'klaar', niet bij een latere wijziging.
+  const actieUit = async () => { const o = await api('GET', '/mna/werkruimte/overleg', H(A)); for (const m of (o.json && o.json.mandaten) || []) { const x = (m.acties || []).find((y) => y.id === a1.json.actie.id); if (x) return x; } return null; };
+  const k1 = await actieUit();
+  ck('afgeronde actie: afgerond_op gezet en afgerond door de afronder', !!k1 && k1.status === 'klaar' && Number.isInteger(k1.afgerond_op) && k1.afgerond_op > ts && k1.afgerond_door === 'Synth Lid', JSON.stringify(k1 && { s: k1.status, d: k1.afgerond_door }));
+  await new Promise((r) => setTimeout(r, 1100));
+  const e1 = await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(A), body: { rev: k1 ? k1.rev : 2, titel: 'Synth jaarcijfers opvragen (aangevuld)' } });
+  const k2 = await actieUit();
+  ck('latere wijziging van een afgeronde actie verschuift datum en afronder niet', e1.status === 200 && !!k2 && k2.afgerond_op === k1.afgerond_op && k2.afgerond_door === 'Synth Lid');
+  const e2 = await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(A), body: { rev: k2 ? k2.rev : 3, status: 'open' } });
+  const k3 = await actieUit();
+  ck('heropenen wist afrondingsdatum en afronder', e2.status === 200 && !!k3 && k3.status === 'open' && k3.afgerond_op === null && k3.afgerond_door === null);
+  const e3 = await api('POST', '/mna/werkruimte/actie/' + a1.json.actie.id, { ...H(A), body: { rev: k3 ? k3.rev : 4, status: 'klaar' } });
+  const k4 = await actieUit();
+  ck('opnieuw afronden: nieuwe datum, nieuwe afronder', e3.status === 200 && !!k4 && k4.afgerond_op > k1.afgerond_op && k4.afgerond_door === 'Synth Eigenaar');
   const ov = await api('POST', '/mna/werkruimte/overleg/afronden', { ...H(A), body: {} });
   ck('overleg afronden', ov.status === 200 && Array.isArray(ov.json.per_eigenaar));
   // ── Financiële koppeling ──
