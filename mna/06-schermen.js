@@ -1555,7 +1555,7 @@ function bindAll(){
     var faseNamen={voorgesprek:'Voorgesprek',kennismaking:'Kennismaking',pre_dd:'Pre-DD (LoI)',due_diligence:'Due Diligence',verkoop:'Verkoop / Closing'};
     try{var lr=await fetch(WORKER+'/mna/logboek/'+S.code);var ld=await lr.json();
       var badge=ge('cover-fase-badge');
-      if(badge)badge.textContent=faseNamen[ld.traject_fase]||ld.traject_fase||'Voorgesprek';
+      if(badge&&badge.getAttribute('data-jr')!=='1')badge.textContent=faseNamen[ld.traject_fase]||ld.traject_fase||'Voorgesprek';
     }catch(e){}
   })();
 

@@ -269,6 +269,10 @@ function jrMount() {
       if (el.classList.contains('jr-plek')) el.classList.add('panel');
       jrWire(el, d, { onActie: jrActie, onNvt: docs && typeof jrNvt === 'function' ? jrNvt : null, onKies: function (n) { S._jrKeuze = { code: S.code, soort: p[1], fase: n }; } });
       if (docs) { jrPlaatsKaarten(el, d); var oud = document.getElementById('jr-fallback-kop'); if (oud) oud.hidden = true; }
+      // 09-12-2026 (werkregel 59): het fase-label in de kop van het verkopers-/koperportaal volgt de Journey (één bron).
+      var fb = p[0] === 'jr-portaal' && document.getElementById('cover-fase-badge');
+      var hf = fb && (d.fasen || []).filter(function (f) { return f.nr === d.huidige_fase; })[0];
+      if (hf) { fb.textContent = 'Fase ' + hf.nr + ': ' + hf.titel; fb.setAttribute('data-jr', '1'); }
     });
   });
 }

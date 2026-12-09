@@ -436,3 +436,5 @@ html[data-ui="2"] div:has(>#next-btn)>*{flex-wrap:wrap;gap:8px}
 html[data-ui="2"] .fase-nav{flex-wrap:wrap;gap:8px;justify-content:flex-end}
 html[data-ui="2"] .fase-nav>*{flex-wrap:wrap;gap:8px}
 @media (max-width:640px){html[data-ui="2"][data-portaal="marilyn"] .wrap>*{max-width:100%;overflow-x:auto}html[data-ui="2"][data-portaal="marilyn"] .wrap{padding:16px}}
+/* 09-12-2026: fase-label in de donkere portaalkop leesbaar */
+html[data-ui="2"] #cover-fase-badge{background:#e6f2ef!important;color:#1d4a42!important;border-color:#e6f2ef!important}
