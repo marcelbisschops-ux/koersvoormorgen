@@ -44,7 +44,7 @@ test('alleen goedgekeurde waardering, indicatief, verouderd na financiële wijzi
   await expect(kpi(p)).toContainText('€ 1,1 mln', { timeout: 15000 });
   await expect(kpi(p)).toContainText('Indicatief');
   await expect(kpi(p)).toContainText('EBITDA-multiple');
-  await expect(kpi(p)).toContainText('peildatum');
+  await expect(kpi(p)).toContainText('vastgesteld');
   await expect(kpi(p)).not.toContainText('verouderd');
 
   await api('POST', '/mna/save', { body: { code: T.v, fase_id: 'financieel', data_json: { omzet3: { value: '2000000', label: 'x' } }, basis: {} } });
