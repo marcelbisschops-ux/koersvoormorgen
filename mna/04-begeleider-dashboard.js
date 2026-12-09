@@ -3553,6 +3553,117 @@ function renderBegeleiderDashboard(app){
   }
 
   // ===== DEALVOORSTEL: parameterformulier + generatie =====
+  // Een opgeslagen concept wordt opnieuw getoond via een eigen allowlist: alleen opmaak- en tabelelementen, geen
+  // attributen behalve class/colspan/rowspan, geen scripts of event-handlers.
+  // Alleen opmaak-eigenschappen die de gegenereerde tabellen gebruiken; geen url(), expression of andere eigenschappen.
+  function dvSchoonStijl(st){
+    if(!st)return '';
+    var mag={'text-align':1,'padding':1,'padding-left':1,'padding-right':1,'font-size':1,'font-weight':1,'font-family':1,'font-style':1,'color':1,'background':1,'background-color':1,'border':1,'border-bottom':1,'border-top':1,'border-collapse':1,'width':1,'text-transform':1,'letter-spacing':1,'white-space':1,'margin-top':1,'margin-bottom':1,'line-height':1};
+    return String(st).split(';').map(function(d){var i=d.indexOf(':');if(i<1)return '';var k=d.slice(0,i).trim().toLowerCase(),v=d.slice(i+1).trim();
+      if(!mag[k]||!v||v.length>120||/url\s*\(|expression|javascript|[<>\\@]/i.test(v)||!/^[#\w\s.,%()'"+\-:]*$/.test(v))return '';return k+':'+v;}).filter(Boolean).join(';');
+  }
+  function dvSchoonHtml(html){
+    var toegestaan={H1:1,H2:1,H3:1,H4:1,P:1,BR:1,UL:1,OL:1,LI:1,STRONG:1,B:1,EM:1,I:1,U:1,TABLE:1,THEAD:1,TBODY:1,TFOOT:1,TR:1,TH:1,TD:1,DIV:1,SPAN:1,SUP:1,SUB:1,HR:1};
+    var doc=new DOMParser().parseFromString('<div>'+String(html||'')+'</div>','text/html');
+    function kopie(n){
+      if(n.nodeType===3)return document.createTextNode(n.nodeValue);
+      if(n.nodeType!==1)return null;
+      var tag=n.tagName.toUpperCase();
+      var doel=toegestaan[tag]?document.createElement(tag.toLowerCase()):document.createDocumentFragment();
+      if(toegestaan[tag]){['class','colspan','rowspan'].forEach(function(a){var v=n.getAttribute(a);if(v!=null&&(a==='class'?/^[\w -]{0,80}$/.test(v):/^\d{1,2}$/.test(v)))doel.setAttribute(a,v);});}
+      if(toegestaan[tag]){var st=dvSchoonStijl(n.getAttribute('style'));if(st)doel.setAttribute('style',st);}
+      if(tag==='SCRIPT'||tag==='STYLE'||tag==='IFRAME'||tag==='OBJECT'||tag==='TEMPLATE')return null;
+      for(var c=n.firstChild;c;c=c.nextSibling){var k=kopie(c);if(k)doel.appendChild(k);}
+      return doel;
+    }
+    var w=document.createElement('div'); var bron=doc.body.firstChild;
+    for(var c=bron?bron.firstChild:null;c;c=c.nextSibling){var k=kopie(c);if(k)w.appendChild(k);}
+    return w.innerHTML;
+  }
+  // Uitvoerscherm van het dealvoorstel: na genereren én bij het openen van een opgeslagen concept.
+  function dvToonDocument(o){
+    var bodyHtml=o.bodyHtml, bijlageHtml=o.bijlageHtml||'', t2=o.t2||S.traject||{}, cijfers=o.cijfers||null;
+    var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:(S._dvConceptOp||0)),forceer:false};
+    var out=document.getElementById('bg-doc-out');
+    out.style.display='block';
+    var titel='Dealvoorstel — '+(t2.kantoor_naam||S.code);
+    out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">'
+      +'<div style="font-size:11px;font-weight:600;color:var(--gold-dark);text-transform:uppercase;letter-spacing:.1em">'+esc(o.kop||'Dealvoorstel')+'</div>'
+      +'<button id="dv-sluit-top" class="btn-ghost" title="Sluiten" style="font-size:11px;padding:3px 10px">&#10005;</button>'
+      +'</div>'
+      +'<div style="font-size:11px;color:var(--teal);margin-bottom:.5rem">&#9998; Klik in de tekst hieronder om aan te passen vóór verzending.</div>'
+      +'<div id="dv-preview" contenteditable="true" style="max-height:400px;overflow-y:auto;overflow-x:auto;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:1.25rem;font-family:Georgia,serif;font-size:12px;line-height:1.7;color:var(--sub);outline:none" onfocus="this.style.borderColor=\'var(--teal)\'" onblur="this.style.borderColor=\'var(--border2)\'">'+bodyHtml+'</div>'
+      +akkoordHtmlDv('dv-doc-akkoord')
+      +'<div style="display:flex;gap:8px;margin-top:.75rem">'
+      +'<button id="dv-print" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print</button>'
+      +'<button id="dv-opslaan" class="btn-ghost" style="font-size:12px;padding:6px 14px" title="Bewaart het dealvoorstel in het dossier; er wordt niets verstuurd">&#128190; Opslaan als concept</button>'
+      +'<button id="dv-email" class="btn" style="font-size:12px;padding:6px 14px;background:#8a5a00">&#9993; Verstuur naar partijen</button>'
+      +'<span id="dv-opslag-status" style="font-size:11px;color:var(--muted);align-self:center">'+(conceptStaat.op?'Concept opgeslagen op '+new Date(conceptStaat.op).toLocaleString('nl-NL')+'; nog niet verstuurd.':'')+'</span>'
+      +'</div>'
+      +eigenPdfHtml('dv-pdf')
+      +'</div>'
+      +(bijlageHtml?('<div style="background:#fdecea;border:2px solid #c0392b;border-radius:var(--r2);padding:1.25rem;margin-top:1rem">'
+        +'<div style="font-size:11px;font-weight:700;color:#c0392b;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem">&#9888; Interne onderhandelbijlage</div>'
+        +'<div style="font-size:11px;color:#7a1f13;margin-bottom:.75rem">Onderhandelpositie van de verkoper (walk-awayprijs, LoI-checklist). <strong>Deel dit NIET met de koper.</strong> Zit bewust niet in het dealvoorstel hierboven en wordt niet meegestuurd met &bdquo;Verstuur naar partijen&rdquo;. Bespreek het los met de verkoper.</div>'
+        +'<div id="dv-bijlage" style="max-height:320px;overflow:auto;background:#fff;border:1px solid #e0b8b0;border-radius:var(--r);padding:1rem;font-family:Georgia,serif;font-size:12px;line-height:1.7;color:#3a3a3a">'+bijlageHtml+'</div>'
+        +'<div style="margin-top:.6rem"><button id="dv-bijlage-print" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print interne bijlage</button></div>'
+        +'</div>'):'')
+      // Bevinding 13 sep 2026 (Marcel: "ik kan document niet sluiten... wil deze ook van onderaan
+      // kunnen sluiten, niet alleen naar boven moeten scrollen"): het dealvoorstel had tot nu toe
+      // ÜBERHAUPT geen sluitmogelijkheid (bgDoc()'s NDA/LoI/BEM/Excl-uitvoer had wel een
+      // "Inklappen"-knop, maar alleen bovenaan). Nu een knop bovenaan (naast de titel) én
+      // onderaan, na de eventuele interne bijlage — beide sluiten hetzelfde blok.
+      +'<div style="display:flex;justify-content:center;margin-top:1rem"><button id="dv-sluit-onder" class="btn-ghost" style="font-size:12px;padding:6px 16px">&#9650; Sluiten</button></div>';
+    var docOutEl=document.getElementById('bg-doc-out');
+    bgToonUitvoer(docOutEl);
+    var dvSluiten=function(){ out.style.display='none'; out.innerHTML=''; };
+    var dvSluitTop=document.getElementById('dv-sluit-top'); if(dvSluitTop)dvSluitTop.onclick=dvSluiten;
+    var dvSluitOnder=document.getElementById('dv-sluit-onder'); if(dvSluitOnder)dvSluitOnder.onclick=dvSluiten;
+    var dvAkkoordCtrl=wireAkkoord(['dv-doc-akkoord-bedrag','dv-doc-akkoord-intern','dv-doc-akkoord-clausule'], ['dv-email']);
+    var dvPdfStaat={base64:null,naam:null};
+    wireEigenPdf('dv-pdf', dvPdfStaat, function(actief){
+      document.getElementById('dv-print').disabled=actief;
+      document.getElementById('dv-print').style.opacity=actief?'.4':'1';
+      dvAkkoordCtrl.setOverride(actief);
+    });
+    // N-159 (GO Marcel 12-11-2026): ook het printen van het dealvoorstel en de interne bijlage loopt via de bestaande
+    // disclaimer-bevestiging met vastlegging (#62), zoals printDoc; de tekst van de disclaimer blijft ongewijzigd.
+    document.getElementById('dv-print').onclick=function(){var html=document.getElementById('dv-preview').innerHTML;toonRelianceAkkoord(titel,'dealvoorstel',function(){printDealvoorstel(html,titel);});};
+    var dvBijlPrintBtn=document.getElementById('dv-bijlage-print');
+    if(dvBijlPrintBtn)dvBijlPrintBtn.onclick=function(){var html=document.getElementById('dv-bijlage').innerHTML,bt='INTERNE BIJLAGE (niet delen met de koper) — '+(t2.kantoor_naam||S.code);toonRelianceAkkoord(bt,'dealvoorstel_bijlage',function(){printDealvoorstel(html,bt);});};
+    document.getElementById('dv-email').onclick=function(){
+      var ebtn=this;
+      // Bevinding 12 sep 2026 (Marcel, harde eis): bevestiging vooraf i.p.v. een vaste
+      // reliance-voettekst in de verstuurde e-mail/PDF — zelfde patroon als bgDoc() hierboven.
+      toonRelianceAkkoord('Dealvoorstel','dealvoorstel',async function(){
+      ebtn.disabled=true;ebtn.textContent='Versturen...';
+      var toList=[t2.contact_email,t2.begeleider_email].filter(Boolean);
+      var levendeHtml=document.getElementById('dv-preview').innerHTML;
+      // cijfers_json (26 juli 2026): de daadwerkelijk gehanteerde dealparameters + berekende
+      // closing-cijfers meesturen, zodat de LoI-generatie deze later automatisch kan overnemen
+      // i.p.v. de begeleider ze een tweede keer met de hand te laten intikken.
+      var payload={code:S.traject.id,dealvoorstel_tekst:dvHtmlNaarTekst(levendeHtml),to:toList,cijfers_json:cijfers};
+      if(dvPdfStaat.base64){payload.eigen_pdf_base64=dvPdfStaat.base64;payload.eigen_pdf_naam=dvPdfStaat.naam;payload.eigen_pdf_mime=dvPdfStaat.mime;}
+      var er=await fetch(WORKER+'/mna/dealvoorstel/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
+      var ed=await er.json();
+      if(ed.ok){ebtn.textContent='✓ Verstuurd';var st=document.getElementById('dv-opslag-status');if(st)st.textContent='Verstuurd naar partijen.';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
+      });
+    };
+    // DV-AUTOVERZEND-1012: opslaan is een aparte handeling; er wordt niets verstuurd.
+    document.getElementById('dv-opslaan').onclick=async function(){
+      var obtn=this; obtn.disabled=true; obtn.textContent='Opslaan...';
+      var st=document.getElementById('dv-opslag-status');
+      try{
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/dealvoorstel',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,inhoud:document.getElementById('dv-preview').innerHTML,cijfers_json:cijfers,basis_op:conceptStaat.op})},30000);
+        var d=await r.json().catch(function(){return{};});
+        if(r.ok&&d.ok){conceptStaat.op=d.opgeslagen_op;S._dvConceptOp=d.opgeslagen_op;if(st)st.textContent='Concept opgeslagen op '+new Date(d.opgeslagen_op).toLocaleString('nl-NL')+'; nog niet verstuurd.';toast('Concept opgeslagen. Er is niets verstuurd.','ok');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
+        else if(r.status===409&&d.code==='VERSIE_CONFLICT'){conceptStaat.op=d.opgeslagen_op||0;toast(d.error||'Er is intussen een ander concept opgeslagen.','err');obtn.textContent='Toch opslaan (vervangt het andere concept)';}
+        else{toast('Opslaan mislukt: '+(d.error||'onbekend'),'err');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
+      }catch(e){toast('Opslaan mislukt: '+(e.message||'geen verbinding'),'err');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
+      obtn.disabled=false;
+    };
+  }
   function toonDealvoorstelModal(){
     var t2=S.traject||{};
     var d=dvGetDefaults();
@@ -3582,6 +3693,7 @@ function renderBegeleiderDashboard(app){
     var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','dv-modal-titel');mo.style.cssText='background:var(--panel);border-radius:10px;padding:2rem;max-width:640px;width:100%;max-height:92vh;overflow-y:auto';
     mo.innerHTML='<div id="dv-modal-titel" style="font-family:Playfair Display,serif;font-size:1.15rem;color:var(--head);font-weight:600;margin-bottom:.25rem">&#128202; Dealvoorstel — dealparameters</div>'
       +'<div style="font-size:12px;color:#8a8880;margin-bottom:1.25rem">Deze cijfers worden exact zo berekend en meegenomen — de AI verzint geen eigen bedragen of multiples.</div>'
+      +'<div id="dv-concept-melding"></div>'
       +(d.isMaatschap&&!d.maatschapGrondslagOnbekend?'<div id="dv-maatschap-info" style="font-size:12px;color:var(--teal-dim);background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:6px;padding:8px 12px;margin-bottom:1rem">Maatschap: "Bewezen EBITDA" is hier voorgevuld als de genormaliseerde winst mín een marktconform ondernemersloon voor de werkende maten ('+fmtGeld(d.ondernemersloonTotaal)+', uit het veld eigenaar-/partnerbeloning). VpB-tarief staat op 0 (maten betalen box-1 IB). Pas de bedragen aan als u een zuiverder ondernemersloon hanteert.</div>':'')
       +(d.isMaatschap&&d.maatschapGrondslagOnbekend?'<div style="font-size:12px;color:var(--red);background:var(--red-bg);border:1px solid var(--red);border-radius:6px;padding:8px 12px;margin-bottom:1rem"><strong>&#9888; Grondslag onbekend.</strong> Dit is een maatschap — de waardering rekent op de winst ná een marktconform ondernemersloon. Vul eerst het veld <strong>eigenaar-/partnerbeloning totaal per jaar</strong> in (fase Financieel), of vul "Bewezen EBITDA" hieronder handmatig met de reeds gecorrigeerde winst. Nu voorgevuld op 0 om geen ongecorrigeerd cijfer te suggereren.</div>':'')
       +'<div style="margin-bottom:1rem"><label for="dv-koper" style="'+lbl+'">Tegenpartij (koper)</label><input type="text" id="dv-koper" value="'+esc(d.koperNaam)+'" placeholder="Naam kopende partij" style="'+inp+'"></div>'
@@ -3671,6 +3783,23 @@ function renderBegeleiderDashboard(app){
     ov.appendChild(mo);document.body.appendChild(ov);
     ov.addEventListener('click',function(e){if(e.target===ov)document.body.removeChild(ov);});
     document.getElementById('dv-ann').onclick=function(){document.body.removeChild(ov);};
+    // DV-AUTOVERZEND-1012: een eerder opgeslagen (nog niet verstuurd) concept is hier terug te openen.
+    (async function(){
+      try{
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/dealvoorstel?code='+encodeURIComponent(S._bgKey||S.code),{headers:{'x-tussen-key':S._bgKey||S.code}},20000);
+        var d=await r.json().catch(function(){return{};});
+        var el=document.getElementById('dv-concept-melding');
+        S._dvConceptOp=(d&&d.concept&&d.concept.opgeslagen_op)||0;
+        if(!el||!d||!d.ok||!d.concept)return;
+        el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:6px;padding:8px 12px;margin-bottom:1rem" data-testid="dv-concept-melding">'
+          +'<span>Er is een opgeslagen concept van '+esc(new Date(d.concept.opgeslagen_op).toLocaleString('nl-NL'))+'. Opslaan verstuurt niets.</span>'
+          +'<button id="dv-concept-open" class="btn-ghost" style="font-size:12px;padding:5px 12px">Concept openen</button></div>';
+        document.getElementById('dv-concept-open').onclick=function(){
+          if(ov.parentNode)document.body.removeChild(ov);
+          dvToonDocument({bodyHtml:dvSchoonHtml(d.concept.inhoud),bijlageHtml:'',t2:S.traject||{},cijfers:d.concept.cijfers_json||null,kop:'Dealvoorstel — opgeslagen concept',conceptOp:d.concept.opgeslagen_op});
+        };
+      }catch(e){}
+    })();
     // MASTER #91 fase B: genormaliseerde EBITDA / goedgekeurde prognose als expliciete keuze (mna/16).
     if(typeof finDealvoorstelHint==='function')finDealvoorstelHint(document.getElementById('dv-fin-hint'));
     document.getElementById('dv-eo-aan').onchange=function(){document.getElementById('dv-eo-velden').style.display=this.checked?'block':'none';};
@@ -3923,70 +4052,7 @@ function renderBegeleiderDashboard(app){
         }
         document.body.removeChild(ov);
         toast('✓ Dealvoorstel is gegenereerd','ok');
-        var out=document.getElementById('bg-doc-out');
-        out.style.display='block';
-        var titel='Dealvoorstel — '+(t2.kantoor_naam||S.code);
-        out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem">'
-          +'<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">'
-          +'<div style="font-size:11px;font-weight:600;color:var(--gold-dark);text-transform:uppercase;letter-spacing:.1em">Dealvoorstel gegenereerd</div>'
-          +'<button id="dv-sluit-top" class="btn-ghost" title="Sluiten" style="font-size:11px;padding:3px 10px">&#10005;</button>'
-          +'</div>'
-          +'<div style="font-size:11px;color:var(--teal);margin-bottom:.5rem">&#9998; Klik in de tekst hieronder om aan te passen vóór verzending.</div>'
-          +'<div id="dv-preview" contenteditable="true" style="max-height:400px;overflow-y:auto;overflow-x:auto;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:1.25rem;font-family:Georgia,serif;font-size:12px;line-height:1.7;color:var(--sub);outline:none" onfocus="this.style.borderColor=\'var(--teal)\'" onblur="this.style.borderColor=\'var(--border2)\'">'+bodyHtml+'</div>'
-          +akkoordHtmlDv('dv-doc-akkoord')
-          +'<div style="display:flex;gap:8px;margin-top:.75rem">'
-          +'<button id="dv-print" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print</button>'
-          +'<button id="dv-email" class="btn" style="font-size:12px;padding:6px 14px;background:#8a5a00">&#9993; Verstuur naar partijen</button>'
-          +'</div>'
-          +eigenPdfHtml('dv-pdf')
-          +'</div>'
-          +(bijlageHtml?('<div style="background:#fdecea;border:2px solid #c0392b;border-radius:var(--r2);padding:1.25rem;margin-top:1rem">'
-            +'<div style="font-size:11px;font-weight:700;color:#c0392b;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem">&#9888; Interne onderhandelbijlage</div>'
-            +'<div style="font-size:11px;color:#7a1f13;margin-bottom:.75rem">Onderhandelpositie van de verkoper (walk-awayprijs, LoI-checklist). <strong>Deel dit NIET met de koper.</strong> Zit bewust niet in het dealvoorstel hierboven en wordt niet meegestuurd met &bdquo;Verstuur naar partijen&rdquo;. Bespreek het los met de verkoper.</div>'
-            +'<div id="dv-bijlage" style="max-height:320px;overflow:auto;background:#fff;border:1px solid #e0b8b0;border-radius:var(--r);padding:1rem;font-family:Georgia,serif;font-size:12px;line-height:1.7;color:#3a3a3a">'+bijlageHtml+'</div>'
-            +'<div style="margin-top:.6rem"><button id="dv-bijlage-print" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print interne bijlage</button></div>'
-            +'</div>'):'')
-          // Bevinding 13 sep 2026 (Marcel: "ik kan document niet sluiten... wil deze ook van onderaan
-          // kunnen sluiten, niet alleen naar boven moeten scrollen"): het dealvoorstel had tot nu toe
-          // ÜBERHAUPT geen sluitmogelijkheid (bgDoc()'s NDA/LoI/BEM/Excl-uitvoer had wel een
-          // "Inklappen"-knop, maar alleen bovenaan). Nu een knop bovenaan (naast de titel) én
-          // onderaan, na de eventuele interne bijlage — beide sluiten hetzelfde blok.
-          +'<div style="display:flex;justify-content:center;margin-top:1rem"><button id="dv-sluit-onder" class="btn-ghost" style="font-size:12px;padding:6px 16px">&#9650; Sluiten</button></div>';
-        var docOutEl=document.getElementById('bg-doc-out');
-        bgToonUitvoer(docOutEl);
-        var dvSluiten=function(){ out.style.display='none'; out.innerHTML=''; };
-        var dvSluitTop=document.getElementById('dv-sluit-top'); if(dvSluitTop)dvSluitTop.onclick=dvSluiten;
-        var dvSluitOnder=document.getElementById('dv-sluit-onder'); if(dvSluitOnder)dvSluitOnder.onclick=dvSluiten;
-        var dvAkkoordCtrl=wireAkkoord(['dv-doc-akkoord-bedrag','dv-doc-akkoord-intern','dv-doc-akkoord-clausule'], ['dv-email']);
-        var dvPdfStaat={base64:null,naam:null};
-        wireEigenPdf('dv-pdf', dvPdfStaat, function(actief){
-          document.getElementById('dv-print').disabled=actief;
-          document.getElementById('dv-print').style.opacity=actief?'.4':'1';
-          dvAkkoordCtrl.setOverride(actief);
-        });
-        // N-159 (GO Marcel 12-11-2026): ook het printen van het dealvoorstel en de interne bijlage loopt via de bestaande
-        // disclaimer-bevestiging met vastlegging (#62), zoals printDoc; de tekst van de disclaimer blijft ongewijzigd.
-        document.getElementById('dv-print').onclick=function(){var html=document.getElementById('dv-preview').innerHTML;toonRelianceAkkoord(titel,'dealvoorstel',function(){printDealvoorstel(html,titel);});};
-        var dvBijlPrintBtn=document.getElementById('dv-bijlage-print');
-        if(dvBijlPrintBtn)dvBijlPrintBtn.onclick=function(){var html=document.getElementById('dv-bijlage').innerHTML,bt='INTERNE BIJLAGE (niet delen met de koper) — '+(t2.kantoor_naam||S.code);toonRelianceAkkoord(bt,'dealvoorstel_bijlage',function(){printDealvoorstel(html,bt);});};
-        document.getElementById('dv-email').onclick=function(){
-          var ebtn=this;
-          // Bevinding 12 sep 2026 (Marcel, harde eis): bevestiging vooraf i.p.v. een vaste
-          // reliance-voettekst in de verstuurde e-mail/PDF — zelfde patroon als bgDoc() hierboven.
-          toonRelianceAkkoord('Dealvoorstel','dealvoorstel',async function(){
-          ebtn.disabled=true;ebtn.textContent='Versturen...';
-          var toList=[t2.contact_email,t2.begeleider_email].filter(Boolean);
-          var levendeHtml=document.getElementById('dv-preview').innerHTML;
-          // cijfers_json (26 juli 2026): de daadwerkelijk gehanteerde dealparameters + berekende
-          // closing-cijfers meesturen, zodat de LoI-generatie deze later automatisch kan overnemen
-          // i.p.v. de begeleider ze een tweede keer met de hand te laten intikken.
-          var payload={code:S.traject.id,dealvoorstel_tekst:dvHtmlNaarTekst(levendeHtml),to:toList,cijfers_json:{p:p,closing:closing}};
-          if(dvPdfStaat.base64){payload.eigen_pdf_base64=dvPdfStaat.base64;payload.eigen_pdf_naam=dvPdfStaat.naam;payload.eigen_pdf_mime=dvPdfStaat.mime;}
-          var er=await fetch(WORKER+'/mna/dealvoorstel/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
-          var ed=await er.json();
-          if(ed.ok){ebtn.textContent='✓ Verstuurd';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
-          });
-        };
+        dvToonDocument({bodyHtml:bodyHtml,bijlageHtml:bijlageHtml,t2:t2,cijfers:{p:p,closing:closing},kop:'Dealvoorstel gegenereerd'});
       }catch(e){
         if(_origDataDv2)S.data=_origDataDv2; // vangnet: bij een fout halverwege de berekeningen niet op groepsniveau laten hangen
         errEl.textContent='Fout bij genereren: '+e.message;errEl.style.display='block';
@@ -3997,6 +4063,80 @@ function renderBegeleiderDashboard(app){
 
   // ===== INDICATIEVE BIEDING: parametermodal + generatie =====
   function dvEuro(n){return '€ '+Math.round(n||0).toLocaleString('nl-NL');}
+  // Uitvoerscherm van de indicatieve bieding: na genereren én bij het openen van een opgeslagen concept.
+  function bdToonDocument(o){
+    var tekst=o.tekst, t2=o.t2||S.traject||{};
+    var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:(S._bdConceptOp||0))};
+    var kanOpslaan=!!(tekst&&tekst!=='Fout bij genereren');
+    var out=document.getElementById('bg-doc-out');out.style.display='block';
+    var titel='Indicatieve bieding — '+(t2.kantoor_naam||S.code);
+    out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem">'
+      +'<div style="font-size:11px;font-weight:600;color:#a0522d;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.75rem">'+esc(o.kop||'Indicatieve bieding')+'</div>'
+      +'<textarea id="bd-doc-tekst" style="width:100%;height:320px;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);color:var(--sub);font-family:Georgia,serif;font-size:12px;line-height:1.8;padding:1rem;outline:none;resize:vertical">'+esc(tekst)+'</textarea>'
+      +akkoordHtml('bd-doc-akkoord')
+      +interneGoedkeuringHtml('bd-goedkeuring-naam')
+      +'<div style="display:flex;gap:8px;margin-top:.75rem">'
+      +'<button id="bd-print" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print</button>'
+      +(kanOpslaan?'<button id="bd-opslaan" class="btn-ghost" style="font-size:12px;padding:6px 14px" title="Bewaart de bieding in het dossier; er wordt niets verstuurd">&#128190; Opslaan als concept</button>':'')
+      +'<button id="bd-email" class="btn" style="font-size:12px;padding:6px 14px;background:#a0522d">&#9993; Verstuur naar partijen</button>'
+      +'<span id="bd-opslag-status" style="font-size:11px;color:var(--muted);align-self:center">'+(conceptStaat.op?'Concept opgeslagen op '+new Date(conceptStaat.op).toLocaleString('nl-NL')+'; nog niet verstuurd.':'')+'</span>'
+      +'</div>'
+      +'<div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)">'
+      +'<div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.6rem">Volgende stappen</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-bottom:.6rem">Na het bod: start de due-diligence-fase en vraag de volledige DD-informatie op.</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
+      +'<button id="bd-naar-dd" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128260; Zet traject op Due Diligence</button>'
+      +'<button id="bd-infoverzoek" class="btn" style="font-size:12px;padding:6px 14px;background:var(--teal-dim)">&#128203; Informatieverzoek — volledige DD</button>'
+      +'</div></div>'
+      +eigenPdfHtml('bd-pdf')
+      +'</div>';
+    var docOutEl=document.getElementById('bg-doc-out');
+    bgToonUitvoer(docOutEl);
+    var bdAkkoordCtrl=wireAkkoord('bd-doc-akkoord', ['bd-email']);
+    var bdGoedkeuringCtrl=wireInterneGoedkeuring('bd-goedkeuring-naam','bd-doc-akkoord',['bd-email']);
+    var bdPdfStaat={base64:null,naam:null};
+    wireEigenPdf('bd-pdf', bdPdfStaat, function(actief){
+      document.getElementById('bd-print').disabled=actief;
+      document.getElementById('bd-print').style.opacity=actief?'.4':'1';
+      bdAkkoordCtrl.setOverride(actief);
+      bdGoedkeuringCtrl.setPdfOverride(actief);
+    });
+    document.getElementById('bd-print').onclick=function(){printDoc(document.getElementById('bd-doc-tekst').value,titel,'bieding');};
+    document.getElementById('bd-email').onclick=function(){
+      var ebtn=this;
+      toonRelianceAkkoord('Indicatieve bieding','bieding',async function(){
+      ebtn.disabled=true;ebtn.textContent='Versturen...';
+      secAuditLog('interne_goedkeuring',{document_type:'bieding',verzendkanaal:'email',goedgekeurd_door:bdGoedkeuringCtrl.getNaam()});
+      var toList=[t2.contact_email,t2.begeleider_email,t2.koper_email].filter(Boolean);
+      var payload={code:S.traject.id,bieding_tekst:document.getElementById('bd-doc-tekst').value,to:toList,goedgekeurd_door:bdGoedkeuringCtrl.getNaam()};
+      if(bdPdfStaat.base64){payload.eigen_pdf_base64=bdPdfStaat.base64;payload.eigen_pdf_naam=bdPdfStaat.naam;payload.eigen_pdf_mime=bdPdfStaat.mime;}
+      var er=await fetch(WORKER+'/mna/bieding/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
+      var ed=await er.json();
+      if(ed.ok){ebtn.textContent='✓ Verstuurd';var st=document.getElementById('bd-opslag-status');if(st)st.textContent='Verstuurd naar partijen.';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
+      });
+    };
+    document.getElementById('bd-naar-dd').onclick=async function(){
+      var nbtn=this;nbtn.disabled=true;nbtn.textContent='Bezig...';
+      var lr=await fetch(WORKER+'/mna/logboek/'+S.code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nieuwe_fase:'due_diligence',auteur_naam:S.traject&&S.traject.begeleider_naam||'Begeleider'})}).then(function(r){return r.json();}).catch(function(){return{};});
+      if(lr.ok){nbtn.textContent='✓ Fase: Due Diligence';if(S.traject)S.traject.traject_fase='due_diligence';toast('Traject staat nu op Due Diligence.','ok');}
+      else{toast('Fout: '+(lr.error||'onbekend'),'err');nbtn.disabled=false;nbtn.textContent='🔄 Zet traject op Due Diligence';}
+    };
+    document.getElementById('bd-infoverzoek').onclick=function(){ openInformatieverzoek('2'); };
+    // DV-AUTOVERZEND-1012 (foutpropagatie): ook de bieding kan los van verzending als concept worden bewaard.
+    var bdOpslaanBtn=document.getElementById('bd-opslaan');
+    if(bdOpslaanBtn)bdOpslaanBtn.onclick=async function(){
+      var obtn=this; obtn.disabled=true; obtn.textContent='Opslaan...';
+      var st=document.getElementById('bd-opslag-status'); var lbl='\uD83D\uDCBE Opslaan als concept';
+      try{
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/bieding',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,inhoud:document.getElementById('bd-doc-tekst').value,basis_op:conceptStaat.op})},30000);
+        var d=await r.json().catch(function(){return{};});
+        if(r.ok&&d.ok){conceptStaat.op=d.opgeslagen_op;S._bdConceptOp=d.opgeslagen_op;if(st)st.textContent='Concept opgeslagen op '+new Date(d.opgeslagen_op).toLocaleString('nl-NL')+'; nog niet verstuurd.';toast('Concept opgeslagen. Er is niets verstuurd.','ok');obtn.textContent=lbl;}
+        else if(r.status===409&&d.code==='VERSIE_CONFLICT'){conceptStaat.op=d.opgeslagen_op||0;toast(d.error||'Er is intussen een ander concept opgeslagen.','err');obtn.textContent='Toch opslaan (vervangt het andere concept)';}
+        else{toast('Opslaan mislukt: '+(d.error||'onbekend'),'err');obtn.textContent=lbl;}
+      }catch(e){toast('Opslaan mislukt: '+(e.message||'geen verbinding'),'err');obtn.textContent=lbl;}
+      obtn.disabled=false;
+    };
+  }
   function toonBiedingModal(){
     var t2=S.traject||{};
     var d=dvGetDefaults();
@@ -4011,6 +4151,7 @@ function renderBegeleiderDashboard(app){
     var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','bieding-modal-titel');mo.style.cssText='background:var(--panel);border-radius:10px;padding:2rem;max-width:560px;width:100%;max-height:92vh;overflow-y:auto';
     mo.innerHTML='<div id="bieding-modal-titel" style="font-family:Playfair Display,serif;font-size:1.15rem;color:var(--head);font-weight:600;margin-bottom:.25rem">&#128233; Indicatieve bieding</div>'
       +'<div style="font-size:12px;color:#8a8880;margin-bottom:1.25rem">Niet-bindend bod. Het bod (bandbreedte) wordt berekend uit EBITDA × multiple en exact zo in de brief overgenomen.</div>'
+      +'<div id="bd-concept-melding"></div>'
       +(d.isMaatschap&&!d.maatschapGrondslagOnbekend?'<div style="font-size:12px;color:var(--teal-dim);background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:6px;padding:8px 12px;margin-bottom:1rem">Maatschap: het bedrag hieronder is de genormaliseerde winst mín een marktconform ondernemersloon voor de werkende maten ('+fmtGeld(d.ondernemersloonTotaal)+'). Geen VpB-effect.</div>':'')
       +(d.isMaatschap&&d.maatschapGrondslagOnbekend?'<div style="font-size:12px;color:var(--red);background:var(--red-bg);border:1px solid var(--red);border-radius:6px;padding:8px 12px;margin-bottom:1rem"><strong>&#9888;</strong> Maatschap zonder ingevuld ondernemersloon (veld eigenaar-/partnerbeloning) — het bedrag hieronder staat op 0. Vul dat veld in of corrigeer het bedrag handmatig vóór verzending.</div>':'')
       +'<div style="display:flex;gap:10px;margin-bottom:1rem">'+veld('bd-ebitda','Genormaliseerde EBITDA (€)',d.ebitdaBewezen)+'</div>'
@@ -4025,6 +4166,23 @@ function renderBegeleiderDashboard(app){
     ov.appendChild(mo);document.body.appendChild(ov);
     ov.addEventListener('click',function(e){if(e.target===ov)document.body.removeChild(ov);});
     document.getElementById('bd-ann').onclick=function(){document.body.removeChild(ov);};
+    // DV-AUTOVERZEND-1012: een eerder opgeslagen (nog niet verstuurd) concept is hier terug te openen.
+    (async function(){
+      try{
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/bieding?code='+encodeURIComponent(S._bgKey||S.code),{headers:{'x-tussen-key':S._bgKey||S.code}},20000);
+        var d=await r.json().catch(function(){return{};});
+        var el=document.getElementById('bd-concept-melding');
+        S._bdConceptOp=(d&&d.concept&&d.concept.opgeslagen_op)||0;
+        if(!el||!d||!d.ok||!d.concept)return;
+        el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:6px;padding:8px 12px;margin-bottom:1rem" data-testid="bd-concept-melding">'
+          +'<span>Er is een opgeslagen concept van '+esc(new Date(d.concept.opgeslagen_op).toLocaleString('nl-NL'))+'. Opslaan verstuurt niets.</span>'
+          +'<button id="bd-concept-open" class="btn-ghost" style="font-size:12px;padding:5px 12px">Concept openen</button></div>';
+        document.getElementById('bd-concept-open').onclick=function(){
+          if(ov.parentNode)document.body.removeChild(ov);
+          bdToonDocument({tekst:String(d.concept.inhoud||''),t2:S.traject||{},kop:'Indicatieve bieding — opgeslagen concept',conceptOp:d.concept.opgeslagen_op});
+        };
+      }catch(e){}
+    })();
 
     document.getElementById('bd-ok').onclick=async function(){
       var btn=this;btn.disabled=true;btn.textContent='Genereren... (15-30 sec)';
@@ -4053,58 +4211,7 @@ function renderBegeleiderDashboard(app){
         if(tekst&&tekst!=='Fout bij genereren')toast('✓ Indicatieve bieding is gegenereerd','ok');
         else toast('Genereren van de indicatieve bieding is mislukt: '+(rd.error||'onbekende fout'),'err');
         document.body.removeChild(ov);
-        var out=document.getElementById('bg-doc-out');out.style.display='block';
-        var titel='Indicatieve bieding — '+(t2.kantoor_naam||S.code);
-        out.innerHTML='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem">'
-          +'<div style="font-size:11px;font-weight:600;color:#a0522d;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.75rem">Indicatieve bieding gegenereerd</div>'
-          +'<textarea id="bd-doc-tekst" style="width:100%;height:320px;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);color:var(--sub);font-family:Georgia,serif;font-size:12px;line-height:1.8;padding:1rem;outline:none;resize:vertical">'+esc(tekst)+'</textarea>'
-          +akkoordHtml('bd-doc-akkoord')
-          +interneGoedkeuringHtml('bd-goedkeuring-naam')
-          +'<div style="display:flex;gap:8px;margin-top:.75rem">'
-          +'<button id="bd-print" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print</button>'
-          +'<button id="bd-email" class="btn" style="font-size:12px;padding:6px 14px;background:#a0522d">&#9993; Verstuur naar partijen</button>'
-          +'</div>'
-          +'<div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)">'
-          +'<div style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.6rem">Volgende stappen</div>'
-          +'<div style="font-size:12px;color:var(--muted);margin-bottom:.6rem">Na het bod: start de due-diligence-fase en vraag de volledige DD-informatie op.</div>'
-          +'<div style="display:flex;gap:8px;flex-wrap:wrap">'
-          +'<button id="bd-naar-dd" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128260; Zet traject op Due Diligence</button>'
-          +'<button id="bd-infoverzoek" class="btn" style="font-size:12px;padding:6px 14px;background:var(--teal-dim)">&#128203; Informatieverzoek — volledige DD</button>'
-          +'</div></div>'
-          +eigenPdfHtml('bd-pdf')
-          +'</div>';
-        var docOutEl=document.getElementById('bg-doc-out');
-        bgToonUitvoer(docOutEl);
-        var bdAkkoordCtrl=wireAkkoord('bd-doc-akkoord', ['bd-email']);
-        var bdGoedkeuringCtrl=wireInterneGoedkeuring('bd-goedkeuring-naam','bd-doc-akkoord',['bd-email']);
-        var bdPdfStaat={base64:null,naam:null};
-        wireEigenPdf('bd-pdf', bdPdfStaat, function(actief){
-          document.getElementById('bd-print').disabled=actief;
-          document.getElementById('bd-print').style.opacity=actief?'.4':'1';
-          bdAkkoordCtrl.setOverride(actief);
-          bdGoedkeuringCtrl.setPdfOverride(actief);
-        });
-        document.getElementById('bd-print').onclick=function(){printDoc(document.getElementById('bd-doc-tekst').value,titel,'bieding');};
-        document.getElementById('bd-email').onclick=function(){
-          var ebtn=this;
-          toonRelianceAkkoord('Indicatieve bieding','bieding',async function(){
-          ebtn.disabled=true;ebtn.textContent='Versturen...';
-          secAuditLog('interne_goedkeuring',{document_type:'bieding',verzendkanaal:'email',goedgekeurd_door:bdGoedkeuringCtrl.getNaam()});
-          var toList=[t2.contact_email,t2.begeleider_email,t2.koper_email].filter(Boolean);
-          var payload={code:S.traject.id,bieding_tekst:document.getElementById('bd-doc-tekst').value,to:toList,goedgekeurd_door:bdGoedkeuringCtrl.getNaam()};
-          if(bdPdfStaat.base64){payload.eigen_pdf_base64=bdPdfStaat.base64;payload.eigen_pdf_naam=bdPdfStaat.naam;payload.eigen_pdf_mime=bdPdfStaat.mime;}
-          var er=await fetch(WORKER+'/mna/bieding/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
-          var ed=await er.json();
-          if(ed.ok){ebtn.textContent='✓ Verstuurd';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
-          });
-        };
-        document.getElementById('bd-naar-dd').onclick=async function(){
-          var nbtn=this;nbtn.disabled=true;nbtn.textContent='Bezig...';
-          var lr=await fetch(WORKER+'/mna/logboek/'+S.code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nieuwe_fase:'due_diligence',auteur_naam:S.traject&&S.traject.begeleider_naam||'Begeleider'})}).then(function(r){return r.json();}).catch(function(){return{};});
-          if(lr.ok){nbtn.textContent='✓ Fase: Due Diligence';if(S.traject)S.traject.traject_fase='due_diligence';toast('Traject staat nu op Due Diligence.','ok');}
-          else{toast('Fout: '+(lr.error||'onbekend'),'err');nbtn.disabled=false;nbtn.textContent='🔄 Zet traject op Due Diligence';}
-        };
-        document.getElementById('bd-infoverzoek').onclick=function(){ openInformatieverzoek('2'); };
+        bdToonDocument({tekst:tekst,t2:t2,kop:'Indicatieve bieding gegenereerd'});
       }catch(e){
         errEl.textContent='Fout bij genereren: '+e.message;errEl.style.display='block';
         btn.disabled=false;btn.textContent='📩 Genereren';

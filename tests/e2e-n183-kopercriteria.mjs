@@ -6,7 +6,7 @@ const ADMIN = leesAdminKey();
 const c = (await api('POST', '/mna/create', { adminKey: ADMIN, body: { kantoor_naam: 'Synth N183 Criteria B.V.', sector: 'accountancy', traject_type: 'Verkoop', contact_email: 'v@synth.invalid' } })).json;
 const B = { 'x-tussen-key': c.tussen_code }, uit = [];
 try {
-  await accepteerPlatformvoorwaarden([c.code, c.tussen_code, c.koper_code]);
+  await accepteerPlatformvoorwaarden([c.verkoper_inlogcode || c.code, c.tussen_code, c.koper_code]);
   await api('POST', '/mna/save', { body: { code: c.code, fase_id: 'financieel', data_json: { omzet3: { value: '2000000', label: 'Omzet' } }, basis: {} } });
   await api('POST', '/mna/save', { body: { code: c.code, fase_id: 'it', data_json: { pctHandmatig: { value: '30', label: 'x' } }, basis: {} } });
   const o = await api('POST', '/mna/koper-criteria/opslaan', { headers: B, body: { code: c.code, criteria: [{ categorie: 'A', type: 'omzet_min', label: 'Minimale jaaromzet', waarde: '1500000' }] } });

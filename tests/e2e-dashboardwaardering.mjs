@@ -10,11 +10,11 @@ const uit = [];
 const wA = 'WSYNTH' + Date.now(), wB = wA + 'B';
 const akkoord = (key, code, id) => api('POST', '/mna/waardering/akkoord', { headers: key ? { 'x-tussen-key': key } : {}, body: { code, waardering_id: id } });
 try {
-  await accepteerPlatformvoorwaarden([A.code, A.tussen_code, A.koper_code, B.code, B.tussen_code, B.koper_code]);
+  await accepteerPlatformvoorwaarden([A.verkoper_inlogcode || A.code, A.tussen_code, A.koper_code, B.verkoper_inlogcode || B.code, B.tussen_code, B.koper_code]);
   const nu = Date.now();
   d1("INSERT INTO mna_waarderingen (id,traject_id,methode,range_laag,range_midden,range_hoog,onderbouwing,ai_voorstel,adviseur_akkoord,created_at,updated_at) VALUES ('" + wA + "','" + A.code + "','EBITDA-multiple',900000,1100000,1300000,'synth','{\"loi_prijsclausule\":\"Synth prijsclausule\"}',0," + nu + "," + nu + ")");
   d1("INSERT INTO mna_waarderingen (id,traject_id,methode,range_laag,range_midden,range_hoog,onderbouwing,ai_voorstel,adviseur_akkoord,created_at,updated_at) VALUES ('" + wB + "','" + B.code + "','EBITDA-multiple',1,2,3,'synth','{}',0," + nu + "," + nu + ")");
-  let r = await akkoord(A.code, A.code, wA);
+  let r = await akkoord(A.verkoper_inlogcode, A.verkoper_inlogcode, wA);
   uit.push(['verkopercode mag niet goedkeuren (negatief)', r.status === 401]);
   r = await akkoord(A.tussen_code, A.code, wB);
   uit.push(['begeleider A kan waardering van traject B niet goedkeuren (negatief)', r.status === 403]);
