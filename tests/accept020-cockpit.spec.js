@@ -316,6 +316,8 @@ test('relaties, leads en matching: lijst, filter, kans toevoegen, fase wijzigen,
   expect(be.st.posts.find((p) => p[0] === 'kans')[1]).toEqual({ organisatie_id: 'org1', type: 'buy-side', omschrijving: 'Aankoop tweede vestiging' });
   // Nieuwe relatie met vergelijkbare naam: eerst suggestie, pas na expliciete keuze aanmaken.
   await page.locator('.wr-link', { hasText: 'Alle relaties' }).click();
+  await expect(page.locator('[data-rel-tab=kansen]')).toHaveAttribute('aria-selected', 'true');
+  await page.locator('[data-rel-tab=relaties]').click();
   await page.locator('form[onsubmit*="wrNieuweRelatie"] input[name="naam"]').fill('Fictief Accountants');
   await page.locator('form[onsubmit*="wrNieuweRelatie"] button').click();
   await expect(page.locator('.wr-paneel')).toContainText('vergelijkbare naam');
@@ -334,6 +336,7 @@ test('relatiebeheer: verantwoordelijke toewijzen, archiveren en terugvinden, Mij
   be.st.orgs.push({ id: 'org2', naam: 'Fictief Zonder Eigenaar BV', plaats: 'Venlo', niet_toegewezen: 1 });
   await nav(page, 'Relaties, leads en matching');
   await expect(page.locator('.wr-balk')).toContainText('1 niet toegewezen');
+  await page.locator('[data-rel-tab=relaties]').click();
   const rij = page.locator('.wr-tabel tr', { hasText: 'Fictief Zonder Eigenaar BV' });
   await expect(rij).toContainText('Niet toegewezen');
   await expect(page.locator('.wr-tabel tr', { hasText: 'Fictief Accountants BV' }).last()).toContainText('Synth Collega');
@@ -460,6 +463,7 @@ test('F-4: dubbelklikken op Relatie toevoegen stuurt één aanvraag', async ({ p
   await nav(page, 'Relaties, leads en matching');
   await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
   VERTRAGING['/gebruikers/crm/organisaties/resolve'] = 600;
+  await page.locator('[data-rel-tab=relaties]').click();
   await page.locator('form[onsubmit*="wrNieuweRelatie"] input[name="naam"]').fill('Nieuwe Synth BV');
   await page.locator('form[onsubmit*="wrNieuweRelatie"]').evaluate((f) => { f.requestSubmit(); f.requestSubmit(); });
   await expect(page.locator('#wr-melding-plek')).toContainText('Relatie toegevoegd.');

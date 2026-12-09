@@ -87,7 +87,7 @@ function wrToon(v) {
     // A20-REL: één centraal relatiebestand per kantoor, vanuit de kantoorcockpit (alle relaties) en vanuit de persoonlijke
     // cockpit (standaard gefilterd op relaties waarvoor jij verantwoordelijk bent).
     var modus = v === 'mijnrel' ? 'mijn' : 'kantoor';
-    if (!WR.rel || WR.rel.modus !== modus) WR.rel = { org: null, modus: modus, toew: modus === 'mijn' ? 'mij' : '', status: '' };
+    if (!WR.rel || WR.rel.modus !== modus) WR.rel = { org: null, modus: modus, toew: modus === 'mijn' ? 'mij' : '', status: '', tab: modus === 'mijn' ? 'relaties' : 'kansen' };
     VIEW = 'wr-relaties'; wrTekenRelaties(); wrLaadRelaties();
   }
   else if (v === 'kantoor') { wrTekenKantoor(); wrLaadKantoor(); }
@@ -1081,11 +1081,15 @@ function wrRelatiesInhoud() {
     + '<label>Status<select onchange="WR.rel.status=this.value;wrLaadRelaties()">' + [['', 'Actief en inactief'], ['actief', 'Actief'], ['inactief', 'Inactief'], ['gearchiveerd', 'Gearchiveerd'], ['alle', 'Alle']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === (r.status || '') ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>'
     + '<label>Verantwoordelijke<select onchange="WR.rel.toew=this.value;wrLaadRelaties()">' + [['', 'Iedereen'], ['mij', 'Ik'], ['niet_toegewezen', 'Niet toegewezen']].map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === (r.toew || '') ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>'
     + (r.nietToegewezen ? '<span class="wr-label wr-oranje">' + r.nietToegewezen + ' niet toegewezen</span>' : '') + '</div>';
+  // 09-12-2026 (UX-6): kansen en relaties als tabbladen; filters blijven boven beide staan.
+  var tabR = r.tab === 'relaties' ? 'relaties' : 'kansen';
   var oppT = opp.filter(function (o) { return (!fq || o.fase === fq) && (!zq || String(o.organisatie_naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.omschrijving || '').toLowerCase().indexOf(zq) >= 0); });
-  h += '<h2 class="wr-h">Kansen en leads</h2>' + (oppT.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Relatie</th><th>Soort</th><th>Omschrijving</th><th>Fase</th><th>Slagingskans</th><th>Verwachte waarde</th><th>Gewogen</th><th>Bijgewerkt</th></tr></thead><tbody>'
+  var orgT = orgs.filter(function (o) { return !zq || String(o.naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.plaats || '').toLowerCase().indexOf(zq) >= 0; });
+  h += '<div class="kd-tabs wr-reltabs" role="tablist" aria-label="Kansen of relaties">' + [['kansen', 'Kansen en leads', oppT.length], ['relaties', 'Relaties', orgT.length]].map(function (t) { return '<button type="button" role="tab" class="kd-tab' + (t[0] === tabR ? ' kd-actief' : '') + '" data-rel-tab="' + t[0] + '" aria-selected="' + (t[0] === tabR) + '" onclick="WR.rel.tab=this.dataset.relTab;wrTekenRelaties()">' + t[1] + ' (' + t[2] + ')</button>'; }).join('') + '</div>';
+  if (tabR === 'kansen') h += '<h2 class="wr-h">Kansen en leads</h2>' + (oppT.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Relatie</th><th>Soort</th><th>Omschrijving</th><th>Fase</th><th>Slagingskans</th><th>Verwachte waarde</th><th>Gewogen</th><th>Bijgewerkt</th></tr></thead><tbody>'
     + oppT.map(function (o) { return '<tr><td><button type="button" class="wr-link" data-id="' + wrEsc(o.organisatie_id) + '" onclick="wrOpenRelatie(this.dataset.id)">' + wrEsc(o.organisatie_naam || '') + '</button></td><td>' + (o.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + '</td><td>' + wrEsc(o.omschrijving || '') + '</td><td>' + wrFaseSelect(o) + '</td><td>' + wrKansPct(o.slagingskans_pct) + '</td><td>' + wrE(o.verwachte_waarde) + '</td><td>' + wrE(o.gewogen_waarde) + '</td><td>' + wrEsc(wrDatum(o.updated_at)) + '</td></tr>'; }).join('')
     + '</tbody></table></div>' + wrKansTotaal(oppT) : '<div class="wr-leeg">' + (opp.length ? 'Geen kansen met dit filter.' : 'Nog geen kansen. Open een relatie en voeg een kans toe.') + '</div>');
-  var orgT = orgs.filter(function (o) { return !zq || String(o.naam || '').toLowerCase().indexOf(zq) >= 0 || String(o.plaats || '').toLowerCase().indexOf(zq) >= 0; });
+  if (tabR !== 'relaties') return h;
   h += '<h2 class="wr-h">Relaties</h2><form class="wr-form" onsubmit="return wrNieuweRelatie(event)"><label>Naam<input name="naam" required maxlength="200"></label><label>KvK-nummer<input name="kvk_nummer" maxlength="20" inputmode="numeric"></label><label>Plaats<input name="plaats" maxlength="100"></label><label>Sector<input name="sector" maxlength="100"></label><button class="btn btn-sm" type="submit"' + (r.bezig ? ' disabled' : '') + '>Relatie toevoegen</button></form>';
   if (r.suggesties) h += '<div class="wr-paneel"><div class="wr-sub">Er bestaan al relaties met een vergelijkbare naam. Kies een bestaande relatie of maak toch een nieuwe aan.</div>'
     + r.suggesties.map(function (o) { return '<div class="wr-regel"><button type="button" class="wr-link" data-id="' + wrEsc(o.id) + '" onclick="wrOpenRelatie(this.dataset.id)">' + wrEsc(o.naam) + '</button> <span class="wr-sub">' + wrEsc(o.plaats || '') + '</span></div>'; }).join('')
