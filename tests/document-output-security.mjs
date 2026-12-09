@@ -623,14 +623,15 @@ function laadDealvoorstel(root, antwoorden) {
   const src02 = lees(root, 'mna/02-state-opslag-documenten.js');
   const src04 = lees(root, 'mna/04-begeleider-dashboard.js');
   const helpers = tot(src04, '  function dvBouwCijfers(p,r){', '  // ===== DEALVOORSTEL: parameterformulier + generatie =====');
-  const modal = tot(src04, '  function toonDealvoorstelModal(){', '  // ===== INDICATIEVE BIEDING');
+  // DV-AUTOVERZEND-1012: de uitvoer (dvToonDocument) en de HTML-schoonmaak staan direct vóór de modal.
+  const modal = tot(src04, '  // Alleen opmaak-eigenschappen die de gegenereerde tabellen gebruiken', '  // ===== INDICATIEVE BIEDING');
   const els = {};
   const el = (id) => els[id] || (els[id] = { id, value: '', checked: false, disabled: false, textContent: '', innerHTML: '', style: {}, onclick: null, onchange: null, attrs: {}, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, setAttribute(k, v) { this.attrs[k] = String(v); } });
   Object.entries(DV_INVOER).forEach(([k, v]) => { el(k).value = v; });
   DV_AAN.forEach((k) => { el(k).checked = true; });
   // Uitvoerblok bestaat al op de pagina; op het foutpad vraagt mna/04 het (terecht) niet op.
   el('bg-doc-out');
-  const calls = [], toasts = [];
+  const calls = [], toasts = [], conceptCalls = [];
   const R = DV_REKEN;
   const ctx = {
     S: { code: CODES.tussen, _bgKey: CODES.tussen, traject: { kantoor_naam: 'Synthetisch Kantoor 7 BV', traject_type: 'Verkoop' }, data: {}, _groepData: {} },
@@ -653,6 +654,8 @@ function laadDealvoorstel(root, antwoorden) {
     akkoordHtmlDv: () => '', eigenPdfHtml: () => '', bgToonUitvoer: () => {}, wireAkkoord: () => ({ setOverride() {} }), wireEigenPdf: () => {},
     printDealvoorstel: () => {}, toonRelianceAkkoord: () => {}, dvHtmlNaarTekst: (h) => h,
     fetchMetTimeout: (url, opts, ms) => {
+      // Het (alleen-lezen) ophalen van een opgeslagen werkconcept apart registreren; generatieverzoeken blijven in calls.
+      if (String(url).indexOf(WORKER_T + '/mna/concept/') === 0) { conceptCalls.push({ url, opts, ms }); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true, concept: null }) }); }
       calls.push({ url, opts, ms, body: JSON.parse(opts.body) });
       const [status, json] = antwoorden[url] || [500, {}];
       return Promise.resolve({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(json) });
@@ -662,7 +665,7 @@ function laadDealvoorstel(root, antwoorden) {
   vm.createContext(ctx);
   vm.runInContext([regel(src02, /^function esc\(s\)\{.*\}$/m, 'esc'), regel(lees(root, 'mna/03-rekenkern-waardering.js'), /^function dvVeldBron\(id\)\{.*\}$/m, 'dvVeldBron'), helpers, modal].join('\n'), ctx, { filename: 'mna/04#dealvoorstel' });
   return {
-    ctx, els, calls, toasts,
+    ctx, els, calls, toasts, conceptCalls,
     async genereer() { ctx.toonDealvoorstelModal(); await els['dv-ok'].onclick.call(els['dv-ok']); },
   };
 }
@@ -2114,6 +2117,10 @@ export async function draaiDocumentOutputSecurityChecks(root = process.cwd()) {
     await t.genereer();
     const h = t.calls.find((c) => c.url === DV_HOOFD), b = t.calls.find((c) => c.url === DV_BIJL);
     check(t.calls.length === 2 && h && b && t.els['dv-err'].style.display !== 'block', 'dealvoorstel: precies twee requests (hoofdstukken + interne bijlage), geen foutmelding');
+    const cc = t.conceptCalls;
+    check(cc.length === 1 && cc[0].url === WORKER_T + '/mna/concept/dealvoorstel?code=' + encodeURIComponent(CODES.tussen) && !cc[0].opts.method && cc[0].opts.body === undefined
+      && JSON.stringify(cc[0].opts.headers) === JSON.stringify({ 'x-tussen-key': CODES.tussen }) && ![...t.calls, ...cc].some((c) => /\/email/.test(c.url)),
+      'dealvoorstel: alleen één leesverzoek naar het eigen werkconcept (GET, geen body), en genereren verstuurt niets (geen e-mailroute)');
     // N-217 (30-11-2026): hoofdstukken gestreamd → 300 s; de interne bijlage blijft 180 s.
     const zelfde = (c) => c.ms === (c.url === DV_HOOFD ? 300000 : 180000) && c.opts.method === 'POST' && JSON.stringify(c.opts.headers) === JSON.stringify({ 'Content-Type': 'application/json', 'x-tussen-key': CODES.tussen }) && c.body.code === CODES.tussen;
     check(h && b && zelfde(h) && zelfde(b) && typeof h.body.contextBlok === 'string' && h.body.vlaggen && typeof b.body.interneContext === 'string',
