@@ -3686,6 +3686,9 @@ function renderBegeleiderDashboard(app){
       // KVM-014 / werkregel 59: een handmatige bewezen EBITDA is alleen een gemotiveerde uitzondering.
       var _ebBron=(typeof finEbitdaBronStatus==='function')?finEbitdaBronStatus():{bron:'handmatig',motivering:'',fout:''};
       if(_ebBron.fout){var _e0=document.getElementById('dv-err');_e0.textContent=_ebBron.fout;_e0.style.display='block';return;}
+      // Werkregel 11 (09-12-2026): een bovengrens-multiple onder de basis-multiple draait laag/hoog in de scenario's om. Niet gokken: melden.
+      var _mB=parseFloat(document.getElementById('dv-mult-basis').value)||0,_mO=parseFloat(document.getElementById('dv-mult-boven').value)||0;
+      if(_mO>0&&_mB>0&&_mO<_mB){var _e1=document.getElementById('dv-err');_e1.textContent='De bovengrens-multiple ('+String(_mO).replace('.',',')+') is lager dan de basis-multiple ('+String(_mB).replace('.',',')+'). Pas een van beide aan; de bovengrens geldt bij het waarmaken van de prognose en is minimaal gelijk aan de basis.';_e1.style.display='block';return;}
       var btn=this;btn.disabled=true;btn.textContent='Genereren... (20-40 sec)';
       toast('⚙️ Bezig met genereren: Dealvoorstel...','info',4000);
       var errEl=document.getElementById('dv-err');errEl.style.display='none';

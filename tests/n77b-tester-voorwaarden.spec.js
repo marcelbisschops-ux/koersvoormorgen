@@ -101,7 +101,9 @@ test.describe('N-77b · expliciet testerakkoord in adv.html', () => {
     // 27-11-2026: het dashboard laadt ook zoekopdrachten (N-64) en Quick Visit-overzicht en taken (KVM-015).
     // 03-12-2026 (ACCEPT-020): zoekopdrachten staan nu onder Relaties, leads en matching; het dashboard laadt ze niet meer.
     const WERKRUIMTE = ['GET /mna/werkruimte/overleg', 'GET /mna/werkruimte/mijn-acties', 'GET /gebruikers/crm/bezoek/overzicht', 'GET /gebruikers/crm/taken'];
-    expect(pad(net).filter((x) => !WERKRUIMTE.includes(x))).toEqual(['POST /adviseur/trajecten']);
+    // 09-12-2026 (ACCEPT-020 cockpit): Vandaag laadt ook matches, kansen en persoonlijke opbrengst.
+    const COCKPIT = ['GET /gebruikers/crm/opportunities', 'GET /mna/persoonlijk/matches', 'GET /mna/persoonlijk/opbrengst'];
+    expect(pad(net).filter((x) => !WERKRUIMTE.includes(x) && !COCKPIT.includes(x))).toEqual(['POST /adviseur/trajecten']);
     expect(pad(net).filter((x) => WERKRUIMTE.includes(x)).sort()).toEqual([...WERKRUIMTE].sort());
     await expect(page.locator('#vw-tv')).toHaveCount(0);
     await geenOpslag(page);
