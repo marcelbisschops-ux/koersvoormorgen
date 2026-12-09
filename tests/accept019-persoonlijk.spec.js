@@ -276,10 +276,12 @@ test('landkaart: vestigingen op adres, filter op kans, adres zonder kaartpunt me
   await expect.poll(() => aantalPunten(page, 'exact')).toBe(1);
   await expect(page.locator('.ps-pt[data-soort=exact]')).toHaveAttribute('title', 'Fictief Verkoper BV · Hoofdkantoor · Synthstraat 10');
   await expect(page.locator('.ps-pt.ps-mk-verkoper[data-soort=exact]')).toHaveCount(1);
-  await page.locator('[data-testid=ps-kaart-in]').click();
+  // Naam in de lijst: kaart centreert op het punt; klik op het punt toont het kaartje → relatie openen; terug met
+  // hetzelfde filter en zoomniveau.
+  await page.locator('[data-testid=ps-kaart-lijst] button', { hasText: 'Fictief Verkoper BV' }).click();
   const zVoor = await zoom(page);
-  // Kaartpunt: kaartje → relatie openen; terug naar de kaart met hetzelfde filter en zoomniveau.
   await page.locator('.ps-pt[data-soort=exact]').first().click();
+  await expect(page.locator('[data-testid=ps-kaartje]')).toContainText('omzet € 1.500.000 tot € 2.000.000');
   await page.locator('[data-testid=ps-kaart-open]').click();
   await expect(page.locator('.wr-titel')).toHaveText('Mijn relaties');
   await tab(page, 'Landkaart');
