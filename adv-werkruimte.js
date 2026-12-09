@@ -155,18 +155,39 @@ function wrTekenOverleg() {
   var fg = wrFaseGrafiek(lijst, WR.filter.fase, 'wrOhwFaseKies', 'Pipeline per fase');
   if (WR.filter.fase !== null && !fg.fasen[WR.filter.fase]) WR.filter.fase = null;
   var tabel = WR.filter.fase === null ? lijst : lijst.filter(function (x) { return fg.fasen[WR.filter.fase].ids.indexOf(x.id) >= 0; });
-  // A16-OVL (acceptatie 04-12): bovenaan per adviseur waar iedereen mee bezig is, direct bij te werken; de financiële
-  // overzichten, prognoses en de volledige opdrachtentabel staan daaronder (zelfde gegevens en berekeningen).
-  h += wrOhwPerAdviseurHtml(tabel);
-  h += '<h2 class="wr-h">Financieel overzicht en prognose</h2>';
-  h += wrTotalenHtml(lijst);
-  h += '<div class="wr-grid2">' + wrMaandGrafiekHtml(lijst) + fg.html + (WR.filter.fase !== null ? '<div class="wr-sub">Gefilterd op deze fase. Klik nogmaals om alle fasen te tonen.</div>' : '') + '</section></div>';
-  h += '<h2 class="wr-h">Alle opdrachten met financiële details</h2>';
-  if (!tabel.length) h += '<div class="wr-leeg">Geen mandaten binnen dit filter.</div>';
-  else h += wrOhwTabelHtml(tabel);
-  h += '<h2 class="wr-h">Honoraria koopmandaten</h2><div id="wr-km-hon"><div class="wr-sub">Laden…</div></div>';
+  // A16-OVL (acceptatie 04-12): per adviseur waar iedereen mee bezig is, direct bij te werken (nu tabblad Operationeel).
+  // 09-12-2026 (UX-8, MASTER ACCEPT-UX-0412): tabbladen operationeel, financieel, prognose en historie. Filters gelden voor
+  // alle tabbladen; standaard operationeel. Zelfde gegevens en berekeningen als voorheen, alleen verdeeld over tabbladen.
+  var ot = ['operationeel', 'financieel', 'prognose', 'historie'].indexOf(WR.ohwTab) >= 0 ? WR.ohwTab : 'operationeel';
+  h += '<div class="kd-tabs" role="tablist" aria-label="Onderdelen van het OHW-overleg">' + [['operationeel', 'Operationeel (' + tabel.length + ')'], ['financieel', 'Financieel'], ['prognose', 'Prognose'], ['historie', 'Historie']].map(function (t) { return '<button type="button" role="tab" class="kd-tab' + (t[0] === ot ? ' kd-actief' : '') + '" data-ohw-tab="' + t[0] + '" aria-selected="' + (t[0] === ot) + '" onclick="WR.ohwTab=this.dataset.ohwTab;wrTekenOverleg()">' + t[1] + '</button>'; }).join('') + '</div>';
+  if (WR.filter.fase !== null && ot !== 'prognose') h += '<div class="wr-sub">Gefilterd op één fase. <button type="button" class="wr-link" onclick="WR.filter.fase=null;wrTekenOverleg()">Alle fasen tonen</button></div>';
+  if (ot === 'operationeel') h += wrOhwPerAdviseurHtml(tabel);
+  else if (ot === 'prognose') h += '<h2 class="wr-h">Prognose</h2><div class="wr-grid2">' + wrMaandGrafiekHtml(lijst) + fg.html + (WR.filter.fase !== null ? '<div class="wr-sub">Gefilterd op deze fase. Klik nogmaals om alle fasen te tonen.</div>' : '') + '</section></div>';
+  else if (ot === 'historie') h += wrOhwHistorieHtml(tabel, c);
+  else {
+    h += '<h2 class="wr-h">Financieel overzicht</h2>' + wrTotalenHtml(lijst);
+    h += '<h2 class="wr-h">Alle opdrachten met financiële details</h2>';
+    if (!tabel.length) h += '<div class="wr-leeg">Geen mandaten binnen dit filter.</div>';
+    else h += wrOhwTabelHtml(tabel);
+    h += '<h2 class="wr-h">Honoraria koopmandaten</h2><div id="wr-km-hon"><div class="wr-sub">Laden…</div></div>';
+  }
   wrPagina('overleg', h);
-  wrKmHonLaad();
+  if (ot === 'financieel') wrKmHonLaad();
+}
+// Historie (UX-8): bespreekpunten, besluiten en afgeronde acties van de opdrachten in het filter, nieuwste eerst.
+function wrOhwHistorieHtml(lijst, c) {
+  var r = [];
+  lijst.forEach(function (x) {
+    (x.notities || []).forEach(function (n) { r.push({ t: n.datum || (n.op ? new Date(n.op).toISOString().slice(0, 10) : ''), soort: 'Bespreekpunt', tekst: n.tekst, door: n.door, x: x }); });
+    (x.besluiten || []).forEach(function (b) { r.push({ t: b.op ? new Date(b.op).toISOString().slice(0, 10) : '', soort: 'Besluit', tekst: b.tekst, door: b.door, x: x }); });
+    (x.acties || []).filter(function (a) { return a.status && a.status !== 'open'; }).forEach(function (a) { r.push({ t: a.afgerond_op ? new Date(a.afgerond_op).toISOString().slice(0, 10) : '', soort: 'Actie afgerond', tekst: a.titel, door: a.eigenaar_naam, x: x }); });
+  });
+  r.sort(function (a, b) { return String(b.t).localeCompare(String(a.t)); });
+  var h = '<h2 class="wr-h">Historie</h2><div class="wr-sub">Laatste overleg: ' + (c.laatste_overleg ? wrEsc(wrDatum(c.laatste_overleg)) : 'nog niet gehouden') + '. Bespreekpunten, besluiten en afgeronde acties van de opdrachten in dit filter, nieuwste eerst.</div>';
+  if (!r.length) return h + '<div class="wr-leeg">Nog geen historie binnen dit filter.</div>';
+  return h + '<div class="wr-tabel-wrap"><table class="wr-tabel" data-testid="ohw-historie"><thead><tr><th>Datum</th><th>Opdracht</th><th>Soort</th><th>Omschrijving</th><th>Door</th></tr></thead><tbody>'
+    + r.map(function (e) { return '<tr><td data-kop="Datum">' + (e.t ? wrEsc(wrDatum(e.t)) : 'onbekend') + '</td><td data-kop="Opdracht">' + wrEsc(e.x.naam || '') + '</td><td data-kop="Soort">' + e.soort + '</td><td data-kop="Omschrijving">' + wrEsc(e.tekst || '') + '</td><td data-kop="Door">' + wrEsc(e.door || '') + '</td></tr>'; }).join('')
+    + '</tbody></table></div>';
 }
 // KVM-008 dekking aankoop (20-11-2026): honoraria per koopmandaat (zoekopdracht vóór er een target is), met hetzelfde
 // paneel als bij trajecten. De server bepaalt welke koopmandaten je mag zien (eigen, of van je kantoor als eigenaar).
