@@ -72,7 +72,7 @@ function wrHdr() {
 }
 function wrToon(v) {
   // UX-11: een melding hoort bij het scherm waarop hij ontstond en verdwijnt bij navigatie (ook in Mijn werkruimte en de cockpit).
-  WR.melding = null; if (typeof PS !== 'undefined' && PS) PS.melding = null; if (typeof CK !== 'undefined' && CK) { CK.melding = null; CK.actie = false; }
+  WR.melding = null; if (typeof PS !== 'undefined' && PS) PS.melding = null; if (typeof CK !== 'undefined' && CK) { CK.melding = null; CK.actie = false; CK.voorinvul = null; }
   if (v === 'dashboard') { renderDashboard('vandaag'); return; }
   if (v === 'trajecten') { renderDashboard('trajecten'); return; }
   if (v === 'mtrajecten') { renderDashboard('mtrajecten'); return; }

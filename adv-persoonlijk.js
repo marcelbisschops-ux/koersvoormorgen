@@ -269,22 +269,42 @@ function psMatchesHtml() {
   // ACCEPT-UX-0412 (UX-4): leesbare stap en afloop in plaats van technische codes (zelfde woorden als Kandidaten in het traject).
   var stapTekst = { longlist: 'Longlist', teaser: 'Teaser verstuurd', reactie: 'Interesse gemeld', nda: 'NDA', im: 'IM gedeeld', shortlist: 'Shortlist', akkoord: 'Akkoord opdrachtgever', gesprek: 'In gesprek', bod: 'Bod ontvangen', loi: 'LOI getekend' };
   var afloopTekst = { afgewezen_kandidaat: 'geen interesse', geen_reactie: 'geen reactie', niet_doorgaan: 'niet doorgaan', bezwaar: 'bezwaar' };
-  return h + l.map(function (m) {
+  // 09-12-2026 (UX-4): matching als werkplek. Status volgt de kandidatenlijst van het traject (geen eigen statusveld):
+  // afgesloten = afgewezen, longlist = voorgesteld, verder in het proces = actief.
+  var statusVan = function (k) { return k.afloop ? 'afgewezen' : (k.stap === 'longlist' ? 'voorgesteld' : 'actief'); };
+  var ST = { voorgesteld: 'Voorgesteld', actief: 'Actief', afgewezen: 'Afgewezen' };
+  var tel = { alle: 0, voorgesteld: 0, actief: 0, afgewezen: 0 };
+  l.forEach(function (m) { m.matches.forEach(function (k) { tel.alle++; tel[statusVan(k)]++; }); });
+  var fs = ST[PS.matchStatus] ? PS.matchStatus : 'alle';
+  h += '<div class="kd-tabs" role="tablist" aria-label="Status van de matches">' + [['alle', 'Alle'], ['voorgesteld', 'Voorgesteld'], ['actief', 'Actief'], ['afgewezen', 'Afgewezen']].map(function (t) { return '<button type="button" role="tab" class="kd-tab' + (t[0] === fs ? ' kd-actief' : '') + '" data-match-status="' + t[0] + '" aria-selected="' + (t[0] === fs) + '" onclick="PS.matchStatus=this.dataset.matchStatus;psTeken()">' + t[1] + ' (' + tel[t[0]] + ')</button>'; }).join('') + '</div>';
+  var blokken = l.map(function (m) {
     var a = m.afspraak;
     var kop = '<div class="wr-mandaat"><div class="wr-mandaat-kop"><b>' + wrEsc(m.naam || m.traject_id) + '</b><span class="wr-sub">Mandaat: ' + (a ? 'transactiewaarde ' + (a.transactiewaarde !== null && a.transactiewaarde !== undefined ? wrEuro(a.transactiewaarde) : 'onbekend') + ' · closing ' + wrEsc(a.verwacht_closing || 'onbekend') + ' · kans ' + (a.kans_pct !== null && a.kans_pct !== undefined ? a.kans_pct + '%' : 'onbekend') : 'nog geen verwachting vastgelegd in het OHW-overleg') + '</span></div>'
       + (m.honorariumafspraak ? '' : '<div class="wr-melding wr-oranje-bg">Leg eerst bij Honoraria van dit mandaat de vergoeding vast; zonder afspraak is de fee onbekend.</div>');
-    var rijen = m.matches.map(function (k) {
+    var zicht = m.matches.filter(function (k) { return fs === 'alle' || statusVan(k) === fs; });
+    if (!zicht.length) return '';
+    var rijen = zicht.map(function (k) {
       var bev = PS.bevestig === 'mandaat:' + k.id;
-      return '<tr class="ps-match"><td>' + wrEsc(k.naam) + '<div class="wr-sub">' + wrEsc([k.plaats, stapTekst[k.stap] || k.stap, k.afloop ? 'afgesloten: ' + (afloopTekst[k.afloop] || k.afloop) : ''].filter(Boolean).join(' · ')) + '</div></td>'
+      return '<tr class="ps-match" data-status="' + statusVan(k) + '"><td>' + wrEsc(k.naam) + ' <span class="wr-label ' + (statusVan(k) === 'afgewezen' ? 'wr-rood' : statusVan(k) === 'actief' ? 'wr-groen' : 'wr-blauw') + '">' + ST[statusVan(k)] + '</span><div class="wr-sub">' + wrEsc([k.plaats, stapTekst[k.stap] || k.stap, k.afloop ? 'afgesloten: ' + (afloopTekst[k.afloop] || k.afloop) : ''].filter(Boolean).join(' · ')) + '</div></td>'
         + '<td><input type="number" min="0" step="1000" inputmode="numeric" aria-label="Verwachte transactiewaarde ' + wrEsc(k.naam) + '" id="ps-tw-' + wrEsc(k.id) + '" value="' + wrEsc(k.transactiewaarde === null ? '' : k.transactiewaarde) + '" placeholder="' + (k.transactiewaarde_bron === 'mandaat' ? 'van mandaat' : '') + '"></td>'
         + '<td><input type="number" min="0" max="100" step="5" inputmode="numeric" aria-label="Kans ' + wrEsc(k.naam) + '" id="ps-kans-' + wrEsc(k.id) + '" value="' + wrEsc(k.kans_pct === null ? '' : k.kans_pct) + '" style="width:4.5rem"></td>'
         + '<td class="ps-getal">' + eur(k.fee.bedrag) + (k.fee.bedrag === null && k.fee.uitleg ? '<div class="wr-sub">' + wrEsc(k.fee.uitleg) + '</div>' : '') + '</td><td class="ps-getal">' + eur(k.fee.gewogen) + '</td>'
         + '<td><button type="button" class="btn-outline wr-klein" data-id="' + wrEsc(k.id) + '" data-t="' + wrEsc(m.traject_id) + '" onclick="psMatchOpslaan(this.dataset.t,this.dataset.id)">Opslaan</button>'
+        + '<button type="button" class="btn-outline wr-klein" data-n="' + wrEsc(k.naam) + '" data-t="' + wrEsc(m.traject_id) + '" onclick="psMatchActie(this.dataset.t,this.dataset.n)">+ Actie</button>'
         + (bev ? '<div class="wr-sub">Waarde en kans van deze match worden de verwachting van het mandaat.</div><button type="button" class="btn btn-sm" data-id="' + wrEsc(k.id) + '" data-t="' + wrEsc(m.traject_id) + '" onclick="psMatchNaarMandaat(this.dataset.t,this.dataset.id)">Bevestigen</button><button type="button" class="btn-outline wr-klein" onclick="PS.bevestig=null;psTeken()">Annuleren</button>'
           : ((k.transactiewaarde !== null || k.kans_pct !== null) ? '<button type="button" class="btn-outline wr-klein" data-id="' + wrEsc(k.id) + '" onclick="PS.bevestig=\'mandaat:\'+this.dataset.id;psTeken()">Gebruik voor het mandaat</button>' : '')) + '</td></tr>';
     }).join('');
+    kop = kop.replace('</span>', '</span> <button type="button" class="wr-link wr-klein" data-t="' + wrEsc(m.traject_id) + '" onclick="openTraject(this.dataset.t)">Kandidaten in het dossier</button>');
     return kop + '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Kandidaat</th><th>Transactiewaarde (€)</th><th>Kans (%)</th><th class="ps-getal">Fee</th><th class="ps-getal">Gewogen</th><th></th></tr></thead><tbody>' + rijen + '</tbody></table></div></div>';
   }).join('');
+  return h + (blokken || '<div class="wr-leeg">Geen matches met deze status.</div>');
+}
+// + Actie bij een match: het bestaande actieformulier op Vandaag, vooraf ingevuld (geen tweede schrijfpad).
+function psMatchActie(tid, naam) {
+  if (typeof CK === 'undefined') return;
+  wrToon('dashboard'); // sluit bij navigatie een open formulier; daarna openen met de voorinvulling
+  CK.actie = true; CK.melding = null; CK.voorinvul = { traject: tid, titel: 'Opvolgen: ' + naam };
+  ckActieTeken();
 }
 function psZoekMatch(tid, kid) { var m = (PS.matches || []).filter(function (x) { return x.traject_id === tid; })[0]; return m ? { m: m, k: m.matches.filter(function (x) { return x.id === kid; })[0] } : null; }
 function psMatchOpslaan(tid, kid) {

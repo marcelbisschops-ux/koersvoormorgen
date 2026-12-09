@@ -113,11 +113,11 @@ function ckHerinnering() {
 }
 
 // ── Actie vastleggen (bij een traject; eigenaar standaard jijzelf) ──
-function ckActieToggle() { CK.actie = !CK.actie; CK.melding = null; ckActieTeken(); if (CK.actie && !(CK.data && CK.data.overleg)) ckLaad(); }
+function ckActieToggle() { CK.actie = !CK.actie; CK.melding = null; CK.voorinvul = null; ckActieTeken(); if (CK.actie && !(CK.data && CK.data.overleg)) ckLaad(); }
 function ckActieTeken() {
   var el = ge('ck-actie'), m = ge('ck-melding'); if (!el) return;
   if (m) m.innerHTML = CK.melding ? '<div class="wr-melding ' + (CK.melding.soort === 'fout' ? 'wr-rood-bg' : 'wr-groen-bg') + '">' + wrEsc(CK.melding.tekst) + '</div>' : '';
-  if (!CK.actie) { el.innerHTML = ''; return; }
+  if (!CK.actie) { el.innerHTML = ''; CK.voorinvul = null; return; }
   var o = CK.data && CK.data.overleg;
   if (!o) { el.innerHTML = CK.data ? '<div class="wr-paneel">De trajecten konden niet worden geladen. Ververs de pagina en probeer het opnieuw.</div>' : '<div class="wr-paneel">Laden…</div>'; return; }
   var oud = el.querySelector('form'), bewaard = null;
@@ -130,6 +130,7 @@ function ckActieTeken() {
     + '<label>Eigenaar<select name="eigenaar">' + (o.gebruikers || []).map(function (u) { return '<option value="' + wrEsc(u.id) + '"' + (u.id === ik ? ' selected' : '') + '>' + wrEsc(u.naam) + '</option>'; }).join('') + '</select></label>'
     + '<label>Deadline<input type="date" name="deadline"></label>'
     + '<div class="ck-actie-knoppen"><button class="btn btn-sm" type="submit">Opslaan</button><button class="btn-outline" type="button" onclick="ckActieToggle()">Annuleren</button></div></form>';
+  if (!bewaard && CK.voorinvul) { var fv = el.querySelector('form'); ['traject', 'titel'].forEach(function (n) { if (fv.elements[n] && CK.voorinvul[n]) fv.elements[n].value = CK.voorinvul[n]; }); }
   if (bewaard) { var f = el.querySelector('form'); Object.keys(bewaard).forEach(function (n) { if (n === 'idem') { if (bewaard.idem) f.setAttribute('data-idem', bewaard.idem); } else if (f.elements[n] && bewaard[n]) f.elements[n].value = bewaard[n]; }); }
 }
 function ckActieOpslaan(e) {

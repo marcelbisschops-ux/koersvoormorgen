@@ -256,3 +256,24 @@ test('telefoonbreedte 390 px: alle tabbladen zonder horizontaal scrollen', async
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });
+
+// UX-4 (09-12-2026): matching als werkplek: status per match, filter met aantallen, + Actie via het bestaande actieformulier.
+test('matching: status en filter, kandidaten in het dossier, + Actie vult het actieformulier op Vandaag', async ({ page, context, baseURL }) => {
+  const { net } = await start(page, context, baseURL);
+  await page.route('**/mna/werkruimte/overleg', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, actor: { id: 'u1' }, gebruikers: [{ id: 'u1', naam: 'Synth Adviseur' }], cfg: {}, mandaten: [{ id: 'MASYN019', naam: 'Synth Verkoop BV', acties: [], notities: [], besluiten: [] }] }) }));
+  await tab(page, 'Matching');
+  await expect(page.locator('tr.ps-match[data-status=voorgesteld]')).toHaveCount(1);
+  await expect(page.locator('[data-match-status=voorgesteld]')).toHaveText('Voorgesteld (1)');
+  await page.locator('[data-match-status=afgewezen]').click();
+  await expect(page.locator('body')).toContainText('Geen matches met deze status.');
+  await page.locator('[data-match-status=alle]').click();
+  await expect(page.locator('button', { hasText: 'Kandidaten in het dossier' })).toHaveCount(1);
+  await page.locator('tr.ps-match button', { hasText: '+ Actie' }).click();
+  await expect(page.locator('[data-testid=ck-actie-form] input[name=titel]')).toHaveValue('Opvolgen: Synth Koper Alfa');
+  await expect(page.locator('[data-testid=ck-actie-form] select[name=traject]')).toHaveValue('MASYN019');
+  // Handmatig sluiten en opnieuw openen: geen oude voorinvulling.
+  await page.locator('[data-testid=ck-actie]').click();
+  await page.locator('[data-testid=ck-actie]').click();
+  await expect(page.locator('[data-testid=ck-actie-form] input[name=titel]')).toHaveValue('');
+  expect(net.fouten).toEqual([]);
+});
