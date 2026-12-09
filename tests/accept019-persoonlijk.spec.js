@@ -43,6 +43,7 @@ function backend() {
       mandaten: [{ id: 'MASYN019', naam: 'Synth Verkoop BV', soort: 'verkoop', status: 'actief', afspraak: true, tot_nu: { verschuldigd: 5000, gefactureerd: 5000, ontvangen: 3000, nog_te_factureren: 0, onvolledig: false }, verwacht: { bedrag: 45000, gewogen: 25000, uitleg: '', ontbreekt: [], kans_pct: 50 } }] } };
     if (r.pad === '/mna/persoonlijk/matches') return { json: { ok: true, mandaten: matches() } };
     if (r.pad === '/mna/persoonlijk/match') { st.posts.push(['match', b]); st.match = { transactiewaarde: b.transactiewaarde, kans_pct: b.kans_pct, rev: st.match.rev + 1 }; return { json: { ok: true, verwachting: st.match } }; }
+    if (r.pad === '/mna/kandidaten/toevoegen' && r.method === 'POST') { st.posts.push(['kandidaat', b, r.headers['x-tussen-key']]); return { json: { ok: true, nieuw: st.posts.filter((x) => x[0] === 'kandidaat').length === 1, kandidaat: { id: 'kd1', naam: b.naam } } }; }
     if (r.pad === '/mna/werkruimte/fee') { st.posts.push(['fee', b]); return { json: { ok: true } }; }
     if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') return { json: st.orgs };
     if (r.pad === '/gebruikers/crm/kaart') return { json: { ok: true, relaties: st.kaart || st.orgs.map((o) => ({ id: o.id, naam: o.naam, plaats: o.plaats, rol: { koop: false, verkoop: false }, vestigingen: [] })) } };
@@ -185,17 +186,24 @@ test('mijn opbrengst en fee/kans per match (met overnemen voor het mandaat via d
   expect(net.extern).toEqual([]);
 });
 
-test('landkaart: plaats bij benadering, onbekende plaats niet geraden, alleen PDOK-kaarttegels', async ({ page, context, baseURL }) => {
+// UX-5 (10-12-2026): interactieve kaart. Punten tellen inclusief clusters (een cluster draagt het aantal als tekst).
+async function aantalPunten(page, soort) {
+  return page.evaluate((s) => [...document.querySelectorAll('#ps-map-punten .ps-pt')].reduce((n, b) => n + (b.classList.contains('ps-mk-cluster') ? (s ? 0 : Number(b.textContent)) : (!s || b.dataset.soort === s ? 1 : 0)), 0), soort || '');
+}
+const zoom = (page) => page.locator('#ps-map').evaluate((e) => Number(e.dataset.zoom));
+test('landkaart: plaats bij benadering, onbekende plaats niet geraden, zoomen en verschuiven, alleen PDOK-kaarttegels', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
   await tab(page, 'Landkaart');
-  await expect(page.locator('svg.ps-kaart-svg')).toBeVisible();
-  await expect(page.locator('svg.ps-kaart-svg circle[data-soort=benaderd]')).toHaveCount(2);
-  await expect(page.locator('svg.ps-kaart-svg circle[data-soort=exact]')).toHaveCount(0);
+  await expect(page.locator('#ps-map')).toBeVisible();
+  await expect.poll(() => aantalPunten(page)).toBe(2);
+  expect(await aantalPunten(page, 'exact')).toBe(0);
   await page.locator('summary', { hasText: 'Zonder adres of bekende plaats (2)' }).click();
   await expect(page.locator('body')).toContainText('Nergenshuizen staat niet in de plaatsenlijst');
-  await page.locator('label', { hasText: 'Ook kandidaten' }).locator('input').check();
-  await expect(page.locator('svg.ps-kaart-svg circle')).toHaveCount(3);
-  // 09-12-2026 (UX-5): lijst naast de kaart met dezelfde selectie; zoeken beperkt kaart en lijst tegelijk.
+  await page.locator('label', { hasText: 'Potentiële matches tonen' }).locator('input').check();
+  await expect.poll(() => aantalPunten(page)).toBe(3);
+  // Kaart en lijst staan naast elkaar (desktop) en tonen dezelfde selectie.
+  const k = await page.locator('#ps-map').boundingBox(), l = await page.locator('.ps-kaart-rechts').boundingBox();
+  expect(l.x).toBeGreaterThan(k.x + k.width - 5);
   const lijst = page.locator('[data-testid=ps-kaart-lijst] tbody tr');
   const alle = await lijst.count();
   expect(alle).toBeGreaterThan(1);
@@ -206,24 +214,44 @@ test('landkaart: plaats bij benadering, onbekende plaats niet geraden, alleen PD
   await page.locator('[data-testid=ps-kaart-zoek]').fill('');
   await page.locator('[data-testid=ps-kaart-zoek]').press('Enter');
   await expect(lijst).toHaveCount(alle);
-  // Kaartpunt bij benadering: klik filtert kaart en lijst op die plaats.
-  await page.locator('svg.ps-kaart-svg circle[data-soort=benaderd]').first().click();
-  await expect(page.locator('[data-testid=ps-kaart-zoek]')).not.toHaveValue('');
-  expect(await lijst.count()).toBeLessThan(alle);
+  // Zoomen: knoppen, muiswiel en trackpad (knijpen = ctrl+wiel); verschuiven met slepen.
+  const z0 = await zoom(page);
+  await page.locator('[data-testid=ps-kaart-in]').click();
+  expect(await zoom(page)).toBe(z0 + 1);
+  await page.locator('[data-testid=ps-kaart-uit]').click();
+  expect(await zoom(page)).toBe(z0);
+  const mid = { x: k.x + k.width / 2, y: k.y + k.height / 2 };
+  await page.mouse.move(mid.x, mid.y);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(() => zoom(page)).toBe(z0 + 1);
+  await page.locator('#ps-map').dispatchEvent('wheel', { deltaY: 40, ctrlKey: true, clientX: mid.x, clientY: mid.y, deltaMode: 0 });
+  await expect.poll(() => zoom(page)).toBe(z0);
+  const tegel = async () => page.locator('#ps-map-tegels img').first().evaluate((e) => e.style.left + e.style.top + e.src);
+  const voor = await tegel();
+  await page.mouse.move(mid.x - 60, mid.y - 40); await page.mouse.down(); await page.mouse.move(mid.x + 60, mid.y + 40, { steps: 5 }); await page.mouse.up();
+  expect(await tegel()).not.toBe(voor);
+  // Kaartpunt: kaartje met acties.
+  await page.locator('.ps-pt[data-soort=benaderd]').first().click();
+  await expect(page.locator('[data-testid=ps-kaartje]')).toContainText('Fictief Kantoor');
+  await expect(page.locator('[data-testid=ps-kaart-open]')).toBeVisible();
   expect(net.tegels.length).toBeGreaterThan(0);
-  expect(net.tegels.every((t) => /^\/brt\/achtergrondkaart\/wmts\/v2_0\/standaard\/EPSG:3857\/8\/\d+\/\d+\.png$/.test(t))).toBe(true);
+  expect(net.tegels.every((t) => /^\/brt\/achtergrondkaart\/wmts\/v2_0\/standaard\/EPSG:3857\/\d+\/\d+\/\d+\.png$/.test(t))).toBe(true);
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });
-test('landkaart: vestigingen op adres, filter koop of verkoop, adressen zonder kaartpunt met reden', async ({ page, context, baseURL }) => {
+function kaartBackend() {
   const be = backend();
   be.st.kaart = [
-    { id: 'o1', naam: 'Fictief Verkoper BV', plaats: 'Utrecht', rol: { verkoop: true, koop: false }, vestigingen: [
+    { id: 'o1', naam: 'Fictief Verkoper BV', plaats: 'Utrecht', rol: { verkoop: true, koop: false }, profiel: { omzet_min: 1500000, omzet_max: 2000000, medewerkers: 20, diensten: 'Samenstel en fiscaal', sector: 'accountancy', verkoopprofiel: true, koopprofiel: false }, vestigingen: [
       { id: 'v1', omschrijving: 'Hoofdkantoor', postcode: '1234AB', huisnummer: 10, toevoeging: '', plaats: 'Utrecht', lat: 52.09, lon: 5.12, geo_status: 'gevonden', geo_weergave: 'Synthstraat 10' },
       { id: 'v2', omschrijving: 'Nevenvestiging', postcode: '3456CD', huisnummer: 7, toevoeging: '', plaats: '', lat: null, lon: null, geo_status: 'meerdere', geo_weergave: '' }] },
-    { id: 'o2', naam: 'Fictief Koper BV', plaats: 'Maastricht', rol: { verkoop: false, koop: true }, vestigingen: [
+    { id: 'o2', naam: 'Fictief Koper BV', plaats: 'Maastricht', rol: { verkoop: false, koop: true }, profiel: { omzet_min: 4000000, omzet_max: null, medewerkers: 45, diensten: 'Accountancy en salaris', sector: 'accountancy', verkoopprofiel: false, koopprofiel: true }, vestigingen: [
       { id: 'v3', omschrijving: '', postcode: '6211AA', huisnummer: 1, toevoeging: '', plaats: 'Maastricht', lat: 50.85, lon: 5.69, geo_status: 'gevonden', geo_weergave: '' }] },
-    { id: 'o3', naam: 'Fictief Zonder Adres', plaats: 'Zwolle', rol: { verkoop: false, koop: false }, vestigingen: [] }];
+    { id: 'o3', naam: 'Fictief Zonder Adres', plaats: 'Zwolle', rol: { verkoop: false, koop: false }, profiel: { omzet_min: null, omzet_max: null, medewerkers: null, diensten: '', sector: '', verkoopprofiel: false, koopprofiel: false }, vestigingen: [] },
+    { id: 'o4', naam: 'Fictief Venlo BV', plaats: 'Venlo', rol: { verkoop: true, koop: true }, profiel: { omzet_min: 800000, omzet_max: 900000, medewerkers: 9, diensten: 'Fiscaal advies', sector: 'accountancy', verkoopprofiel: true, koopprofiel: false }, vestigingen: [] }];
+  return be;
+}
+async function kaartStart(page, context, baseURL, be) {
   const net = await onderschep(context, baseURL, be.api);
   page.on('pageerror', (e) => net.fouten.push(String(e)));
   await page.goto('/adv.html?worker=' + W);
@@ -232,20 +260,88 @@ test('landkaart: vestigingen op adres, filter koop of verkoop, adressen zonder k
   await page.click('#l-btn');
   await expect(page.locator('.wr-nav')).toBeVisible({ timeout: 15000 });
   await tab(page, 'Landkaart');
-  const kaart = page.locator('svg.ps-kaart-svg');
-  await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(2);
-  await expect(kaart.locator('circle[data-soort=benaderd]')).toHaveCount(1);
+  await expect(page.locator('#ps-map')).toBeVisible();
+  return net;
+}
+test('landkaart: vestigingen op adres, filter op kans, adres zonder kaartpunt met reden, kaartbeeld blijft na het openen van een relatie', async ({ page, context, baseURL }) => {
+  const be = kaartBackend();
+  const net = await kaartStart(page, context, baseURL, be);
+  await expect.poll(() => aantalPunten(page, 'exact')).toBe(2);
+  expect(await aantalPunten(page, 'benaderd')).toBe(2);
   await expect(page.locator('[data-testid=ps-niet-op-kaart]')).toContainText('meerdere adressen mogelijk');
-  await page.locator('select[aria-label="Filter koop of verkoop"]').selectOption('koop');
-  await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(1);
-  await expect(kaart.locator('circle[data-soort=exact] title')).toHaveText('Fictief Koper BV');
-  await expect(kaart.locator('circle[data-soort=benaderd]')).toHaveCount(0);
-  await page.locator('select[aria-label="Filter koop of verkoop"]').selectOption('verkoop');
-  await expect(kaart.locator('circle[data-soort=exact]')).toHaveCount(1);
-  await expect(kaart.locator('circle[data-soort=exact] title')).toHaveText('Fictief Verkoper BV · Hoofdkantoor · Synthstraat 10');
-  // Kaartpunt op adres: klik opent de relatie.
-  await kaart.locator('circle[data-soort=exact]').first().dispatchEvent('click');
+  await page.locator('select[aria-label="Kans"]').selectOption('koop');
+  await expect.poll(() => aantalPunten(page, 'exact')).toBe(1);
+  await expect(page.locator('.ps-pt[data-soort=exact]')).toHaveAttribute('title', 'Fictief Koper BV');
+  await page.locator('select[aria-label="Kans"]').selectOption('verkoop');
+  await expect.poll(() => aantalPunten(page, 'exact')).toBe(1);
+  await expect(page.locator('.ps-pt[data-soort=exact]')).toHaveAttribute('title', 'Fictief Verkoper BV · Hoofdkantoor · Synthstraat 10');
+  await expect(page.locator('.ps-pt.ps-mk-verkoper[data-soort=exact]')).toHaveCount(1);
+  await page.locator('[data-testid=ps-kaart-in]').click();
+  const zVoor = await zoom(page);
+  // Kaartpunt: kaartje → relatie openen; terug naar de kaart met hetzelfde filter en zoomniveau.
+  await page.locator('.ps-pt[data-soort=exact]').first().click();
+  await page.locator('[data-testid=ps-kaart-open]').click();
   await expect(page.locator('.wr-titel')).toHaveText('Mijn relaties');
+  await tab(page, 'Landkaart');
+  await expect(page.locator('select[aria-label="Kans"]')).toHaveValue('verkoop');
+  expect(await zoom(page)).toBe(zVoor);
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
+test('landkaart: commerciële filters, ga naar gebied, straal, clustering en acties vanuit het kaartpunt', async ({ page, context, baseURL }) => {
+  const be = kaartBackend();
+  be.st.kaart.push({ id: 'o5', naam: 'Fictief Amersfoort BV', plaats: 'Amersfoort', rol: { verkoop: false, koop: true }, profiel: { omzet_min: 1200000, omzet_max: 1300000, medewerkers: 12, diensten: 'Accountancy', sector: 'accountancy', verkoopprofiel: false, koopprofiel: true }, vestigingen: [] });
+  const net = await kaartStart(page, context, baseURL, be);
+  const lijst = page.locator('[data-testid=ps-kaart-lijst] tbody tr');
+  await expect(lijst).toHaveCount(5);
+  // Omzet en medewerkers: ontbrekend gegeven valt buiten het filter en wordt benoemd (niets geraden).
+  await page.locator('[data-testid=ps-kf-omzetMin]').fill('1000000'); await page.locator('[data-testid=ps-kf-omzetMin]').press('Enter');
+  await expect(lijst).toHaveCount(3);
+  await expect(page.locator('[data-testid=ps-kaart-onbekend]')).toContainText('1 zonder omzetgegevens');
+  await page.locator('[data-testid=ps-kf-mwMax]').fill('30'); await page.locator('[data-testid=ps-kf-mwMax]').press('Enter');
+  await expect(lijst).toHaveCount(2);
+  await expect(page.locator('[data-testid=ps-kaart-lijst]')).not.toContainText('Fictief Koper BV');
+  await page.locator('button', { hasText: 'Filters wissen' }).click();
+  await expect(lijst).toHaveCount(5);
+  await page.locator('[data-testid=ps-kf-dienst]').fill('fiscaal'); await page.locator('[data-testid=ps-kf-dienst]').press('Enter');
+  await expect(lijst).toHaveCount(2);
+  await page.locator('select[aria-label="Profiel"]').selectOption('koop');
+  await expect(lijst).toHaveCount(0);
+  await page.locator('button', { hasText: 'Filters wissen' }).click();
+  // Ga naar een plaats en straal 50 km: alleen relaties binnen de straal, met afstand; cirkel op de kaart.
+  await page.locator('[data-testid=ps-kaart-ganaar]').fill('Venlo'); await page.locator('[data-testid=ps-kaart-ganaar]').press('Enter');
+  await page.locator('select[aria-label="Straal"]').selectOption('50');
+  await expect(page.locator('[data-testid=ps-kaart-straal]')).toContainText('50 km rond Venlo');
+  await expect(lijst).toHaveCount(1);
+  await expect(lijst.first()).toContainText('0 km');
+  await expect(page.locator('[data-testid=ps-kaart-straalcirkel]')).toHaveCount(1);
+  await page.locator('select[aria-label="Straal"]').selectOption('100');
+  await expect(lijst).toHaveCount(2);
+  await page.locator('button', { hasText: 'Filters wissen' }).click();
+  // Provincie: kaart zoomt in.
+  const zNl = await zoom(page);
+  await page.locator('[data-testid=ps-kaart-ganaar]').fill('Provincie Limburg'); await page.locator('[data-testid=ps-kaart-ganaar]').press('Enter');
+  await expect.poll(() => zoom(page)).toBeGreaterThan(zNl);
+  // Clustering: uitzoomen tot het minimum voegt punten samen; klik op een cluster zoomt in.
+  for (let i = 0; i < 12; i++) await page.locator('[data-testid=ps-kaart-uit]').click();
+  await expect(page.locator('[data-testid=ps-kaart-cluster]').first()).toBeVisible();
+  const zMin = await zoom(page);
+  await page.locator('[data-testid=ps-kaart-cluster]').first().click();
+  await expect.poll(() => zoom(page)).toBeGreaterThan(zMin);
+  // Acties vanuit het kaartpunt: match maken (bestaande longlistroute van het mandaat) en gesprek vastleggen.
+  await page.locator('[data-testid=ps-kaart-fit]').click();
+  await page.locator('[data-testid=ps-kaart-lijst] button', { hasText: 'Fictief Venlo BV' }).click();
+  await expect(page.locator('[data-testid=ps-kaartje]')).toContainText('omzet € 800.000 tot € 900.000');
+  await page.locator('[data-testid=ps-kaart-match] select').selectOption('MASYN019');
+  await page.locator('[data-testid=ps-kaart-match] button[type=submit]').click();
+  await expect(page.locator('body')).toContainText('Fictief Venlo BV staat op de longlist van Synth Verkoop BV');
+  const k = be.st.posts.filter((x) => x[0] === 'kandidaat');
+  expect(k.length).toBe(1);
+  expect(k[0][1]).toMatchObject({ code: 'TSYN0019', naam: 'Fictief Venlo BV', plaats: 'Venlo', bron: 'handmatig', idem: 'kaart-o4' });
+  expect(k[0][2]).toBe('TSYN0019');
+  await page.locator('[data-testid=ps-kaart-lijst] button', { hasText: 'Fictief Venlo BV' }).click();
+  await page.locator('[data-testid=ps-kaart-gesprek]').click();
+  await expect(page.locator('body')).toContainText('Fictief Venlo BV');
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });

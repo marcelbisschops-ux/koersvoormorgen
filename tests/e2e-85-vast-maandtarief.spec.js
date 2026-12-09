@@ -18,6 +18,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  test.setTimeout(120000);
   if (!kid || !/^K[0-9A-Za-z_-]+$/.test(kid)) return;
   const q = "'" + kid + "'";
   d1('DELETE FROM kantoor_factuur_regels WHERE factuur_id IN (SELECT id FROM kantoor_facturen WHERE kantoor_id=' + q + ')');
@@ -27,6 +28,10 @@ test.afterAll(async () => {
 });
 
 // Antwoorden op prompt()/confirm() in volgorde; elk dialoog dat niet in de wachtrij staat laat de test falen.
+// 10-12-2026: de kantorenlijst in Marilyn laadt alle kantoren; op staging zijn dat er door achtergebleven E2E-kantoren
+// duizenden (opruimen valt onder de HOLD op D1-opruiming), waardoor opnieuw tekenen ruim langer duurt dan 15 s.
+// Alleen de wachttijd is verlengd; de gecontroleerde inhoud is ongewijzigd.
+const KANTOREN_MS = 90000;
 function dialogen(page) {
   const rij = [];
   page.on('dialog', async (d) => {
@@ -39,7 +44,7 @@ function dialogen(page) {
 const facturen = async () => (await api('GET', '/mna/admin/facturatie/facturen?periode=' + PERIODE, { adminKey: ADMIN })).json.facturen.filter((f) => f.kantoor_id === kid);
 
 test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, creditnota', async ({ page }) => {
-  test.setTimeout(180000);
+  test.setTimeout(420000);
   expect(gid, 'testkantoor aangemaakt').toBeTruthy();
   const antwoord = dialogen(page);
   await page.goto('/marilyn.html?worker=' + encodeURIComponent(WORKER));
@@ -55,7 +60,7 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   antwoord('500', PERIODE + '-01', '', 'Abonnement Synth');
   await vast.click();
   const kaart = page.locator('#fact-inhoud > div').filter({ has: vast });
-  await expect(kaart).toContainText('500,00', { timeout: 15000 });
+  await expect(kaart).toContainText('500,00', { timeout: KANTOREN_MS });
   await expect(kaart).toContainText('Abonnement Synth');
 
   // 2. Module contracten (eerst aan bij het kantoor, bestaande route) als inbegrepen vastleggen via de UI.
@@ -64,7 +69,7 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   await naarSub('facturen'); await naarSub('kantoren');
   antwoord(PERIODE + '-01', '', true);
   await page.locator('#fact-inhoud > div').filter({ has: vast }).locator('.fact-modper[data-module="contracten"]').click();
-  await expect(page.locator('#fact-inhoud > div').filter({ has: vast })).toContainText('inbegrepen in vast bedrag', { timeout: 15000 });
+  await expect(page.locator('#fact-inhoud > div').filter({ has: vast })).toContainText('inbegrepen in vast bedrag', { timeout: KANTOREN_MS });
 
   // 3. Concept (route voor één kantoor) en in de UI openen.
   const c = await api('POST', '/mna/admin/facturatie/concept', { adminKey: ADMIN, body: { kantoor_id: kid, periode: PERIODE } });
@@ -84,7 +89,7 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   await naarSub('kantoren');
   antwoord('');
   await vast.click();
-  await expect(page.locator('#fact-inhoud > div').filter({ has: vast })).toContainText('Vast maandbedrag (excl. btw): geen', { timeout: 15000 });
+  await expect(page.locator('#fact-inhoud > div').filter({ has: vast })).toContainText('Vast maandbedrag (excl. btw): geen', { timeout: KANTOREN_MS });
   await naarSub('facturen');
   await page.locator('.fact-open[data-id="' + fid + '"]').click();
   await page.locator('#fact-herbereken').click();
@@ -98,7 +103,7 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   await naarSub('kantoren');
   antwoord('500', PERIODE + '-01', '', 'Abonnement Synth');
   await vast.click();
-  await expect(page.locator('#fact-inhoud > div').filter({ has: vast })).toContainText('500,00', { timeout: 15000 });
+  await expect(page.locator('#fact-inhoud > div').filter({ has: vast })).toContainText('500,00', { timeout: KANTOREN_MS });
   await naarSub('facturen');
   const conceptNu = (await facturen()).find((f) => f.status === 'concept');
   await page.locator('.fact-open[data-id="' + conceptNu.id + '"]').click();
