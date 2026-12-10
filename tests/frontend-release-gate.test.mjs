@@ -3,7 +3,7 @@ import assert from 'assert';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { beoordeel, vingerafdruk, conflictKopieen, controleerInhoud } from '../scripts/frontend-release-gate.mjs';
+import { beoordeel, vingerafdruk, conflictKopieen, controleerInhoud, gelijkNaN224 } from '../scripts/frontend-release-gate.mjs';
 const NU = 1_800_000_000_000;
 const H = 'a'.repeat(64);
 let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; console.log('PASS ' + m); };
@@ -48,5 +48,22 @@ fs.rmSync(d, { recursive: true, force: true });
   ok(r.afwijkend.join() === 'b.html' && r.redenen['b.html'] === 'ophalen (HTTP 503)', 'blijvend niet op te halen: afwijking met reden ophalen (fail-closed)');
   r = await controleerInhoud('https://x.invalid', d, { wacht: geen, fetchFn: async () => { throw new Error('net'); } });
   ok(r.afwijkend.length === 2 && r.redenen['a.html'] === 'ophalen (netwerkfout)', 'netwerk volledig weg: alles afwijkend, nooit binding');
+}
+{
+  // N-224 x N-83 (release 10-12-2026): alleen de N-224-omzetting van form-action (productie → staging) mag afwijken.
+  const P = 'https://kantoorinzicht.marcel-bisschops.workers.dev', S = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
+  const bouw = Buffer.from('<html><title>t</title>\n<form class="r" id="f" method="post"\n      action="' + P + '/contact"\n      style="x">\n</form></html>');
+  const prev = (a, extra = '') => Buffer.from('<html><title>t' + extra + '</title>\n<form class="r" id="f" method="post" action="' + a + '" style="x">\n</form></html>');
+  ok(gelijkNaN224(bouw, prev(S + '/contact')), 'N-224: herschreven form-tag met staging-action = exact deze build');
+  ok(!gelijkNaN224(bouw, prev(P + '/contact')), 'N-224: preview die naar productie post telt niet als gelijk');
+  ok(!gelijkNaN224(bouw, prev('https://ander.example/contact')), 'N-224: action naar een ander domein telt niet als gelijk');
+  ok(!gelijkNaN224(bouw, prev(S + '/contact', ' x')), 'N-224: elk verschil buiten de form-tag blijft afwijking');
+  ok(!gelijkNaN224(Buffer.from('<p>a</p>'), Buffer.from('<p>b</p>')), 'N-224: bestand zonder formulier krijgt geen uitzondering');
+  const d3 = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-n224-'));
+  fs.writeFileSync(path.join(d3, 'contact.html'), bouw);
+  let r3 = await controleerInhoud('https://x.invalid', d3, { wacht: async () => {}, fetchFn: async () => new Response(prev(S + '/contact')) });
+  ok(r3.afwijkend.length === 0, 'N-224: controleerInhoud accepteert de herschreven preview');
+  r3 = await controleerInhoud('https://x.invalid', d3, { wacht: async () => {}, fetchFn: async () => new Response(prev(P + '/contact')) });
+  ok(r3.afwijkend.join() === 'contact.html', 'N-224: controleerInhoud weigert een preview die naar productie post');
 }
 console.log('✅ ' + n + '/' + n);

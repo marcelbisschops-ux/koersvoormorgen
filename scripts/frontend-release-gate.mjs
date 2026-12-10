@@ -84,6 +84,25 @@ export function conflictKopieen(dir = DIST) {
 // ophaalfout direct na de upload (time-out, 5xx) werd stil als afwijking geteld. Nu per bestand maximaal 4 pogingen met
 // oplopende wachttijd, en per afwijking de reden: 'ophalen' (geen geldig antwoord) of 'inhoud' (andere SHA-256). Fail-closed:
 // blijft het na de laatste poging anders, dan is er geen binding.
+// N-224 x N-83 (release 10-12-2026): functions/_middleware.js zet op *.pages.dev (demo en previews) in elke <form> de action
+// van de productie-worker om naar staging (HTMLRewriter, die de hele starttag opnieuw schrijft). Een HTML-bestand op de preview
+// geldt alleen als "exact deze build" wanneer het, na canonieke weergave van uitsluitend de <form>-starttags (attributen in
+// volgorde, action van de build via precies die N-224-regel), byte-gelijk is aan de build. Elk ander verschil blijft afwijking.
+const N224_PROD = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+const N224_STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
+export function n224FormAction(a) { a = String(a || ''); return a === N224_PROD || a.startsWith(N224_PROD + '/') ? N224_STAGING + a.slice(N224_PROD.length) : a; }
+function canonFormTags(html, metN224) {
+  return html.replace(/<form\b([^>]*)>/gi, (_, attrs) => {
+    const delen = []; const re = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g; let m;
+    while ((m = re.exec(attrs))) { const naam = m[1].toLowerCase(); let w = m[2] ?? m[3] ?? m[4] ?? ''; if (metN224 && naam === 'action') w = n224FormAction(w); delen.push(naam + '="' + w + '"'); }
+    return '<form ' + delen.join(' ') + '>';
+  });
+}
+export function gelijkNaN224(lokaalBuf, remoteBuf) {
+  const lokaal = lokaalBuf.toString('utf8'), remote = remoteBuf.toString('utf8');
+  if (!/<form\b/i.test(lokaal)) return false;
+  return canonFormTags(lokaal, true) === canonFormTags(remote, false);
+}
 export async function controleerInhoud(url, dir = DIST, { fetchFn = fetch, wacht = (ms) => new Promise((z) => setTimeout(z, ms)), pogingen = [0, 2000, 5000, 10000] } = {}) {
   const basis = url.replace(/\/$/, '');
   const bestanden = [];
@@ -97,7 +116,7 @@ export async function controleerInhoud(url, dir = DIST, { fetchFn = fetch, wacht
     for (let i = 0; i < pogingen.length; i++) {
       if (pogingen[i]) { herhaald++; await wacht(pogingen[i]); }
       let remote = null, status = 0;
-      try { const r = await fetchFn(basis + '/' + rel.split('/').map(encodeURIComponent).join('/'), { redirect: 'follow' }); status = r.status; if (r.ok) remote = crypto.createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'); } catch { status = 0; }
+      try { const r = await fetchFn(basis + '/' + rel.split('/').map(encodeURIComponent).join('/'), { redirect: 'follow' }); status = r.status; if (r.ok) { const buf = Buffer.from(await r.arrayBuffer()); remote = crypto.createHash('sha256').update(buf).digest('hex'); if (remote !== lokaal && /\.html?$/i.test(rel) && gelijkNaN224(fs.readFileSync(path.join(dir, rel)), buf)) remote = lokaal; } } catch { status = 0; }
       if (remote === lokaal) { reden = null; break; }
       reden = remote === null ? 'ophalen' + (status ? ' (HTTP ' + status + ')' : ' (netwerkfout)') : 'inhoud';
     }
