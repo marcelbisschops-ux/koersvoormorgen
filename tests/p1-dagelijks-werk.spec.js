@@ -296,6 +296,60 @@ test('fase 2c: dashboardtegels klikbaar; landkaart met relatie, zoomen en kaartb
   expect(fouten.filter((f) => !/tile|pdok/i.test(f))).toEqual([]);
 });
 
+// Fase 2d: matching met onderbouwing op echte stagingdata. Een tweede relatie (koopkant, Utrecht) via het gespreksformulier,
+// daarna in Relaties het kantoorprofiel van beide invullen (regio, omzet, biedt/zoekt) en bij de verkoper 'Passende partijen
+// zoeken': de koper staat erbij met per criterium past / past niet / onbekend en een toelichting.
+const BN = 'Synth Koper P1 ' + Date.now().toString(36);
+test('fase 2d: matching tussen twee relaties met onderbouwing per criterium', async ({ page }) => {
+  test.skip(!S.ok, 'setup mislukt');
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fouten = [];
+  page.on('pageerror', (e) => fouten.push(String(e.message)));
+  page.on('response', (r) => { if (r.url().startsWith(WORKER) && r.status() >= 400) fouten.push(r.status() + ' ' + new URL(r.url()).pathname); });
+  await login(page);
+  await page.getByTestId('ck-gesprek').click();
+  await page.locator('#bv-zoek').fill(BN);
+  await page.getByRole('button', { name: '+ Nieuwe relatie: ' + BN }).click();
+  if (await page.locator('#bv-plaats').count()) await page.locator('#bv-plaats').fill('Utrecht');
+  await page.locator('.field', { has: page.locator('label', { hasText: 'Type gesprek' }) }).locator('button').first().click();
+  await page.locator('#bv-tekst').fill('Synthetisch gesprek met een koper die een kantoor in de regio Utrecht zoekt.');
+  await page.locator('summary', { hasText: 'Pijplijn' }).click();
+  await page.locator('#bv-kans').selectOption('nieuw');
+  await page.locator('#bv-kanstype').selectOption('buy-side');
+  await page.getByRole('button', { name: 'Opslaan', exact: true }).click();
+  // Duplicaatcontrole (naamdeel + plaats) vraagt bewust om een besluit; nooit automatisch samenvoegen.
+  const nieuweRel = page.getByRole('button', { name: 'Nee, dit is een nieuwe relatie' });
+  await expect(nieuweRel.or(page.getByText('Bezoekverslag opgeslagen'))).toBeVisible({ timeout: 15000 });
+  RAPPORT.fase2d_duplicaatvraag = await nieuweRel.isVisible();
+  if (RAPPORT.fase2d_duplicaatvraag) await nieuweRel.click(); // slaat direct op als nieuwe relatie
+  await expect(page.locator('body')).toContainText('Bezoekverslag opgeslagen', { timeout: 15000 });
+  const profiel = async (naam, velden) => {
+    await page.evaluate(() => { WR.rel = WR.rel || {}; WR.rel.org = null; wrToon('mijnrel'); });
+    await page.locator('.wr-inhoud').getByRole('button', { name: naam, exact: true }).first().click();
+    const f = page.getByTestId('profiel-form');
+    await expect(f).toBeVisible({ timeout: 10000 });
+    for (const [k, v] of Object.entries(velden)) await f.locator('[name=' + k + ']').fill(v);
+    await f.getByRole('button', { name: 'Profiel opslaan' }).click();
+    await expect(page.locator('body')).toContainText('Kantoorprofiel opgeslagen', { timeout: 10000 });
+  };
+  await profiel(BN, { regio: 'Utrecht', omzet_min: '500000', omzet_max: '3000000', zoekt: 'Overname van een accountantskantoor in de regio Utrecht' });
+  await profiel(RN, { regio: 'Utrecht', omzet_min: '1200000', omzet_max: '1200000', biedt: 'Accountantskantoor te koop, opvolging partner' });
+  await page.getByRole('button', { name: 'Passende partijen zoeken' }).click();
+  const tabel = page.getByTestId('matches').first();
+  await expect(tabel).toContainText(BN, { timeout: 15000 });
+  const rij = tabel.locator('tr', { hasText: BN });
+  const criteria = await rij.locator('td').nth(1).innerText();
+  await page.screenshot({ path: 'test-results/p1-2d-matching.png' });
+  RAPPORT.fase2d = { criteria: criteria.replace(/\n/g, ' | ') };
+  console.log('fase 2d: ' + JSON.stringify(RAPPORT.fase2d) + ' fouten: ' + JSON.stringify(fouten));
+  expect(criteria).toMatch(/past Regio/);
+  expect(criteria).toMatch(/past Omzet/);
+  expect(criteria).toContain('€ 1.200.000'); // leesbare bedragen in de onderbouwing
+  // De enige toegestane 409 is de bewuste duplicaatvraag (en alleen als die getoond werd).
+  expect(fouten.filter((f) => !(RAPPORT.fase2d_duplicaatvraag && f === '409 /gebruikers/crm/bezoek'))).toEqual([]);
+});
+
 // Fase 3: telefoonbreedte (390 px): alle schermen zonder horizontaal scrollen, ook de nieuwe tabbladen van de cockpit.
 test('fase 3: 390 px, alle menu-onderdelen zonder horizontaal scrollen', async ({ page }) => {
   test.skip(!S.ok, 'setup mislukt');
