@@ -59,6 +59,11 @@ fs.rmSync(d, { recursive: true, force: true });
   ok(!gelijkNaN224(bouw, prev('https://ander.example/contact')), 'N-224: action naar een ander domein telt niet als gelijk');
   ok(!gelijkNaN224(bouw, prev(S + '/contact', ' x')), 'N-224: elk verschil buiten de form-tag blijft afwijking');
   ok(!gelijkNaN224(Buffer.from('<p>a</p>'), Buffer.from('<p>b</p>')), 'N-224: bestand zonder formulier krijgt geen uitzondering');
+  // Codex R-N83-N224-1210: semantisch andere formulieren mogen nooit gelijk canoniseren.
+  ok(!gelijkNaN224(Buffer.from('<form title=\'x" onsubmit="alert(1)\' action="' + P + '/c">'), Buffer.from('<form title="x" onsubmit="alert(1)" action="' + S + '/c">')), 'N-224: eventhandler die lokaal alleen in een attribuutwaarde stond telt niet als gelijk');
+  ok(!gelijkNaN224(Buffer.from('<form action="' + P + '/c">'), Buffer.from('<form action="' + S + '/c" onsubmit="x()">')), 'N-224: extra attribuut op de preview telt niet als gelijk');
+  ok(!gelijkNaN224(Buffer.from('<form action="' + P + '/c" title="a">'), Buffer.from('<form action="' + S + '/c" title=\'a\'">')), 'N-224: niet volledig te parsen tag maakt de vergelijking ongeldig');
+  ok(gelijkNaN224(Buffer.from('<form title=\'a"b\' action="' + P + '/c">'), Buffer.from('<form title=\'a"b\' action="' + S + '/c">')), 'N-224: zelfde waarde met aanhalingsteken blijft gelijk');
   const d3 = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-n224-'));
   fs.writeFileSync(path.join(d3, 'contact.html'), bouw);
   let r3 = await controleerInhoud('https://x.invalid', d3, { wacht: async () => {}, fetchFn: async () => new Response(prev(S + '/contact')) });

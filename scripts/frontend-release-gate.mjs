@@ -91,17 +91,31 @@ export function conflictKopieen(dir = DIST) {
 const N224_PROD = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
 const N224_STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 export function n224FormAction(a) { a = String(a || ''); return a === N224_PROD || a.startsWith(N224_PROD + '/') ? N224_STAGING + a.slice(N224_PROD.length) : a; }
+// Strikt en ondubbelzinnig (Codex R-N83-N224-1210): attributen worden volledig geparsed (sticky regex, alleen witruimte
+// ertussen) en als JSON-lijst van [naam, waarde] weergegeven; een tag die niet volledig te parsen is maakt de vergelijking ongeldig.
+function parseFormAttrs(attrs) {
+  const re = /\s*([^\s"'=<>\/`]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/y;
+  const uit = []; let pos = 0;
+  while (pos < attrs.length) {
+    if (/^\s*\/?\s*$/.test(attrs.slice(pos))) break;
+    re.lastIndex = pos; const m = re.exec(attrs); if (!m || re.lastIndex === pos) return null;
+    uit.push([m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? '']); pos = re.lastIndex;
+  }
+  return uit;
+}
 function canonFormTags(html, metN224) {
-  return html.replace(/<form\b([^>]*)>/gi, (_, attrs) => {
-    const delen = []; const re = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g; let m;
-    while ((m = re.exec(attrs))) { const naam = m[1].toLowerCase(); let w = m[2] ?? m[3] ?? m[4] ?? ''; if (metN224 && naam === 'action') w = n224FormAction(w); delen.push(naam + '="' + w + '"'); }
-    return '<form ' + delen.join(' ') + '>';
+  let ongeldig = false;
+  const tekst = html.replace(/<form\b([^>]*)>/gi, (_, attrs) => {
+    const lijst = parseFormAttrs(attrs); if (!lijst) { ongeldig = true; return ''; }
+    return '<form ' + JSON.stringify(lijst.map(([n, w]) => [n, metN224 && n === 'action' ? n224FormAction(w) : w])) + '>';
   });
+  return ongeldig ? null : tekst;
 }
 export function gelijkNaN224(lokaalBuf, remoteBuf) {
   const lokaal = lokaalBuf.toString('utf8'), remote = remoteBuf.toString('utf8');
   if (!/<form\b/i.test(lokaal)) return false;
-  return canonFormTags(lokaal, true) === canonFormTags(remote, false);
+  const cl = canonFormTags(lokaal, true), cr = canonFormTags(remote, false);
+  return cl !== null && cr !== null && cl === cr;
 }
 export async function controleerInhoud(url, dir = DIST, { fetchFn = fetch, wacht = (ms) => new Promise((z) => setTimeout(z, ms)), pogingen = [0, 2000, 5000, 10000] } = {}) {
   const basis = url.replace(/\/$/, '');
