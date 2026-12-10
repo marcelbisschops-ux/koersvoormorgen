@@ -1447,7 +1447,7 @@ async function laadGesprekken(id, tussenCode){
   try{
     // N-120 batch F: traject-ID in het pad blijft (een tussencode kan bij een groep meerdere trajecten dekken), plus de
     // eigen tussencode als sleutel: in de strenge stand is het traject-ID alleen geen toegangsbewijs meer.
-    var r=await fetch(WORKER+'/mna/gesprekken/'+encodeURIComponent(tussenCode||id)+'?code='+encodeURIComponent(tussenCode),{headers:{'x-tussen-key':tussenCode||''}});
+    var r=await fetch(WORKER+'/mna/gesprekken/'+encodeURIComponent(id)+'?code='+encodeURIComponent(tussenCode),{headers:{'x-tussen-key':tussenCode||''}});
     if(!r.ok)throw new Error('HTTP '+r.status);
     var gesprekken=await r.json();
     if(!gesprekken.length){body.innerHTML='<div class="empty" style="padding:1.5rem">Nog geen gesprekken vastgelegd.</div>';return;}
@@ -1849,17 +1849,21 @@ function advLaadDetailSecties(id, t){
 // stap weigerde de server documenten, gesprekken, dekking en communicatie, en toonde dit scherm "Nog geen documenten",
 // "Fout: HTTP 403" of "kon niet worden geladen". Nu: de voorwaarden bovenaan, de onderdelen pas na akkoord. Kan de
 // status niet worden gelezen, dan laden we zoals voorheen (de server blijft de acceptatie afdwingen).
-// Begeleiderroutes krijgen de eigen tussenpersoonscode in het pad (niet het traject-/verkoper-ID): de voorwaardencontrole
-// toetst elke code in het pad op de rol die erbij hoort, dus met het traject-ID vroeg hij het akkoord van de verkoper.
+// Review R-P1-DAGWERK-1211 P1(1): elke callback (na elke wachtstap, ook acceptatie en fout) controleert dat nog hetzelfde
+// traject in dezelfde sessie en dezelfde schermopbouw open staat; anders doet hij niets. Zo komt nooit een onderdeel of
+// melding van traject A in het scherm van traject B of van een volgende gebruiker. De paden houden het traject-ID
+// (P1(2): een tussencode kan bij een groep meerdere trajecten dekken); de server herkent de begeleider aan x-tussen-key.
+var ADV_DETAIL_GEN=0;
 var ADV_PVW_SECTIES=['docs-body','gesp-body','dekking-body','communicatie-body'];
 async function advPvwEnLaad(id, t){
-  var code=t.tussen_code, st=null;
+  var code=t.tussen_code, st=null, gen=++ADV_DETAIL_GEN, tok=G.token;
+  var actueel=function(){return VIEW==='detail'&&!!TRAJECT&&TRAJECT.id===t.id&&G.token===tok&&ADV_DETAIL_GEN===gen&&!!ge('btn-upload');};
   try{var r=await fetchMetTimeout(WORKER+'/mna/platformvoorwaarden/status?code='+encodeURIComponent(code),{},15000);if(r.ok)st=await r.json();}catch(e){}
-  if(VIEW!=='detail'||!ge('btn-upload'))return;
+  if(!actueel())return;
   if(!st||st.akkoord!==false){advLaadDetailSecties(id,t);return;}
   var tk=null;
   try{var r2=await fetchMetTimeout(WORKER+'/mna/platformvoorwaarden/tekst',{},15000);if(r2.ok)tk=await r2.json();}catch(e){}
-  if(VIEW!=='detail'||!ge('btn-upload'))return;
+  if(!actueel())return;
   ADV_PVW_SECTIES.forEach(function(sid){var el=ge(sid);if(el)el.innerHTML='<div style="font-size:12px;color:var(--muted)">Beschikbaar nadat je hierboven de voorwaarden voor dit traject hebt geaccepteerd.</div>';});
   var naarPvw=function(){var k=ge('adv-pvw');if(k){k.scrollIntoView({block:'center'});var b=ge('adv-pvw-ok');if(b)b.focus();}};
   // Ook de andere acties die de server tot het akkoord weigert, wijzen naar de voorwaarden (geen 403-melding).
@@ -1877,16 +1881,16 @@ async function advPvwEnLaad(id, t){
   main.insertBefore(kaart,eerste);
   var btn=ge('adv-pvw-ok'); if(!btn)return;
   btn.onclick=async function(){
-    if(btn.disabled)return; btn.disabled=true; btn.textContent='Opslaan...';
+    if(btn.disabled||!actueel())return; btn.disabled=true; btn.textContent='Opslaan...';
     var err=ge('adv-pvw-err'); err.style.display='none';
     try{
       var r3=await fetchMetTimeout(WORKER+'/mna/platformvoorwaarden/accepteren',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code})},15000);
       var d3=await r3.json().catch(function(){return{};});
       if(!r3.ok||!d3.ok)throw new Error(d3.error||('HTTP '+r3.status));
-      if(VIEW!=='detail'||!ge('adv-pvw'))return;
+      if(!actueel()||!kaart.isConnected)return;
       toast('Voorwaarden geaccepteerd.','ok');
       renderDetail(t);
-    }catch(e){ if(!ge('adv-pvw'))return; err.textContent='Accepteren is niet gelukt: '+e.message+'. Probeer het opnieuw.'; err.style.display='block'; btn.disabled=false; btn.innerHTML='&#10003; Akkoord en doorgaan'; }
+    }catch(e){ if(!actueel()||!kaart.isConnected)return; err.textContent='Accepteren is niet gelukt: '+e.message+'. Probeer het opnieuw.'; err.style.display='block'; btn.disabled=false; btn.innerHTML='&#10003; Akkoord en doorgaan'; }
   };
 }
 
@@ -1898,7 +1902,7 @@ async function laadCommunicatieAdv(id, tussenCode){
   var el=ge('communicatie-body');
   if(!el)return;
   try{
-    var r=await fetch(WORKER+'/mna/communicatielog/'+encodeURIComponent(tussenCode||id),{headers:{'x-tussen-key':tussenCode||''},cache:'no-store'});
+    var r=await fetch(WORKER+'/mna/communicatielog/'+encodeURIComponent(id),{headers:{'x-tussen-key':tussenCode||''},cache:'no-store'});
     var d=r.ok?await r.json():null;
     if(ge('communicatie-body')!==el)return;
     if(!d||d.ok!==true){el.innerHTML='<div style="color:var(--muted);font-size:13px">De communicatiehistorie kon niet worden geladen.</div>';return;}
@@ -1926,7 +1930,7 @@ async function laadDocumentdekking(id, tussenCode){
   var el=ge('dekking-body');
   if(!el)return;
   try{
-    var r=await fetch(WORKER+'/mna/documentdekking/'+encodeURIComponent(tussenCode||id),{headers:{'x-tussen-key':tussenCode||''}});
+    var r=await fetch(WORKER+'/mna/documentdekking/'+encodeURIComponent(id),{headers:{'x-tussen-key':tussenCode||''}});
     var d=await r.json();
     if(!d.ok||!d.fases||!d.fases.length){el.innerHTML='<div style="color:var(--muted);font-size:13px;font-style:italic">Geen documentdekking gedefinieerd voor dit sectorprofiel.</div>';return;}
     var totAanwezig=0,totVereist=0;

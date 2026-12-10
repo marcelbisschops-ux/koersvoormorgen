@@ -325,13 +325,17 @@ test('fase 2d: matching tussen twee relaties met onderbouwing per criterium', as
   if (RAPPORT.fase2d_duplicaatvraag) await nieuweRel.click(); // slaat direct op als nieuwe relatie
   await expect(page.locator('body')).toContainText('Bezoekverslag opgeslagen', { timeout: 15000 });
   const profiel = async (naam, velden) => {
-    await page.evaluate(() => { WR.rel = WR.rel || {}; WR.rel.org = null; wrToon('mijnrel'); });
+    const terug = page.getByRole('button', { name: '← Alle relaties' });
+    if (await terug.isVisible().catch(() => false)) await terug.click(); else await page.evaluate(() => wrToon('mijnrel'));
     await page.locator('.wr-inhoud').getByRole('button', { name: naam, exact: true }).first().click();
+    await expect(page.locator('.wr-inhoud h2.wr-h').first()).toHaveText(naam, { timeout: 10000 });
     const f = page.getByTestId('profiel-form');
     await expect(f).toBeVisible({ timeout: 10000 });
     for (const [k, v] of Object.entries(velden)) await f.locator('[name=' + k + ']').fill(v);
+    const opgeslagen = page.waitForResponse((r) => /\/profiel$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST');
     await f.getByRole('button', { name: 'Profiel opslaan' }).click();
-    await expect(page.locator('body')).toContainText('Kantoorprofiel opgeslagen', { timeout: 10000 });
+    expect((await opgeslagen).status()).toBe(200);
+    await page.waitForResponse((r) => new URL(r.url()).pathname.startsWith('/gebruikers/crm/organisaties/') && r.request().method() === 'GET'); // herladen na opslaan
   };
   await profiel(BN, { regio: 'Utrecht', omzet_min: '500000', omzet_max: '3000000', zoekt: 'Overname van een accountantskantoor in de regio Utrecht' });
   await profiel(RN, { regio: 'Utrecht', omzet_min: '1200000', omzet_max: '1200000', biedt: 'Accountantskantoor te koop, opvolging partner' });
@@ -348,6 +352,62 @@ test('fase 2d: matching tussen twee relaties met onderbouwing per criterium', as
   expect(criteria).toContain('€ 1.200.000'); // leesbare bedragen in de onderbouwing
   // De enige toegestane 409 is de bewuste duplicaatvraag (en alleen als die getoond werd).
   expect(fouten.filter((f) => !(RAPPORT.fase2d_duplicaatvraag && f === '409 /gebruikers/crm/bezoek'))).toEqual([]);
+});
+
+// Fase 2e (review R-P1-DAGWERK-1211 P1(1)): de voorwaardenstap hoort bij één traject in één sessie. De statusvraag van
+// traject A wordt vertraagd; intussen opent de begeleider traject B, of logt uit. Na afloop mag niets van A geladen of
+// getoond worden (geen onderdelen van A, geen voorwaardenkaart van A, niets na het uitloggen).
+const TN2 = 'Synth Traject P1 B ' + Date.now().toString(36);
+test('fase 2e: vertraagde voorwaardenstatus van A lekt niet naar B of na uitloggen', async ({ page }) => {
+  test.skip(!S.ok || !S.tid, 'setup of fase 2b mislukt');
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  await page.getByTestId('ck-traject').click();
+  for (const sel of ['#n-type', '#n-sector', '#n-structuur', '#n-opdrgever']) {
+    const v = await page.locator(sel + ' option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    if (v.length && !(await page.locator(sel).inputValue())) await page.locator(sel).selectOption(v[0]);
+  }
+  await page.locator('#n-naam').fill(TN2);
+  await page.locator('#n-contact').fill('Synth Contact B');
+  await page.locator('#n-email').fill('contact-b-' + Date.now() + '@synth-p1.invalid');
+  const cr = page.waitForResponse((r) => r.url().includes('/adviseur/create') && r.request().method() === 'POST');
+  await page.locator('#n-maak').click();
+  const tidB = (await (await cr).json()).code;
+  expect(tidB).toBeTruthy();
+  await page.locator('#n-ann').click();
+  await page.waitForFunction((ids) => ids.every((i) => (G.trajecten || []).some((t) => t.id === i)), [S.tid, tidB], { timeout: 15000 });
+  const codeA = await page.evaluate((id) => G.trajecten.find((t) => t.id === id).tussen_code, S.tid);
+  // Alleen de statusvraag van A vertragen (3 s).
+  await page.route('**/mna/platformvoorwaarden/status?*', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('code') === codeA) await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  });
+  const naWissel = [];
+  let wissel = false;
+  page.on('request', (r) => { if (wissel && r.url().startsWith(WORKER) && r.url().includes(S.tid)) naWissel.push(new URL(r.url()).pathname); });
+  // A openen, direct daarna B.
+  await page.evaluate((id) => openTraject(id), S.tid);
+  wissel = true;
+  await page.evaluate((id) => openTraject(id), tidB);
+  await page.waitForTimeout(4500);
+  const statusB = await page.evaluate(async (id) => { const t = G.trajecten.find((x) => x.id === id); const r = await fetch(WORKER + '/mna/platformvoorwaarden/status?code=' + encodeURIComponent(t.tussen_code)); const j = await r.json(); return { http: r.status, akkoord: j.akkoord, rol: j.rol }; }, tidB);
+  const naarB = { aRequests: naWissel.slice(), titel: (await page.locator('.main').innerText()).includes(TN2), kaarten: await page.locator('#adv-pvw').count(), statusB };
+  // A openen en direct uitloggen.
+  naWissel.length = 0; wissel = false;
+  await page.evaluate((id) => openTraject(id), S.tid);
+  wissel = true;
+  await page.evaluate(() => doLogout());
+  await page.waitForTimeout(4500);
+  const naUit = { aRequests: naWissel.slice(), kaarten: await page.locator('#adv-pvw').count(), toasts: await page.locator('text=Voorwaarden geaccepteerd').count() };
+  RAPPORT.fase2e = { naarB, naUit };
+  console.log('fase 2e: ' + JSON.stringify(RAPPORT.fase2e));
+  expect(naarB.aRequests, 'geen verzoeken voor A na het openen van B').toEqual([]);
+  expect(naarB.titel).toBe(true);
+  expect(naarB.statusB.akkoord).toBe(false);
+  expect(naarB.kaarten, 'B is nog niet geaccepteerd: precies één voorwaardenkaart, die van B').toBe(1);
+  expect(naUit.aRequests, 'geen verzoeken voor A na uitloggen').toEqual([]);
+  expect(naUit.kaarten).toBe(0);
 });
 
 // Fase 3: telefoonbreedte (390 px): alle schermen zonder horizontaal scrollen, ook de nieuwe tabbladen van de cockpit.

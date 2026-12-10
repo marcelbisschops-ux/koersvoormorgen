@@ -1216,9 +1216,12 @@ function wrNieuweRelatie(e, doorzetten) {
 }
 function wrOpenRelatie(id) {
   WR.rel.suggesties = null;
+  // P1 11-12-2026: alleen het laatst gevraagde relatiescherm mag tekenen. Een later binnenkomend antwoord voor een eerder
+  // geopende relatie (bijv. herladen na Profiel opslaan, terwijl de gebruiker al een andere relatie opende) wordt genegeerd.
+  WR.rel.openId = id;
   var tok = G.token;
   wrApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id)).then(function (r) {
-    if (!wrZelfdeSessie(tok)) return;
+    if (!wrZelfdeSessie(tok) || WR.rel.openId !== id) return;
     if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'De relatie kon niet worden geopend.'); WR.rel.org = null; }
     else WR.rel.org = r.json;
     wrTekenRelaties(); // tekent alleen als Relaties nog het actieve scherm is (review F-2)
@@ -1356,7 +1359,7 @@ function wrMatchesHtml(o) {
 }
 function wrRelatieDetail(d) {
   var o = d.organisatie || {}, id = wrEsc(o.id);
-  var h = '<button type="button" class="wr-link" onclick="WR.rel.org=null;wrTekenRelaties()">← Alle relaties</button><h2 class="wr-h">' + wrEsc(o.naam) + '</h2><div class="wr-sub">' + [o.plaats, o.sector, o.kvk_nummer ? 'KvK ' + o.kvk_nummer : ''].filter(Boolean).map(wrEsc).join(' · ') + '</div>';
+  var h = '<button type="button" class="wr-link" onclick="WR.rel.org=null;WR.rel.openId=null;wrTekenRelaties()">← Alle relaties</button><h2 class="wr-h">' + wrEsc(o.naam) + '</h2><div class="wr-sub">' + [o.plaats, o.sector, o.kvk_nummer ? 'KvK ' + o.kvk_nummer : ''].filter(Boolean).map(wrEsc).join(' · ') + '</div>';
   // CRM-PLAATS-1012: plaats aanpassen in regulier relatiebeheer (met controle op een gelijktijdige wijziging).
   h += '<details class="wr-groep" data-testid="rel-plaats"><summary class="wr-groep-kop">Plaats wijzigen</summary><form class="wr-form" data-id="' + id + '" data-oud="' + wrEsc(o.plaats || '') + '" onsubmit="return wrPlaatsOpslaan(event,this)">'
     + '<label>Plaats<input name="plaats" required maxlength="80" value="' + wrEsc(o.plaats || '') + '"></label><button type="submit" class="btn">Opslaan</button></form></details>';
