@@ -39,11 +39,12 @@ async function main() {
   const code = create.json && create.json.code;
   const koperCode = create.json && create.json.koper_code;
   const tussenCode = create.json && create.json.tussen_code;
+  // N-120 streng (testdrift, 11-12-2026): de verkoper logt in met de eigen verkopercode, niet met het traject-ID.
+  const verkoperCode = (create.json && create.json.verkoper_inlogcode) || code;
   check('code + koper_code + tussen_code aanwezig', !!code && !!koperCode && !!tussenCode, JSON.stringify(create.json));
-  // Vóór de eerste niet-admin-key /mna/*-aanroep hieronder (S1.2b-gate).
-  await accepteerPlatformvoorwaarden({ verkoper: code, koper: koperCode, tussenpersoon: tussenCode });
-
   try {
+    // Vóór de eerste niet-admin-key /mna/*-aanroep hieronder (S1.2b-gate); binnen try zodat opruimen altijd gebeurt.
+    await accepteerPlatformvoorwaarden({ verkoper: verkoperCode, koper: koperCode, tussenpersoon: tussenCode });
     kop('STAP 1 · begeleider legt een gesprek vast (zichtbaar_voor default = begeleider)');
     const gesprek = await api('POST', '/mna/gesprek/opslaan', { body: {
       code: tussenCode, datum: new Date().toISOString().slice(0, 10), deelnemers: 'Test-adviseur',
@@ -52,10 +53,18 @@ async function main() {
     check('gesprek aangemaakt', gesprek.json && gesprek.json.ok === true, JSON.stringify(gesprek.json));
 
     kop('STAP 2 · adviseur (adv.html-aanroep: pad=traject-ID, ?code=tussen_code) ziet het gesprek terug');
-    const alsAdviseur = await api('GET', '/mna/gesprekken/' + code + '?code=' + encodeURIComponent(tussenCode));
+    // Exact de vorm die adv.html tot 11-12-2026 stuurde (?code= én x-tussen-key); in de strenge N-120-stand is ?code= alleen geen sleutel.
+    const alsAdviseur = await api('GET', '/mna/gesprekken/' + code + '?code=' + encodeURIComponent(tussenCode), { headers: { 'x-tussen-key': tussenCode } });
     check('200 ok', alsAdviseur.status === 200, JSON.stringify(alsAdviseur.json));
     const gevondenAlsAdviseur = Array.isArray(alsAdviseur.json) && alsAdviseur.json.some(g => g.verslag === 'ADV-ROLBUG-REGRESSIE-VERSLAG');
     check('adviseur ziet het begeleider-only-gesprek (de bugfix)', gevondenAlsAdviseur, JSON.stringify(alsAdviseur.json));
+
+    kop('STAP 2b · adviseur (adv.html sinds 11-12-2026: pad=traject-ID, sleutel alleen in x-tussen-key, geen ?code=) ziet het gesprek');
+    const alsAdviseurH = await api('GET', '/mna/gesprekken/' + code, { headers: { 'x-tussen-key': tussenCode } });
+    check('200 ok', alsAdviseurH.status === 200, JSON.stringify(alsAdviseurH.json));
+    check('adviseur via header ziet het begeleider-only-gesprek', Array.isArray(alsAdviseurH.json) && alsAdviseurH.json.some(g => g.verslag === 'ADV-ROLBUG-REGRESSIE-VERSLAG'), JSON.stringify(alsAdviseurH.json));
+    const alsVerkeerdeH = await api('GET', '/mna/gesprekken/' + code, { headers: { 'x-tussen-key': 'NIETBESTAAND1' } });
+    check('niet-matchende x-tussen-key promoot niet tot tussenpersoon', !(Array.isArray(alsVerkeerdeH.json) && alsVerkeerdeH.json.some(g => g.verslag === 'ADV-ROLBUG-REGRESSIE-VERSLAG')), 'status ' + alsVerkeerdeH.status);
 
     kop('STAP 3 · geen regressie: koper (eigen code in pad, ?rol=koper zoals mna.html) mist het begeleider-only-gesprek nog steeds');
     const alsKoper = await api('GET', '/mna/gesprekken/' + koperCode + '?rol=koper');
@@ -64,7 +73,7 @@ async function main() {
     check('koper ziet het begeleider-only-gesprek NIET (bestaand gedrag, geen regressie)', !gevondenAlsKoper, JSON.stringify(alsKoper.json));
 
     kop('STAP 4 · geen regressie: verkoper (eigen code in pad, geen ?code=) mist het begeleider-only-gesprek nog steeds');
-    const alsVerkoper = await api('GET', '/mna/gesprekken/' + code);
+    const alsVerkoper = await api('GET', '/mna/gesprekken/' + verkoperCode);
     check('200 ok', alsVerkoper.status === 200, JSON.stringify(alsVerkoper.json));
     const gevondenAlsVerkoper = Array.isArray(alsVerkoper.json) && alsVerkoper.json.some(g => g.verslag === 'ADV-ROLBUG-REGRESSIE-VERSLAG');
     check('verkoper ziet het begeleider-only-gesprek NIET (bestaand gedrag, geen regressie)', !gevondenAlsVerkoper, JSON.stringify(alsVerkoper.json));

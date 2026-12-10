@@ -1447,7 +1447,7 @@ async function laadGesprekken(id, tussenCode){
   try{
     // N-120 batch F: traject-ID in het pad blijft (een tussencode kan bij een groep meerdere trajecten dekken), plus de
     // eigen tussencode als sleutel: in de strenge stand is het traject-ID alleen geen toegangsbewijs meer.
-    var r=await fetch(WORKER+'/mna/gesprekken/'+encodeURIComponent(id)+'?code='+encodeURIComponent(tussenCode),{headers:{'x-tussen-key':tussenCode||''}});
+    var r=await fetch(WORKER+'/mna/gesprekken/'+encodeURIComponent(id),{headers:{'x-tussen-key':tussenCode||''}}); // geen ?code=: een gedeelde groepssleutel liet de voorwaardenpoort het gekoppelde traject meetellen (R-P1-DAGWERK-1211-B)
     if(!r.ok)throw new Error('HTTP '+r.status);
     var gesprekken=await r.json();
     if(!gesprekken.length){body.innerHTML='<div class="empty" style="padding:1.5rem">Nog geen gesprekken vastgelegd.</div>';return;}
