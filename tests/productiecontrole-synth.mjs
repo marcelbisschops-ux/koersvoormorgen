@@ -9,6 +9,7 @@
 // - Beheersleutel: uit de omgeving (KVM_ADMIN_KEY) of verborgen ingevoerd; wordt nooit getoond of weggeschreven.
 // Gebruik: node tests/productiecontrole-synth.mjs --staging   |   node tests/productiecontrole-synth.mjs --productie
 import fs from 'node:fs';
+import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
 import readline from 'node:readline';
 const PROD = process.argv.includes('--productie');
 const W = PROD ? 'https://kantoorinzicht.marcel-bisschops.workers.dev' : 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
@@ -20,6 +21,7 @@ const verborgen = (vraag) => new Promise((ok) => {
 let ADMIN = process.env.KVM_ADMIN_KEY || '';
 if (!ADMIN && !PROD) { try { ADMIN = (fs.readFileSync(new URL('./.env.staging.local', import.meta.url), 'utf8').match(/^ADMIN_KEY=(.*)$/m) || [])[1] || ''; } catch (e) {} }
 if (!ADMIN) ADMIN = await verborgen('Beheersleutel ' + (PROD ? 'PRODUCTIE' : 'staging') + ' (wordt niet getoond): ');
+registreerGeheim(ADMIN); // N-166
 const BEWIJS = { omgeving: PROD ? 'productie' : 'staging', gestart: new Date().toISOString(), controles: [], opruiming: null };
 const api = async (m, pad, { body, headers = {}, form } = {}) => {
   const r = await fetch(W + pad, { method: m, headers: form ? headers : { 'Content-Type': 'application/json', ...headers }, body: form || (body ? JSON.stringify(body) : undefined), signal: AbortSignal.timeout(320000) });

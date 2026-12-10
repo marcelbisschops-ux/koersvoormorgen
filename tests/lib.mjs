@@ -4,6 +4,7 @@
 // ══════════════════════════════════════════════════════════════════
 
 import { execFileSync } from 'node:child_process';
+import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166: maskering van geheimen in alle testuitvoer
 import { cfTokenAantoonbaarOngeldig } from '../scripts/cf-token-status.mjs';
 
 // 20-11-2026 (Marcel): tests wijzen NIET standaard naar productie. Besluit 9 van 04-12-2026: ontbrekende testconfiguratie
@@ -42,7 +43,8 @@ function leesUitSleutelhanger(service) {
 // ADMIN_KEY-omgevingsvariabele (bijv. voor CI/GitHub Actions, waar geen Sleutelhanger bestaat en de
 // waarde al expliciet en veilig via GitHub Secrets wordt aangeleverd). NOOIT hardcoden (secret-regel).
 // Zonder geldige key draaien alleen de publieke tests.
-export function leesAdminKey() {
+export function leesAdminKey() { return registreerGeheim(_leesAdminKey()); }
+function _leesAdminKey() {
   const argKey = process.argv.find(a => a.startsWith('--key='));
   if (argKey) return argKey.slice('--key='.length);
   const uitSleutelhanger = leesUitSleutelhanger(_KEYCHAIN_SERVICE);

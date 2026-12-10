@@ -4,6 +4,7 @@
 // wordt NIET aangeklikt (dat start een downloadmail). Ruimt alleen het eigen dossier op.
 // Gebruik: node tests/productiecontrole-ui.mjs --staging | --productie   (sleutel uit KVM_ADMIN_KEY, nooit getoond)
 import fs from 'node:fs';
+import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
 import { chromium } from 'playwright';
 const PROD = process.argv.includes('--productie');
 const W = PROD ? 'https://kantoorinzicht.marcel-bisschops.workers.dev' : 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
@@ -11,6 +12,7 @@ const FE = PROD ? 'https://koersvoormorgen.nl/mna.html' : 'https://preview-maril
 let ADMIN = process.env.KVM_ADMIN_KEY || '';
 if (!ADMIN && !PROD) { try { ADMIN = (fs.readFileSync(new URL('./.env.staging.local', import.meta.url), 'utf8').match(/^ADMIN_KEY=(.*)$/m) || [])[1] || ''; } catch (e) {} }
 if (!ADMIN) { console.log('Geen beheersleutel; gestopt.'); process.exit(2); }
+registreerGeheim(ADMIN);
 const BEWIJS = { omgeving: PROD ? 'productie' : 'staging', deel: 'ui', gestart: new Date().toISOString(), controles: [] };
 const api = async (m, pad, { body, headers = {} } = {}) => { const r = await fetch(W + pad, { method: m, headers: { 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, json: j, tekst: t }; };
 const controle = (id, wat, ok, bewijs) => { BEWIJS.controles.push({ id, wat, resultaat: ok ? 'PASS' : 'FAIL', bewijs }); console.log((ok ? 'PASS ' : 'FAIL ') + id + ' · ' + wat + ' · ' + bewijs); };

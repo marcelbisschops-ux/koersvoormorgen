@@ -6,6 +6,7 @@
 // rol, niet uit het verzoek), N-128 (groepstotaal na verwijderen entiteit).
 // Gebruik: node tests/productiecontrole-synth2.mjs --staging | --productie   (sleutel uit KVM_ADMIN_KEY, nooit getoond)
 import fs from 'node:fs';
+import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
 const PROD = process.argv.includes('--productie');
 // --alleen=N-168,N-128: alleen die controles (geen herhaling van al bewezen controles, werkregel 43).
 const ALLEEN = ((process.argv.find((a) => a.startsWith('--alleen=')) || '').split('=')[1] || '').split(',').filter(Boolean);
@@ -14,6 +15,7 @@ const W = PROD ? 'https://kantoorinzicht.marcel-bisschops.workers.dev' : 'https:
 let ADMIN = process.env.KVM_ADMIN_KEY || '';
 if (!ADMIN && !PROD) { try { ADMIN = (fs.readFileSync(new URL('./.env.staging.local', import.meta.url), 'utf8').match(/^ADMIN_KEY=(.*)$/m) || [])[1] || ''; } catch (e) {} }
 if (!ADMIN) { console.log('Geen beheersleutel in KVM_ADMIN_KEY; gestopt.'); process.exit(2); }
+registreerGeheim(ADMIN);
 const BEWIJS = { omgeving: PROD ? 'productie' : 'staging', deel: 2, gestart: new Date().toISOString(), controles: [], opruiming: null };
 const api = async (m, pad, { body, headers = {} } = {}) => {
   const r = await fetch(W + pad, { method: m, headers: { 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(120000) });

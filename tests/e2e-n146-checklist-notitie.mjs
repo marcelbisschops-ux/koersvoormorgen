@@ -6,7 +6,8 @@ const { api, d1, leesAdminKey, accepteerPlatformvoorwaarden, ruimTrajectOp, IS_S
 if (!IS_STAGING_WORKER) process.exit(2);
 const ADMIN = leesAdminKey();
 const c = await api('POST', '/mna/create', { adminKey: ADMIN, body: { kantoor_naam: 'Synth N146 Proef B.V.', sector: 'accountancy', traject_type: 'Verkoop', contact_email: 'v@synth.invalid' } });
-const V = c.json.code, T = c.json.tussen_code, K = c.json.koper_code;
+// N-120: VID = traject-ID (D1/opruimen), V = verkoper-inlogcode (strenge stagingmodus; legacy = traject-ID).
+const VID = c.json.code, V = c.json.verkoper_inlogcode || c.json.code, T = c.json.tussen_code, K = c.json.koper_code;
 const uit = [];
 const veld = (v) => ({ value: v, label: 'x' });
 const rij = async () => { const t = await api('GET', '/mna/traject/' + V); return ((t.json && t.json.data) || []).find((x) => x.fase_id === 'financieel') || {}; };
@@ -34,7 +35,7 @@ try {
   uit.push(['met actuele basis slaat B gewoon op', s.status === 200 && JSON.parse(r.checklist_json).items['1'] === true && r.notitie === 'Notitie partij A, aangevuld door B']);
   s = await save({ data_json: {}, checklist_json: leeg, notitie: '', basis: { omzet3: '1100000' }, basis_checklist: '{kapot' });
   uit.push(['ongeldige checklist-basis → 400', s.status === 400]);
-  d1("UPDATE mna_data SET checklist_json='{kapot' WHERE id='" + V + "_financieel'");
+  d1("UPDATE mna_data SET checklist_json='{kapot' WHERE id='" + VID + "_financieel'");
   s = await save({ data_json: { omzet3: veld('1100000') }, checklist_json: { items: { 0: true } }, notitie: r.notitie, basis: { omzet3: '1100000' }, basis_checklist: '{}', basis_notitie: r.notitie });
   r = await rij();
   uit.push(['onleesbare opgeslagen checklist blokkeert niet: geldige checklist herstelt hem', s.status === 200 && JSON.parse(r.checklist_json).items['0'] === true]);
@@ -42,7 +43,7 @@ try {
   r = await rij();
   uit.push(['zonder basis (oudere pagina): oud gedrag blijft werken', s.status === 200 && r.notitie === 'zonder basis']);
 } finally {
-  const r = await ruimTrajectOp(V, ADMIN);
+  const r = await ruimTrajectOp(VID, ADMIN);
   uit.push(['testtraject opgeruimd', !!(r && r.ok)]);
 }
 for (const [n, ok] of uit) console.log((ok ? 'PASS ' : 'FAIL ') + n);
