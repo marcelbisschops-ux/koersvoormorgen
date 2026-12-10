@@ -127,11 +127,31 @@ test('dealvoorstel: generatie-antwoord van dossier A na wissel naar B wordt niet
   await page.evaluate(() => document.querySelectorAll('[id="dv-ebitda-motivatie"]').forEach((e) => { e.value = 'Synthetische motivering voor de test'; e.dispatchEvent(new Event('input', { bubbles: true })); }));
   await page.locator('#dv-ok').click();
   const gestart = await expect.poll(() => aanroepen, { timeout: 20000 }).toBe(1).then(() => true).catch(() => false);
-  if (!gestart) console.log('dv-err: ' + (await page.locator('#dv-err').textContent().catch(() => '')) + ' | motivatieveld ' + (await page.locator('#dv-ebitda-motivatie').count()));
   test.skip(!gestart, 'dealvoorstelgeneratie start niet zonder aanvullende invoer in dit kale dossier; bron gelijk aan het biedingpad');
   await page.evaluate(() => { S._bgKey = 'SYNTH-ANDER-DOSSIER'; S.code = 'SYNTH-ANDER-DOSSIER'; S.traject = Object.assign({}, S.traject, { id: 'SYNTH-ANDER-DOSSIER' }); });
   laat();
   await expect(page.locator('#toast-container')).toContainText('Het actieve dossier is intussen gewijzigd', { timeout: 15000 });
   await expect(page.locator('#dv-preview')).toHaveCount(0);
   expect(bijlage, 'geen bijlageverzoek na de dossierwissel').toBe(0);
+});
+
+test('dealvoorstel: foutantwoord na wissel naar B laat de gegevens van B ongemoeid', async ({ page }) => {
+  test.setTimeout(120000);
+  let laat; const wacht = new Promise((r) => (laat = r));
+  let aanroepen = 0;
+  await page.route('**/mna/dealvoorstel/hoofdstukken/genereer', async (route) => { aanroepen++; await wacht; await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'synthetische fout' }) }); });
+  await naarFase9(page);
+  await page.locator('#bg-dealvoorstel-actie').scrollIntoViewIfNeeded({ timeout: 15000 });
+  await page.locator('#bg-dealvoorstel-actie').click();
+  await doorgaan(page);
+  await page.locator('#dv-ebitda-bewezen').fill('400000');
+  await page.locator('#dv-ebitda-prognose').fill('420000');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => document.querySelectorAll('[id="dv-ebitda-motivatie"]').forEach((e) => { e.value = 'Synthetische motivering voor de test'; e.dispatchEvent(new Event('input', { bubbles: true })); }));
+  await page.locator('#dv-ok').click();
+  await expect.poll(() => aanroepen, { timeout: 20000 }).toBe(1);
+  await page.evaluate(() => { S._bgKey = 'SYNTH-ANDER-DOSSIER'; S.code = 'SYNTH-ANDER-DOSSIER'; S.traject = Object.assign({}, S.traject, { id: 'SYNTH-ANDER-DOSSIER' }); S.data = { __dossier: 'B' }; });
+  laat();
+  await expect(page.locator('#toast-container')).toContainText('Het actieve dossier is intussen gewijzigd', { timeout: 15000 });
+  expect(await page.evaluate(() => S.data && S.data.__dossier), 'S.data van dossier B blijft staan').toBe('B');
 });

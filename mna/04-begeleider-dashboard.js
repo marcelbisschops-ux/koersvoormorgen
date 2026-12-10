@@ -3833,6 +3833,7 @@ function renderBegeleiderDashboard(app){
       // gecontroleerd dat het nog actief is. Zo niet: afbreken zonder iets te tonen, op te slaan of terug te zetten
       // (S hoort dan al bij het andere dossier).
       var genDossier=conceptDossier();
+      var _origDataDv2=null, _dvSwapActief=false;
       var genAf=function(){ if(ov.parentNode)document.body.removeChild(ov); conceptDossierGewijzigd(); };
       // KVM-014 / werkregel 59: een handmatige bewezen EBITDA is alleen een gemotiveerde uitzondering.
       var _ebBron=(typeof finEbitdaBronStatus==='function')?finEbitdaBronStatus():{bron:'handmatig',motivering:'',fout:''};
@@ -3946,7 +3947,15 @@ function renderBegeleiderDashboard(app){
         // een specifieke entiteit staan (sinds entiteiten een default-actieve entiteit kregen i.p.v.
         // standaard de groep, 18 aug 2026). Alle dvBereken*/dvTabel*-functies hieronder lezen S.data
         // rechtstreeks, dus hier één keer op groepsniveau zetten voor de hele berekening.
-        var _origDataDv2=S.data;
+        // R-UX-0412-J: eerst de twee wachtstappen (met dossiercontrole na elk), daarna pas de groepsniveau-swap.
+        // De swap en het herstel liggen zo volledig synchroon in hetzelfde dossier; er zit geen await tussen.
+        // MASTER #91 F2: transactiemodel (worker/43) voor de scenariotabel; bij een fout of geen model null → geen tabel.
+        var tmModel=(typeof tmHaalModel==='function')?await tmHaalModel():null;
+        if(!conceptDossierActueel(genDossier)){genAf();return;}
+        // MASTER #91 B3: financiële analyse (worker/46) voor de waarderingsketen; bij een fout null → keten zonder broncijfers.
+        var finOv=(typeof finHaal==='function')?await finHaal().then(function(x){return x&&x.s===200&&x.d&&x.d.ok===true?x.d:null;},function(){return null;}):null;
+        if(!conceptDossierActueel(genDossier)){genAf();return;}
+        _origDataDv2=S.data; _dvSwapActief=true;
         S.data=S._groepData;
         var prijsmechanisme=dvBerekenPrijsmechanisme(p);
         var closing=dvBerekenClosing(p);
@@ -3962,11 +3971,6 @@ function renderBegeleiderDashboard(app){
         var gevoeligheid=dvBerekenGevoeligheid(p);
         var dcf=dvBerekenDCF(p,schuldafbouw);
         var opbrengstBrug=dvBerekenOpbrengstBrug(p,closing);
-        // MASTER #91 F2: transactiemodel (worker/43) voor de scenariotabel; bij een fout of geen model null → geen tabel.
-        var tmModel=(typeof tmHaalModel==='function')?await tmHaalModel():null;
-        // MASTER #91 B3: financiële analyse (worker/46) voor de waarderingsketen; bij een fout null → keten zonder broncijfers.
-        var finOv=(typeof finHaal==='function')?await finHaal().then(function(x){return x&&x.s===200&&x.d&&x.d.ok===true?x.d:null;},function(){return null;}):null;
-        if(!conceptDossierActueel(genDossier)){genAf();return;}
         var verkBedr=dvVerkoperBedragen(p,closing,opbrengstBrug);
         var zopa=dvBerekenZopaTradeSpace(p,closing,opbrengstBrug);
         var batna=isSellDv?dvBerekenBatna(p,closing,opbrengstBrug):null;
@@ -3994,7 +3998,7 @@ function renderBegeleiderDashboard(app){
           SCENARIOS:scenarios?dvTabelScenarios(scenarios,p):'',
           DCFGEVOELIGHEID:dcfGevoeligheid?dvTabelDCFGevoeligheid(dcfGevoeligheid):''
         };
-        S.data=_origDataDv2; // groepsniveau was alleen nodig voor de berekeningen hierboven
+        S.data=_origDataDv2; _dvSwapActief=false; // groepsniveau was alleen nodig voor de berekeningen hierboven
         var sectorProfiel=getSectorProfiel();
         var _grondslagOmzet=(p.grondslag==='omzet');
         var _grW=_grondslagOmzet?'omzet':'EBITDA';
@@ -4079,7 +4083,10 @@ function renderBegeleiderDashboard(app){
         toast('✓ Dealvoorstel is gegenereerd','ok');
         dvToonDocument({bodyHtml:bodyHtml,bijlageHtml:bijlageHtml,t2:t2,cijfers:{p:p,closing:closing},kop:'Dealvoorstel gegenereerd',dossier:genDossier});
       }catch(e){
-        if(_origDataDv2)S.data=_origDataDv2; // vangnet: bij een fout halverwege de berekeningen niet op groepsniveau laten hangen
+        // Vangnet: alleen terugzetten als de fout binnen het synchrone swapblok viel (zelfde dossier). Na een wachtstap
+        // is de swap al hersteld; een fout daarna (time-out, foutantwoord) raakt S.data van een ander dossier nooit.
+        if(_dvSwapActief&&_origDataDv2)S.data=_origDataDv2;
+        if(!conceptDossierActueel(genDossier)){genAf();return;}
         errEl.textContent='Fout bij genereren: '+e.message;errEl.style.display='block';
         btn.disabled=false;btn.textContent='📊 Genereren';
       }
