@@ -2,7 +2,9 @@
 // begeleider via de echte route /mna/mail-begeleider naar een .invalid-adres (de server roept de mailprovider dan niet
 // aan, maar legt de poging vast), daarna GET /mna/communicatielog/<code> als begeleider (positief) en als verkoper en
 // koper (negatief, 403). Controleert ook dat een niet-bevestigde verzending nooit als 'verzonden' wordt getoond.
-// Synthetisch, geen echte e-mail, altijd opruimen.
+// Synthetisch, altijd opruimen. LET OP: bij een eigen traject zet de route Marcel in cc (magMarcelCcKrijgen); op
+// productie is dat een echte e-mail. Daarom weigert --productie zonder KVM_TESTMAIL_MARCEL_AKKOORD=1 (expliciet besluit
+// Marcel nodig, zie MASTER KVM-009). Op staging wordt nooit verzonden (geen mailprovider).
 // Gebruik: node tests/productiecontrole-communicatielog.mjs --staging | --productie   (sleutel uit KVM_ADMIN_KEY, nooit getoond)
 import fs from 'node:fs';
 import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
@@ -11,6 +13,7 @@ const W = PROD ? 'https://kantoorinzicht.marcel-bisschops.workers.dev' : 'https:
 let ADMIN = process.env.KVM_ADMIN_KEY || '';
 if (!ADMIN && !PROD) { try { ADMIN = (fs.readFileSync(new URL('./.env.staging.local', import.meta.url), 'utf8').match(/^ADMIN_KEY=(.*)$/m) || [])[1] || ''; } catch (e) {} }
 if (!ADMIN) { console.log('Geen beheersleutel; gestopt.'); process.exit(2); }
+if (PROD && process.env.KVM_TESTMAIL_MARCEL_AKKOORD !== '1') { console.log('Productie: deze controle veroorzaakt een echte TEST-cc aan Marcel. Gestopt zonder KVM_TESTMAIL_MARCEL_AKKOORD=1.'); process.exit(2); }
 registreerGeheim(ADMIN);
 const BEWIJS = { omgeving: PROD ? 'productie' : 'staging', deel: 'kvm009-c1', gestart: new Date().toISOString(), controles: [] };
 const api = async (m, pad, { body, headers = {} } = {}) => { const r = await fetch(W + pad, { method: m, headers: { 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, json: j, tekst: t }; };
