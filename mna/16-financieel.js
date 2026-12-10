@@ -4,7 +4,7 @@
 // goedkeuren en de prognose zijn voorbehouden aan de begeleider. In het dealvoorstel-venster (mna/04) biedt
 // finDealvoorstelHint() de genormaliseerde EBITDA en een goedgekeurde prognose aan als expliciete keuze.
 
-var FIN = { scope: null, status: 'idle', data: null, bezig: false, melding: null, form: null };
+var FIN = { scope: null, status: 'idle', data: null, bezig: false, melding: null, form: null, eqKeuze: {} };
 var FIN_POST = [['omzet', 'Netto-omzet'], ['kostprijs', 'Kostprijs'], ['personeel', 'Personeelskosten'], ['huisvesting', 'Huisvestingskosten'], ['vervoer', 'Vervoerskosten'], ['verkoop', 'Verkoopkosten'], ['algemeen', 'Kantoor- en algemene kosten']];
 var FIN_SOORT = [['incidenteel', 'Incidentele bate of last'], ['partnerbeloning', 'Afwijkende partnerbeloning'], ['vervangingskosten', 'Marktconforme vervangingskosten'], ['personeelsuitval', 'Tijdelijke personeelsuitval'],
   ['vacature', 'Vacature'], ['advieskosten', 'Eenmalige advieskosten'], ['reorganisatie', 'Reorganisatiekosten'], ['niet_operationeel', 'Niet-operationele kosten of opbrengsten'], ['overig', 'Andere aantoonbare correctie'],
@@ -44,7 +44,7 @@ function finGeld(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; var 
 function finPct(n) { return typeof n === 'number' && isFinite(n) ? String(n).replace('.', ',') + '%' : ''; }
 function finLabel(lijst, w) { for (var i = 0; i < lijst.length; i++) if (lijst[i][0] === w) return lijst[i][1]; return w; }
 function finScope() { var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null; return JSON.stringify([S.code || '', S.rol || '', f ? f.id : '']); }
-function finSync() { var k = finScope(); if (FIN.scope !== k) { FIN.scope = k; FIN.gen = (FIN.gen || 0) + 1; FIN.status = 'idle'; FIN.data = null; FIN.bezig = false; FIN.melding = null; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.aiOpen = false; FIN.aiKeuze = {}; FIN.aiResultaat = null; } }
+function finSync() { var k = finScope(); if (FIN.scope !== k) { FIN.scope = k; FIN.gen = (FIN.gen || 0) + 1; FIN.status = 'idle'; FIN.data = null; FIN.bezig = false; FIN.melding = null; FIN.form = null; FIN.eqForm = null; FIN.wsForm = null; FIN.aiOpen = false; FIN.aiKeuze = {}; FIN.aiResultaat = null; FIN.eqKeuze = {}; } }
 function finHeaders() { var h = { 'Content-Type': 'application/json' }; if (isTussen()) h['x-tussen-key'] = S._bgKey || ''; return h; }
 // Scopebewaking voor opslaanverzoeken (Codex R-ACC017B P1, 03-12-2026): dossier, sessie en een volgnummer worden vóór het
 // verzoek vastgelegd. Een antwoord dat terugkomt nadat de gebruiker naar een ander dossier, een andere fase/rol of een andere
@@ -127,6 +127,15 @@ window.finEqBewaar = function () {
   if (bedrag === null || isNaN(bedrag)) { FIN.melding = { soort: 'fout', tekst: 'Vul een geldig bedrag in (bijvoorbeeld 12.500 of 1234,56). Er is niets opgeslagen.' }; finHerteken(); return; }
   finPost('equitypost', { soort: f.soort, bedrag: bedrag, omschrijving: f.omschrijving || '', bron: f.bron || '', peildatum: f.peildatum || null, motivering: f.motivering || '', balanspost: f.balanspost || '' }, 'Post als voorstel vastgelegd.');
 };
+// EQ-HERTEKEN-1210 (R-UX-0412-L): een gemaakte keuze/motivering/beoordeling per post overleeft elke herteken-ronde. Bewaard per
+// post en revisie; een nieuwe revisie (eigen vastlegging of wijziging door een ander) laat het concept vervallen. Wissel van
+// dossier/fase/sessie wist alles (finSync).
+window.finEqKies = function (el) {
+  var id = el.getAttribute('data-id'), k = el.getAttribute('data-k'), n = finEqPost(id); if (!n || ['status', 'motivering', 'beoordeling'].indexOf(k) < 0) return;
+  var c = FIN.eqKeuze[id]; if (!c || c.rev !== n.rev) c = FIN.eqKeuze[id] = { rev: n.rev };
+  c[k] = el.value;
+};
+function finEqKeuze(n) { var c = FIN.eqKeuze && FIN.eqKeuze[n.id]; if (c && c.rev !== n.rev) { delete FIN.eqKeuze[n.id]; c = null; } return c || {}; }
 window.finEqBeoordeel = function (el) {
   var id = el.getAttribute('data-id'), n = finEqPost(id); if (!n) return;
   var st = ge('fin-eq-st-' + id), mo = ge('fin-eq-mo-' + id), be = ge('fin-eq-be-' + id);
@@ -290,9 +299,10 @@ function finEqPostHtml(n) {
     + '<div>Bron: ' + finEsc(n.bron) + (n.peildatum ? ' · peildatum ' + finEsc(n.peildatum) : '') + ' · herkomst ' + finEsc(n.herkomst === 'kvm' ? 'KVM-voorstel' : n.herkomst) + (n.balanspost ? ' · balans: ' + finEsc(finLabel(FIN_EQ_BP, n.balanspost)) : '') + (n.status === 'goedgekeurd' && n.goedgekeurd_door ? ' · goedgekeurd door ' + finEsc(n.goedgekeurd_door) : '') + '</div>'
     + (n.motivering ? '<div>Motivering: ' + finEsc(n.motivering) + '</div>' : '') + (n.kvm_advies ? '<div style="color:var(--muted)">Advies KVM: ' + finEsc(n.kvm_advies) + '</div>' : '') + (n.beoordeling ? '<div>Beoordeling: ' + finEsc(n.beoordeling) + '</div>' : '');
   if (bg) {
-    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.4rem"><select id="fin-eq-st-' + finEsc(n.id) + '"' + dis + '>' + ['voorstel', 'goedgekeurd', 'afgewezen'].map(function (s) { return '<option value="' + s + '"' + (n.status === s ? ' selected' : '') + '>' + FIN_STATUS[s] + '</option>'; }).join('') + '</select>'
-      + '<input id="fin-eq-mo-' + finEsc(n.id) + '" maxlength="2000" aria-label="Motivering (verplicht bij goedkeuren)" value="' + finEsc(n.motivering) + '" style="flex:1;min-width:160px;font-size:12px"' + dis + '>'
-      + '<input id="fin-eq-be-' + finEsc(n.id) + '" maxlength="1000" aria-label="Beoordeling (verplicht bij afwijzen)" value="' + finEsc(n.beoordeling) + '" style="flex:1;min-width:160px;font-size:12px"' + dis + '>'
+    var kz = finEqKeuze(n), kSt = kz.status !== undefined ? kz.status : n.status, kMo = kz.motivering !== undefined ? kz.motivering : n.motivering, kBe = kz.beoordeling !== undefined ? kz.beoordeling : n.beoordeling;
+    h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.4rem"><select id="fin-eq-st-' + finEsc(n.id) + '" data-id="' + finEsc(n.id) + '" data-k="status" onchange="finEqKies(this)"' + dis + '>' + ['voorstel', 'goedgekeurd', 'afgewezen'].map(function (s) { return '<option value="' + s + '"' + (kSt === s ? ' selected' : '') + '>' + FIN_STATUS[s] + '</option>'; }).join('') + '</select>'
+      + '<input id="fin-eq-mo-' + finEsc(n.id) + '" data-id="' + finEsc(n.id) + '" data-k="motivering" oninput="finEqKies(this)" maxlength="2000" aria-label="Motivering (verplicht bij goedkeuren)" value="' + finEsc(kMo) + '" style="flex:1;min-width:160px;font-size:12px"' + dis + '>'
+      + '<input id="fin-eq-be-' + finEsc(n.id) + '" data-id="' + finEsc(n.id) + '" data-k="beoordeling" oninput="finEqKies(this)" maxlength="1000" aria-label="Beoordeling (verplicht bij afwijzen)" value="' + finEsc(kBe) + '" style="flex:1;min-width:160px;font-size:12px"' + dis + '>'
       + '<button class="btn btn-sm" style="font-size:11px" data-id="' + finEsc(n.id) + '" onclick="finEqBeoordeel(this)"' + dis + '>Vastleggen</button>'
       + '<button class="btn-ghost btn-sm" style="font-size:11px" data-id="' + finEsc(n.id) + '" onclick="finEqVerwijder(this)"' + dis + '>Verwijderen</button></div>';
   }

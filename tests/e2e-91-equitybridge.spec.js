@@ -53,15 +53,19 @@ test('equity bridge: voorstellen, goedkeuren, overzicht en overname in het dealv
   for (let i = 0; i < 4; i++) {
     const id = await page.evaluate(() => { const p = (FIN.data.equity_posten || []).find((x) => x.status === 'voorstel'); return p && p.id; });
     expect(id, 'nog een voorstel om goed te keuren').toBeTruthy();
-    // Keuze, motivering en Vastleggen in één synchrone stap via dezelfde schermelementen en dezelfde handler: onder suitelast
-    // kon een herteken-ronde van de vorige beoordeling anders tussen keuze en klik vallen (trace push-fe14; MASTER EQ-HERTEKEN-1210).
-    const herladen = page.waitForResponse((r) => r.url().includes('/mna/financieel/equityanalyse'), { timeout: 30000 });
+    // Echte, afzonderlijke gebruikershandelingen. Eerst een rustig scherm (vorige vastlegging en herlaadronde klaar).
     await page.waitForFunction((x) => !!document.getElementById('fin-eq-st-' + x) && !FIN.bezig, id, { timeout: 20000 });
-    await page.evaluate((x) => { const st = document.getElementById('fin-eq-st-' + x); st.value = 'goedgekeurd'; st.dispatchEvent(new Event('change', { bubbles: true }));
-      const mo = document.getElementById('fin-eq-mo-' + x); if (mo) { mo.value = 'Gecontroleerd tegen de jaarrekening 2024'; mo.dispatchEvent(new Event('input', { bubbles: true })); }
-      document.querySelector('button[onclick="finEqBeoordeel(this)"][data-id="' + x + '"]').click(); }, id);
-    await herladen;
     await page.waitForLoadState('networkidle');
+    await page.locator('#fin-eq-st-' + id).selectOption('goedgekeurd');
+    await page.locator('#fin-eq-mo-' + id).fill('Gecontroleerd tegen de jaarrekening 2024');
+    // EQ-HERTEKEN-1210 regressie: een herteken-ronde tussen invoer en Vastleggen (zoals de herlaadronde van een vorige
+    // beoordeling onder last) mag de gemaakte keuze en motivering niet terugzetten.
+    await page.evaluate(() => renderApp());
+    await expect(page.locator('#fin-eq-st-' + id)).toHaveValue('goedgekeurd');
+    await expect(page.locator('#fin-eq-mo-' + id)).toHaveValue('Gecontroleerd tegen de jaarrekening 2024');
+    const herladen = page.waitForResponse((r) => r.url().includes('/mna/financieel/equityanalyse'), { timeout: 30000 });
+    await page.locator('button[onclick="finEqBeoordeel(this)"][data-id="' + id + '"]').click();
+    await herladen;
     await expect.poll(() => page.evaluate((x) => (FIN.data.equity_posten.find((p) => p.id === x) || {}).status, id), { timeout: 30000 }).toBe('goedgekeurd');
   }
   const b = await page.evaluate(() => FIN.data.equity_bridge);
