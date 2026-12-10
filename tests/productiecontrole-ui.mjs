@@ -13,6 +13,7 @@ const FE = PROD ? 'https://koersvoormorgen.nl/mna.html' : 'https://preview-maril
 let ADMIN = process.env.KVM_ADMIN_KEY || '';
 if (!ADMIN && !PROD) { try { ADMIN = (fs.readFileSync(new URL('./.env.staging.local', import.meta.url), 'utf8').match(/^ADMIN_KEY=(.*)$/m) || [])[1] || ''; } catch (e) {} }
 if (!ADMIN) { console.log('Geen beheersleutel; gestopt.'); process.exit(2); }
+if (PROD && process.env.KVM_TESTMAIL_MARCEL_AKKOORD !== '1') { console.log('Productie: deze controle veroorzaakt echte e-mail aan Marcel (/mna/vok/teken stuurt altijd een bevestiging aan Marcel). Werkregel 65 (10-12-2026): geen communicatie tijdens tests. Gestopt zonder KVM_TESTMAIL_MARCEL_AKKOORD=1 (alleen na expliciete toestemming Marcel voor deze specifieke test).'); process.exit(2); }
 registreerGeheim(ADMIN);
 const BEWIJS = { omgeving: PROD ? 'productie' : 'staging', deel: 'ui', gestart: new Date().toISOString(), controles: [] };
 const api = async (m, pad, { body, headers = {} } = {}) => { const r = await fetch(W + pad, { method: m, headers: { 'Content-Type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined }); const t = await r.text(); let j = {}; try { j = JSON.parse(t); } catch (e) {} return { status: r.status, json: j, tekst: t }; };

@@ -5,7 +5,7 @@
 // Draaien: set -a; source tests/.env.staging.local; set +a; WORKER_URL=<staging> node tests/e2e-91-verkoopstraat.mjs
 // Productiecontrole (#91, werkregel 66, 10-12-2026): alleen met --productie, exact tegen de productie-worker en met
 // de productiesleutel uit de omgeving (KVM_ADMIN_KEY, rechtstreeks uit de sleutelhanger ingelezen). Fictief kantoor
-// 'TEST SYNTH', geen echte e-mail (.invalid), geen Signhost, één AI-aanroep; het traject wordt altijd verwijderd.
+// 'TEST SYNTH', geen Signhost. LET OP: /mna/save op dit (eigen) traject stuurt Marcel een samenvatting; daarom geblokkeerd zonder expliciete toestemming (werkregel 65, 10-12), één AI-aanroep; het traject wordt altijd verwijderd.
 //   KVM_ADMIN_KEY="$(security find-generic-password -s kantoorinzicht-production-admin-key -w 2>/dev/null)" \
 //   WORKER_URL=https://kantoorinzicht.marcel-bisschops.workers.dev node tests/e2e-91-verkoopstraat.mjs --productie
 import { registreerGeheim } from './maskeer-geheimen.mjs';
@@ -16,6 +16,7 @@ const IS_PROD_WORKER = String(WORKER).replace(/\/+$/, '') === 'https://kantoorin
 if (PRODUCTIE ? !IS_PROD_WORKER : !IS_STAGING_WORKER) { console.log('Deze proef draait tegen staging, of met --productie exact tegen de productie-worker.'); process.exit(2); }
 const ADMIN = PRODUCTIE ? registreerGeheim(process.env.KVM_ADMIN_KEY || '') : leesAdminKey();
 if (PRODUCTIE && !ADMIN) { console.log('Geen productiesleutel in KVM_ADMIN_KEY.'); process.exit(2); }
+if (PRODUCTIE && process.env.KVM_TESTMAIL_MARCEL_AKKOORD !== '1') { console.log('Productie: /mna/save op een eigen traject stuurt Marcel een voortgangssamenvatting. Werkregel 65 (10-12-2026): geen communicatie tijdens tests. Gestopt zonder KVM_TESTMAIL_MARCEL_AKKOORD=1 (alleen na expliciete toestemming Marcel voor deze specifieke test).'); process.exit(2); }
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const kb = (f) => ['Rekening;Omschrijving;Debet;Credit', '0100;Inventaris;' + f(20000) + ';', '0200;Aandelenkapitaal;;' + f(18000), '0250;Privé-onttrekkingen;' + f(99900) + ';',
   '0600;Lening bank;;' + f(50000), '1000;Kas;' + f(1500) + ';', '1100;Bank;' + f(40000) + ';', '1300;Debiteuren;' + f(60000) + ';', '1600;Crediteuren;;' + f(15000),
