@@ -3,10 +3,19 @@
 // kolommenbalansen (3 jaar) → adaptief concept-IM (één echte AI-aanroep) → verkopersreview → akkoord →
 // definitief → NDA-waarborg bij versturen. Ruimt het traject altijd op. Weigert te draaien tegen productie.
 // Draaien: set -a; source tests/.env.staging.local; set +a; WORKER_URL=<staging> node tests/e2e-91-verkoopstraat.mjs
-import { api, check, kop, samenvatting, leesAdminKey, accepteerPlatformvoorwaarden, ruimTrajectOp, IS_STAGING_WORKER } from './lib.mjs';
+// Productiecontrole (#91, werkregel 66, 10-12-2026): alleen met --productie, exact tegen de productie-worker en met
+// de productiesleutel uit de omgeving (KVM_ADMIN_KEY, rechtstreeks uit de sleutelhanger ingelezen). Fictief kantoor
+// 'TEST SYNTH', geen echte e-mail (.invalid), geen Signhost, één AI-aanroep; het traject wordt altijd verwijderd.
+//   KVM_ADMIN_KEY="$(security find-generic-password -s kantoorinzicht-production-admin-key -w 2>/dev/null)" \
+//   WORKER_URL=https://kantoorinzicht.marcel-bisschops.workers.dev node tests/e2e-91-verkoopstraat.mjs --productie
+import { registreerGeheim } from './maskeer-geheimen.mjs';
+import { api, check, kop, samenvatting, leesAdminKey, accepteerPlatformvoorwaarden, ruimTrajectOp, IS_STAGING_WORKER, WORKER } from './lib.mjs';
 
-if (!IS_STAGING_WORKER) { console.log('Deze proef draait uitsluitend tegen staging.'); process.exit(2); }
-const ADMIN = leesAdminKey();
+const PRODUCTIE = process.argv.includes('--productie');
+const IS_PROD_WORKER = String(WORKER).replace(/\/+$/, '') === 'https://kantoorinzicht.marcel-bisschops.workers.dev';
+if (PRODUCTIE ? !IS_PROD_WORKER : !IS_STAGING_WORKER) { console.log('Deze proef draait tegen staging, of met --productie exact tegen de productie-worker.'); process.exit(2); }
+const ADMIN = PRODUCTIE ? registreerGeheim(process.env.KVM_ADMIN_KEY || '') : leesAdminKey();
+if (PRODUCTIE && !ADMIN) { console.log('Geen productiesleutel in KVM_ADMIN_KEY.'); process.exit(2); }
 const sha = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const kb = (f) => ['Rekening;Omschrijving;Debet;Credit', '0100;Inventaris;' + f(20000) + ';', '0200;Aandelenkapitaal;;' + f(18000), '0250;Privé-onttrekkingen;' + f(99900) + ';',
   '0600;Lening bank;;' + f(50000), '1000;Kas;' + f(1500) + ';', '1100;Bank;' + f(40000) + ';', '1300;Debiteuren;' + f(60000) + ';', '1600;Crediteuren;;' + f(15000),
@@ -14,8 +23,8 @@ const kb = (f) => ['Rekening;Omschrijving;Debet;Credit', '0100;Inventaris;' + f(
   '4300;Kantoorkosten;' + f(18000) + ';', '4800;Afschrijving inventaris;' + f(5000) + ';', '4900;Rentelasten;' + f(2500) + ';', '8000;Omzet advieswerk;;' + f(500000), '9999;Diversen;' + f(100) + ';'].join('\n');
 const nl = (n) => n.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-kop('#91 verkoopstraat · end-to-end op staging (fictief accountantskantoor)');
-const c = await api('POST', '/mna/create', { adminKey: ADMIN, body: { kantoor_naam: 'Synth Voorbeeld Administratie B.V.', sector: 'accountancy', traject_type: 'Verkoop', contact_email: 'delivered@resend.dev' } });
+kop('#91 verkoopstraat · end-to-end op ' + (PRODUCTIE ? 'PRODUCTIE' : 'staging') + ' (fictief accountantskantoor)');
+const c = await api('POST', '/mna/create', { adminKey: ADMIN, body: { kantoor_naam: (PRODUCTIE ? 'TEST SYNTH #91 ' + Date.now() + ' ' : '') + 'Synth Voorbeeld Administratie B.V.', sector: 'accountancy', traject_type: 'Verkoop', contact_email: PRODUCTIE ? 'synth91@example.invalid' : 'delivered@resend.dev' } });
 const V = c.json && c.json.code, T = c.json && c.json.tussen_code;
 check('traject aangemaakt', !!(V && T), 'status ' + c.status);
 const B = { 'x-tussen-key': T };
