@@ -3580,10 +3580,18 @@ function renderBegeleiderDashboard(app){
     for(var c=bron?bron.firstChild:null;c;c=c.nextSibling){var k=kopie(c);if(k)w.appendChild(k);}
     return w.innerHTML;
   }
+  // R-UX-0412-H (P1): een werkconcept hoort bij één dossier. Het dossier wordt vastgelegd bij het openen van het
+  // scherm/de laadactie; een late serverrespons of een latere opslaan-/verzendactie wordt genegeerd of geweigerd
+  // zodra het actieve dossier intussen een ander is. Zo kan een concept van dossier A nooit in dossier B belanden.
+  function conceptDossier(){return {sleutel:S._bgKey||S.code,traject:(S.traject&&S.traject.id)||null};}
+  function conceptDossierActueel(c){return !!c&&(S._bgKey||S.code)===c.sleutel&&((S.traject&&S.traject.id)||null)===c.traject;}
+  function conceptOpVoor(staat,c){return (staat&&c&&staat.sleutel===c.sleutel&&staat.traject===c.traject)?staat.op:0;}
+  function conceptDossierGewijzigd(){toast('Het actieve dossier is intussen gewijzigd. Er is niets opgeslagen of verstuurd; open het document opnieuw vanuit het juiste dossier.','err');}
   // Uitvoerscherm van het dealvoorstel: na genereren én bij het openen van een opgeslagen concept.
   function dvToonDocument(o){
     var bodyHtml=o.bodyHtml, bijlageHtml=o.bijlageHtml||'', t2=o.t2||S.traject||{}, cijfers=o.cijfers||null;
-    var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:(S._dvConceptOp||0)),forceer:false};
+    var dossier=o.dossier||conceptDossier();
+    var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:conceptOpVoor(S._dvConcept,dossier)),forceer:false};
     var out=document.getElementById('bg-doc-out');
     out.style.display='block';
     var titel='Dealvoorstel — '+(t2.kantoor_naam||S.code);
@@ -3636,7 +3644,9 @@ function renderBegeleiderDashboard(app){
       var ebtn=this;
       // Bevinding 12 sep 2026 (Marcel, harde eis): bevestiging vooraf i.p.v. een vaste
       // reliance-voettekst in de verstuurde e-mail/PDF — zelfde patroon als bgDoc() hierboven.
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       toonRelianceAkkoord('Dealvoorstel','dealvoorstel',async function(){
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       ebtn.disabled=true;ebtn.textContent='Versturen...';
       var toList=[t2.contact_email,t2.begeleider_email].filter(Boolean);
       var levendeHtml=document.getElementById('dv-preview').innerHTML;
@@ -3652,12 +3662,13 @@ function renderBegeleiderDashboard(app){
     };
     // DV-AUTOVERZEND-1012: opslaan is een aparte handeling; er wordt niets verstuurd.
     document.getElementById('dv-opslaan').onclick=async function(){
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       var obtn=this; obtn.disabled=true; obtn.textContent='Opslaan...';
       var st=document.getElementById('dv-opslag-status');
       try{
-        var r=await fetchMetTimeout(WORKER+'/mna/concept/dealvoorstel',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,inhoud:document.getElementById('dv-preview').innerHTML,cijfers_json:cijfers,basis_op:conceptStaat.op})},30000);
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/dealvoorstel',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':dossier.sleutel},body:JSON.stringify({code:dossier.sleutel,inhoud:document.getElementById('dv-preview').innerHTML,cijfers_json:cijfers,basis_op:conceptStaat.op})},30000);
         var d=await r.json().catch(function(){return{};});
-        if(r.ok&&d.ok){conceptStaat.op=d.opgeslagen_op;S._dvConceptOp=d.opgeslagen_op;if(st)st.textContent='Concept opgeslagen op '+new Date(d.opgeslagen_op).toLocaleString('nl-NL')+'; nog niet verstuurd.';toast('Concept opgeslagen. Er is niets verstuurd.','ok');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
+        if(r.ok&&d.ok){conceptStaat.op=d.opgeslagen_op;S._dvConcept={sleutel:dossier.sleutel,traject:dossier.traject,op:d.opgeslagen_op};if(st)st.textContent='Concept opgeslagen op '+new Date(d.opgeslagen_op).toLocaleString('nl-NL')+'; nog niet verstuurd.';toast('Concept opgeslagen. Er is niets verstuurd.','ok');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
         else if(r.status===409&&d.code==='VERSIE_CONFLICT'){conceptStaat.op=d.opgeslagen_op||0;toast(d.error||'Er is intussen een ander concept opgeslagen.','err');obtn.textContent='Toch opslaan (vervangt het andere concept)';}
         else{toast('Opslaan mislukt: '+(d.error||'onbekend'),'err');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
       }catch(e){toast('Opslaan mislukt: '+(e.message||'geen verbinding'),'err');obtn.textContent='\uD83D\uDCBE Opslaan als concept';}
@@ -3785,18 +3796,22 @@ function renderBegeleiderDashboard(app){
     document.getElementById('dv-ann').onclick=function(){document.body.removeChild(ov);};
     // DV-AUTOVERZEND-1012: een eerder opgeslagen (nog niet verstuurd) concept is hier terug te openen.
     (async function(){
+      var dossier=conceptDossier();
       try{
-        var r=await fetchMetTimeout(WORKER+'/mna/concept/dealvoorstel?code='+encodeURIComponent(S._bgKey||S.code),{headers:{'x-tussen-key':S._bgKey||S.code}},20000);
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/dealvoorstel?code='+encodeURIComponent(dossier.sleutel),{headers:{'x-tussen-key':dossier.sleutel}},20000);
         var d=await r.json().catch(function(){return{};});
-        var el=document.getElementById('dv-concept-melding');
-        S._dvConceptOp=(d&&d.concept&&d.concept.opgeslagen_op)||0;
+        // Late respons: modal gesloten of ander dossier actief → negeren, niets in de huidige staat schrijven.
+        if(!ov.parentNode||!conceptDossierActueel(dossier))return;
+        var el=ov.querySelector('#dv-concept-melding');
+        S._dvConcept={sleutel:dossier.sleutel,traject:dossier.traject,op:(d&&d.concept&&d.concept.opgeslagen_op)||0};
         if(!el||!d||!d.ok||!d.concept)return;
         el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:6px;padding:8px 12px;margin-bottom:1rem" data-testid="dv-concept-melding">'
           +'<span>Er is een opgeslagen concept van '+esc(new Date(d.concept.opgeslagen_op).toLocaleString('nl-NL'))+'. Opslaan verstuurt niets.</span>'
           +'<button id="dv-concept-open" class="btn-ghost" style="font-size:12px;padding:5px 12px">Concept openen</button></div>';
-        document.getElementById('dv-concept-open').onclick=function(){
+        ov.querySelector('#dv-concept-open').onclick=function(){
+          if(!conceptDossierActueel(dossier)){if(ov.parentNode)document.body.removeChild(ov);conceptDossierGewijzigd();return;}
           if(ov.parentNode)document.body.removeChild(ov);
-          dvToonDocument({bodyHtml:dvSchoonHtml(d.concept.inhoud),bijlageHtml:'',t2:S.traject||{},cijfers:d.concept.cijfers_json||null,kop:'Dealvoorstel — opgeslagen concept',conceptOp:d.concept.opgeslagen_op});
+          dvToonDocument({bodyHtml:dvSchoonHtml(d.concept.inhoud),bijlageHtml:'',t2:S.traject||{},cijfers:d.concept.cijfers_json||null,kop:'Dealvoorstel — opgeslagen concept',conceptOp:d.concept.opgeslagen_op,dossier:dossier});
         };
       }catch(e){}
     })();
@@ -4066,7 +4081,8 @@ function renderBegeleiderDashboard(app){
   // Uitvoerscherm van de indicatieve bieding: na genereren én bij het openen van een opgeslagen concept.
   function bdToonDocument(o){
     var tekst=o.tekst, t2=o.t2||S.traject||{};
-    var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:(S._bdConceptOp||0))};
+    var dossier=o.dossier||conceptDossier();
+    var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:conceptOpVoor(S._bdConcept,dossier))};
     var kanOpslaan=!!(tekst&&tekst!=='Fout bij genereren');
     var out=document.getElementById('bg-doc-out');out.style.display='block';
     var titel='Indicatieve bieding — '+(t2.kantoor_naam||S.code);
@@ -4104,7 +4120,9 @@ function renderBegeleiderDashboard(app){
     document.getElementById('bd-print').onclick=function(){printDoc(document.getElementById('bd-doc-tekst').value,titel,'bieding');};
     document.getElementById('bd-email').onclick=function(){
       var ebtn=this;
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       toonRelianceAkkoord('Indicatieve bieding','bieding',async function(){
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       ebtn.disabled=true;ebtn.textContent='Versturen...';
       secAuditLog('interne_goedkeuring',{document_type:'bieding',verzendkanaal:'email',goedgekeurd_door:bdGoedkeuringCtrl.getNaam()});
       var toList=[t2.contact_email,t2.begeleider_email,t2.koper_email].filter(Boolean);
@@ -4116,6 +4134,7 @@ function renderBegeleiderDashboard(app){
       });
     };
     document.getElementById('bd-naar-dd').onclick=async function(){
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       var nbtn=this;nbtn.disabled=true;nbtn.textContent='Bezig...';
       var lr=await fetch(WORKER+'/mna/logboek/'+S.code,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nieuwe_fase:'due_diligence',auteur_naam:S.traject&&S.traject.begeleider_naam||'Begeleider'})}).then(function(r){return r.json();}).catch(function(){return{};});
       if(lr.ok){nbtn.textContent='✓ Fase: Due Diligence';if(S.traject)S.traject.traject_fase='due_diligence';toast('Traject staat nu op Due Diligence.','ok');}
@@ -4125,12 +4144,13 @@ function renderBegeleiderDashboard(app){
     // DV-AUTOVERZEND-1012 (foutpropagatie): ook de bieding kan los van verzending als concept worden bewaard.
     var bdOpslaanBtn=document.getElementById('bd-opslaan');
     if(bdOpslaanBtn)bdOpslaanBtn.onclick=async function(){
+      if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
       var obtn=this; obtn.disabled=true; obtn.textContent='Opslaan...';
       var st=document.getElementById('bd-opslag-status'); var lbl='\uD83D\uDCBE Opslaan als concept';
       try{
-        var r=await fetchMetTimeout(WORKER+'/mna/concept/bieding',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,inhoud:document.getElementById('bd-doc-tekst').value,basis_op:conceptStaat.op})},30000);
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/bieding',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':dossier.sleutel},body:JSON.stringify({code:dossier.sleutel,inhoud:document.getElementById('bd-doc-tekst').value,basis_op:conceptStaat.op})},30000);
         var d=await r.json().catch(function(){return{};});
-        if(r.ok&&d.ok){conceptStaat.op=d.opgeslagen_op;S._bdConceptOp=d.opgeslagen_op;if(st)st.textContent='Concept opgeslagen op '+new Date(d.opgeslagen_op).toLocaleString('nl-NL')+'; nog niet verstuurd.';toast('Concept opgeslagen. Er is niets verstuurd.','ok');obtn.textContent=lbl;}
+        if(r.ok&&d.ok){conceptStaat.op=d.opgeslagen_op;S._bdConcept={sleutel:dossier.sleutel,traject:dossier.traject,op:d.opgeslagen_op};if(st)st.textContent='Concept opgeslagen op '+new Date(d.opgeslagen_op).toLocaleString('nl-NL')+'; nog niet verstuurd.';toast('Concept opgeslagen. Er is niets verstuurd.','ok');obtn.textContent=lbl;}
         else if(r.status===409&&d.code==='VERSIE_CONFLICT'){conceptStaat.op=d.opgeslagen_op||0;toast(d.error||'Er is intussen een ander concept opgeslagen.','err');obtn.textContent='Toch opslaan (vervangt het andere concept)';}
         else{toast('Opslaan mislukt: '+(d.error||'onbekend'),'err');obtn.textContent=lbl;}
       }catch(e){toast('Opslaan mislukt: '+(e.message||'geen verbinding'),'err');obtn.textContent=lbl;}
@@ -4168,18 +4188,21 @@ function renderBegeleiderDashboard(app){
     document.getElementById('bd-ann').onclick=function(){document.body.removeChild(ov);};
     // DV-AUTOVERZEND-1012: een eerder opgeslagen (nog niet verstuurd) concept is hier terug te openen.
     (async function(){
+      var dossier=conceptDossier();
       try{
-        var r=await fetchMetTimeout(WORKER+'/mna/concept/bieding?code='+encodeURIComponent(S._bgKey||S.code),{headers:{'x-tussen-key':S._bgKey||S.code}},20000);
+        var r=await fetchMetTimeout(WORKER+'/mna/concept/bieding?code='+encodeURIComponent(dossier.sleutel),{headers:{'x-tussen-key':dossier.sleutel}},20000);
         var d=await r.json().catch(function(){return{};});
-        var el=document.getElementById('bd-concept-melding');
-        S._bdConceptOp=(d&&d.concept&&d.concept.opgeslagen_op)||0;
+        if(!ov.parentNode||!conceptDossierActueel(dossier))return;
+        var el=ov.querySelector('#bd-concept-melding');
+        S._bdConcept={sleutel:dossier.sleutel,traject:dossier.traject,op:(d&&d.concept&&d.concept.opgeslagen_op)||0};
         if(!el||!d||!d.ok||!d.concept)return;
         el.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:6px;padding:8px 12px;margin-bottom:1rem" data-testid="bd-concept-melding">'
           +'<span>Er is een opgeslagen concept van '+esc(new Date(d.concept.opgeslagen_op).toLocaleString('nl-NL'))+'. Opslaan verstuurt niets.</span>'
           +'<button id="bd-concept-open" class="btn-ghost" style="font-size:12px;padding:5px 12px">Concept openen</button></div>';
-        document.getElementById('bd-concept-open').onclick=function(){
+        ov.querySelector('#bd-concept-open').onclick=function(){
+          if(!conceptDossierActueel(dossier)){if(ov.parentNode)document.body.removeChild(ov);conceptDossierGewijzigd();return;}
           if(ov.parentNode)document.body.removeChild(ov);
-          bdToonDocument({tekst:String(d.concept.inhoud||''),t2:S.traject||{},kop:'Indicatieve bieding — opgeslagen concept',conceptOp:d.concept.opgeslagen_op});
+          bdToonDocument({tekst:String(d.concept.inhoud||''),t2:S.traject||{},kop:'Indicatieve bieding — opgeslagen concept',conceptOp:d.concept.opgeslagen_op,dossier:dossier});
         };
       }catch(e){}
     })();
