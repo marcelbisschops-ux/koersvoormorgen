@@ -99,6 +99,9 @@ async function start(page, context, baseURL, opts) {
   return { be, extern, fouten };
 }
 
+// Tabbladen (werkregel 71, 10/11-12-2026): de cockpit toont één onderdeel tegelijk; de test klikt zoals de gebruiker.
+const tab = (page, naam) => page.getByRole('tab', { name: naam }).click();
+
 test('partnercockpit: kerncijfers, forecast, opdracht, liquiditeit en versies', async ({ page, context, baseURL }) => {
   const { be, extern, fouten } = await start(page, context, baseURL);
   const kern = page.locator('[data-testid=pc-kerncijfers]');
@@ -108,10 +111,16 @@ test('partnercockpit: kerncijfers, forecast, opdracht, liquiditeit en versies', 
   await expect(kern).toContainText('− € 44.000');
   await expect(kern).toContainText('marge 17.3%');
   await expect(kern).toContainText('alleen de risicogewogen honoraria');
+  // Compact: alleen het actieve tabblad staat in beeld.
+  await expect(page.locator('[data-testid=pc-forecast]')).toBeHidden();
+  await expect(page.locator('[data-testid=pc-opdrachten]')).toBeHidden();
+  await tab(page, 'Forecast en liquiditeit');
+  await expect(kern).toBeHidden();
   const fc = page.locator('[data-testid=pc-forecast]');
   await expect(fc).toContainText('€ 33.500');
   await expect(fc).toContainText('€ 22.500');
   await expect(page.locator('[data-testid=pc-maanden] tbody tr')).toHaveCount(12);
+  await tab(page, 'Per opdracht');
   const op = page.locator('[data-testid=pc-opdrachten]');
   await expect(op).toContainText('Synth Overname BV');
   await expect(op).toContainText('kans 60%');
@@ -131,9 +140,11 @@ test('partnercockpit: kerncijfers, forecast, opdracht, liquiditeit en versies', 
   await expect.poll(() => be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/onderdeel').length).toBe(1);
   expect(be.st.posts.find((p) => p[0] === '/mna/partnercockpit/onderdeel')[1]).toEqual({ onderdeel_id: 'hon-2', factuur_vertraging_dagen: null, betaaltermijn_dagen: 60, rev: 0 });
   // Liquiditeit en versies.
+  await tab(page, 'Forecast en liquiditeit');
   const lq = page.locator('[data-testid=pc-liquiditeit]');
   await expect(lq).toContainText('€ 35.500');
   await expect(lq).toContainText('geen budget');
+  await tab(page, 'Budget, import en versies');
   const vs = page.locator('[data-testid=pc-versies]');
   await expect(vs).toContainText('120%');
   await expect(vs).toContainText('€ 38.000');
@@ -143,9 +154,13 @@ test('partnercockpit: kerncijfers, forecast, opdracht, liquiditeit en versies', 
 
 test('partnercockpit: scenario valt weg, met vergelijking en terug naar de basis', async ({ page, context, baseURL }) => {
   const { be, fouten } = await start(page, context, baseURL);
+  await tab(page, 'Per opdracht');
   await expect(page.locator('[data-testid=pc-opdrachten]')).toContainText('Synth Overname BV');
   await page.getByLabel('Scenario voor Synth Overname BV').selectOption('weg');
   await expect(page.locator('[data-testid=pc-scenario]')).toContainText('Scenario actief');
+  // Na het hertekenen blijft het gekozen tabblad open.
+  await expect(page.locator('[data-testid=pc-opdrachten]')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Per opdracht' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('[data-testid=pc-scenario]')).toContainText('€ 11.000');
   expect(be.st.gets.some((q) => /scenario=MASYN036(%3A|:)weg/.test(q))).toBe(true);
   await page.getByRole('button', { name: 'Terug naar de basis' }).click();
@@ -156,6 +171,7 @@ test('partnercockpit: scenario valt weg, met vergelijking en terug naar de basis
 
 test('partnercockpit: import met kolomtoewijzing; twijfel wordt geweigerd, daarna gelukt', async ({ page, context, baseURL }) => {
   const { be, fouten } = await start(page, context, baseURL);
+  await tab(page, 'Budget, import en versies');
   const im = page.locator('[data-testid=pc-import]');
   await page.getByLabel('Bronprofiel').selectOption('afas');
   await page.getByLabel('Bestand kiezen').setInputFiles({ name: 'synth-realisatie.csv', mimeType: 'text/csv', buffer: Buffer.from('Datum;Rekening;Bedrag\n2026-11-01;8000;10.000,00\n2026-11-02;4000;4.000,00\n2026-11-03;8000;1.000,00\n') });
@@ -181,6 +197,7 @@ test('partnercockpit: import met kolomtoewijzing; twijfel wordt geweigerd, daarn
 
 test('partnercockpit: budget en realisatie handmatig invullen per maand', async ({ page, context, baseURL }) => {
   const { be, fouten } = await start(page, context, baseURL);
+  await tab(page, 'Budget, import en versies');
   const hm = page.locator('[data-testid=pc-handmatig]');
   const posts = () => be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').map((p) => p[1]);
   await expect(hm).toContainText('Budget en realisatie handmatig invullen');
