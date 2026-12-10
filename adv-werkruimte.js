@@ -1442,6 +1442,19 @@ function wrWerkverdeling(lid) {
   });
   return { opdr: opdr, open: open, laat: laat };
 }
+// Werkregel 71 (11-12-2026): Kantoorbeheer in tabbladen i.p.v. één lange pagina (was 1556 px hoog bij twee medewerkers).
+function wrKbTabs(eig) { return [['medewerkers', 'Medewerkers en werkverdeling'], ['rechten', 'Rollen en rechten']].concat(eig ? [['instellingen', 'Kantoorinstellingen']] : []).concat([['modules', 'Modules']]); }
+function wrKbTab(eig) { var t = WR.kbTab; return wrKbTabs(eig).some(function (x) { return x[0] === t; }) ? t : 'medewerkers'; }
+function wrKbO(t, eig) { return '<div class="wr-kb-tab" data-kb-tab="' + t + '"' + (t === wrKbTab(eig) ? '' : ' hidden') + '>'; }
+function wrKbTabsHtml(eig) {
+  var a = wrKbTab(eig);
+  return '<div class="kd-tabs" role="tablist" aria-label="Onderdelen van kantoorbeheer" data-testid="kb-tabs">' + wrKbTabs(eig).map(function (t) { return '<button type="button" role="tab" class="kd-tab' + (t[0] === a ? ' kd-actief' : '') + '" data-kb-knop="' + t[0] + '" aria-selected="' + (t[0] === a) + '" onclick="wrKbKiesTab(this.dataset.kbKnop)">' + t[1] + '</button>'; }).join('') + '</div>';
+}
+function wrKbKiesTab(t) {
+  WR.kbTab = t;
+  document.querySelectorAll('[data-kb-tab]').forEach(function (el) { el.hidden = el.getAttribute('data-kb-tab') !== t; });
+  document.querySelectorAll('[data-kb-knop]').forEach(function (b) { var aan = b.getAttribute('data-kb-knop') === t; b.classList.toggle('kd-actief', aan); b.setAttribute('aria-selected', String(aan)); });
+}
 function wrTekenKantoor() {
   var k = WR.kantoor, h = '<div class="wr-kop"><h1 class="wr-titel">Kantoorbeheer</h1><div class="wr-sub">Je kantoor op één plek: medewerkers en werkverdeling, rollen en rechten, modules, huisstijl en koppelingen.</div></div>';
   if (!k) h += '<div class="wr-sub">Laden…</div>';
@@ -1452,7 +1465,7 @@ function wrTekenKantoor() {
     h += '<div class="wr-paneel"><b>' + wrEsc(k.kantoor.naam) + '</b> <span class="wr-sub">· je rol: ' + (eig ? 'kantooreigenaar' : 'medewerker') + '</span>'
       + '<div class="wr-balk"><button type="button" class="btn-outline wr-klein" onclick="renderHuisstijlModal()">Huisstijl</button>' + (G.isTester ? '' : '<button type="button" class="btn-outline wr-klein" onclick="renderKostenModal()">Kosten</button>') + '<button type="button" class="btn-outline wr-klein" onclick="wrToon(\'koppelingen\')">Koppelingen</button></div></div>';
     var cel = function (w, v) { return '<td class="wr-getal">' + (w ? String(v) : '<span class="wr-onbekend">onbekend</span>') + '</td>'; };
-    h += '<h2 class="wr-h">Medewerkers en werkverdeling</h2><div class="wr-tabel-wrap"><table class="wr-tabel" id="wr-medewerkers"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Relaties</th><th>Opdrachten</th><th>Open acties</th><th>Te laat</th><th>Laatst ingelogd</th>' + (eig ? '<th></th>' : '') + '</tr></thead><tbody>'
+    h += wrKbTabsHtml(eig) + wrKbO('medewerkers', eig) + '<h2 class="wr-h">Medewerkers en werkverdeling</h2><div class="wr-tabel-wrap"><table class="wr-tabel" id="wr-medewerkers"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Relaties</th><th>Opdrachten</th><th>Open acties</th><th>Te laat</th><th>Laatst ingelogd</th>' + (eig ? '<th></th>' : '') + '</tr></thead><tbody>'
       + k.leden.map(function (l) {
         var w = wrWerkverdeling(l);
         return '<tr data-lid="' + wrEsc(l.id) + '"><td>' + wrEsc(l.naam) + (l.ik ? ' <span class="wr-sub">(jij)</span>' : '') + '</td><td>' + wrEsc(l.email) + '</td><td>' + (l.rol === 'eigenaar' ? 'Kantooreigenaar' : 'Medewerker') + '</td><td>' + wrEsc(l.status) + '</td><td>' + wrEsc(WR_CRM_TOEGANG[l.crm_toegang] || l.crm_toegang || '') + '</td>'
@@ -1462,12 +1475,12 @@ function wrTekenKantoor() {
       }).join('')
       + '</tbody></table></div>'
       + '<div class="wr-sub">Opdrachten: opdrachten op naam van de medewerker. Open acties en te laat: acties uit het OHW-overleg met de medewerker als eigenaar.' + (ovFout ? ' Het OHW-overleg kon niet worden geladen; de werkverdeling is daarom onbekend.' : !WR.overleg ? ' Werkverdeling wordt geladen…' : '') + '</div>'
-      + (eig ? wrMedBeheerHtml() : '');
-    h += '<h2 class="wr-h">Rollen en rechten</h2><div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th></th><th>Kantooreigenaar</th><th>Medewerker</th></tr></thead><tbody>'
-      + WR_RECHTEN.map(function (r) { return '<tr><td>' + wrEsc(r[0]) + '</td><td>' + wrEsc(r[1]) + '</td><td>' + wrEsc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
-    if (eig) h += wrKInstHtml();
-    h += '<h2 class="wr-h">Modules</h2>' + k.modules.map(function (m) { return '<div class="wr-regel">' + (m.aan ? '<span class="wr-label wr-groen">Aan</span>' : '<span class="wr-label wr-grijs">Uit</span>') + ' ' + wrEsc(m.naam) + '</div>'; }).join('')
-      + '<div class="wr-sub">Een module aan- of uitzetten? Neem contact op met Bisschops Financing.</div>';
+      + (eig ? wrMedBeheerHtml() : '') + '</div>';
+    h += wrKbO('rechten', eig) + '<h2 class="wr-h">Rollen en rechten</h2><div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th></th><th>Kantooreigenaar</th><th>Medewerker</th></tr></thead><tbody>'
+      + WR_RECHTEN.map(function (r) { return '<tr><td>' + wrEsc(r[0]) + '</td><td>' + wrEsc(r[1]) + '</td><td>' + wrEsc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+    if (eig) h += wrKbO('instellingen', eig) + wrKInstHtml() + '</div>';
+    h += wrKbO('modules', eig) + '<h2 class="wr-h">Modules</h2>' + k.modules.map(function (m) { return '<div class="wr-regel">' + (m.aan ? '<span class="wr-label wr-groen">Aan</span>' : '<span class="wr-label wr-grijs">Uit</span>') + ' ' + wrEsc(m.naam) + '</div>'; }).join('')
+      + '<div class="wr-sub">Een module aan- of uitzetten? Neem contact op met Bisschops Financing.</div></div>';
   }
   wrPagina('kantoor', h);
 }

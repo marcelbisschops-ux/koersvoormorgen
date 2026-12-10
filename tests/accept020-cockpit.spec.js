@@ -944,6 +944,7 @@ test('stap 5 kantoorbeheer: overleg niet te laden geeft onbekend, nooit 0', asyn
 test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, alleen die velden gaan mee', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL, { crm: false });
   await nav(page, 'Medewerkers, rechten en modules');
+  await page.getByRole('tab', { name: 'Kantoorinstellingen' }).click(); // tabblad sinds 11-12 (werkregel 71)
   const ki = page.locator('[data-testid=kantoorinstellingen]');
   await expect(ki).toContainText('Nog geen standaardhonorarium.');
   await ki.locator('#wr-ki-start').selectOption('7');
@@ -990,6 +991,7 @@ test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, a
 test('kantoorinstellingen: kostencategorieën toevoegen en verwijderen, dubbele naam geweigerd, alleen instellingvelden mee', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL, { crm: false });
   await nav(page, 'Medewerkers, rechten en modules');
+  await page.getByRole('tab', { name: 'Kantoorinstellingen' }).click(); // tabblad sinds 11-12 (werkregel 71)
   const ki = page.locator('[data-testid=kantoorinstellingen]');
   await expect(ki).toContainText('Nog geen kostencategorieën.');
   const f = ki.locator('[data-testid=ki-cat-form]');
@@ -1021,6 +1023,8 @@ test('kantoorinstellingen: een medewerker ziet ze niet en vraagt ze niet op', as
   await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('#wr-medewerkers')).toBeVisible();
   await expect(page.locator('[data-testid=kantoorinstellingen]')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Kantoorinstellingen' })).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Modules' })).toHaveCount(1);
   await expect(page.locator('body')).not.toContainText('Kantoorinstellingen');
   expect(be.st.posts.filter((x) => x[0] === 'instellingen')).toEqual([]);
   expect(net.fouten).toEqual([]);
