@@ -23,6 +23,9 @@ import { randomBytes } from 'node:crypto';
 const PROD = 'https://kantoorinzicht.marcel-bisschops.workers.dev';
 const STAG = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 const isProd = process.argv.includes('--productie');
+// --alleen-p1 (11-12-2026, R-P1-DAGWERK-1211): alleen setup + de begeleider-voorwaardencontrole + opruimen. Accepteert in
+// de setup NIET alle codes vooraf, anders zou de controle het verkoperakkoord meetellen en de herstelde poort niet raken.
+const alleenP1 = process.argv.includes('--alleen-p1');
 const WORKER = (process.env.WORKER_URL || (isProd ? PROD : STAG)).replace(/\/$/, '');
 if (isProd !== (WORKER === PROD)) { console.error('Weigert: --productie hoort exact bij de productie-worker.'); process.exit(2); }
 const ADMIN = registreerGeheim(process.env.KVM_ADMIN_KEY || process.env.ADMIN_KEY || '');
@@ -82,7 +85,7 @@ async function setup() {
   state.traject = { code: c.json.code, v: c.json.verkoper_inlogcode || c.json.code, koper: c.json.koper_code, tussen: registreerGeheim(c.json.tussen_code) };
   registreerGeheim(state.traject.koper);
   reg('synthetisch extern traject aangemaakt', { traject: state.traject.code });
-  for (const code of [state.traject.v, state.traject.tussen, state.traject.koper]) {
+  if (!alleenP1) for (const code of [state.traject.v, state.traject.tussen, state.traject.koper]) {
     await api('POST', '/mna/platformvoorwaarden/accepteren', { body: { code } });
   }
   const fees = d1('SELECT fee_type, test_boeking, gefactureerd_op FROM platform_fee_events WHERE traject_id=' + q(state.traject.code));
@@ -235,14 +238,34 @@ async function opruimen() {
   }
 }
 
+// P1 dagelijks werk (BE f1c5e92): de begeleider gebruikt het traject-ID als verwijzing in het pad met de eigen sleutel in
+// x-tussen-key; de voorwaardenpoort toetst dan het eigen (tussenpersoon)akkoord, niet dat van de verkoper. Alleen
+// leesroute (communicatielog), geen mail of mutatie buiten het akkoord van de synthetische begeleider zelf.
+async function p1Begeleider() {
+  const tr = state.traject, pad = '/mna/communicatielog/' + encodeURIComponent(tr.code);
+  const a = await api('GET', pad, { headers: T(tr.tussen) });
+  check('p1 · zonder enig akkoord: begeleider geweigerd door de voorwaardenpoort', a.status === 403 && a.json && a.json.error === 'voorwaarden_niet_geaccepteerd', 'status ' + a.status);
+  const acc = await api('POST', '/mna/platformvoorwaarden/accepteren', { body: { code: tr.tussen } });
+  check('p1 · begeleider accepteert eigen voorwaarden (alleen tussenpersoon)', acc.status === 200 && acc.json && acc.json.ok, 'status ' + acc.status);
+  const b = await api('GET', pad, { headers: T(tr.tussen) });
+  check('p1 · traject-ID in pad + eigen sleutel, verkoper nog niet geaccepteerd: toegelaten', b.status === 200, 'status ' + b.status + (b.json && b.json.error ? ' ' + b.json.error : ''));
+  const c = await api('GET', pad, { headers: T('ZZ' + randomBytes(4).toString('hex').toUpperCase()) });
+  check('p1 · verkeerde sleutel: niet toegelaten', c.status !== 200, 'status ' + c.status);
+  const d = await api('GET', pad, {});
+  check('p1 · zonder sleutel: verkoperrol, zonder verkoperakkoord geweigerd', d.status === 403, 'status ' + d.status);
+  reg('p1 begeleider-voorwaardencontrole uitgevoerd (alleen leesroute communicatielog)');
+}
+
 console.log('Productiecontrole externe identiteiten — ' + (isProd ? 'PRODUCTIE' : 'staging') + ' (' + PREFIX + ')');
 try {
   const lijst = await setup();
+  if (alleenP1) await p1Begeleider(); else {
   await n102(lijst);
   await n6();
   await n184();
   await n114en136();
   await n207();
+  }
 } catch (e) {
   check('uitvoering zonder onverwachte fout', false, String(e.message || e).slice(0, 300));
 } finally {
