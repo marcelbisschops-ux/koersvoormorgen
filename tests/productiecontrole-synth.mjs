@@ -9,6 +9,7 @@
 // - Beheersleutel: uit de omgeving (KVM_ADMIN_KEY) of verborgen ingevoerd; wordt nooit getoond of weggeschreven.
 // Gebruik: node tests/productiecontrole-synth.mjs --staging   |   node tests/productiecontrole-synth.mjs --productie
 import fs from 'node:fs';
+import { eindoordeel } from './productiecontrole-eind.mjs';
 import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
 import readline from 'node:readline';
 const PROD = process.argv.includes('--productie');
@@ -101,6 +102,7 @@ try {
     console.log('Opruiming: verwijderen ' + d.status + ', traject daarna ' + na.status + (na.status === 404 ? ' (weg)' : ' (CONTROLEER)'));
   }
   BEWIJS.klaar = new Date().toISOString();
+  eindoordeel(BEWIJS, ['N-85', '#64', '#54/#55', '#65', '#67', '#52a', '#52b', '#52c', '#91a', '#91b', '#91c'], !!T);
   const pad = new URL('./rapporten/productiecontrole-' + BEWIJS.omgeving + '-' + ts + '.json', import.meta.url);
   fs.mkdirSync(new URL('./rapporten/', import.meta.url), { recursive: true });
   fs.writeFileSync(pad, JSON.stringify(BEWIJS, null, 2));

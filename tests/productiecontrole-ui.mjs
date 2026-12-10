@@ -4,6 +4,7 @@
 // wordt NIET aangeklikt (dat start een downloadmail). Ruimt alleen het eigen dossier op.
 // Gebruik: node tests/productiecontrole-ui.mjs --staging | --productie   (sleutel uit KVM_ADMIN_KEY, nooit getoond)
 import fs from 'node:fs';
+import { eindoordeel } from './productiecontrole-eind.mjs';
 import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
 import { chromium } from 'playwright';
 const PROD = process.argv.includes('--productie');
@@ -73,6 +74,7 @@ try {
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (T) { const d = await api('POST', '/admin/delete/mna/' + encodeURIComponent(T.id), { headers: { 'x-admin-key': ADMIN } }); const na = await api('GET', '/mna/traject/' + encodeURIComponent(T.b), { headers: { 'x-tussen-key': T.b } }); BEWIJS.opruiming = { verwijderen: d.status, daarna_traject: na.status }; console.log('Opruiming: verwijderen ' + d.status + ', traject daarna ' + na.status + (na.status === 404 ? ' (weg)' : ' (CONTROLEER)')); }
+  eindoordeel(BEWIJS, ['#68', '#63'], !!T);
   const pad = new URL('./rapporten/productiecontrole-ui-' + BEWIJS.omgeving + '-' + ts + '.json', import.meta.url);
   fs.mkdirSync(new URL('./rapporten/', import.meta.url), { recursive: true }); fs.writeFileSync(pad, JSON.stringify(BEWIJS, null, 2)); console.log('Bewijs: ' + pad.pathname);
 }

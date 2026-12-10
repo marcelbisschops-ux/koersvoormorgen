@@ -6,6 +6,7 @@
 // rol, niet uit het verzoek), N-128 (groepstotaal na verwijderen entiteit).
 // Gebruik: node tests/productiecontrole-synth2.mjs --staging | --productie   (sleutel uit KVM_ADMIN_KEY, nooit getoond)
 import fs from 'node:fs';
+import { eindoordeel } from './productiecontrole-eind.mjs';
 import { registreerGeheim } from './maskeer-geheimen.mjs'; // N-166
 const PROD = process.argv.includes('--productie');
 // --alleen=N-168,N-128: alleen die controles (geen herhaling van al bewezen controles, werkregel 43).
@@ -108,6 +109,7 @@ try {
     console.log('Opruiming: verwijderen ' + d.status + ', traject daarna ' + na.status + (na.status === 404 ? ' (weg)' : ' (CONTROLEER)'));
   }
   BEWIJS.klaar = new Date().toISOString();
+  eindoordeel(BEWIJS, ['N-146', 'N-197', 'N-132', 'N-128', 'N-168'].filter(doe), !!T);
   const pad = new URL('./rapporten/productiecontrole2-' + BEWIJS.omgeving + '-' + ts + '.json', import.meta.url);
   fs.mkdirSync(new URL('./rapporten/', import.meta.url), { recursive: true });
   fs.writeFileSync(pad, JSON.stringify(BEWIJS, null, 2));
