@@ -7,6 +7,9 @@
 // Gebruik: node tests/productiecontrole-synth2.mjs --staging | --productie   (sleutel uit KVM_ADMIN_KEY, nooit getoond)
 import fs from 'node:fs';
 const PROD = process.argv.includes('--productie');
+// --alleen=N-168,N-128: alleen die controles (geen herhaling van al bewezen controles, werkregel 43).
+const ALLEEN = ((process.argv.find((a) => a.startsWith('--alleen=')) || '').split('=')[1] || '').split(',').filter(Boolean);
+const doe = (id) => !ALLEEN.length || ALLEEN.includes(id);
 const W = PROD ? 'https://kantoorinzicht.marcel-bisschops.workers.dev' : 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 let ADMIN = process.env.KVM_ADMIN_KEY || '';
 if (!ADMIN && !PROD) { try { ADMIN = (fs.readFileSync(new URL('./.env.staging.local', import.meta.url), 'utf8').match(/^ADMIN_KEY=(.*)$/m) || [])[1] || ''; } catch (e) {} }
@@ -30,6 +33,7 @@ try {
   const H = { 'x-tussen-key': T.b };
   const rij = async (fase, ent) => { const t = await api('GET', '/mna/traject/' + encodeURIComponent(T.b), { headers: H }); return ((t.json && t.json.data) || []).find((x) => x.fase_id === fase && (ent ? x.entiteit_id === ent : !x.entiteit_id)) || null; };
 
+  if (doe('N-146')) {
   // N-146: twee partijen met hetzelfde (verouderde) scherm; tweede wijziging van hetzelfde veld → 409, niets overschreven.
   const leeg = { items: { 0: false }, redflags: { 0: false } };
   let s = await api('POST', '/mna/save', { body: { code: T.v, fase_id: 'financieel', data_json: { omzet3: veld('1000000') }, checklist_json: leeg, notitie: '', basis: {} } });
@@ -42,6 +46,8 @@ try {
   const na146 = await rij('financieel');
   controle('N-146', 'twee partijen/schermen overschrijven elkaars invoer niet stil (409, eerste wijziging blijft)', sA.status === 200 && sB.status === 409 && sB.json.code === 'VELD_CONFLICT' && na146.notitie === 'Notitie verkoper', 'A ' + sA.status + ', B ' + sB.status + ' ' + (sB.json.code || '') + ', notitie behouden ' + (na146.notitie === 'Notitie verkoper'));
 
+  }
+  if (doe('N-197')) {
   // N-197: interne voorgesprekgegevens van de begeleider niet zichtbaar voor de verkoper.
   const MERK = 'INTERN-' + ts;
   const vg = await api('POST', '/mna/save', { headers: H, body: { code: T.b, fase_id: 'voorgesprek', data_json: { adv_notitie: { label: 'Adviseur notitie', value: MERK } }, basis: {} } });
@@ -51,6 +57,8 @@ try {
   controle('N-197', 'voorgesprek/adviseursnotitie onzichtbaar en onwijzigbaar voor de verkoper', vg.status === 200 && verk.status === 200 && !verk.tekst.includes(MERK) && !(verk.json.data || []).some((r) => r.fase_id === 'voorgesprek') && verkSave.status === 403 && vgNa && vgNa.data_json.includes(MERK),
     'begeleider opslaan ' + vg.status + ', verkoper ziet merk ' + verk.tekst.includes(MERK) + ', verkoper opslaan ' + verkSave.status + ', begeleider-data behouden ' + !!(vgNa && vgNa.data_json.includes(MERK)));
 
+  }
+  if (doe('N-132')) {
   // N-132: koper reageert op een Q&A-vraag en stuurt een andere naam mee; opgeslagen afzender komt uit de rol.
   const vr = await api('POST', '/mna/qa/' + encodeURIComponent(T.k), { body: { vraag: 'TEST synthetische vraag ' + ts, fase_id: 'financieel', gesteld_door: 'koper' } });
   const lijst1 = await api('GET', '/mna/qa/' + encodeURIComponent(T.b), { headers: H });
@@ -69,6 +77,8 @@ try {
   }
   controle('N-132', 'Q&A-reactie: afzender uit de rol, meegestuurde naam genegeerd', ok132, n132);
 
+  }
+  if (doe('N-128')) {
   // N-128: groepstotaal herberekend na verwijderen van een entiteit.
   const e1 = await api('POST', '/mna/entiteiten/' + encodeURIComponent(T.b), { headers: H, body: { naam: 'TEST Synth Werkmaatschappij A ' + ts } });
   const e2 = await api('POST', '/mna/entiteiten/' + encodeURIComponent(T.b), { headers: H, body: { naam: 'TEST Synth Werkmaatschappij B ' + ts } });
@@ -79,6 +89,13 @@ try {
   const del = await api('POST', '/mna/entiteiten/' + encodeURIComponent(T.b), { headers: H, body: { actie: 'verwijderen', id: e2.json.id } });
   const g2 = await rij('financieel'); const som2 = g2 && JSON.parse(g2.data_json).omzet1;
   controle('N-128', 'groepstotaal herberekend na verwijderen van een entiteit', !!som1 && som1.value === '1500000' && del.status === 200 && !!som2 && som2.value === '1000000', 'vóór ' + (som1 && som1.value) + ', verwijderen ' + del.status + ', na ' + (som2 && som2.value));
+  }
+  if (doe('N-168')) {
+    // N-168: NDA-PDF wordt gegenereerd. De route maakt eerst de PDF (mislukt = 502, niets verstuurd) en verstuurt daarna;
+    // het .invalid-adres laat de maillaag de verzending overslaan. 200 ok = PDF gemaakt.
+    const nda = await api('POST', '/mna/nda/email', { headers: H, body: { code: T.b, nda_tekst: 'TEST Synthetische geheimhoudingsovereenkomst ' + ts + '. Partijen houden alle informatie vertrouwelijk.', to: [MAIL('nda')] } });
+    controle('N-168', 'NDA-PDF wordt gegenereerd (geen PDF-fout), verzending alleen naar .invalid', nda.status === 200 && nda.json.ok === true, 'HTTP ' + nda.status + ' ' + (nda.json.error || (nda.json.ok ? 'ok' : '')));
+  }
 } catch (e) {
   BEWIJS.fout = String(e.message || e).slice(0, 200); console.log('GESTOPT: ' + BEWIJS.fout);
 } finally {
