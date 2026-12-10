@@ -70,7 +70,9 @@ function controleerWorker() {
 }
 
 function controleerPages() {
-  const lijst = wrangler('pages', 'deployment', 'list', '--project-name', PAGES);
+  // Alleen productiedeployments opvragen: de lijst toont de 25 nieuwste, en na een dag met veel previewdeploys (pre-push-suites)
+  // viel de productiedeployment daarbuiten ('Geen productie-deployment gevonden', release 10-12-2026).
+  const lijst = wrangler('pages', 'deployment', 'list', '--project-name', PAGES, '--environment', 'production');
   const prod = lijst.find((r) => String(r.Environment || '').toLowerCase() === 'production');
   if (!prod) return { onderdeel: 'pages', ok: false, reden: 'Geen productie-deployment gevonden.' };
   const kort = String(prod.Source || '');
