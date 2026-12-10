@@ -68,13 +68,33 @@ try {
   await page.waitForFunction(() => window.__printTekst !== null, null, { timeout: 20000 }).catch(() => {});
   const printTekst = await page.evaluate(() => window.__printTekst || '');
   controle('#63', 'dealvoorstel zichtbaar in het dashboard en printbaar met de juiste inhoud', zichtbaar && printTekst.includes(MERK) && !/verkoopmemorandum/i.test(printTekst), 'zichtbaar ' + zichtbaar + ', printdocument ' + (printTekst ? printTekst.length + ' tekens, merk ' + printTekst.includes(MERK) : 'niet gevormd'));
+  // #61: NDA printen geeft de NDA, niet het verkoopmemorandum. Gebruikerspad: documentkaart NDA in de dossierreis,
+  // composer opent (vast sjabloon, geen AI), Print / PDF → printdocument bevat de NDA-onderdelen.
+  await page.evaluate(() => { const o = document.getElementById('bg-doc-out'); if (o) o.style.display = 'none'; });
+  await naarJourney();
+  await page.evaluate(() => { const k = document.getElementById('bg-nda-composer-actie'); const p = k && k.closest('[data-jr-paneel]'); if (p && p.hidden) { const b = document.querySelector('#jr-begeleider [data-jr-fase="' + p.getAttribute('data-jr-paneel') + '"]'); if (b) b.click(); } });
+  await page.waitForTimeout(600);
+  await page.locator('#bg-nda-composer-actie').scrollIntoViewIfNeeded({ timeout: 15000 });
+  await page.locator('#bg-nda-composer-actie').click();
+  // Nog geen NDA in dit synthetische dossier: de gebruiker maakt hem aan uit het vaste sjabloon (geen AI).
+  if (await page.locator('#mou-nieuw').waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false)) await page.locator('#mou-nieuw').click();
+  await page.locator('#mou-print').waitFor({ state: 'visible', timeout: 30000 });
+  const kop = ((await page.locator('#bg-doc-out').textContent().catch(() => '')) || '').slice(0, 400);
+  await page.evaluate(() => { window.__printTekst = null; });
+  await page.locator('#mou-print').click();
+  if (await page.locator('#reliance-naam').waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false)) { await page.locator('#reliance-naam').fill('Synth Begeleider'); await page.locator('#reliance-ok').click(); }
+  await page.waitForFunction(() => window.__printTekst !== null, null, { timeout: 20000 }).catch(() => {});
+  const ndaPrint = await page.evaluate(() => window.__printTekst || '');
+  const isNda = /geheimhouding|vertrouwelijk/i.test(ndaPrint) && /NDA|geheimhouding/i.test(kop);
+  const geenMemo = !/verkoopmemorandum|informatiememorandum/i.test(ndaPrint);
+  controle('#61', 'NDA printen levert de NDA (niet het verkoopmemorandum)', !!ndaPrint && isNda && geenMemo, 'printdocument ' + (ndaPrint ? ndaPrint.length + ' tekens, NDA ' + isNda + ', geen memorandum ' + geenMemo : 'niet gevormd'));
 } catch (e) {
   BEWIJS.fout = String(e.message || e).slice(0, 200); console.log('GESTOPT: ' + BEWIJS.fout);
   if (process.env.KVM_UI_DEBUG && browser) { try { const pg = browser.contexts()[0].pages()[0]; await pg.screenshot({ path: process.env.KVM_UI_DEBUG }); console.log('toasts: ' + (await pg.evaluate(() => [...document.querySelectorAll('.toast,#toast,[role=alert],[role=dialog]')].map((x) => x.textContent.trim().slice(0, 120)).join(' || ')))); } catch (x) {} }
 } finally {
   if (browser) await browser.close().catch(() => {});
   if (T) { const d = await api('POST', '/admin/delete/mna/' + encodeURIComponent(T.id), { headers: { 'x-admin-key': ADMIN } }); const na = await api('GET', '/mna/traject/' + encodeURIComponent(T.b), { headers: { 'x-tussen-key': T.b } }); BEWIJS.opruiming = { verwijderen: d.status, daarna_traject: na.status }; console.log('Opruiming: verwijderen ' + d.status + ', traject daarna ' + na.status + (na.status === 404 ? ' (weg)' : ' (CONTROLEER)')); }
-  eindoordeel(BEWIJS, ['#68', '#63'], !!T);
+  eindoordeel(BEWIJS, ['#68', '#63', '#61'], !!T);
   const pad = new URL('./rapporten/productiecontrole-ui-' + BEWIJS.omgeving + '-' + ts + '.json', import.meta.url);
   fs.mkdirSync(new URL('./rapporten/', import.meta.url), { recursive: true }); fs.writeFileSync(pad, JSON.stringify(BEWIJS, null, 2)); console.log('Bewijs: ' + pad.pathname);
 }

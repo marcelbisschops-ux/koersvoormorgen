@@ -3590,7 +3590,9 @@ function renderBegeleiderDashboard(app){
   // Uitvoerscherm van het dealvoorstel: na genereren én bij het openen van een opgeslagen concept.
   function dvToonDocument(o){
     var bodyHtml=o.bodyHtml, bijlageHtml=o.bijlageHtml||'', t2=o.t2||S.traject||{}, cijfers=o.cijfers||null;
-    var dossier=o.dossier||conceptDossier();
+    // R-UX-0412-I: de aanroeper geeft het vastgelegde dossier altijd mee; zonder (of niet meer actief) niets tonen.
+    var dossier=o.dossier;
+    if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
     var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:conceptOpVoor(S._dvConcept,dossier)),forceer:false};
     var out=document.getElementById('bg-doc-out');
     out.style.display='block';
@@ -3827,6 +3829,11 @@ function renderBegeleiderDashboard(app){
     document.getElementById('dv-dcfgv-aan').onchange=function(){document.getElementById('dv-dcfgv-velden').style.display=this.checked?'block':'none';};
 
     document.getElementById('dv-ok').onclick=async function(){
+      // R-UX-0412-I (P1): het dossier wordt vastgelegd bij de start van de generatie; na elke wachtstap wordt
+      // gecontroleerd dat het nog actief is. Zo niet: afbreken zonder iets te tonen, op te slaan of terug te zetten
+      // (S hoort dan al bij het andere dossier).
+      var genDossier=conceptDossier();
+      var genAf=function(){ if(ov.parentNode)document.body.removeChild(ov); conceptDossierGewijzigd(); };
       // KVM-014 / werkregel 59: een handmatige bewezen EBITDA is alleen een gemotiveerde uitzondering.
       var _ebBron=(typeof finEbitdaBronStatus==='function')?finEbitdaBronStatus():{bron:'handmatig',motivering:'',fout:''};
       if(_ebBron.fout){var _e0=document.getElementById('dv-err');_e0.textContent=_ebBron.fout;_e0.style.display='block';return;}
@@ -3959,6 +3966,7 @@ function renderBegeleiderDashboard(app){
         var tmModel=(typeof tmHaalModel==='function')?await tmHaalModel():null;
         // MASTER #91 B3: financiële analyse (worker/46) voor de waarderingsketen; bij een fout null → keten zonder broncijfers.
         var finOv=(typeof finHaal==='function')?await finHaal().then(function(x){return x&&x.s===200&&x.d&&x.d.ok===true?x.d:null;},function(){return null;}):null;
+        if(!conceptDossierActueel(genDossier)){genAf();return;}
         var verkBedr=dvVerkoperBedragen(p,closing,opbrengstBrug);
         var zopa=dvBerekenZopaTradeSpace(p,closing,opbrengstBrug);
         var batna=isSellDv?dvBerekenBatna(p,closing,opbrengstBrug):null;
@@ -4046,11 +4054,12 @@ function renderBegeleiderDashboard(app){
         // gestructureerde lijst (zie dvBouwCijfers); publiek → hoofdstukken, intern → bijlage.
         var _dvCijferSets=dvBouwCijfers(p,{verkoperNaam:(t2.kantoor_naam||S.code),grondslagOmzet:_grondslagOmzet,opbrengstBrug:opbrengstBrug,verkBedr:verkBedr,closing:closing,dcf:dcf,zopa:zopa,earnOut:earnOut,vendorLoanRows:vendorLoanRows,ruilverhouding:ruilverhouding,altWaardering:altWaardering,synergie:synergie,scenarios:scenarios,dcfGevoeligheid:dcfGevoeligheid,managementRisico:_mrDv,batna:batna,isSellDv:isSellDv});
         var dvCijfers=_dvCijferSets.publiek, dvCijfersIntern=_dvCijferSets.intern;
-        var resp=await fetchMetTimeout(WORKER+'/mna/dealvoorstel/hoofdstukken/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,contextBlok:contextBlok,vlaggen:dvVlaggen,cijfers:dvCijfers})},300000);
+        var resp=await fetchMetTimeout(WORKER+'/mna/dealvoorstel/hoofdstukken/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':genDossier.sleutel},body:JSON.stringify({code:genDossier.sleutel,contextBlok:contextBlok,vlaggen:dvVlaggen,cijfers:dvCijfers})},300000);
         var rd=await resp.json().catch(function(){return{};});
         if(!resp.ok||!rd.ok||!rd.tekst){
           throw new Error(dvGenereerFout(resp,rd,'Genereren van het dealvoorstel is mislukt (leeg antwoord). Zijn er veel optionele onderdelen tegelijk aangevinkt (buy-and-build, vendor loan, aandelenruil, alternatieve waardering, synergie, scenario’s, DCF-gevoeligheid)? Zet er een paar uit en probeer opnieuw — de gecombineerde tekst kan dan de maximale lengte overschrijden.'));
         }
+        if(!conceptDossierActueel(genDossier)){genAf();return;}
         var bodyHtml=dvBouwRapportHtml(rd.tekst,tabelMap);
         // INTERNE bijlage (ChatGPT-review A2): BATNA/walk-away + LoI-checklist als apart document dat
         // NOOIT in dealvoorstel_tekst / de e-mail belandt. Alleen sell-side. Faalt deze los (eigen
@@ -4059,15 +4068,16 @@ function renderBegeleiderDashboard(app){
         var bijlageHtml='';
         if(isSellDv){
           try{
-            var bijlResp=await fetchMetTimeout(WORKER+'/mna/dealvoorstel/bijlage/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,interneContext:interneContext,cijfers:dvCijfersIntern})},180000);
+            var bijlResp=await fetchMetTimeout(WORKER+'/mna/dealvoorstel/bijlage/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':genDossier.sleutel},body:JSON.stringify({code:genDossier.sleutel,interneContext:interneContext,cijfers:dvCijfersIntern})},180000);
             var bijlRd=await bijlResp.json().catch(function(){return{};});
             if(!bijlResp.ok||!bijlRd.ok||!bijlRd.tekst) throw new Error(dvGenereerFout(bijlResp,bijlRd,'leeg antwoord'));
             bijlageHtml=dvBouwRapportHtml(bijlRd.tekst,tabelMap);
           }catch(bijlErr){ bijlageHtml='<p style="color:#c0392b">Interne bijlage kon niet worden gegenereerd: '+esc(bijlErr.message||'')+'</p>'; }
         }
+        if(!conceptDossierActueel(genDossier)){genAf();return;}
         document.body.removeChild(ov);
         toast('✓ Dealvoorstel is gegenereerd','ok');
-        dvToonDocument({bodyHtml:bodyHtml,bijlageHtml:bijlageHtml,t2:t2,cijfers:{p:p,closing:closing},kop:'Dealvoorstel gegenereerd'});
+        dvToonDocument({bodyHtml:bodyHtml,bijlageHtml:bijlageHtml,t2:t2,cijfers:{p:p,closing:closing},kop:'Dealvoorstel gegenereerd',dossier:genDossier});
       }catch(e){
         if(_origDataDv2)S.data=_origDataDv2; // vangnet: bij een fout halverwege de berekeningen niet op groepsniveau laten hangen
         errEl.textContent='Fout bij genereren: '+e.message;errEl.style.display='block';
@@ -4081,7 +4091,9 @@ function renderBegeleiderDashboard(app){
   // Uitvoerscherm van de indicatieve bieding: na genereren én bij het openen van een opgeslagen concept.
   function bdToonDocument(o){
     var tekst=o.tekst, t2=o.t2||S.traject||{};
-    var dossier=o.dossier||conceptDossier();
+    // R-UX-0412-I: de aanroeper geeft het vastgelegde dossier altijd mee; zonder (of niet meer actief) niets tonen.
+    var dossier=o.dossier;
+    if(!conceptDossierActueel(dossier)){conceptDossierGewijzigd();return;}
     var conceptStaat={op:(typeof o.conceptOp==='number'?o.conceptOp:conceptOpVoor(S._bdConcept,dossier))};
     var kanOpslaan=!!(tekst&&tekst!=='Fout bij genereren');
     var out=document.getElementById('bg-doc-out');out.style.display='block';
@@ -4208,6 +4220,7 @@ function renderBegeleiderDashboard(app){
     })();
 
     document.getElementById('bd-ok').onclick=async function(){
+      var genDossier=conceptDossier(); // R-UX-0412-I: dossier vastgelegd bij de start van de generatie
       var btn=this;btn.disabled=true;btn.textContent='Genereren... (15-30 sec)';
       var errEl=document.getElementById('bd-err');errEl.style.display='none';
       var ebitda=parseFloat(document.getElementById('bd-ebitda').value)||0;
@@ -4225,8 +4238,9 @@ function renderBegeleiderDashboard(app){
         // P1-IP-4 (27 sep 2026): idem bem/excl/nda/loi/dealvoorstel hierboven — de instructietekst en
         // de AI-aanroep staan nu server-side (worker/10-mna-communicatie.js, /mna/document/bieding/
         // genereer); deze modal stuurt alleen de zelf getypte biedingsparameters als data mee.
-        var resp=await fetchMetTimeout(WORKER+'/mna/document/bieding/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code},body:JSON.stringify({code:S._bgKey||S.code,ebitda:ebitda,multLaag:multLaag,multHoog:multHoog,betaling:betaling,exclWeken:exclWeken,geldigTot:geldigTotV})},300000);
+        var resp=await fetchMetTimeout(WORKER+'/mna/document/bieding/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':genDossier.sleutel},body:JSON.stringify({code:genDossier.sleutel,ebitda:ebitda,multLaag:multLaag,multHoog:multHoog,betaling:betaling,exclWeken:exclWeken,geldigTot:geldigTotV})},300000);
         var rd=await resp.json().catch(function(){return{};});
+        if(!conceptDossierActueel(genDossier)){ if(ov.parentNode)document.body.removeChild(ov); conceptDossierGewijzigd(); return; }
         var tekst=(rd&&rd.ok&&rd.tekst)?rd.tekst:'Fout bij genereren';
         // Foutpropagatie-check 12 sep 2026: deze flow toonde bij een mislukte generatie alleen de
         // letterlijke tekst "Fout bij genereren" in het tekstvak, zonder de toast/foutmelding die de
@@ -4234,7 +4248,7 @@ function renderBegeleiderDashboard(app){
         if(tekst&&tekst!=='Fout bij genereren')toast('✓ Indicatieve bieding is gegenereerd','ok');
         else toast('Genereren van de indicatieve bieding is mislukt: '+(rd.error||'onbekende fout'),'err');
         document.body.removeChild(ov);
-        bdToonDocument({tekst:tekst,t2:t2,kop:'Indicatieve bieding gegenereerd'});
+        bdToonDocument({tekst:tekst,t2:t2,kop:'Indicatieve bieding gegenereerd',dossier:genDossier});
       }catch(e){
         errEl.textContent='Fout bij genereren: '+e.message;errEl.style.display='block';
         btn.disabled=false;btn.textContent='📩 Genereren';
