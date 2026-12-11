@@ -3,7 +3,7 @@
 // (WF-B), dashboardblok in de volgorde aandacht → beoordelen → hierna (WF-M), kantoorbreed OHW-overleg (WF-G/H),
 // KantoorCockpit met financiële koppeling (WF-J/T) en kennisbank (WF-I/S). Rechten, verkeerslichtregels, idempotentie
 // en versiecontrole staan in de backend (worker/55, 56, 57); dit bestand toont en roept aan. Nieuwe schermen in je-vorm.
-function wrBeginStaat() { return { modus: 'mijn', navDicht: {}, kfase: null, kdash: null, overleg: null, mijn: null, cockpit: null, koppeling: null, kennis: null, pc: null, pcScen: {}, pcJaar: null, pcOpen: {}, pcHist: {}, pcImp: null, open: {}, filter: { eigenaar: '', persoon: '', fase: null, status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
+function wrBeginStaat() { return { modus: 'mijn', navDicht: {}, kfase: null, kdash: null, overleg: null, mijn: null, cockpit: null, koppeling: null, koppelingFout: null, kennis: null, pc: null, pcScen: {}, pcJaar: null, pcOpen: {}, pcHist: {}, pcImp: null, open: {}, filter: { eigenaar: '', persoon: '', fase: null, status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
 var WR = wrBeginStaat();
 // ACCEPT-020 review F-1: bij uitloggen alle gecachte werkruimtegegevens wissen (geen gegevens van de vorige gebruiker).
 function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); if (typeof ckReset === 'function') ckReset(); }
@@ -693,6 +693,8 @@ function wrLaadCockpit() {
     if (!wrZelfdeSessie(tok)) return;
     WR.cockpit = r[0].status === 200 ? r[0].json : { fout: r[0].json.error || ('HTTP ' + r[0].status), status: r[0].status };
     WR.koppeling = r[1].status === 200 ? r[1].json : null;
+    // KOPPELINGEN-1211 (acceptatie Marcel): de pagina Koppelingen hangt alleen af van haar eigen verzoek, niet van de cockpit.
+    WR.koppelingFout = r[1].status === 200 ? null : { status: r[1].status, fout: (r[1].json && r[1].json.error) || '' };
     WR.pc = r[2].status === 200 ? r[2].json : { fout: r[2].json.error || ('HTTP ' + r[2].status), status: r[2].status };
     if (VIEW === 'wr-cockpit') wrTekenCockpit();
     if (VIEW === 'wr-koppelingen') wrTekenKoppelingen();
@@ -723,14 +725,15 @@ function wrTekenCockpit() {
 function wrAdapterToegestaan(a, worker) { var w = worker !== undefined ? worker : (typeof WORKER === 'string' ? WORKER : ''); return !a.simulatie || /staging|localhost|127\.0\.0\.1/.test(String(w)); }
 function wrTekenKoppelingen() {
   var h = '<div class="wr-kop"><h1 class="wr-titel">Koppelingen</h1><div class="wr-sub">Optioneel. KVM werkt ook zonder koppeling: honoraria, facturen en betalingen leg je dan vast bij Honoraria per mandaat.</div></div>';
-  var c = WR.cockpit;
-  if (!c) h += '<div class="wr-leeg">Laden…</div>';
-  else if (c.fout) h += '<div class="wr-melding ' + (c.status === 403 ? 'wr-oranje-bg' : 'wr-rood-bg') + '">' + wrEsc(c.status === 403 ? 'Koppelingen beheert de kantooreigenaar.' : c.fout) + '</div>';
-  else if (!WR.koppeling) h += '<div class="wr-melding wr-rood-bg">De koppeling kon niet worden geladen.</div>';
-  else h += wrKoppelingHtml();
+  var kf = WR.koppelingFout;
+  if (WR.koppeling) h += wrKoppelingHtml();
+  else if (!kf) h += '<div class="wr-leeg">Laden…</div>';
+  else if (kf.status === 403) h += '<div class="wr-melding wr-oranje-bg">Koppelingen beheert de kantooreigenaar.</div>';
+  else h += '<div class="wr-paneel"><div class="wr-sub">De status van je koppeling kon nu niet worden opgehaald' + (kf.status === 0 ? ' (geen verbinding met de server)' : '') + '. Er is niets gewijzigd. Zonder koppeling werkt KVM gewoon door.</div><div class="wr-balk"><button type="button" class="btn-outline wr-klein" onclick="wrHerlaadKoppelingen()">Opnieuw proberen</button></div></div>';
   wrPagina('koppelingen', h);
 }
 function wrLaadKoppelingen() { wrLaadCockpit(); }
+function wrHerlaadKoppelingen() { WR.koppeling = null; WR.koppelingFout = null; wrTekenKoppelingen(); wrLaadCockpit(); }
 function wrKoppelingHtml() {
   var k = WR.koppeling; if (!k) return '';
   var v = k.verbinding, actief = v && v.status === 'actief';

@@ -103,8 +103,9 @@ function backend(opts = {}) {
     }
     if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: rol === 'eigenaar' ? o.mandaten : [], gebruikers: [], cfg: { frequentie: 'wekelijks' }, acties: [], overleggen: [], scope: rol === 'eigenaar' ? 'kantoor' : 'eigen' } };
     if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [] } };
-    if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen kantooreigenaar' } };
+    if (r.pad === '/mna/werkruimte/cockpit') return o.cockpitFaalt ? { status: 500, json: { error: 'Werkruimte tijdelijk niet beschikbaar.' } } : rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen kantooreigenaar' } };
     if (r.pad === '/mna/honorarium/mandaten') return { json: { ok: true, koopmandaten: rol === 'eigenaar' ? [{ id: 'KMSYN1', naam: 'Synth Koopmandaat Partner', status: 'actief' }] : [] } };
+    if (r.pad === '/mna/koppeling' && rol !== 'eigenaar') return { status: 403, json: { error: 'Alleen de kantooreigenaar beheert de financiële gegevens.' } };
     if (r.pad === '/mna/koppeling') return { json: { ok: true, verbinding: o.verbinding || null, adapters: o.adapters || [{ id: 'simulatie', label: 'Simulatie', simulatie: true }], debiteuren: [], mandaten: [] } };
     // Kantoorinstellingen en standaardhonorarium (besluit 04-12 punt 5).
     if (r.pad === '/mna/partnercockpit/instellingen') {
@@ -295,6 +296,21 @@ test('koppeling en pipeline: collega krijgt een nette melding', async ({ page, c
   await start(page, context, baseURL, { rol: 'lid' });
   await nav(page, 'Koppelingen');
   await expect(page.locator('.wr-melding')).toContainText('Koppelingen beheert de kantooreigenaar.');
+});
+
+test('koppelingen (acceptatie 11-12): werkt zonder cockpit en zonder koppeling; mislukt laden geeft een rustige melding met opnieuw proberen', async ({ page, context, baseURL }) => {
+  await start(page, context, baseURL, { cockpitFaalt: true });
+  await nav(page, 'Koppelingen');
+  await expect(page.locator('.wr-titel').first()).toHaveText('Koppelingen');
+  await expect(page.locator('body')).toContainText('Koppeling met je financiële pakket');
+  await expect(page.locator('.wr-rood-bg')).toHaveCount(0);
+  // Koppelingsstatus tijdelijk niet op te halen: geen rode fout, wel uitleg en een werkende knop.
+  await page.evaluate(() => { WR.koppeling = null; WR.koppelingFout = { status: 0, fout: '' }; wrTekenKoppelingen(); });
+  await expect(page.locator('body')).toContainText('geen verbinding met de server');
+  await expect(page.locator('body')).toContainText('Zonder koppeling werkt KVM gewoon door.');
+  await expect(page.locator('.wr-rood-bg')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Opnieuw proberen' }).click();
+  await expect(page.locator('body')).toContainText('Koppeling met je financiële pakket');
 });
 
 test('relaties, leads en matching: lijst, filter, kans toevoegen, fase wijzigen, naam-suggestie, zoekopdrachten', async ({ page, context, baseURL }) => {
