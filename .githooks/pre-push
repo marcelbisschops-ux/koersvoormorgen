@@ -48,7 +48,7 @@ if ! node tests/n224-omgevingsscheiding.mjs; then
 fi
 
 # Release- en back-upprocedure (02-12-2026): snelle scripttests zonder netwerk, vóór de lange UI-suite.
-for t in tests/deploy-voorcontrole.test.sh tests/releaseherkomst-schone-werkboom.test.sh tests/backup-deelstatus.test.sh tests/backup-export-watchdog.test.sh; do
+for t in tests/deploy-voorcontrole.test.sh tests/releaseherkomst-schone-werkboom.test.sh tests/backup-deelstatus.test.sh tests/backup-export-watchdog.test.sh tests/suite-certificaat.test.sh; do
   if ! bash "$t" >/tmp/kvm-scripttest.$$ 2>&1; then
     cat /tmp/kvm-scripttest.$$ >&2; rm -f /tmp/kvm-scripttest.$$
     echo "✗ Scripttest $t gefaald — push geweigerd." >&2
@@ -61,16 +61,88 @@ if [ -z "${ADMIN_KEY:-}" ]; then
   echo "⚠ Geen ADMIN_KEY in environment — module-gating-test wordt overgeslagen, rest draait gewoon."
 fi
 
+# N-63 testefficiëntie (GO Marcel 11-12-2026): indeling per push, deterministisch uit de gepushte commits.
+#   A product (of twijfel) → volledige suite; B alleen losse tests → gewijzigde specs, mits de volledige suite al groen
+#   was op exact dezelfde productbestanden + stagingversie (certificaat), anders volledige suite; C alleen
+#   documentatie → alleen de statische audits en scripttests hierboven. Releases: zie scripts/deploy.sh (eigen poort).
+KLASSE=C
+while read -r _lref lsha _rref rsha; do
+  [ -z "${lsha:-}" ] && continue
+  case "$lsha" in 0000000000000000000000000000000000000000) continue;; esac
+  basis="$rsha"
+  if [ "$rsha" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$rsha^{commit}" 2>/dev/null; then
+    basis=$(git merge-base "$lsha" origin/main 2>/dev/null || echo "")
+  fi
+  k=A; [ -n "$basis" ] && k=$(node scripts/suite-certificaat.mjs klasse "$basis" "$lsha")
+  [ -n "$basis" ] && GEWIJZIGDE_SPECS="${GEWIJZIGDE_SPECS:-} $(git diff --name-only "$basis" "$lsha" -- 'tests/*.spec.js' | tr '\n' ' ')"
+  if [ "$k" = A ] || { [ "$k" = B ] && [ "$KLASSE" = C ]; }; then KLASSE=$k; fi
+  [ "$KLASSE" = A ] && break
+done
+echo "── N-63 indeling van deze push: $KLASSE (A product · B alleen test · C alleen documentatie) ──"
+
+if [ "$KLASSE" = C ]; then
+  echo "✓ Alleen documentatie: audits en scripttests groen — push gaat door (geen browsersuite nodig)."
+  exit 0
+fi
+
 # Centraal slot (26-11-2026): één UI-suite tegelijk over alle werkbomen heen (poort 8799 + gedeelde staging).
 . "$REPO_DIR/scripts/fe-suite-slot.sh"
 fe_suite_slot_pak || exit 1
+STAGING_VERSIE=$(node scripts/suite-certificaat.mjs staging-versie)
 
-if ! npx playwright test; then
+if [ "$KLASSE" = B ]; then
+  if node scripts/suite-certificaat.mjs geldig "$STAGING_VERSIE"; then
+    SPECS=$(for f in ${GEWIJZIGDE_SPECS:-}; do [ -f "$f" ] && echo "$f"; done | sort -u | tr '\n' ' ')
+    if [ -z "$SPECS" ]; then
+      echo "✓ Alleen testscripts buiten de suite gewijzigd en de volledige suite is al groen op deze productcode — push gaat door."
+      exit 0
+    fi
+    echo "→ Alleen tests gewijzigd: deze specs volledig: $SPECS"
+    if ! npx playwright test $SPECS; then
+      echo "✗ Gewijzigde specs gefaald — push geweigerd." >&2
+      exit 1
+    fi
+    echo "✓ Audit en gewijzigde specs groen (productcode al volledig groen) — push gaat door."
+    exit 0
+  fi
+  echo "→ Geen geldig suitecertificaat voor deze productcode + staging: volledige suite."
+fi
+
+SUITE_JSON=$(mktemp -t kvm-suite.XXXXXX)
+if ! PLAYWRIGHT_JSON_OUTPUT_NAME="$SUITE_JSON" npx playwright test --reporter=list,json; then
+  # Netwerkregel (GO 11-12): alleen als ÁLLE fouten ondubbelzinnige netwerkfouten zijn, die specs één keer geïsoleerd
+  # herhalen. De oorspronkelijke fout blijft in het pushlog staan; herhaalt dezelfde spec zich vaker, dan blokkeren.
+  HERHAAL=$(node scripts/suite-certificaat.mjs netwerk "$SUITE_JSON" || true)
+  LOG="tests/rapporten/pushlog-netwerk.jsonl"; mkdir -p tests/rapporten
+  if [ -n "$HERHAAL" ]; then
+    EERDER=0
+    for sp in $HERHAAL; do
+      n=$(grep -c "\"spec\":\"$sp\"" "$LOG" 2>/dev/null || true); [ "${n:-0}" -gt "$EERDER" ] && EERDER=$n
+      node -e 'const fs=require("fs");fs.appendFileSync(process.argv[1],JSON.stringify({ts:new Date().toISOString(),spec:process.argv[2],commit:process.argv[3],rapport:fs.readFileSync(process.argv[4],"utf8").length})+"\n")' "$LOG" "$sp" "$(git rev-parse --short=12 HEAD)" "$SUITE_JSON"
+    done
+    cp "$SUITE_JSON" "tests/rapporten/pushlog-netwerk-$(date +%Y%m%d-%H%M%S).json"
+    echo "⚠ Volledige suite: uitsluitend netwerkfouten in: $HERHAAL (oorspronkelijke fouten hierboven en in tests/rapporten/pushlog-netwerk-*.json)." >&2
+    if [ "$EERDER" -ge 2 ]; then
+      echo "✗ Deze spec had al $EERDER eerdere netwerkherhalingen: onderzoeken, niet negeren — push geweigerd." >&2
+      exit 1
+    fi
+    echo "→ Eén geïsoleerde herhaling van alleen deze specs (werkregel 70)."
+    if npx playwright test $HERHAAL; then
+      rm -f "$SUITE_JSON"
+      echo "✓ Herhaling groen. Push gaat door; GEEN suitecertificaat (volledige suite was niet in één keer groen)."
+      exit 0
+    fi
+    echo "✗ Herhaling opnieuw gefaald — push geweigerd." >&2
+    exit 1
+  fi
+  rm -f "$SUITE_JSON"
   echo "" >&2
   echo "✗ UI-testsuite gefaald — push geweigerd. Zie hierboven." >&2
   echo "  Noodgeval? git push --no-verify (alleen met expliciete reden)." >&2
   exit 1
 fi
+node scripts/suite-certificaat.mjs schrijf "$STAGING_VERSIE" "$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).stats.expected)}catch(e){}" "$SUITE_JSON")" || true
+rm -f "$SUITE_JSON"
 
 echo "✓ Audit en testsuite groen — push gaat door."
 

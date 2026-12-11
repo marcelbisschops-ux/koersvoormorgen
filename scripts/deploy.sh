@@ -166,6 +166,34 @@ draai_regressietest() {
       REGRESSIE_STATUS="rood"
     fi
   fi
+  [ "$REGRESSIE_STATUS" = "groen" ] && suite_certificaat_poort
+}
+
+# N-63 (GO Marcel 11-12-2026): elke productierelease vereist een volledig groene suite op de exacte releasekandidaat.
+# Geldig is alleen een certificaat voor exact deze productbestanden (applicatieboom van HEAD, schone werkboom) én de
+# staging-Workerversie die hierboven net is gedeployed. Ontbreekt dat, dan draait hier eerst de volledige suite.
+suite_certificaat_poort() {
+  echo ""
+  echo "════════ VOLLEDIGE SUITE · EXACTE RELEASEKANDIDAAT (N-63) ════════"
+  cd "$FE_DIR"
+  local sv; sv=$(KVM_BE_DIR="$BE_DIR" node scripts/suite-certificaat.mjs staging-versie)
+  if node scripts/suite-certificaat.mjs geldig "$sv"; then
+    echo "🟢 Volledige suite al groen op exact deze kandidaat en stagingversie."
+    return 0
+  fi
+  echo "→ Geen geldig certificaat: volledige suite draait nu (~20 min)."
+  . "$FE_DIR/scripts/fe-suite-slot.sh"
+  fe_suite_slot_pak || { REGRESSIE_STATUS="rood"; return 0; }
+  local rap; rap=$(mktemp -t kvm-suite.XXXXXX)
+  if PLAYWRIGHT_JSON_OUTPUT_NAME="$rap" npx playwright test --reporter=list,json; then
+    node scripts/suite-certificaat.mjs schrijf "$sv" "$(node -e "try{const s=require('$rap').stats;console.log(s.expected)}catch(e){}")"
+    echo "🟢 Volledige suite groen op de releasekandidaat."
+  else
+    echo "🔴 Volledige suite niet groen op de releasekandidaat; productie gaat niet door."
+    REGRESSIE_STATUS="rood"
+  fi
+  rm -f "$rap"
+  fe_suite_slot_geef; trap - EXIT
 }
 
 # Beleid: tot 18-11-2026 ging het standaardpad bij 🟢 automatisch door naar productie (23 sep 2026); sinds

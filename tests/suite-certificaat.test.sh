@@ -1,0 +1,42 @@
+#!/bin/bash
+# N-63: scripttest (zonder netwerk) voor scripts/suite-certificaat.mjs — indeling A/B/C, gedeelde testinfrastructuur,
+# certificaat (alleen exact dezelfde productbestanden + stagingversie, nooit bij een vuile productboom) en de
+# netwerkregel (alleen als ÁLLE fouten ondubbelzinnige netwerkfouten zijn; time-out/assertie blijft blokkeren).
+set -u
+for v in $(git rev-parse --local-env-vars 2>/dev/null); do unset "$v"; done
+BRON="$(cd "$(dirname "$0")/.." && pwd)/scripts/suite-certificaat.mjs"
+T=$(mktemp -d -t kvm-suitecert.XXXXXX); trap 'rm -rf "$T"' EXIT
+cd "$T" && git init -q && git config user.email t@t.invalid && git config user.name t && git config commit.gpgsign false
+mkdir -p tests scripts && cp "$BRON" scripts/
+echo 'a' > app.html; echo '# doc' > LEES.md
+echo "import './gedeeld.mjs';" > tests/a.spec.js; echo 'x' > tests/gedeeld.mjs; echo 'y' > tests/los.mjs
+git add -A && git commit -qm basis; B0=$(git rev-parse HEAD)
+S="node scripts/suite-certificaat.mjs"; F=0; ok(){ if [ "$2" = "$3" ]; then echo "  ✓ $1"; else echo "  ✗ $1 (verwacht $3, kreeg $2)"; F=$((F+1)); fi; }
+nieuw(){ echo "$RANDOM$1" >> "$1"; git add -A; git commit -qm "$1"; }
+nieuw LEES.md;            ok 'alleen .md → C' "$($S klasse $B0 HEAD)" C
+B1=$(git rev-parse HEAD); nieuw tests/a.spec.js; ok 'losse spec (+ doc) → B' "$($S klasse $B0 HEAD)" B
+B2=$(git rev-parse HEAD); nieuw tests/los.mjs;   ok 'los testscript → B' "$($S klasse $B2 HEAD)" B
+B3=$(git rev-parse HEAD); nieuw tests/gedeeld.mjs; ok 'gedeelde testhelper → A' "$($S klasse $B3 HEAD)" A
+B4=$(git rev-parse HEAD); nieuw app.html;        ok 'productbestand → A' "$($S klasse $B4 HEAD)" A
+ok 'onbekende basis → A (bij twijfel A)' "$($S klasse deadbeef HEAD 2>/dev/null)" A
+ok 'lege diff → A' "$($S klasse HEAD HEAD)" A
+# Certificaat
+$S schrijf stag-1 241 >/dev/null
+$S geldig stag-1 >/dev/null; ok 'certificaat geldig voor dezelfde boom + staging' $? 0
+$S geldig stag-2 >/dev/null; ok 'andere stagingversie → ongeldig' $? 1
+$S geldig '' >/dev/null;     ok 'stagingversie onbekend → ongeldig' $? 1
+nieuw tests/a.spec.js; $S geldig stag-1 >/dev/null; ok 'alleen spec gewijzigd → certificaat blijft geldig' $? 0
+nieuw tests/gedeeld.mjs; $S geldig stag-1 >/dev/null; ok 'gedeelde helper gewijzigd → ongeldig' $? 1
+$S schrijf stag-1 241 >/dev/null; echo vuil >> app.html
+$S geldig stag-1 >/dev/null; ok 'vuile productboom → ongeldig' $? 1
+$S schrijf stag-9 1 >/dev/null; git checkout -q app.html
+$S geldig stag-9 >/dev/null; ok 'geen certificaat geschreven bij vuile productboom' $? 1
+# Netwerkregel
+mk(){ printf '{"suites":[{"specs":[{"file":"%s","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"%s"}]}]}]}]}]}' "$1" "$2" > r.json; }
+mk x.spec.js 'TypeError: fetch failed'; ok 'fetch failed → herhalen' "$($S netwerk r.json)" tests/x.spec.js
+mk x.spec.js 'expected 200, HTTP 0'; ok 'HTTP 0 → herhalen' "$($S netwerk r.json)" tests/x.spec.js
+mk x.spec.js 'Timeout 15000ms exceeded'; $S netwerk r.json >/dev/null; ok 'time-out → geen herhaling (exit 3)' $? 3
+mk x.spec.js 'Expected: 200 Received: 403'; $S netwerk r.json >/dev/null; ok 'functionele fout → geen herhaling' $? 3
+printf '{"suites":[{"specs":[{"file":"a.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"fetch failed"}]}]}]},{"file":"b.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"Expected 2 got 3"}]}]}]}]}]}' > r.json
+$S netwerk r.json >/dev/null; ok 'gemengd netwerk + functioneel → geen herhaling' $? 3
+[ "$F" = 0 ] && echo "✓ suite-certificaat: alle controles groen" || { echo "✗ suite-certificaat: $F gefaald"; exit 1; }

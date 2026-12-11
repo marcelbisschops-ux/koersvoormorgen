@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+// N-63 testefficiëntie (GO Marcel 11-12-2026, opdrachten/20261211-besluiten-mfa-efficientie.md punt 2+3).
+// Deterministisch, zonder netwerk behalve het opvragen van de stagingversie. Subcommando's:
+//   klasse <basis-sha> <kandidaat-sha>  → print A | B | C (A product, B alleen test, C alleen documentatie; bij twijfel A)
+//   hash                                → print de applicatieboom-hash van HEAD (alles behalve losse tests en *.md)
+//   schrijf <staging-versie> <aantal>   → legt na een volledig groene suite het certificaat vast (alleen bij schone productboom)
+//   geldig <staging-versie>             → exit 0 als er een certificaat is voor exact deze applicatieboom + stagingversie
+//   staging-versie                      → print de actieve staging-Workerversie (leeg als onbekend: dan nooit geldig)
+//   netwerk <playwright-json>           → print de specs om één keer geïsoleerd te herhalen, alleen als ÁLLE fouten
+//                                         aantoonbaar netwerkfouten zijn; exit 3 (en niets) zodra één fout iets anders is.
+// Ontwerpkeuzes (zie MASTER N-63): een testbestand dat door een ander bestand wordt gebruikt telt als product (gedeelde
+// testinfrastructuur); playwright.config, .githooks, scripts/, functions/ zijn product. Het certificaat staat buiten de
+// repo-inhoud (git-path), wordt nooit gecommit en geldt alleen voor exact dezelfde productbestanden én stagingversie.
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim();
+const CERT = git('rev-parse', '--git-path', 'kvm-suite-certificaat');
+
+const isDoc = (f) => /\.md$/i.test(f);
+const isLosseTestKandidaat = (f) => /^tests\/[^/]+\.(spec\.js|mjs)$/.test(f);
+let _gedeeld = null;
+function gedeeldeTests() { // tests/X die elders (tests, config, hooks, scripts) bij naam gebruikt wordt
+  if (_gedeeld) return _gedeeld;
+  const alle = git('ls-files').split('\n').filter(Boolean);
+  const bronnen = alle.filter((f) => /^(tests\/[^/]+\.(mjs|js|sh)|playwright\.config\.[a-z]+|\.githooks\/.+|scripts\/.+)$/.test(f));
+  const inhoud = Object.fromEntries(bronnen.map((f) => [f, existsSync(f) ? readFileSync(f, 'utf8') : '']));
+  _gedeeld = new Set(alle.filter(isLosseTestKandidaat).filter((f) => {
+    const naam = f.slice('tests/'.length);
+    return bronnen.some((b) => b !== f && inhoud[b].includes(naam));
+  }));
+  return _gedeeld;
+}
+const isLosseTest = (f) => isLosseTestKandidaat(f) && !gedeeldeTests().has(f);
+const isProduct = (f) => !isDoc(f) && !isLosseTest(f) && !f.startsWith('tests/rapporten/');
+
+function klasse(basis, kandidaat) {
+  let files;
+  try { files = git('diff', '--name-only', basis + '..' + kandidaat).split('\n').filter(Boolean); } catch (e) { return 'A'; }
+  if (!files.length) return 'A'; // niets vast te stellen → bij twijfel A
+  if (files.every(isDoc)) return 'C';
+  if (files.every((f) => isDoc(f) || isLosseTest(f))) return 'B';
+  return 'A';
+}
+function hash() {
+  const regels = git('ls-tree', '-r', 'HEAD').split('\n').filter(Boolean)
+    .map((l) => { const [meta, pad] = l.split('\t'); return { pad, blob: meta.split(' ')[2] }; })
+    .filter((x) => isProduct(x.pad)).sort((a, b) => (a.pad < b.pad ? -1 : 1));
+  return createHash('sha256').update(regels.map((x) => x.pad + ' ' + x.blob).join('\n')).digest('hex');
+}
+function productSchoon() { // getest wordt de werkboom: alleen geldig als die voor productbestanden gelijk is aan HEAD
+  const gewijzigd = git('diff', '--name-only', 'HEAD').split('\n').filter(Boolean).filter(isProduct);
+  return gewijzigd.length === 0 ? null : gewijzigd;
+}
+function lees() { try { return JSON.parse(readFileSync(CERT, 'utf8')); } catch (e) { return []; } }
+
+const [cmd, a1, a2] = process.argv.slice(2);
+if (cmd === 'klasse') { console.log(klasse(a1, a2)); }
+else if (cmd === 'hash') { console.log(hash()); }
+else if (cmd === 'staging-versie') {
+  const be = process.env.KVM_BE_DIR || process.env.HOME + '/Developer/KVM/wt-bev1210-be/backend';
+  try {
+    const uit = execFileSync('npx', ['wrangler', 'deployments', 'status', '--env=staging'], { cwd: be, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000 });
+    const m = uit.match(/\(100%\)\s+([0-9a-f-]{36})/); console.log(m ? m[1] : '');
+  } catch (e) { console.log(''); }
+}
+else if (cmd === 'schrijf') {
+  if (!a1) { console.error('suite-certificaat: geen stagingversie, geen certificaat'); process.exit(0); }
+  const vuil = productSchoon();
+  if (vuil) { console.error('suite-certificaat: productbestanden wijken af van HEAD (' + vuil.slice(0, 3).join(', ') + '), geen certificaat'); process.exit(0); }
+  const certs = lees().filter((c) => Date.now() - c.ts < 14 * 86400000).slice(-20);
+  certs.push({ applicatieboom: hash(), staging: a1, commit: git('rev-parse', 'HEAD'), tests: Number(a2) || null, ts: Date.now() });
+  writeFileSync(CERT, JSON.stringify(certs, null, 1));
+  console.log('suite-certificaat vastgelegd voor applicatieboom ' + certs.at(-1).applicatieboom.slice(0, 12) + ' + staging ' + a1.slice(0, 8));
+}
+else if (cmd === 'geldig') {
+  if (!a1) { console.log('ongeldig: stagingversie onbekend'); process.exit(1); }
+  const vuil = productSchoon(); if (vuil) { console.log('ongeldig: productbestanden wijken af van HEAD'); process.exit(1); }
+  const h = hash(); const c = lees().find((x) => x.applicatieboom === h && x.staging === a1);
+  if (!c) { console.log('ongeldig: geen groene volledige suite voor deze applicatieboom + stagingversie'); process.exit(1); }
+  console.log('geldig: volledige suite groen op ' + new Date(c.ts).toISOString() + ' (commit ' + c.commit.slice(0, 12) + ', ' + c.tests + ' tests)');
+}
+else if (cmd === 'netwerk') {
+  // Alleen ondubbelzinnige netwerksignalen. Een time-out, een verkeerde status of een assertie telt NIET als netwerkfout.
+  const NET = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|net::ERR_(CONNECTION|NETWORK|INTERNET|NAME_NOT_RESOLVED|TIMED_OUT)|\bHTTP 0\b/;
+  const rapport = JSON.parse(readFileSync(a1, 'utf8')); const fouten = [];
+  const loop = (s) => { for (const sp of s.specs || []) for (const t of sp.tests || []) for (const r of t.results || []) if (r.status !== 'passed' && r.status !== 'skipped') fouten.push({ file: sp.file, titel: sp.title, tekst: (r.errors || []).map((e) => e.message || '').join('\n') + (r.error ? r.error.message || '' : '') }); (s.suites || []).forEach(loop); };
+  (rapport.suites || []).forEach(loop);
+  if (!fouten.length || !fouten.every((f) => NET.test(f.tekst))) process.exit(3);
+  console.log([...new Set(fouten.map((f) => 'tests/' + f.file.replace(/^tests\//, '')))].join(' '));
+}
+else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|netwerk'); process.exit(2); }
