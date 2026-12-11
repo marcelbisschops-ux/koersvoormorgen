@@ -34,4 +34,8 @@ const adv = fs.readFileSync('adv.html', 'utf8'), mna4 = fs.readFileSync('mna/04-
 check((adv.match(/==='overgeslagen'\)uitnHtml/g) || []).length === 2, 'adv: nieuw traject toont overgeslagen voor verkoper en koper');
 check((mna4.match(/rd\.overgeslagen\?'<span style="color:var\(--muted\)">Testadres: niet verstuurd/g) || []).length === 2, 'mna: beide uitnodigingsknoppen tonen testadres');
 check((mar.match(/\b(rd|d)\.mail_overgeslagen \?/g) || []).length === 4, 'marilyn: uitnodigen en opnieuw sturen tonen testadres');
+// Herstel na Codex FAIL R-BEVINDINGEN-1211: alle drie de schermen die /mna/mail-begeleider gebruiken lezen de overgeslagen-status.
+check(/rd\.overgeslagen\?'<span style="color:var\(--muted\)">Testadres: niet verstuurd/.test(mna4), 'mna/04 begeleider uitnodigen: testadres-melding');
+check(/toast\(er\.overgeslagen\?'Informatieverzoek klaargezet\. Dit is een testadres/.test(mna4), 'mna/04 informatieverzoek: testadres-melding');
+check(/if\(d\.overgeslagen\)document\.getElementById\('bg-ok'\)\.textContent='Testadres/.test(mar) && /btn\.textContent=d\.overgeslagen\?'Testadres: niet verstuurd':'Verstuurd'/.test(mar), 'marilyn begeleider uitnodigen: testadres-melding');
 console.log(ok + '/' + (ok + fout) + ' geslaagd'); process.exit(fout ? 1 : 0);

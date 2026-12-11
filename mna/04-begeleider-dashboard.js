@@ -6432,7 +6432,7 @@ window.vmKeuzeHtml = function () {
         fetch(WORKER+'/mna/infoverzoek/opslaan',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({code:S.code,selectie:selectieData,fase:ivFase,auteur:S.traject&&S.traject.begeleider_naam||'Begeleider'})
         }).catch(function(){});
-        document.body.removeChild(ov);toast('Informatieverzoek verstuurd.','ok');
+        document.body.removeChild(ov);toast(er.overgeslagen?'Informatieverzoek klaargezet. Dit is een testadres; er is geen e-mail verstuurd.':'Informatieverzoek verstuurd.','ok');
       }
       else{ivErr.style.display='block';ivErr.textContent='Fout: '+(er.error||'onbekend');sb.disabled=false;sb.textContent='Verstuur';}
     };

@@ -3896,8 +3896,9 @@ function toonBegeleiderModal(trajectId, trajectNaam, tussenCode){
         body:JSON.stringify({to:email,naam:naam,trajectNaam:trajectNaam,tussenCode:tussenCode,html:html})});
       var d=await r.json();
       if(d.ok){
+        if(d.overgeslagen)document.getElementById('bg-ok').textContent='Testadres: er is geen uitnodiging verstuurd.';
         document.getElementById('bg-ok').style.display='block';
-        btn.textContent='Verstuurd';
+        btn.textContent=d.overgeslagen?'Testadres: niet verstuurd':'Verstuurd';
         // Update begeleider in DB als naam/email ingevuld
         if(naam||email){
           await fetch(WORKER+'/mna/admin/update/'+trajectId,{method:'POST',headers:{'x-admin-key':adminKey,'Content-Type':'application/json'},
