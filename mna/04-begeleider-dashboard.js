@@ -2934,11 +2934,11 @@ function renderBegeleiderDashboard(app){
       if(bgPdfStaat.base64){payload.eigen_pdf_base64=bgPdfStaat.base64;payload.eigen_pdf_naam=bgPdfStaat.naam;payload.eigen_pdf_mime=bgPdfStaat.mime;}
       var er=await fetch(WORKER+ep,{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
       var ed=await er.json();
-      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';if(ed.opslag_mislukt)toast('Verstuurd, maar het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
+      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';if(ed.opslag_mislukt)toast((mailVerzendLabel(ed)?mailVerzendLabel(ed)+'. Daarnaast: ':'Verstuurd, maar ')+'het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
         // P1-fix (Breaker-heropname 22 sep 2026): dit veld bestond al (bem/excl), maar werd nergens
         // getoond — de begeleider zag dus nooit dat de reviewcyclus-registratie was mislukt (en dus
         // dat tekenen terecht geblokkeerd blijft tot een geslaagde herverzending).
-        if(ed.review_registratie_mislukt)toast('Verstuurd, maar de koppeling aan de reviewcyclus is mislukt — de partij kan het document nog niet beoordelen. Verstuur het document opnieuw.','err',9000);
+        if(ed.review_registratie_mislukt)toast((mailVerzendLabel(ed)?mailVerzendLabel(ed)+'. Daarnaast: ':'Verstuurd, maar ')+'de koppeling aan de reviewcyclus is mislukt — de partij kan het document nog niet beoordelen. Verstuur het document opnieuw.','err',9000);
       }else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur';}
       });
     };
@@ -3268,11 +3268,11 @@ function renderBegeleiderDashboard(app){
       if(bgPdfStaat.base64){payload.eigen_pdf_base64=bgPdfStaat.base64;payload.eigen_pdf_naam=bgPdfStaat.naam;payload.eigen_pdf_mime=bgPdfStaat.mime;}
       var er=await fetch(WORKER+ep,{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
       var ed=await er.json();
-      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';if(ed.opslag_mislukt)toast('Verstuurd, maar het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
+      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';if(ed.opslag_mislukt)toast((mailVerzendLabel(ed)?mailVerzendLabel(ed)+'. Daarnaast: ':'Verstuurd, maar ')+'het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
         // P1-fix (Breaker-heropname 22 sep 2026): dit veld bestond al (bem/excl), maar werd nergens
         // getoond — de begeleider zag dus nooit dat de reviewcyclus-registratie was mislukt (en dus
         // dat tekenen terecht geblokkeerd blijft tot een geslaagde herverzending).
-        if(ed.review_registratie_mislukt)toast('Verstuurd, maar de koppeling aan de reviewcyclus is mislukt — de partij kan het document nog niet beoordelen. Verstuur het document opnieuw.','err',9000);
+        if(ed.review_registratie_mislukt)toast((mailVerzendLabel(ed)?mailVerzendLabel(ed)+'. Daarnaast: ':'Verstuurd, maar ')+'de koppeling aan de reviewcyclus is mislukt — de partij kan het document nog niet beoordelen. Verstuur het document opnieuw.','err',9000);
       }else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur';}
       });
     };
