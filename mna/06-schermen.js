@@ -1962,7 +1962,7 @@ function bindAll(){
     wAiBtn.disabled=true;wAiBtn.textContent='Genereren...';
     out.style.display='block';
     toast('⚙️ Bezig met genereren: AI-analyse & waardering...','info',4000);
-    out.innerHTML='<div style="color:var(--muted);font-size:13px">AI genereert rapport... (kan 20-40 sec duren)</div>';
+    out.innerHTML='<div style="color:var(--muted);font-size:13px">AI genereert rapport... (kan 30-90 sec duren)</div>';
     var v=dvBerekenWaardering();
     var lijnen=['Omzet jaar 1: '+fmtGeld(v.o1),'Omzet jaar 2: '+fmtGeld(v.o2),'Omzet jaar 3: '+fmtGeld(v.o3)];
     if(v.omzetYTD)lijnen.push('Omzet YTD lopend jaar: '+fmtGeld(v.omzetYTD));
@@ -1992,7 +1992,7 @@ function bindAll(){
     // rekenkern, presentatielogica van cijfers die de rekenkern zelf al heeft vastgesteld — migratie
     // daarvan hoort bij P1-IP-2 onderdeel C (de rekenkern zelf), niet hier.
     try{
-      var resp=await fetchMetTimeout(WORKER+'/mna/waardering/rapport-genereren',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify({code:S.code,lijnen:lijnen})},180000);
+      var resp=await fetchMetTimeout(WORKER+'/mna/waardering/rapport-genereren',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify({code:S.code,lijnen:lijnen})},300000);
       var rd=await resp.json().catch(function(){return null;});
       // Alleen een echte 2xx met ok:true en niet-lege tekst is een rapport. Anders het bestaande
       // foutpad (catch hieronder): geen opslag, geen nieuwe versie, geen succesmelding, knop weer actief.
