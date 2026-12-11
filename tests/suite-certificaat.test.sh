@@ -43,7 +43,8 @@ echo wijz >> app.html; $S geldig stag-1 >/dev/null; ok 'gewijzigd eerste porcela
 # Netwerkregel
 mk(){ printf '{"suites":[{"specs":[{"file":"%s","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"%s"}]}]}]}]}]}' "$1" "$2" > r.json; }
 mk x.spec.js 'TypeError: fetch failed'; ok 'fetch failed → herhalen' "$($S netwerk r.json)" tests/x.spec.js
-mk x.spec.js 'expected 200, HTTP 0'; ok 'HTTP 0 → herhalen' "$($S netwerk r.json)" tests/x.spec.js
+mk x.spec.js 'Error: HTTP 0 (geen verbinding met de testserver)'; ok 'HTTP 0 → herhalen' "$($S netwerk r.json)" tests/x.spec.js
+mk x.spec.js 'expected 200, HTTP 0'; $S netwerk r.json >/dev/null; ok 'statusverwachting met HTTP 0 → geen herhaling (fail-closed)' $? 3
 mk x.spec.js 'Timeout 15000ms exceeded'; $S netwerk r.json >/dev/null; ok 'time-out → geen herhaling (exit 3)' $? 3
 mk x.spec.js 'Expected: 200 Received: 403'; $S netwerk r.json >/dev/null; ok 'functionele fout → geen herhaling' $? 3
 printf '{"suites":[{"specs":[{"file":"a.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"fetch failed"}]}]}]},{"file":"b.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"Expected 2 got 3"}]}]}]}]}]}' > r.json
@@ -55,6 +56,11 @@ printf '{"suites":[{"specs":[{"file":"x.spec.js","title":"t","tests":[{"results"
 $S netwerk r.json >/dev/null; ok 'één resultaat met netwerk- én functionele fout → geen herhaling' $? 3
 printf '{"suites":[{"specs":[{"file":"x.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[]}]}]}]}]}' > r.json
 $S netwerk r.json >/dev/null; ok 'gefaald resultaat zonder foutmelding → geen herhaling' $? 3
+mk x.spec.js 'Error: expect(received).toBe(expected) Expected: 200 Received: 403 Response body: fetch failed'; $S netwerk r.json >/dev/null; ok 'assertie met fetch failed in de responsetekst → geen herhaling' $? 3
+mk x.spec.js 'AssertionError: status 500 — fetch failed'; $S netwerk r.json >/dev/null; ok 'AssertionError met netwerkwoord → geen herhaling' $? 3
+mk x.spec.js 'Test timeout of 30000ms exceeded. fetch failed'; $S netwerk r.json >/dev/null; ok 'testtime-out met netwerkwoord → geen herhaling' $? 3
+mk x.spec.js 'page.goto: net::ERR_CONNECTION_RESET at https://x'; ok 'zuivere netwerkfout (net::ERR_CONNECTION_RESET) → herhalen' "$($S netwerk r.json)" tests/x.spec.js
+mk x.spec.js 'connect ETIMEDOUT 1.2.3.4:443'; ok 'zuivere ETIMEDOUT → herhalen' "$($S netwerk r.json)" tests/x.spec.js
 printf '{"errors":[]}' > r.json; $S netwerk r.json >/dev/null; ok 'rapport zonder suites → geen herhaling' $? 3
 printf '{"errors":"x","suites":[]}' > r.json; $S netwerk r.json >/dev/null; ok 'onbekende foutvorm → geen herhaling' $? 3
 [ "$F" = 0 ] && echo "✓ suite-certificaat: alle controles groen" || { echo "✗ suite-certificaat: $F gefaald"; exit 1; }

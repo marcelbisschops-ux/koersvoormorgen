@@ -98,7 +98,11 @@ else if (cmd === 'netwerk') {
   // Codex R-N63 (FAIL 2): globale rapportfouten (setup, teardown, laadfouten) zijn nooit een netwerkfout; onbekende vorm ook niet.
   if (!Array.isArray(rapport.suites) || (Array.isArray(rapport.errors) && rapport.errors.length) || (rapport.errors && !Array.isArray(rapport.errors))) process.exit(3);
   // Codex R-N63-R2: elke afzonderlijke fout moet een netwerkfout zijn; een resultaat zonder foutmelding telt niet als netwerk.
-  if (!fouten.length || !fouten.every((f) => f.berichten.length && f.berichten.every((m) => NET.test(m)))) process.exit(3);
+  // Codex R-N63-R3: assertie-, status- en time-outmeldingen eerst uitsluiten; pas daarna telt een positief netwerksignaal
+  // (een responsebody met "fetch failed" in een expect-melding is geen netwerkfout). Bij twijfel: geen herhaling.
+  const GEEN_NET = /expect\(|\bExpected\b|\bReceived\b|\bto(Be|Equal|Have|Contain|Match|BeVisible|BeTruthy)\w*|AssertionError|\bassert|Timeout \d+ms|Test timeout|timed out after|\bstatus(code)?\s*[:=]?\s*[1-5]\d\d\b/i;
+  const isNet = (m) => !GEEN_NET.test(m) && NET.test(m);
+  if (!fouten.length || !fouten.every((f) => f.berichten.length && f.berichten.every(isNet))) process.exit(3);
   console.log([...new Set(fouten.map((f) => 'tests/' + f.file.replace(/^tests\//, '')))].join(' '));
 }
 else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|netwerk'); process.exit(2); }
