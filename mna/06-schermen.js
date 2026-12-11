@@ -113,9 +113,9 @@ function renderCover(){
       +(S.ndaGetekend?'<div style="font-size:11px;padding:4px 10px;border-radius:12px;background:#f3f0ff;border:1px solid #7c5cbf;color:#7c5cbf;display:flex;align-items:center;gap:4px">&#10003; Getekend door '+esc(S.ndaGetekend)+'</div>':(!isAdmin()?'<button id="nda-teken-btn" class="btn" style="font-size:12px;padding:6px 14px;background:#7c5cbf">&#9998; Akkoord &amp; onderteken</button>':''))
       +'</div>'
       +'</div>':'')
-    +(isVerkoper()&&S.loiTekst?'<div style="margin-top:1.5rem;background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r2);padding:1.25rem">'
+    +((isVerkoper()||isKoper())&&S.loiTekst?'<div id="loi-sjabloon-blok" style="margin-top:1.5rem;background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r2);padding:1.25rem">'
       +'<div style="font-size:11px;font-weight:600;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.6rem">&#128196; Letter of Intent beschikbaar</div>'
-      +'<div style="font-size:12px;color:var(--mid);margin-bottom:.75rem">De LoI is aangemaakt op '+(S.loiDatum?new Date(S.loiDatum).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"}):"—")+'. Lees de LoI door en upload de ondertekende versie via fase Juridisch &amp; Fiscaal.</div>'
+      +'<div style="font-size:12px;color:var(--mid);margin-bottom:.75rem">De LoI is aangemaakt op '+(S.loiDatum?new Date(S.loiDatum).toLocaleDateString("nl-NL",{day:"numeric",month:"long",year:"numeric"}):"—")+'. Lees de LoI door'+(isVerkoper()?' en upload de ondertekende versie via fase Juridisch &amp; Fiscaal':'')+'.</div>'
       +'<div style="display:flex;gap:8px">'
       +(S.loiDocId?'<a href="'+WORKER+'/mna/document/download/'+S.loiDocId+'?code='+encodeURIComponent(S.code)+'" target="_blank" rel="noopener" class="btn-ghost" style="font-size:12px;text-decoration:none">&#8681; Download LoI</a>':('<button id="loi-lees-btn" class="btn-ghost" style="font-size:12px">&#128065; Lees LoI</button>'+'<button id="loi-print2-btn" class="btn" style="font-size:12px;background:var(--gold)">&#128196; Download / Print</button>'))
       +(S.loiGetekend?'<div style="font-size:11px;padding:4px 10px;border-radius:12px;background:var(--gold-bg);border:1px solid var(--gold);color:var(--gold);display:flex;align-items:center;gap:4px">&#10003; Getekend door '+esc(S.loiGetekend)+'</div>':(!isAdmin()?'<button id="loi-teken-btn" class="btn-ghost" style="font-size:12px;border-color:var(--gold);color:var(--gold)">&#9998; Akkoord &amp; onderteken</button>':''))
@@ -1260,10 +1260,10 @@ function renderKoperBodSectie(el){
     +'<div style="font-size:11px;font-weight:600;color:var(--gold-dark);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.6rem">&#128176; Bod uitbrengen</div>'
     +'<div style="font-size:12px;color:var(--mid);margin-bottom:.75rem">Wilt u een indicatief bod doen op basis van de beschikbare informatie? Vul het bedrag en eventueel een toelichting in — uw adviseurscontact ontvangt dit bod en neemt contact met u op. Dit is nog niet bindend.</div>'
     +'<div id="kb-form">'
-    +'<label for="kb-bedrag" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:4px">Bodbedrag (&euro;)</label>'
-    +'<input type="number" id="kb-bedrag" min="1" step="1000" placeholder="Bijv. 1500000" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);outline:none;box-sizing:border-box">'
-    +'<label for="kb-toelichting" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin:.6rem 0 4px">Toelichting (optioneel)</label>'
-    +'<textarea id="kb-toelichting" rows="3" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);resize:vertical;outline:none;box-sizing:border-box" placeholder="Voorwaarden, financieringsvoorbehoud, gewenste tijdlijn, etc."></textarea>'
+    +'<label for="kb-bedrag" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:4px">Bodbedrag in hele euro&rsquo;s</label>'
+    +'<input type="number" id="kb-bedrag" min="1" step="1000" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);outline:none;box-sizing:border-box">'
+    +'<label for="kb-toelichting" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin:.6rem 0 4px">Toelichting, bijvoorbeeld voorwaarden, financieringsvoorbehoud of gewenste tijdlijn (optioneel)</label>'
+    +'<textarea id="kb-toelichting" rows="3" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);resize:vertical;outline:none;box-sizing:border-box"></textarea>'
     +'<div id="kb-err" style="display:none;color:var(--red);font-size:12px;margin-top:.5rem"></div>'
     +'<button class="btn" id="kb-verstuur" style="margin-top:.75rem;background:var(--gold)">&#128176; Bod indienen</button>'
     +'</div><div id="kb-resultaat" style="margin-top:.75rem"></div></div>';
@@ -1487,7 +1487,8 @@ function bindAll(){
           loadDataFromDB(d.data);S._mnaData=d.data;S._dirty=false;
         }
         // Laad fase-status (welke fases afgerond door verkoper)
-        fetch(WORKER+'/mna/verkoper/fase-status?code='+encodeURIComponent(code))
+        // De route bedient alleen de verkoper (N-192); andere rollen krijgen er een 403 op en hebben de status niet nodig.
+        if(S.rol==='verkoper')fetch(WORKER+'/mna/verkoper/fase-status?code='+encodeURIComponent(code))
           .then(function(r){return r.json();})
           .then(function(fs){
             if(fs.status)S.faseStatus=fs.status;
@@ -1553,6 +1554,7 @@ function bindAll(){
   // Laad en toon huidige fase op cover
   (async function(){
     var faseNamen={voorgesprek:'Voorgesprek',kennismaking:'Kennismaking',pre_dd:'Pre-DD (LoI)',due_diligence:'Due Diligence',verkoop:'Verkoop / Closing'};
+    if(!S.code)return; // startscherm vóór inloggen: geen verzoek met lege code
     try{var lr=await fetch(WORKER+'/mna/logboek/'+S.code);var ld=await lr.json();
       var badge=ge('cover-fase-badge');
       if(badge&&badge.getAttribute('data-jr')!=='1')badge.textContent=faseNamen[ld.traject_fase]||ld.traject_fase||'Voorgesprek';
@@ -1753,6 +1755,7 @@ function bindAll(){
     }
     var rijen=[];
     if(S.ndaTekst) rijen.push({titel:titels.NDA,status:S.ndaGetekend?'Getekend':'Ter ondertekening',doel:'nda-sjabloon-blok'});
+    if(S.loiTekst) rijen.push({titel:titels.LOI,status:S.loiGetekend?'Getekend':'Ter ondertekening',doel:'loi-sjabloon-blok'});
     fetchMetTimeout(WORKER+'/mna/tos/documenten/'+encodeURIComponent(S.code)+'?code='+encodeURIComponent(S.code),{},12000)
       .then(function(r){return r.json();})
       .then(function(d){
@@ -1760,7 +1763,7 @@ function bindAll(){
         var gezien={};
         (d.documenten||[]).forEach(function(x){
           var pf=(x.profiel||'').split('@')[0]; if(!titels[pf]||gezien[pf])return; gezien[pf]=1; // nieuwste per soort (server sorteert)
-          if(pf==='NDA'&&S.ndaTekst)return;
+          if((pf==='NDA'&&S.ndaTekst)||(pf==='LOI'&&S.loiTekst))return;
           var st=statusTekst[x.status]||'In behandeling';
           if((pf==='NDA'&&S.ndaGetekend)||(pf==='LOI'&&S.loiGetekend))st='Getekend';
           rijen.push({titel:titels[pf],status:st,doel:slots[pf]});
