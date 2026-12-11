@@ -1266,3 +1266,81 @@ test('OHW historie: bespreekpunten, besluiten en afgeronde acties nieuwste eerst
   await expect(page.locator('[data-testid=ohw-historie]')).not.toContainText('Synth actie open');
   expect(net.fouten).toEqual([]);
 });
+
+// ZELFSTANDIGE-ACTIES-1211 (Marcel 11-12-2026): eigen actie zonder koppeling, koppeling achteraf, privé, afronden en heropenen.
+test('Mijn acties: zelfstandige actie aanmaken, koppelen, ontkoppelen, afronden en heropenen', async ({ page, context, baseURL }) => {
+  const { net } = await start(page, context, baseURL);
+  const st = { taken: [{ id: 't1', titel: 'Synth terugbellen', deadline: '2099-01-02', prioriteit: 'normaal', status: 'open', organisatie_id: 'org1', organisatie_naam: 'Fictief Accountants BV', zichtbaarheid: 'kantoor', zelfstandig: false }], posts: [] };
+  const cors = { 'Access-Control-Allow-Origin': new URL(baseURL).origin, 'Access-Control-Allow-Headers': 'Content-Type, x-gebruiker-token', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
+  const naam = { org1: 'Fictief Accountants BV' };
+  await page.route('**/gebruikers/crm/taken**', async (route) => {
+    const req = route.request(), u = new URL(req.url());
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const stuur = (j, s) => route.fulfill({ status: s || 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) });
+    if (req.method() === 'GET') return stuur({ ok: true, taken: st.taken.filter((t) => u.searchParams.get('afgerond') === '1' || t.status === 'open') });
+    const b = JSON.parse(req.postData() || '{}'); st.posts.push([u.pathname, b]);
+    if (u.pathname === '/gebruikers/crm/taken') {
+      const t = { id: 'n' + st.taken.length, titel: b.titel, deadline: b.deadline, prioriteit: b.prioriteit, status: 'open', organisatie_id: b.organisatie_id, organisatie_naam: naam[b.organisatie_id] || '', zichtbaarheid: b.organisatie_id && b.delen ? 'kantoor' : 'privé', zelfstandig: !b.organisatie_id };
+      st.taken.push(t); return stuur({ ok: true, nieuw: true, taak: t });
+    }
+    const t = st.taken.find((x) => x.id === u.pathname.split('/').pop());
+    if ('organisatie_id' in b) { t.organisatie_id = b.organisatie_id; t.organisatie_naam = naam[b.organisatie_id] || ''; t.zelfstandig = !b.organisatie_id; if (!b.organisatie_id) t.zichtbaarheid = 'privé'; }
+    for (const k of ['titel', 'prioriteit', 'deadline', 'status']) if (k in b) t[k] = b[k];
+    if ('delen' in b) t.zichtbaarheid = b.delen ? 'kantoor' : 'privé';
+    return stuur({ ok: true, taak: t });
+  });
+  await page.locator('.wr-nav-knop', { hasText: 'Mijn acties en agenda' }).click();
+  await expect(page.locator('[data-testid=mijn-acties]')).toContainText('Synth terugbellen');
+  // Nieuw, zonder relatie.
+  await page.locator('[data-testid=ck-eigen-actie]').click();
+  const f = page.locator('[data-testid=actie-nieuw]');
+  await expect(f.locator('select[name=organisatie_id]')).toContainText('Geen relatie (zelfstandige actie)');
+  await expect(f.locator('input[name=delen]')).toBeDisabled();
+  await f.locator('input[name=titel]').fill('Synth jaarplanning <b>maken</b>');
+  await f.locator('select[name=prioriteit]').selectOption('hoog');
+  await f.locator('input[name=deadline]').fill('2099-03-01');
+  await f.locator('button[type=submit]').click();
+  await expect(page.locator('.wr-melding')).toContainText('zelfstandig, privé');
+  const nieuw = st.posts.find((p) => p[0] === '/gebruikers/crm/taken')[1];
+  expect(nieuw).toMatchObject({ titel: 'Synth jaarplanning <b>maken</b>', prioriteit: 'hoog', deadline: '2099-03-01', organisatie_id: null, delen: false });
+  const rij = page.locator('tr[data-taak=n1]');
+  await expect(rij).toContainText('Eigen actie');
+  await expect(rij).toContainText('Geen koppeling');
+  await expect(rij).toContainText('Privé');
+  await expect(rij).toContainText('Hoog');
+  expect(await page.locator('[data-testid=mijn-acties] b').count()).toBe(0);
+  // Achteraf koppelen en bewust delen.
+  await rij.click();
+  const w = page.locator('[data-testid=actie-wijzig]');
+  await w.locator('select[name=organisatie_id]').selectOption('org1');
+  await w.locator('input[name=delen]').check();
+  await w.locator('button[type=submit]').click();
+  await expect(page.locator('.wr-melding')).toContainText('Actie bijgewerkt');
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n1', { organisatie_id: 'org1', delen: true }]);
+  await expect(page.locator('tr[data-taak=n1]')).toContainText('Fictief Accountants BV');
+  await expect(page.locator('tr[data-taak=n1]')).not.toContainText('Privé');
+  // Ontkoppelen: weer zelfstandig en privé.
+  await page.locator('tr[data-taak=n1]').click();
+  await page.locator('[data-testid=actie-wijzig] select[name=organisatie_id]').selectOption('');
+  await expect(page.locator('[data-testid=actie-wijzig] input[name=delen]')).toBeDisabled();
+  await page.locator('[data-testid=actie-wijzig] button[type=submit]').click();
+  await expect(page.locator('.wr-melding')).toContainText('Actie bijgewerkt');
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n1', { organisatie_id: null, delen: false }]);
+  await expect(page.locator('tr[data-taak=n1]')).toContainText('Privé');
+  // Afronden, tonen bij afgeronde, heropenen.
+  await page.locator('tr[data-taak=n1]').click();
+  await page.locator('[data-testid=actie-wijzig] button', { hasText: 'Afronden' }).click();
+  await expect(page.locator('.wr-melding')).toContainText('Actie afgerond');
+  await expect(page.locator('tr[data-taak=n1]')).toHaveCount(0);
+  await page.locator('label', { hasText: 'Toon afgeronde' }).locator('input').check();
+  await expect(page.locator('tr[data-taak=n1]')).toContainText('Afgerond');
+  await page.locator('tr[data-taak=n1]').click();
+  await page.locator('[data-testid=actie-wijzig] button', { hasText: 'Heropenen' }).click();
+  await expect(page.locator('.wr-melding')).toContainText('Actie heropend');
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n1', { status: 'open' }]);
+  // Op Vandaag staat een eigen actie zonder relatie als 'Eigen actie'.
+  await page.locator('.wr-nav-knop', { hasText: 'Vandaag' }).click();
+  await expect(page.locator('body')).toContainText('Eigen actie');
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
