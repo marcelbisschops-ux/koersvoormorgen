@@ -43,8 +43,11 @@
       d.body.insertBefore(b, d.body.firstChild);
       try {
         var s = new w.CSSStyleSheet();
-        s.replaceSync('body{padding-top:24px!important}.hdr,#mt-zij{top:24px!important}#mt-zij{height:calc(100vh - 24px)!important}' +
-          'html[data-ui="2"][data-portaal="adv"] .wr-nav,html[data-ui="2"][data-portaal="marilyn"] .tabs{top:24px!important;bottom:0!important;height:calc(100vh - 24px)!important}');
+        // Vaste zijbalken (mna, adv, marilyn) bestaan alleen vanaf 961px; daaronder klappen ze in tot een rij.
+        // De hoogtecorrectie hoort dus alleen op desktop, anders wordt de mobiele navigatie schermhoog (acceptatie 11-12).
+        s.replaceSync('body{padding-top:24px!important}.hdr,#mt-zij{top:24px!important}' +
+          '@media (min-width:961px){#mt-zij{height:calc(100vh - 24px)!important}' +
+          'html[data-ui="2"][data-portaal="adv"] .wr-nav,html[data-ui="2"][data-portaal="marilyn"] .tabs{top:24px!important;bottom:0!important;height:calc(100vh - 24px)!important}}');
         d.adoptedStyleSheets = (d.adoptedStyleSheets || []).concat([s]);
       } catch (e) {}
     };
