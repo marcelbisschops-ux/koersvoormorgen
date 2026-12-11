@@ -53,12 +53,13 @@ const stop = (m) => { console.error('✗ ' + m); process.exit(1); };
 if (stap === 'klaarzetten') {
   if (staat() && !staat().opgeruimd) stop('Er staat al een proefaccount klaar (' + STAAT + '); eerst opruimen.');
   const email = 'synth-mfa-' + Date.now() + '@e2e-test.koersvoormorgen.invalid';
+  const t0 = Date.now(); // vóór de uitnodiging: de maillogregel van de uitnodiging zelf valt anders buiten het venster
   const uit = await api('POST', '/gebruikers/uitnodigen', { naam: NAAM, bedrijf: BEDRIJF, email, is_tester: true });
   if (!uit.json || !uit.json.ok || !uit.json.token) stop('uitnodigen: ' + uit.status);
   registreerGeheim(uit.json.token);
-  const s = { gid: uit.json.id, synth_email: email, gestart: new Date().toISOString() };
+  const s = { gid: uit.json.id, synth_email: email, gestart: new Date(t0).toISOString() };
   // mail_verzonden is ook true bij een overgeslagen .invalid-adres (BEVINDING MAILVERZONDEN-INVALID-1211): bewijs uit mna_maillog.
-  const inv = d1("SELECT count(*) AS n, sum(CASE WHEN provider_id IS NOT NULL THEN 1 ELSE 0 END) AS verstuurd FROM mna_maillog WHERE ts >= " + Date.parse(s.gestart) + " AND ontvanger_masker LIKE '%e2e-test.koersvoormorgen.invalid%'")[0] || {};
+  const inv = d1("SELECT count(*) AS n, sum(CASE WHEN provider_id IS NOT NULL THEN 1 ELSE 0 END) AS verstuurd FROM mna_maillog WHERE ts >= " + t0 + " AND ontvanger_masker LIKE '%.invalid%'")[0] || {};
   log(s, 'synthetisch testaccount uitgenodigd (.invalid, testaccount); uitnodiging in maillog: ' + Number(inv.n || 0) + ' regel(s), daadwerkelijk verstuurd: ' + Number(inv.verstuurd || 0));
   if (Number(inv.verstuurd || 0) > 0) stop('Onverwacht: uitnodigingsmail daadwerkelijk verstuurd.');
   const vk = await api('POST', '/gebruikers/verkoop/' + s.gid, { traject_limiet: 3, modules: { traject: true, contracten: true, ai_analyse: false, qa: true, export: true, crm: true } });
