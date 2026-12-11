@@ -161,6 +161,14 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--s
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   .btn,.btn-ghost,.btn-gen,.fase-nav,.fase-grid,.prog-bar{display:none!important}
   #chat-fab,#chat-venster,.toast-container,#toast,#docs-toggle-ic{display:none!important}
+  /* Acceptatie 11-12-2026: een afgedrukt scherm bevat alleen inhoud, geen navigatie, bedieningsknoppen of zwevende
+     elementen van de werkomgeving (zijbalk/bovenbalk, ververs-knop, demonstratiebalk, dialogen); de inhoud krijgt de
+     volle paginabreedte. */
+  #mt-zij,#bg-ververs-fab,#kvm-demobalk,#mt-balk,.overlay,[role="dialog"],#kennisname-generatie,#kvm-printframe{display:none!important}
+  button,input[type="button"],input[type="submit"],select{display:none!important}
+  #app.mt-shell{display:block!important}
+  #app.mt-shell .wrap,.wrap{max-width:none!important;width:auto!important}
+  .hdr{position:static!important}
   /* break-inside:avoid op .panel is bewust verwijderd — het hoofd-invulpaneel per fase (ook class
      .panel) is vaak hoger dan één pagina; "niet afbreken" dwong dan de hele pagina 1 leeg te laten
      terwijl het paneel in zijn geheel naar pagina 2 verhuisde. Losse regelblokken mogen gewoon

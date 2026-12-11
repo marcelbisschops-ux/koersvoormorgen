@@ -47,7 +47,8 @@
         // De hoogtecorrectie hoort dus alleen op desktop, anders wordt de mobiele navigatie schermhoog (acceptatie 11-12).
         s.replaceSync('body{padding-top:24px!important}.hdr,#mt-zij{top:24px!important}' +
           '@media (min-width:961px){#mt-zij{height:calc(100vh - 24px)!important}' +
-          'html[data-ui="2"][data-portaal="adv"] .wr-nav,html[data-ui="2"][data-portaal="marilyn"] .tabs{top:24px!important;bottom:0!important;height:calc(100vh - 24px)!important}}');
+          'html[data-ui="2"][data-portaal="adv"] .wr-nav,html[data-ui="2"][data-portaal="marilyn"] .tabs{top:24px!important;bottom:0!important;height:calc(100vh - 24px)!important}}' +
+          '@media print{#kvm-demobalk{display:none!important}body{padding-top:0!important}.hdr{top:0!important}}');
         d.adoptedStyleSheets = (d.adoptedStyleSheets || []).concat([s]);
       } catch (e) {}
     };
