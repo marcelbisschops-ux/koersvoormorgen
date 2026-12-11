@@ -178,15 +178,15 @@ function bvOrgLijstHtml() {
   return hits.map(function (o) { return '<button type="button" class="bv-keuze" onclick="bvKiesOrg(\'' + bvEsc(o.id) + '\')">' + bvEsc(o.naam) + (o.plaats ? ' <span class="bv-sub">' + bvEsc(o.plaats) + '</span>' : '') + '</button>'; }).join('')
     + '<button type="button" class="bv-keuze bv-nieuw" onclick="bvNieuweOrg()">+ Nieuwe relatie: ' + bvEsc(BV.f.zoek.trim()) + '</button>';
 }
-function bvKiesOrg(id) {
+function bvKiesOrg(id) { bvProfielReset();
   var o = BV.orgs.filter(function (x) { return x.id === id; })[0] || (BV.suggesties || []).filter(function (x) { return x.id === id; })[0];
   if (!o) return;
   BV.f.organisatie_id = o.id; BV.f.organisatie_naam = o.naam; BV.f.nieuw = null; BV.f.contactpersoon_ids = []; BV.suggesties = null; BV.melding = null; BV.briefing = null;
   bvGewijzigd(); bvLaadContacten(); bvTeken();
 }
-function bvNieuweOrg() { BV.f.nieuw = { naam: (BV.f.zoek || '').trim(), plaats: '', kvk_nummer: '' }; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.contacten = []; bvGewijzigd(); bvTeken(); }
+function bvNieuweOrg() { bvProfielReset(); BV.f.nieuw = { naam: (BV.f.zoek || '').trim(), plaats: '', kvk_nummer: '' }; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.contacten = []; bvGewijzigd(); bvTeken(); }
 function bvZonderOrg() { BV.f.zonder = true; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
-function bvAndereOrg() { BV.f.zonder = false; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
+function bvAndereOrg() { bvProfielReset(); BV.f.zonder = false; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
 function bvLaadContacten() {
   var venster = BV, id = BV.f.organisatie_id; if (!id) return;
   bvApi('GET', '/gebruikers/crm/bezoek/briefing/' + encodeURIComponent(id)).then(function (r) {
@@ -235,6 +235,7 @@ function bvOpslaan(negeer) {
       if (typeof VIEW !== 'undefined' && VIEW === 'dashboard' && typeof ckLaad === 'function') ckLaad();
       if (typeof VIEW !== 'undefined' && VIEW === 'wr-gesprekken' && typeof gsLaad === 'function') gsLaad();
       if (BV_NA_OPSLAAN) try { BV_NA_OPSLAAN(r.json); } catch (e) { /* niets */ }
+      if (f.matching_profiel && r.json.organisatie && r.json.organisatie.id) bvMatchingProfielBij(r.json.organisatie.id, f.matching_profiel, 1);
       bvDashboardBlok();
       return;
     }
@@ -244,6 +245,31 @@ function bvOpslaan(negeer) {
     if (r.status === 409 && r.json.code === 'MOGELIJK_DUPLICAAT_CONTACT') { BV.contactSuggesties = r.json.suggesties || []; BV.melding = { soort: 'fout', tekst: r.json.error }; bvTeken(); return; }
     BV.melding = { soort: 'fout', tekst: (r.status === 0 || r.status === 503 ? 'Opslaan is nu niet gelukt. ' : (r.json.error || 'Opslaan is niet gelukt.') + ' ') + (lokaal ? 'Je verslag staat bewaard op dit apparaat; probeer het straks opnieuw.' : 'Je verslag staat nog in dit scherm; probeer het opnieuw voordat je sluit.') };
     bvTeken();
+  });
+}
+// KVM-015: bevestigde gegevens naar het bestaande kantoorprofiel (route van Relaties, compare-and-swap op rev). Overige
+// profielvelden blijven onaangeroerd; bij een gelijktijdige wijziging één keer opnieuw met het actuele profiel.
+// Draait ná het sluiten van het venster (bvApi weigert dan), daarom een eigen aanroep met het token van deze sessie;
+// bij uitloggen of een andere sessie stopt het stil.
+function bvMatchingProfielBij(orgId, mp, pogingen, tok) {
+  tok = tok || G.token;
+  var roep = function (methode, pad, body) {
+    if (!tok || G.token !== tok) return Promise.resolve({ status: 401, json: {} });
+    var o = { method: methode, headers: { 'x-gebruiker-token': tok }, cache: 'no-store' };
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetchMetTimeout(WORKER + pad, o, 20000).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); })
+      .catch(function () { return { status: 0, json: {} }; });
+  };
+  roep('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(orgId)).then(function (o) {
+    if (o.status === 401 && G.token !== tok) return;
+    if (o.status !== 200) { toast('Het matchingprofiel kon niet worden bijgewerkt; het verslag is wel opgeslagen.', 'warn'); return; }
+    var org = o.json.organisatie || o.json, p = {}; try { p = JSON.parse(org.profiel_json || '{}') || {}; } catch (e) { p = {}; }
+    Object.keys(mp).forEach(function (k) { p[k] = mp[k]; });
+    roep('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(orgId) + '/profiel', { rev: Number(org.profiel_rev || 0), profiel: p }).then(function (r) {
+      if (r.status === 200) { toast('Bezoekverslag opgeslagen en matchingprofiel van de relatie bijgewerkt.', 'ok'); return; }
+      if (r.status === 409 && pogingen > 0) { bvMatchingProfielBij(orgId, mp, pogingen - 1, tok); return; }
+      toast('Het matchingprofiel is niet bijgewerkt: ' + ((r.json && r.json.error) || 'probeer het via Relaties.') + ' Het verslag is wel opgeslagen.', 'warn');
+    });
   });
 }
 function bvGebruikContact(id) { BV.f.contactpersoon_ids = BV.f.contactpersoon_ids.filter(function (x) { return x !== id; }).concat([id]); BV.f.nieuw_contact = { naam: '', functie: '', email: '', telefoon: '' }; BV.contactSuggesties = null; BV.melding = null; bvGewijzigd(); bvTeken(); }
@@ -279,7 +305,9 @@ function bvVoorstelVraag() {
   bvApi('POST', bvPad('voorstel'), { tekst: BV.f.tekst }, 60000).then(function (r) {
       if (!bvVensterActueel(venster)) return;
       BV.bezig = false;
-      if (r.status === 200 && r.json.voorstel) { BV.voorstel = r.json.voorstel; BV.voorstelKeus = {}; BV.melding = null; }
+      if (r.status === 200 && r.json.voorstel) {
+        BV.voorstel = r.json.voorstel; BV.voorstelKeus = {}; BV.melding = null; bvProfielReset();
+      }
       else BV.melding = { soort: 'fout', tekst: r.json.error || 'Het voorstel kon nu niet worden gemaakt. Je verslag is ongewijzigd.' };
       bvTeken();
     });
@@ -290,7 +318,41 @@ function bvVoorstelToepassen(f, v, keus, eigenId) {
   if (keus.samenvatting && v.samenvatting) f.tekst = (f.tekst ? f.tekst.replace(/\s+$/, '') + '\n\n' : '') + 'Samenvatting: ' + v.samenvatting;
   ['gesprek_type', 'perspectief', 'resultaat'].forEach(function (k) { if (keus[k] && v[k]) f[k] = v[k]; });
   (v.vervolgacties || []).forEach(function (a, i) { if (keus['actie' + i]) f.vervolgacties.push({ soort: a.soort, omschrijving: a.omschrijving || '', eigenaar_id: eigenId || '', deadline: a.deadline || '' }); });
+  // KVM-015 sectie 6/7: aangevinkte gegevens en bevindingen als gelabeld blok in het verslag (aard en bron blijven zichtbaar).
+  var blok = [];
+  (v.gegevens || []).forEach(function (x, i) { if (keus['g' + i]) blok.push('- ' + x.label + ': ' + x.waarde + ' (' + (BV_AARD[x.aard] || x.aard) + '; uit: \u201c' + x.bron + '\u201d)'); });
+  [['bevindingen', 'Bevinding'], ['kansen', 'Commerciële kans'], ['risicos', 'Aandachtspunt'], ['afspraken', 'Afspraak']].forEach(function (s) {
+    (v[s[0]] || []).forEach(function (t, i) { if (keus[s[0] + i]) blok.push('- ' + s[1] + ': ' + t); });
+  });
+  if (blok.length) f.tekst = (f.tekst ? f.tekst.replace(/\s+$/, '') + '\n\n' : '') + 'Gegevens uit dit gesprek:\n' + blok.join('\n');
+  // Matchingprofiel: alleen expliciet aangevinkte velden, met de door de server uit het bronfragment gelezen waarde.
+  var mp = {};
+  bvProfielVoorstellen(v).forEach(function (pv) { if (keus['p_' + pv.veld]) pv.zet.forEach(function (z) { mp[z[0]] = z[1]; }); });
+  if (Object.keys(mp).length) f.matching_profiel = Object.assign(f.matching_profiel || {}, mp);
   return f;
+}
+var BV_AARD = { feit: 'feit', indicatief: 'indicatief', observatie: 'observatie consultant', signaal: 'AI-signaal', te_verifieren: 'nog te verifiëren' };
+// Welke gegevens in het matchingprofiel (Relaties > kantoorprofiel) kunnen landen. Pure functie: alleen getallen die de
+// server uit het bronfragment las; bij meerdere gelijke kandidaten de eerste, bij tegenstrijdige getallen geen voorstel.
+// Huidig profiel van de gekozen relatie, voor de weergave 'vervangt de huidige waarde'. Bij een andere relatie opnieuw.
+function bvProfielReset() { if (!BV) return; BV.huidigProfiel = null; BV.profielVoor = null; Object.keys(BV.voorstelKeus || {}).forEach(function (k) { if (k.indexOf('p_') === 0) delete BV.voorstelKeus[k]; }); }
+function bvLaadHuidigProfiel() {
+  var venster = BV, id = BV.f.organisatie_id; if (!id || BV.profielVoor === id) return; BV.profielVoor = id;
+  bvApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id)).then(function (o) {
+    if (!bvVensterActueel(venster) || BV.f.organisatie_id !== id) return;
+    var org = o.status === 200 ? (o.json.organisatie || o.json) : null;
+    try { BV.huidigProfiel = org ? (JSON.parse(org.profiel_json || '{}') || {}) : { _fout: true }; } catch (e) { BV.huidigProfiel = {}; } bvTeken();
+  });
+}
+function bvProfielVoorstellen(v) {
+  var uit = [], g = (v && v.gegevens) || [];
+  var eenGetal = function (sl) { var w = g.filter(function (x) { return x.sleutel === sl && typeof x.getal === 'number'; }).map(function (x) { return x.getal; }); return w.length && w.every(function (n) { return n === w[0]; }) ? w[0] : null; };
+  var eenTekst = function (sl) { var w = g.filter(function (x) { return x.sleutel === sl; }); return w.length === 1 ? w[0].waarde : null; };
+  var om = eenGetal('omzet'); if (om !== null) uit.push({ veld: 'omzet', label: 'Omzet (vanaf en tot)', waarde: om, zet: [['omzet_min', om], ['omzet_max', om]] });
+  var mw = eenGetal('medewerkers'); if (mw !== null) uit.push({ veld: 'medewerkers', label: 'Medewerkers', waarde: mw, zet: [['medewerkers', mw]] });
+  var rg = eenTekst('vestigingsplaatsen'); if (rg) uit.push({ veld: 'regio', label: 'Regio', waarde: rg, zet: [['regio', rg]] });
+  var dv = eenTekst('dienstverlening'); if (dv) uit.push({ veld: 'diensten', label: 'Diensten', waarde: dv, zet: [['diensten', dv]] });
+  return uit;
 }
 function bvVoorstelOvernemen() {
   var eig = BV.ctx.gebruiker ? BV.ctx.gebruiker.id : ((BV.ctx.eigenaren || [])[0] || {}).id;
@@ -299,13 +361,33 @@ function bvVoorstelOvernemen() {
 }
 function bvVoorstelHtml() {
   var v = BV.voorstel, h = '<div class="bv-blok bv-voorstel"><div class="bv-label">Voorstel uit je notities: vink aan wat je wilt overnemen</div>';
-  var rij = function (k, label, waarde) { return '<label class="bv-vink"><input type="checkbox" onchange="bvVoorstelVink(\'' + k + '\',this.checked)"> ' + bvEsc(label) + ': <strong>' + bvEsc(waarde) + '</strong></label>'; };
+  var rij = function (k, label, waarde) { return '<label class="bv-vink"><input type="checkbox" onchange="bvVoorstelVink(\'' + k + '\',this.checked)"><span class="bv-vt">' + bvEsc(label) + ': <strong>' + bvEsc(waarde) + '</strong></span></label>'; };
   if (v.samenvatting) h += rij('samenvatting', 'Samenvatting toevoegen', v.samenvatting);
   if (v.gesprek_type) h += rij('gesprek_type', 'Type gesprek', v.gesprek_type);
   if (v.resultaat) h += rij('resultaat', 'Gespreksresultaat', v.resultaat);
   if (v.perspectief) h += rij('perspectief', 'Commercieel perspectief', v.perspectief);
   (v.vervolgacties || []).forEach(function (a, i) { h += rij('actie' + i, 'Vervolgactie', a.soort + (a.omschrijving ? ': ' + a.omschrijving : '') + (a.deadline ? ' (uiterlijk ' + a.deadline + ')' : '')); });
-  if (!v.samenvatting && !v.gesprek_type && !v.resultaat && !v.perspectief && !(v.vervolgacties || []).length) h += '<p class="bv-sub">Uit de notities was niets met zekerheid af te leiden.</p>';
+  [['bevindingen', 'Bevinding'], ['kansen', 'Commerciële kans'], ['risicos', 'Aandachtspunt of risico'], ['afspraken', 'Afspraak']].forEach(function (sx) { (v[sx[0]] || []).forEach(function (t, i) { h += rij(sx[0] + i, sx[1], t); }); });
+  if ((v.gegevens || []).length) {
+    h += '<div class="bv-label">Gegevens uit je notities (in het verslag opnemen)</div>';
+    v.gegevens.forEach(function (x, i) {
+      h += '<label class="bv-vink" data-testid="bv-gegeven"><input type="checkbox" onchange="bvVoorstelVink(\'g' + i + '\',this.checked)"><span class="bv-vt">' + bvEsc(x.label) + ': <strong>' + bvEsc(x.waarde) + '</strong> <span class="bv-aard bv-aard-' + bvEsc(x.aard) + '">' + bvEsc(BV_AARD[x.aard] || x.aard) + '</span> <span class="bv-sub">uit: \u201c' + bvEsc(x.bron) + '\u201d</span></span></label>';
+    });
+  }
+  var pv = !bvTraject() && (BV.f.organisatie_id || BV.f.nieuw) ? bvProfielVoorstellen(v) : [];
+  if (pv.length) {
+    if (BV.f.organisatie_id && BV.profielVoor !== BV.f.organisatie_id) { BV.huidigProfiel = null; bvLaadHuidigProfiel(); }
+    var hp = BV.huidigProfiel || {}, laden = BV.f.organisatie_id && !BV.huidigProfiel;
+    if (hp._fout) { h += '<p class="bv-sub">Het huidige profiel kon niet worden geladen; overnemen kan daarna via Relaties.</p>'; pv = []; }
+    h += '<div class="bv-label">Matchingprofiel van de relatie bijwerken</div>' + (laden ? '<p class="bv-sub">Huidig profiel wordt geladen...</p>' : '');
+    pv.forEach(function (p) {
+      var nu = p.veld === 'omzet' ? (hp.omzet_min !== undefined || hp.omzet_max !== undefined ? (hp.omzet_min !== undefined ? hp.omzet_min : '?') + ' tot ' + (hp.omzet_max !== undefined ? hp.omzet_max : '?') : '') : (hp[p.veld] !== undefined && hp[p.veld] !== null ? String(hp[p.veld]) : '');
+      var tekstW = p.veld === 'omzet' || p.veld === 'medewerkers' ? Number(p.waarde).toLocaleString('nl-NL') : p.waarde;
+      h += '<label class="bv-vink" data-testid="bv-profielvoorstel"><input type="checkbox"' + (laden ? ' disabled' : '') + ' onchange="bvVoorstelVink(\'p_' + p.veld + '\',this.checked)"><span class="bv-vt">' + bvEsc(p.label) + ': <strong>' + bvEsc(tekstW) + '</strong>'
+        + (nu ? ' <span class="bv-sub">vervangt de huidige waarde ' + bvEsc(nu) + '</span>' : ' <span class="bv-sub">nu leeg</span>') + '</span></label>';
+    });
+  }
+  if (!v.samenvatting && !v.gesprek_type && !v.resultaat && !v.perspectief && !(v.vervolgacties || []).length && !(v.gegevens || []).length) h += '<p class="bv-sub">Uit de notities was niets met zekerheid af te leiden.</p>';
   return h + '<div class="bv-knoprij"><button type="button" class="btn" onclick="bvVoorstelOvernemen()">Aangevinkte overnemen</button><button type="button" class="btn-outline" onclick="BV.voorstel=null;bvTeken()">Niet overnemen</button></div></div>';
 }
 // Koppelpunt inspreken: verschijnt pas als een gekozen dienst beschikbaar is (geen spraakherkenning van de browser).
@@ -515,6 +597,8 @@ function bvCss() {
     + '.bv-knop{min-height:44px;padding:8px 12px;border:1.5px solid var(--border2);border-radius:var(--r);background:var(--panel);color:var(--sub);font:inherit;font-size:13px;cursor:pointer}.bv-knop.bv-aan{background:var(--teal);border-color:var(--teal);color:#fff}'
     + '.bv-keuze{display:block;width:100%;text-align:left;min-height:44px;margin-top:6px;padding:10px 12px;border:1.5px solid var(--border);border-radius:var(--r);background:var(--panel);color:var(--sub);font:inherit;font-size:13px;cursor:pointer}.bv-knoprij .bv-keuze{width:auto;flex:1}'
     + '.bv-keuze.bv-nieuw{border-style:dashed;color:var(--teal)}.bv-sub{font-size:11px;color:var(--muted)}.bv-gekozen{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:14px}'
+    + '.bv-voorstel label.bv-vink{align-items:flex-start}.bv-voorstel label.bv-vink input{margin-top:3px;flex:0 0 auto}.bv-vt{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;line-height:1.4}'
+    + '.bv-aard{display:inline-block;padding:1px 6px;border-radius:9px;font-size:11px;background:var(--bg2,#eef1f4);color:var(--text,#222);white-space:nowrap}.bv-aard-indicatief,.bv-aard-te_verifieren{background:#fbf3e2;color:#6b4e05}.bv-aard-signaal{background:#e8eefb;color:#21407a}'
     + '.bv-modal label.bv-vink{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px;color:var(--sub);text-transform:none;letter-spacing:0;font-weight:400}'
     + '.bv-blok{border-top:1px solid var(--border);padding-top:.75rem;margin:1rem 0}.bv-blok summary{cursor:pointer}.bv-label{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:.4rem 0}'
     + '.bv-brief-rij{padding:6px 0;border-bottom:1px dashed var(--border);font-size:13px}.bv-actie{border:1px solid var(--border);border-radius:var(--r);padding:.75rem;margin-bottom:.75rem}'

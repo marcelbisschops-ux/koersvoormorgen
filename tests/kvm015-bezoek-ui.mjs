@@ -231,5 +231,28 @@ const mna = fs.readFileSync(path.join(ROOT, 'mna.html'), 'utf8'), m04 = fs.readF
 ok(mna.indexOf('<script src="mna/08-handleiding.js"></script>') < mna.indexOf('<script src="adv-bezoek.js"></script>') && /onclick="bvOpenBegeleider\(\)"/.test(m04), 'mna.html laadt de module en het begeleidersdashboard heeft de knop');
 ok(/ckLaad\(\)/.test(adv) && /bezoek\/overzicht/.test(fs.readFileSync(path.join(ROOT, 'adv-cockpit.js'), 'utf8')), 'recente gesprekken in de persoonlijke cockpit');
 ok(!/SpeechRecognition|webkitSpeech/.test(fs.readFileSync(path.join(ROOT, 'adv-bezoek.js'), 'utf8')), 'geen spraakherkenning van de browser');
+// KVM-015 sectie 6/7: gegevens uit de notities → alleen aangevinkt in het verslag (met aard en bron), profiel alleen aangevinkt
+{
+  const v = { samenvatting: '', vervolgacties: [], bevindingen: ['wil stoppen'], kansen: [], risicos: ['compagnon onzeker'], afspraken: [],
+    gegevens: [{ sleutel: 'omzet', label: 'Omzet', waarde: 'circa 1,8 miljoen', aard: 'indicatief', bron: 'ongeveer 1,8 miljoen omzet', getal: 1800000 },
+      { sleutel: 'medewerkers', label: 'Aantal medewerkers', waarde: '14', aard: 'feit', bron: '14 medewerkers', getal: 14 },
+      { sleutel: 'vestigingsplaatsen', label: 'Vestigingsplaatsen', waarde: 'Utrecht en Zeist', aard: 'feit', bron: 'in Utrecht en Zeist' },
+      { sleutel: 'leeftijd_ondernemers', label: 'Leeftijd ondernemers', waarde: '61', aard: 'feit', bron: 'Peter is 61' }] };
+  const pv = ctx.bvProfielVoorstellen(v);
+  ok(pv.map((x) => x.veld).join() === 'omzet,medewerkers,regio', 'profielvoorstellen: omzet, medewerkers en regio (leeftijd hoort niet in het profiel)', pv.map((x) => x.veld).join());
+  ok(JSON.stringify(pv[0].zet) === '[["omzet_min",1800000],["omzet_max",1800000]]', 'omzet: één bedrag als onder- en bovengrens, uit het servergetal');
+  const tegen = ctx.bvProfielVoorstellen({ gegevens: [{ sleutel: 'omzet', getal: 1800000 }, { sleutel: 'omzet', getal: 2000000 }] });
+  ok(tegen.length === 0, 'tegenstrijdige omzetgetallen: geen profielvoorstel (niet gokken)');
+  ok(ctx.bvProfielVoorstellen({ gegevens: [{ sleutel: 'omzet', waarde: 'ongeveer 2 miljoen' }] }).length === 0, 'omzet zonder servergetal: geen profielvoorstel');
+  const f0 = ctx.bvVoorstelToepassen({ tekst: 'Notitie.', vervolgacties: [] }, v, {}, 'U1');
+  ok(f0.tekst === 'Notitie.' && !f0.matching_profiel, 'niets aangevinkt: verslag en profiel ongewijzigd');
+  const f1 = ctx.bvVoorstelToepassen({ tekst: 'Notitie.', vervolgacties: [] }, v, { g0: true, g3: true, risicos0: true, p_medewerkers: true }, 'U1');
+  ok(/Gegevens uit dit gesprek:\n- Omzet: circa 1,8 miljoen \(indicatief; uit: “ongeveer 1,8 miljoen omzet”\)\n- Leeftijd ondernemers: 61 \(feit; uit: “Peter is 61”\)\n- Aandachtspunt: compagnon onzeker$/.test(f1.tekst), 'aangevinkte gegevens met aard en bron in het verslag, nuance behouden', f1.tekst);
+  ok(!/14/.test(f1.tekst) && !/wil stoppen/.test(f1.tekst), 'niet-aangevinkte gegevens niet in het verslag');
+  ok(JSON.stringify(f1.matching_profiel) === '{"medewerkers":14}', 'alleen het aangevinkte profielveld gaat mee', JSON.stringify(f1.matching_profiel));
+}
+const bvSrc = fs.readFileSync(path.join(ROOT, 'adv-bezoek.js'), 'utf8');
+ok(/function bvMatchingProfielBij[\s\S]*?rev: Number\(org\.profiel_rev \|\| 0\)[\s\S]*?r\.status === 409 && pogingen > 0/.test(bvSrc) && !/function bvMatchingProfielBij[\s\S]{0,1500}?bvApi\(/.test(bvSrc), 'profiel bijwerken via de bestaande route met rev en één herpoging bij gelijktijdige wijziging');
+ok(/Object\.keys\(mp\)\.forEach\(function \(k\) \{ p\[k\] = mp\[k\]; \}\)/.test(bvSrc), 'overige profielvelden blijven onaangeroerd (samenvoegen op het actuele profiel)');
 console.log(n + ' proeven, ' + fout + ' fout');
 process.exit(fout ? 1 : 0);
