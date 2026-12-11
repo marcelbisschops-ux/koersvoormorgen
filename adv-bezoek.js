@@ -235,7 +235,7 @@ function bvOpslaan(negeer) {
       if (typeof VIEW !== 'undefined' && VIEW === 'dashboard' && typeof ckLaad === 'function') ckLaad();
       if (typeof VIEW !== 'undefined' && VIEW === 'wr-gesprekken' && typeof gsLaad === 'function') gsLaad();
       if (BV_NA_OPSLAAN) try { BV_NA_OPSLAAN(r.json); } catch (e) { /* niets */ }
-      if (f.matching_profiel && r.json.organisatie && r.json.organisatie.id) bvMatchingProfielBij(r.json.organisatie.id, f.matching_profiel, 1);
+      if (f.matching_profiel && r.json.organisatie && r.json.organisatie.id) bvMatchingProfielBij(r.json.organisatie.id, f.matching_profiel, f.matching_gezien || {}, 1);
       bvDashboardBlok();
       return;
     }
@@ -251,7 +251,7 @@ function bvOpslaan(negeer) {
 // profielvelden blijven onaangeroerd; bij een gelijktijdige wijziging één keer opnieuw met het actuele profiel.
 // Draait ná het sluiten van het venster (bvApi weigert dan), daarom een eigen aanroep met het token van deze sessie;
 // bij uitloggen of een andere sessie stopt het stil.
-function bvMatchingProfielBij(orgId, mp, pogingen, tok) {
+function bvMatchingProfielBij(orgId, mp, gezien, pogingen, tok) {
   tok = tok || G.token;
   var roep = function (methode, pad, body) {
     if (!tok || G.token !== tok) return Promise.resolve({ status: 401, json: {} });
@@ -260,14 +260,19 @@ function bvMatchingProfielBij(orgId, mp, pogingen, tok) {
     return fetchMetTimeout(WORKER + pad, o, 20000).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); })
       .catch(function () { return { status: 0, json: {} }; });
   };
-  roep('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(orgId)).then(function (o) {
+  return roep('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(orgId)).then(function (o) {
     if (o.status === 401 && G.token !== tok) return;
     if (o.status !== 200) { toast('Het matchingprofiel kon niet worden bijgewerkt; het verslag is wel opgeslagen.', 'warn'); return; }
     var org = o.json.organisatie || o.json, p = {}; try { p = JSON.parse(org.profiel_json || '{}') || {}; } catch (e) { p = {}; }
+    // Codex R-KVM015-EXTRACTIE-1211: nooit blind overschrijven. Elk gekozen veld moet nog de waarde hebben die de adviseur
+    // op het controlescherm zag (of al de nieuwe waarde); anders niets schrijven en melden. Geldt ook na een 409.
+    var leeg = function (v) { return v === undefined || v === null || v === '' ? null : String(v); };
+    var gewijzigd = Object.keys(mp).filter(function (k) { return leeg(p[k]) !== leeg((gezien || {})[k]) && leeg(p[k]) !== leeg(mp[k]); });
+    if (gewijzigd.length) { toast('Het matchingprofiel is niet bijgewerkt: ' + gewijzigd.join(', ') + ' is intussen door iemand anders gewijzigd. Controleer het profiel via Relaties. Het verslag is wel opgeslagen.', 'warn'); return; }
     Object.keys(mp).forEach(function (k) { p[k] = mp[k]; });
-    roep('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(orgId) + '/profiel', { rev: Number(org.profiel_rev || 0), profiel: p }).then(function (r) {
+    return roep('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(orgId) + '/profiel', { rev: Number(org.profiel_rev || 0), profiel: p }).then(function (r) {
       if (r.status === 200) { toast('Bezoekverslag opgeslagen en matchingprofiel van de relatie bijgewerkt.', 'ok'); return; }
-      if (r.status === 409 && pogingen > 0) { bvMatchingProfielBij(orgId, mp, pogingen - 1, tok); return; }
+      if (r.status === 409 && pogingen > 0) { return bvMatchingProfielBij(orgId, mp, gezien, pogingen - 1, tok); }
       toast('Het matchingprofiel is niet bijgewerkt: ' + ((r.json && r.json.error) || 'probeer het via Relaties.') + ' Het verslag is wel opgeslagen.', 'warn');
     });
   });
@@ -306,7 +311,7 @@ function bvVoorstelVraag() {
       if (!bvVensterActueel(venster)) return;
       BV.bezig = false;
       if (r.status === 200 && r.json.voorstel) {
-        BV.voorstel = r.json.voorstel; BV.voorstelKeus = {}; BV.melding = null; bvProfielReset();
+        BV.voorstel = r.json.voorstel; BV.voorstelKeus = {}; BV.melding = null; bvProfielReset(true);
       }
       else BV.melding = { soort: 'fout', tekst: r.json.error || 'Het voorstel kon nu niet worden gemaakt. Je verslag is ongewijzigd.' };
       bvTeken();
@@ -335,7 +340,7 @@ var BV_AARD = { feit: 'feit', indicatief: 'indicatief', observatie: 'observatie 
 // Welke gegevens in het matchingprofiel (Relaties > kantoorprofiel) kunnen landen. Pure functie: alleen getallen die de
 // server uit het bronfragment las; bij meerdere gelijke kandidaten de eerste, bij tegenstrijdige getallen geen voorstel.
 // Huidig profiel van de gekozen relatie, voor de weergave 'vervangt de huidige waarde'. Bij een andere relatie opnieuw.
-function bvProfielReset() { if (!BV) return; BV.huidigProfiel = null; BV.profielVoor = null; Object.keys(BV.voorstelKeus || {}).forEach(function (k) { if (k.indexOf('p_') === 0) delete BV.voorstelKeus[k]; }); }
+function bvProfielReset(behoudOvername) { if (!BV) return; if (BV.f && !behoudOvername) { delete BV.f.matching_profiel; delete BV.f.matching_gezien; } BV.huidigProfiel = null; BV.profielVoor = null; Object.keys(BV.voorstelKeus || {}).forEach(function (k) { if (k.indexOf('p_') === 0) delete BV.voorstelKeus[k]; }); }
 function bvLaadHuidigProfiel() {
   var venster = BV, id = BV.f.organisatie_id; if (!id || BV.profielVoor === id) return; BV.profielVoor = id;
   bvApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id)).then(function (o) {
@@ -357,6 +362,8 @@ function bvProfielVoorstellen(v) {
 function bvVoorstelOvernemen() {
   var eig = BV.ctx.gebruiker ? BV.ctx.gebruiker.id : ((BV.ctx.eigenaren || [])[0] || {}).id;
   bvVoorstelToepassen(BV.f, BV.voorstel, BV.voorstelKeus || {}, eig);
+  // Vastleggen wat de adviseur bij het aanvinken als huidige profielwaarde zag (basis voor de overschrijfcontrole).
+  if (BV.f.matching_profiel) { var hp = BV.huidigProfiel || {}; BV.f.matching_gezien = BV.f.matching_gezien || {}; Object.keys(BV.f.matching_profiel).forEach(function (k) { if (!(k in BV.f.matching_gezien)) BV.f.matching_gezien[k] = hp[k] === undefined ? null : hp[k]; }); }
   BV.voorstel = null; bvGewijzigd(); bvTeken();
 }
 function bvVoorstelHtml() {

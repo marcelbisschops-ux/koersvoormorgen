@@ -254,5 +254,34 @@ ok(!/SpeechRecognition|webkitSpeech/.test(fs.readFileSync(path.join(ROOT, 'adv-b
 const bvSrc = fs.readFileSync(path.join(ROOT, 'adv-bezoek.js'), 'utf8');
 ok(/function bvMatchingProfielBij[\s\S]*?rev: Number\(org\.profiel_rev \|\| 0\)[\s\S]*?r\.status === 409 && pogingen > 0/.test(bvSrc) && !/function bvMatchingProfielBij[\s\S]{0,1500}?bvApi\(/.test(bvSrc), 'profiel bijwerken via de bestaande route met rev en één herpoging bij gelijktijdige wijziging');
 ok(/Object\.keys\(mp\)\.forEach\(function \(k\) \{ p\[k\] = mp\[k\]; \}\)/.test(bvSrc), 'overige profielvelden blijven onaangeroerd (samenvoegen op het actuele profiel)');
+// Codex R-KVM015-EXTRACTIE-1211 tegenvoorbeeld: gezien 100; intussen door een ander 200; nooit blind overschrijven.
+{
+  const org = (rev, p) => ({ status: 200, json: { organisatie: { profiel_rev: rev, profiel_json: JSON.stringify(p) } } });
+  // a) gelijktijdige wijziging van hetzelfde veld vóór de eerste schrijfpoging → geen POST
+  antwoorden.length = 0; posts.length = 0; ctx.toasts.length = 0;
+  antwoorden.push(org(2, { medewerkers: 200, diensten: 'x' }));
+  await ctx.bvMatchingProfielBij('ORG1', { medewerkers: 500 }, { medewerkers: 100 }, 1, 'tok');
+  ok(!posts.some((x) => (x.opts.method || 'GET') === 'POST'), 'veld intussen gewijzigd (100→200): niets geschreven');
+  ok(/medewerkers is intussen door iemand anders gewijzigd/.test(ctx.toasts.pop() || ''), 'melding aan de adviseur bij een gelijktijdige wijziging');
+  // b) eerste POST 409 doordat een ander hetzelfde veld wijzigde → herlezen, niet overschrijven
+  antwoorden.length = 0; posts.length = 0;
+  antwoorden.push(org(1, { medewerkers: 100 }), { status: 409, json: { error: 'rev' } }, org(2, { medewerkers: 200 }));
+  await ctx.bvMatchingProfielBij('ORG1', { medewerkers: 500 }, { medewerkers: 100 }, 1, 'tok');
+  ok(posts.filter((x) => x.opts.method === 'POST').length === 1, 'na 409 door een wijziging van hetzelfde veld: geen tweede (blinde) POST');
+  ok(/intussen door iemand anders gewijzigd/.test(ctx.toasts.pop() || ''), 'na 409: melding in plaats van overschrijven');
+  // c) 409 door een wijziging van een ánder veld → opnieuw met het actuele profiel, dat andere veld blijft behouden
+  antwoorden.length = 0; posts.length = 0;
+  antwoorden.push(org(1, { medewerkers: 100 }), { status: 409, json: {} }, org(2, { medewerkers: 100, diensten: 'nieuw' }), { status: 200, json: {} });
+  await ctx.bvMatchingProfielBij('ORG1', { medewerkers: 500 }, { medewerkers: 100 }, 1, 'tok');
+  const laatste = posts.filter((x) => x.opts.method === 'POST').pop();
+  ok(laatste && JSON.parse(laatste.opts.body).rev === 2 && JSON.parse(laatste.opts.body).profiel.diensten === 'nieuw' && JSON.parse(laatste.opts.body).profiel.medewerkers === 500, 'na 409 door een ander veld: herpoging op rev 2, ander veld behouden');
+  // d) relatiewissel wist eerder overgenomen profielkeuzes
+  ctx.BV = { f: { matching_profiel: { medewerkers: 14 }, matching_gezien: { medewerkers: null } }, voorstelKeus: {} };
+  ctx.bvProfielReset();
+  ok(!ctx.BV.f.matching_profiel && !ctx.BV.f.matching_gezien, 'andere relatie gekozen: eerdere profielkeuzes vervallen');
+  ctx.BV = { f: { matching_profiel: { medewerkers: 14 } }, voorstelKeus: {} }; ctx.bvProfielReset(true);
+  ok(ctx.BV.f.matching_profiel && ctx.BV.f.matching_profiel.medewerkers === 14, 'nieuw voorstel: eerder overgenomen keuzes blijven');
+  ctx.BV = null;
+}
 console.log(n + ' proeven, ' + fout + ' fout');
 process.exit(fout ? 1 : 0);
