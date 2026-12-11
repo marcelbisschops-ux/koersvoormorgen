@@ -1287,42 +1287,55 @@ test('OHW historie: bespreekpunten, besluiten en afgeronde acties nieuwste eerst
 });
 
 // ZELFSTANDIGE-ACTIES-1211 (Marcel 11-12-2026): eigen actie zonder koppeling, koppeling achteraf, privé, afronden en heropenen.
-test('Mijn acties: zelfstandige actie aanmaken, koppelen, ontkoppelen, afronden en heropenen', async ({ page, context, baseURL }) => {
+// ZA-DELEN (nachtmandaat 11/12-12): delen en toewijzen aan een collega, ook zonder relatie; gedeelde actie van een collega alleen te lezen.
+test('Mijn acties: zelfstandige actie aanmaken, koppelen, ontkoppelen, delen, toewijzen, afronden en heropenen', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
-  const st = { taken: [{ id: 't1', titel: 'Synth terugbellen', deadline: '2099-01-02', prioriteit: 'normaal', status: 'open', organisatie_id: 'org1', organisatie_naam: 'Fictief Accountants BV', zichtbaarheid: 'kantoor', zelfstandig: false }], posts: [] };
+  const st = { taken: [
+    { id: 't1', titel: 'Synth terugbellen', deadline: '2099-01-02', prioriteit: 'normaal', status: 'open', organisatie_id: 'org1', organisatie_naam: 'Fictief Accountants BV', zichtbaarheid: 'kantoor', zelfstandig: false, houder_id: 'ik', houder_naam: 'Ik', van_mij: true, door_mij_toegewezen: false, bewerkbaar: true },
+    { id: 'g1', titel: 'Synth kantooroverleg voorbereiden', deadline: '2099-02-01', prioriteit: 'normaal', status: 'open', organisatie_id: null, organisatie_naam: '', zichtbaarheid: 'kantoor', zelfstandig: true, houder_id: 'c1', houder_naam: 'Synth Collega', van_mij: false, door_mij_toegewezen: false, bewerkbaar: false },
+  ], posts: [] };
+  const collegas = [{ id: 'c1', naam: 'Synth Collega' }];
   const cors = { 'Access-Control-Allow-Origin': new URL(baseURL).origin, 'Access-Control-Allow-Headers': 'Content-Type, x-gebruiker-token', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
   const naam = { org1: 'Fictief Accountants BV' };
+  const houder = (t, id) => { const c = collegas.find((x) => x.id === id); t.houder_id = c ? c.id : 'ik'; t.houder_naam = c ? c.naam : 'Ik'; t.van_mij = !c; t.door_mij_toegewezen = !!c; };
   await page.route('**/gebruikers/crm/taken**', async (route) => {
     const req = route.request(), u = new URL(req.url());
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const stuur = (j, s) => route.fulfill({ status: s || 200, headers: cors, contentType: 'application/json', body: JSON.stringify(j) });
-    if (req.method() === 'GET') return stuur({ ok: true, taken: st.taken.filter((t) => u.searchParams.get('afgerond') === '1' || t.status === 'open') });
+    if (req.method() === 'GET') return stuur({ ok: true, taken: st.taken.filter((t) => u.searchParams.get('afgerond') === '1' || t.status === 'open'), collegas });
     const b = JSON.parse(req.postData() || '{}'); st.posts.push([u.pathname, b]);
     if (u.pathname === '/gebruikers/crm/taken') {
-      const t = { id: 'n' + st.taken.length, titel: b.titel, deadline: b.deadline, prioriteit: b.prioriteit, status: 'open', organisatie_id: b.organisatie_id, organisatie_naam: naam[b.organisatie_id] || '', zichtbaarheid: b.organisatie_id && b.delen ? 'kantoor' : 'privé', zelfstandig: !b.organisatie_id };
-      st.taken.push(t); return stuur({ ok: true, nieuw: true, taak: t });
+      const t = { id: 'n' + st.taken.length, titel: b.titel, deadline: b.deadline, prioriteit: b.prioriteit, status: 'open', organisatie_id: b.organisatie_id, organisatie_naam: naam[b.organisatie_id] || '', zichtbaarheid: b.delen ? 'kantoor' : 'privé', zelfstandig: !b.organisatie_id, bewerkbaar: true };
+      houder(t, b.toewijzen_aan); st.taken.push(t); return stuur({ ok: true, nieuw: true, taak: t });
     }
     const t = st.taken.find((x) => x.id === u.pathname.split('/').pop());
-    if ('organisatie_id' in b) { t.organisatie_id = b.organisatie_id; t.organisatie_naam = naam[b.organisatie_id] || ''; t.zelfstandig = !b.organisatie_id; if (!b.organisatie_id) t.zichtbaarheid = 'privé'; }
+    if ('organisatie_id' in b) { t.organisatie_id = b.organisatie_id; t.organisatie_naam = naam[b.organisatie_id] || ''; t.zelfstandig = !b.organisatie_id; }
     for (const k of ['titel', 'prioriteit', 'deadline', 'status']) if (k in b) t[k] = b[k];
     if ('delen' in b) t.zichtbaarheid = b.delen ? 'kantoor' : 'privé';
+    if ('toewijzen_aan' in b) houder(t, b.toewijzen_aan);
     return stuur({ ok: true, taak: t });
   });
   await page.locator('.wr-nav-knop', { hasText: 'Mijn acties en agenda' }).click();
   await expect(page.locator('[data-testid=mijn-acties]')).toContainText('Synth terugbellen');
-  // Nieuw, zonder relatie.
+  // Gedeelde actie van een collega: zichtbaar, alleen te lezen.
+  const gedeeld = page.locator('tr[data-taak=g1]');
+  await expect(gedeeld).toContainText('Gedeeld door Synth Collega');
+  await gedeeld.click();
+  await expect(page.locator('[data-testid=actie-wijzig]')).toHaveCount(0);
+  // Nieuw, zonder relatie: delen en toewijzen kunnen, standaard privé bij jezelf.
   await page.locator('[data-testid=ck-eigen-actie]').click();
   const f = page.locator('[data-testid=actie-nieuw]');
   await expect(f.locator('select[name=organisatie_id]')).toContainText('Geen relatie (zelfstandige actie)');
-  await expect(f.locator('input[name=delen]')).toBeDisabled();
+  await expect(f.locator('input[name=delen]')).toBeEnabled();
+  await expect(f.locator('select[name=toewijzen_aan]')).toContainText('Synth Collega');
   await f.locator('input[name=titel]').fill('Synth jaarplanning <b>maken</b>');
   await f.locator('select[name=prioriteit]').selectOption('hoog');
   await f.locator('input[name=deadline]').fill('2099-03-01');
   await f.locator('button[type=submit]').click();
   await expect(page.locator('.wr-melding')).toContainText('zelfstandig, privé');
   const nieuw = st.posts.find((p) => p[0] === '/gebruikers/crm/taken')[1];
-  expect(nieuw).toMatchObject({ titel: 'Synth jaarplanning <b>maken</b>', prioriteit: 'hoog', deadline: '2099-03-01', organisatie_id: null, delen: false });
-  const rij = page.locator('tr[data-taak=n1]');
+  expect(nieuw).toMatchObject({ titel: 'Synth jaarplanning <b>maken</b>', prioriteit: 'hoog', deadline: '2099-03-01', organisatie_id: null, delen: false, toewijzen_aan: null });
+  const rij = page.locator('tr[data-taak=n2]');
   await expect(rij).toContainText('Eigen actie');
   await expect(rij).toContainText('Geen koppeling');
   await expect(rij).toContainText('Privé');
@@ -1335,28 +1348,44 @@ test('Mijn acties: zelfstandige actie aanmaken, koppelen, ontkoppelen, afronden 
   await w.locator('input[name=delen]').check();
   await w.locator('button[type=submit]').click();
   await expect(page.locator('.wr-melding')).toContainText('Actie bijgewerkt');
-  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n1', { organisatie_id: 'org1', delen: true }]);
-  await expect(page.locator('tr[data-taak=n1]')).toContainText('Fictief Accountants BV');
-  await expect(page.locator('tr[data-taak=n1]')).not.toContainText('Privé');
-  // Ontkoppelen: weer zelfstandig en privé.
-  await page.locator('tr[data-taak=n1]').click();
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n2', { organisatie_id: 'org1', delen: true }]);
+  await expect(page.locator('tr[data-taak=n2]')).toContainText('Fictief Accountants BV');
+  await expect(page.locator('tr[data-taak=n2]')).not.toContainText('Privé');
+  // Ontkoppelen: weer zelfstandig, delen blijft zoals gekozen (ook zonder relatie).
+  await page.locator('tr[data-taak=n2]').click();
   await page.locator('[data-testid=actie-wijzig] select[name=organisatie_id]').selectOption('');
-  await expect(page.locator('[data-testid=actie-wijzig] input[name=delen]')).toBeDisabled();
+  await expect(page.locator('[data-testid=actie-wijzig] input[name=delen]')).toBeEnabled();
   await page.locator('[data-testid=actie-wijzig] button[type=submit]').click();
   await expect(page.locator('.wr-melding')).toContainText('Actie bijgewerkt');
-  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n1', { organisatie_id: null, delen: false }]);
-  await expect(page.locator('tr[data-taak=n1]')).toContainText('Privé');
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n2', { organisatie_id: null }]);
+  await expect(page.locator('tr[data-taak=n2]')).not.toContainText('Privé');
+  // Toewijzen aan een collega zonder relatie; delen intrekken.
+  await page.locator('tr[data-taak=n2]').click();
+  await page.locator('[data-testid=actie-wijzig] select[name=toewijzen_aan]').selectOption('c1');
+  await page.locator('[data-testid=actie-wijzig] input[name=delen]').uncheck();
+  await page.locator('[data-testid=actie-wijzig] button[type=submit]').click();
+  await expect(page.locator('.wr-melding')).toContainText('Actie bijgewerkt');
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n2', { delen: false, toewijzen_aan: 'c1' }]);
+  await expect(page.locator('tr[data-taak=n2]')).toContainText('Bij Synth Collega');
+  await expect(page.locator('tr[data-taak=n2]')).toContainText('Privé');
+  // Terugnemen.
+  await page.locator('tr[data-taak=n2]').click();
+  await expect(page.locator('[data-testid=actie-wijzig] select[name=toewijzen_aan]')).toHaveValue('c1');
+  await page.locator('[data-testid=actie-wijzig] select[name=toewijzen_aan]').selectOption('');
+  await page.locator('[data-testid=actie-wijzig] button[type=submit]').click();
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n2', { toewijzen_aan: null }]);
+  await expect(page.locator('tr[data-taak=n2]')).toContainText('Eigen actie');
   // Afronden, tonen bij afgeronde, heropenen.
-  await page.locator('tr[data-taak=n1]').click();
+  await page.locator('tr[data-taak=n2]').click();
   await page.locator('[data-testid=actie-wijzig] button', { hasText: 'Afronden' }).click();
   await expect(page.locator('.wr-melding')).toContainText('Actie afgerond');
-  await expect(page.locator('tr[data-taak=n1]')).toHaveCount(0);
+  await expect(page.locator('tr[data-taak=n2]')).toHaveCount(0);
   await page.locator('label', { hasText: 'Toon afgeronde' }).locator('input').check();
-  await expect(page.locator('tr[data-taak=n1]')).toContainText('Afgerond');
-  await page.locator('tr[data-taak=n1]').click();
+  await expect(page.locator('tr[data-taak=n2]')).toContainText('Afgerond');
+  await page.locator('tr[data-taak=n2]').click();
   await page.locator('[data-testid=actie-wijzig] button', { hasText: 'Heropenen' }).click();
   await expect(page.locator('.wr-melding')).toContainText('Actie heropend');
-  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n1', { status: 'open' }]);
+  expect(st.posts.at(-1)).toEqual(['/gebruikers/crm/taken/n2', { status: 'open' }]);
   // Op Vandaag staat een eigen actie zonder relatie als 'Eigen actie'.
   await page.locator('.wr-nav-knop', { hasText: 'Vandaag' }).click();
   await expect(page.locator('body')).toContainText('Eigen actie');

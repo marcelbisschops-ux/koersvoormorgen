@@ -71,7 +71,8 @@ function ckTeken() {
 
   // 3. Eerstvolgende acties en afspraken: mandaatacties (te laat eerst) en open taken uit gesprekken.
   var acties = (d.acties || []).map(function (a) { return { titel: a.titel, sub: a.naam, deadline: a.deadline, klik: "wrNaarOverleg('" + wrEsc(a.traject_id) + "')" }; })
-    .concat((d.taken || []).map(function (t) { return { titel: t.titel, sub: t.organisatie_naam || 'Eigen actie', deadline: t.deadline, klik: "wrToon('macties')" }; }))
+    // ZA-DELEN: in de cockpit alleen acties op jouw naam (niet de door jou toegewezen of door collega's gedeelde).
+    .concat((d.taken || []).filter(function (t) { return t.van_mij !== false; }).map(function (t) { return { titel: t.titel, sub: t.organisatie_naam || 'Eigen actie', deadline: t.deadline, klik: "wrToon('macties')" }; }))
     .sort(function (a, b) { return (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1; });
   h += ckBlok('acties', 'Eerstvolgende acties en afspraken', "wrToon('macties')", d.acties ? acties.length : null, !d.acties ? ckOnbekend() : acties.length ? acties.slice(0, 6).map(function (a) {
     var laat = a.deadline && a.deadline < vandaag;
@@ -148,7 +149,7 @@ function ckActieOpslaan(e) {
 // ── Mijn acties en agenda: alle open acties op jouw naam (mandaten, gesprekken en zelfstandige acties) ──
 // ZELFSTANDIGE-ACTIES-1211 (Marcel 11-12-2026): een actie zonder kantoor, relatie, match of traject. De relatie is optioneel
 // en achteraf te koppelen, te wijzigen of te verwijderen. Zonder relatie altijd privé; delen alleen bewust, met relatie.
-var CKA = { nieuw: false, open: null, afgerond: false, orgs: null, melding: null, bezig: false };
+var CKA = { nieuw: false, open: null, afgerond: false, orgs: null, melding: null, bezig: false, collegas: [] };
 var CKA_PRIO = { hoog: 'Hoog', normaal: 'Normaal', laag: 'Laag' };
 function ckaPrioLabel(p) { return p === 'hoog' ? '<span class="wr-label wr-rood">Hoog</span>' : p === 'laag' ? '<span class="wr-label wr-grijs">Laag</span>' : 'Normaal'; }
 function ckaOrgOpties(gekozen) {
@@ -170,9 +171,11 @@ function ckaVelden(t) {
     + '<label>Prioriteit<select name="prioriteit">' + ['hoog', 'normaal', 'laag'].map(function (p) { return '<option value="' + p + '"' + ((t.prioriteit || 'normaal') === p ? ' selected' : '') + '>' + CKA_PRIO[p] + '</option>'; }).join('') + '</select></label>'
     + '<label>Deadline<input name="deadline" type="date" value="' + wrEsc(t.deadline || '') + '"></label>'
     + '<label>Relatie (optioneel)<select name="organisatie_id" onchange="ckaRelatieWissel(this)">' + ckaOrgOpties(t.organisatie_id || '') + '</select></label>'
-    + '<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="delen"' + (t.zichtbaarheid === 'kantoor' ? ' checked' : '') + (t.organisatie_id ? '' : ' disabled') + '> Delen met mijn kantoor</label>';
+    // ZA-DELEN (nachtmandaat 11/12-12): toewijzen aan een collega en delen met het kantoor kan ook zonder relatie.
+    + (CKA.collegas.length ? '<label>Toewijzen aan<select name="toewijzen_aan"><option value="">Mijzelf</option>' + CKA.collegas.map(function (c) { return '<option value="' + wrEsc(c.id) + '"' + (t.houder_id && t.houder_id === c.id ? ' selected' : '') + '>' + wrEsc(c.naam) + '</option>'; }).join('') + '</select></label>' : '')
+    + '<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="delen"' + (t.zichtbaarheid === 'kantoor' ? ' checked' : '') + '> Delen met mijn kantoor</label>';
 }
-function ckaRelatieWissel(sel) { var f = sel.form, d = f.elements.delen; if (!sel.value) { d.checked = false; d.disabled = true; } else d.disabled = false; }
+function ckaRelatieWissel() { /* relatie is optioneel; delen en toewijzen staan los van de relatie (ZA-DELEN) */ }
 function ckaNieuwToggle() { CKA.nieuw = !CKA.nieuw; CKA.open = null; CKA.melding = null; if (CKA.nieuw) ckaLaadOrgs(); ckTekenActies(); }
 function ckaOpen(id) { CKA.open = CKA.open === id ? null : id; CKA.nieuw = false; CKA.melding = null; if (CKA.open) ckaLaadOrgs(); ckTekenActies(); }
 function ckaAfgerondToggle() { CKA.afgerond = !CKA.afgerond; CKA.open = null; ckLaadActies(); }
@@ -181,9 +184,13 @@ function ckaNieuwOpslaan(e) {
   e.preventDefault(); if (CKA.bezig) return false;
   var f = e.target, orgId = f.elements.organisatie_id.value;
   CKA.bezig = true;
-  wrApi('POST', '/gebruikers/crm/taken', { titel: f.elements.titel.value.trim(), prioriteit: f.elements.prioriteit.value, deadline: f.elements.deadline.value || null, organisatie_id: orgId || null, delen: !!(orgId && f.elements.delen.checked), idem: 'ck-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) }).then(function (r) {
+  wrApi('POST', '/gebruikers/crm/taken', { titel: f.elements.titel.value.trim(), prioriteit: f.elements.prioriteit.value, deadline: f.elements.deadline.value || null, organisatie_id: orgId || null, delen: !!f.elements.delen.checked, toewijzen_aan: (f.elements.toewijzen_aan && f.elements.toewijzen_aan.value) || null, idem: 'ck-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) }).then(function (r) {
     if (r.status !== 200) return ckaMeld('fout', (r.json && r.json.error) || 'De actie kon niet worden opgeslagen.');
-    CKA.nieuw = false; CKA.bezig = false; CKA.melding = { soort: 'ok', tekst: 'Actie vastgelegd' + (r.json.taak.zelfstandig ? ' (zelfstandig, privé).' : '.') }; ckLaadActies();
+    var tk = r.json.taak, wat = [];
+    if (tk.zelfstandig) wat.push('zelfstandig');
+    wat.push(tk.zichtbaarheid === 'kantoor' ? 'gedeeld met je kantoor' : 'privé');
+    if (tk.door_mij_toegewezen) wat.push('bij ' + tk.houder_naam);
+    CKA.nieuw = false; CKA.bezig = false; CKA.melding = { soort: 'ok', tekst: 'Actie vastgelegd (' + wat.join(', ') + ').' }; ckLaadActies();
   });
   return false;
 }
@@ -194,8 +201,12 @@ function ckaWijzig(e, id) {
   if (f.elements.prioriteit.value !== (t.prioriteit || 'normaal')) b.prioriteit = f.elements.prioriteit.value;
   if ((f.elements.deadline.value || null) !== (t.deadline || null)) b.deadline = f.elements.deadline.value || null;
   if (orgId !== (t.organisatie_id || null)) b.organisatie_id = orgId;
-  var delen = !!(orgId && f.elements.delen.checked);
+  var delen = !!f.elements.delen.checked;
   if (delen !== (t.zichtbaarheid === 'kantoor')) b.delen = delen;
+  if (f.elements.toewijzen_aan) {
+    var naar = f.elements.toewijzen_aan.value || null, nu = t.van_mij ? null : (t.houder_id || null);
+    if (naar !== nu) b.toewijzen_aan = naar;
+  }
   if (!Object.keys(b).length) return ckaMeld('ok', 'Geen wijzigingen.'), false;
   CKA.bezig = true;
   wrApi('POST', '/gebruikers/crm/taken/' + encodeURIComponent(id), b).then(function (r) {
@@ -217,13 +228,14 @@ function ckTekenActies() {
   else {
     var l = (d.acties || []).map(function (a) { return { titel: a.titel, waar: a.naam, deadline: a.deadline, bron: 'Traject', prio: '', klik: "wrNaarOverleg('" + wrEsc(a.traject_id) + "')" }; })
       .concat((d.taken || []).filter(function (t) { return CKA.afgerond || t.status !== 'klaar'; }).map(function (t) {
-        return { id: t.id, taak: t, titel: t.titel, waar: t.organisatie_naam || '', deadline: t.deadline, klaar: t.status === 'klaar',
-          bron: t.zelfstandig ? 'Eigen actie' : 'Relatie', prio: ckaPrioLabel(t.prioriteit), prive: t.zichtbaarheid !== 'kantoor', klik: "ckaOpen('" + wrEsc(t.id) + "')" }; }))
+        var bron = t.bewerkbaar === false ? 'Gedeeld door ' + (t.houder_naam || 'collega') : t.door_mij_toegewezen ? 'Bij ' + (t.houder_naam || 'collega') : (t.zelfstandig ? 'Eigen actie' : 'Relatie');
+        return { id: t.id, taak: t, titel: t.titel, waar: t.organisatie_naam || '', deadline: t.deadline, klaar: t.status === 'klaar', alleenLezen: t.bewerkbaar === false,
+          bron: bron, prio: ckaPrioLabel(t.prioriteit), prive: t.zichtbaarheid !== 'kantoor', klik: t.bewerkbaar === false ? '' : "ckaOpen('" + wrEsc(t.id) + "')" }; }))
       .sort(function (a, b) { return (a.klaar ? 1 : 0) - (b.klaar ? 1 : 0) || ((a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1); });
     inhoud = l.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel" data-testid="mijn-acties"><thead><tr><th>Actie</th><th>Traject of relatie</th><th>Bron</th><th>Prioriteit</th><th>Deadline</th></tr></thead><tbody>'
       + l.map(function (a) {
         var laat = !a.klaar && a.deadline && a.deadline < vandaag;
-        var rij = '<tr class="ck-klik"' + (a.id ? ' data-taak="' + wrEsc(a.id) + '"' : '') + ' onclick="' + a.klik + '"' + (a.klaar ? ' style="opacity:.6"' : '') + '><td>' + wrEsc(a.titel) + (a.klaar ? ' <span class="wr-label wr-groen">Afgerond</span>' : '') + (a.prive && a.id ? ' <span class="wr-label wr-grijs" title="Alleen voor jou zichtbaar">Privé</span>' : '') + '</td><td>' + wrEsc(a.waar || (a.id ? 'Geen koppeling' : '')) + '</td><td>' + a.bron + '</td><td>' + (a.prio || '') + '</td><td>' + (laat ? '<span class="wr-label wr-rood">Te laat</span> ' : '') + wrEsc(a.deadline ? wrDatum(a.deadline) : 'geen') + '</td></tr>';
+        var rij = '<tr' + (a.klik ? ' class="ck-klik" onclick="' + a.klik + '"' : ' title="Gedeelde actie van een collega; alleen te lezen"') + (a.id ? ' data-taak="' + wrEsc(a.id) + '"' : '') + (a.klaar ? ' style="opacity:.6"' : '') + '><td>' + wrEsc(a.titel) + (a.klaar ? ' <span class="wr-label wr-groen">Afgerond</span>' : '') + (a.prive && a.id ? ' <span class="wr-label wr-grijs" title="Alleen voor jou zichtbaar">Privé</span>' : '') + '</td><td>' + wrEsc(a.waar || (a.id ? 'Geen koppeling' : '')) + '</td><td>' + a.bron + '</td><td>' + (a.prio || '') + '</td><td>' + (laat ? '<span class="wr-label wr-rood">Te laat</span> ' : '') + wrEsc(a.deadline ? wrDatum(a.deadline) : 'geen') + '</td></tr>';
         if (a.id && CKA.open === a.id) rij += '<tr><td colspan="5"><form class="wr-form" data-testid="actie-wijzig" onsubmit="return ckaWijzig(event,\'' + wrEsc(a.id) + '\')">' + ckaVelden(a.taak)
           + '<button class="btn" type="submit">Opslaan</button>' + (a.klaar ? '<button class="btn-outline" type="button" onclick="ckaStatus(\'' + wrEsc(a.id) + '\',\'open\')">Heropenen</button>' : '<button class="btn-outline" type="button" onclick="ckaStatus(\'' + wrEsc(a.id) + '\',\'klaar\')">Afronden</button>') + '</form></td></tr>';
         return rij; }).join('')
@@ -231,7 +243,7 @@ function ckTekenActies() {
   }
   var nieuw = CKA.nieuw ? '<form class="wr-form" data-testid="actie-nieuw" onsubmit="return ckaNieuwOpslaan(event)">' + ckaVelden({}) + '<button class="btn" type="submit">Vastleggen</button><button class="btn-outline" type="button" onclick="ckaNieuwToggle()">Annuleren</button></form>' : '';
   var meld = CKA.melding ? '<div class="wr-melding ' + (CKA.melding.soort === 'fout' ? 'wr-rood-bg' : 'wr-groen-bg') + '" role="status">' + wrEsc(CKA.melding.tekst) + '</div>' : '';
-  wrPagina('macties', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Mijn acties en agenda</h1><div class="wr-sub">Open acties op jouw naam, de vroegste deadline eerst. Acties bij trajecten, relaties en gesprekken, en eigen acties zonder koppeling. Klik op een eigen actie om hem te wijzigen, te koppelen of af te ronden.</div></div><div class="ck-snel">'
+  wrPagina('macties', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Mijn acties en agenda</h1><div class="wr-sub">Open acties op jouw naam, acties die je aan een collega hebt toegewezen en acties die collega’s met het kantoor delen, de vroegste deadline eerst. Klik op een eigen actie om hem te wijzigen, te koppelen, toe te wijzen, te delen of af te ronden.</div></div><div class="ck-snel">'
     + '<button type="button" class="btn ck-snel-knop" data-testid="ck-eigen-actie" onclick="ckaNieuwToggle()">+ Eigen actie</button>'
     + '<button type="button" class="btn-outline ck-snel-knop" onclick="wrToon(\'dashboard\');setTimeout(ckActieToggle,0)">+ Actie bij traject</button>'
     + '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" onchange="ckaAfgerondToggle()"' + (CKA.afgerond ? ' checked' : '') + '> Toon afgeronde</label></div></div>' + meld + nieuw + inhoud);
@@ -241,6 +253,7 @@ function ckLaadActies() {
   Promise.all([wrApi('GET', '/mna/werkruimte/mijn-acties'), wrApi('GET', '/gebruikers/crm/taken' + (CKA.afgerond ? '?afgerond=1' : ''))]).then(function (r) {
     if (!wrZelfdeSessie(tok) || VIEW !== 'wr-macties') return;
     CK.data = Object.assign({}, CK.data || {}, { acties: r[0].status === 200 ? r[0].json.acties || [] : [], taken: r[1].status === 200 ? r[1].json.taken || [] : [] });
+    if (r[1].status === 200) CKA.collegas = r[1].json.collegas || [];
     ckTekenActies();
   });
 }
