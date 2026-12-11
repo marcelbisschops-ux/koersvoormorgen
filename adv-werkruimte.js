@@ -1550,7 +1550,7 @@ function wrMedFormHtml(id) {
       + '<label>Relaties <select name="relatietoegang">' + wrMedOpties(WR_MED_TOEGANG, x.relatietoegang) + '</select></label>'
       + '<button type="submit" class="btn-primary wr-klein">Opslaan</button></form>';
   }
-  if (x.status === 'uitgenodigd') h += '<div class="wr-regel">Uitnodiging nog niet aangenomen. <button type="button" class="btn-outline wr-klein" onclick="wrMedActie(\'' + wrEsc(x.id) + '\',\'opnieuw-uitnodigen\',{},\'Uitnodiging opnieuw verstuurd.\')">Opnieuw uitnodigen</button></div>';
+  if (x.status === 'uitgenodigd') h += '<div class="wr-regel">Uitnodiging nog niet aangenomen. <button type="button" class="btn-outline wr-klein" onclick="wrMedActie(\'' + wrEsc(x.id) + '\',\'opnieuw-uitnodigen\',{},wrUitnodigingTekst)">Opnieuw uitnodigen</button></div>';
   if (x.status === 'inactief') {
     h += '<div class="wr-regel">Gedeactiveerd' + (x.gedeactiveerd_op ? ' op ' + wrEsc(wrDatum(x.gedeactiveerd_op)) : '') + '. Gegevens en historie zijn bewaard. <button type="button" class="btn-outline wr-klein" onclick="wrMedActie(\'' + wrEsc(x.id) + '\',\'heractiveer\',{},\'Medewerker weer actief.\')">Heractiveren</button></div>';
   } else if (ik) {
@@ -1566,8 +1566,16 @@ function wrMedFormHtml(id) {
   }
   return h + '</div>';
 }
+// MAILVERZONDEN-INVALID-1211: nooit "verstuurd" melden voor een tegengehouden (testadres) of mislukte mail.
+function wrUitnodigingTekst(j, email) {
+  j = j || {};
+  if (j.mail_overgeslagen) return 'Uitnodiging klaargezet. Dit is een testadres; er is geen e-mail verstuurd.';
+  if (j.mail_verzonden === false) return 'Medewerker toegevoegd, maar de uitnodigingsmail kon niet worden verstuurd. Probeer later Opnieuw uitnodigen.';
+  return email ? 'Uitnodiging verstuurd aan ' + email + '.' : 'Uitnodiging opnieuw verstuurd.';
+}
 function wrMedNa(r, ok) {
   WR.bezig = false;
+  if (typeof ok === 'function') ok = ok(r.json);
   if (r.status === 200) { wrMeld('ok', ok); WR.medBeheer = null; wrLaadKantoor(); return; }
   wrMeld('fout', (r.json && r.json.error) || 'Dat lukte niet (HTTP ' + r.status + ').');
   if (r.json && r.json.code === 'VERSIE_CONFLICT') { wrLaadKantoor(); return; }
@@ -1578,7 +1586,7 @@ function wrMedUitnodigen(e) {
   var f = e.target, b = { naam: f.naam.value.trim(), email: f.email.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value };
   WR.bezig = true; f.querySelector('button').disabled = true;
   wrApi('POST', '/mna/kantoor/medewerkers/uitnodigen', b).then(function (r) {
-    wrMedNa(r, r.status === 200 ? (r.json.mail_verzonden === false ? 'Medewerker toegevoegd, maar de uitnodigingsmail kon niet worden verstuurd. Probeer later Opnieuw uitnodigen.' : 'Uitnodiging verstuurd aan ' + b.email + '.') : '');
+    wrMedNa(r, r.status === 200 ? wrUitnodigingTekst(r.json, b.email) : '');
   });
   return false;
 }

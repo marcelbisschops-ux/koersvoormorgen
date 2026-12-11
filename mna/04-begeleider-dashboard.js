@@ -183,7 +183,7 @@ function toonUitnodigingModalTussen() {
         })
       });
       var rd = await res.json();
-      if (rd.ok) { stEl.innerHTML='<span style="color:var(--teal)">&#10003; Verstuurd</span>'; btnEl.innerHTML='&#10003; Ok'; }
+      if (rd.ok) { stEl.innerHTML=rd.overgeslagen?'<span style="color:var(--muted)">Testadres: niet verstuurd</span>':'<span style="color:var(--teal)">&#10003; Verstuurd</span>'; btnEl.innerHTML='&#10003; Ok'; }
       else { stEl.innerHTML='<span style="color:var(--red)">'+esc(rd.error||'Fout')+'</span>'; btnEl.disabled=false; btnEl.textContent='Opnieuw'; }
     } catch(e) { stEl.innerHTML='<span style="color:var(--red)">Verbindingsfout</span>'; btnEl.disabled=false; }
   }
@@ -236,7 +236,7 @@ function toonUitnodigingModalTussenpersoon() {
       var res = await fetch(WORKER+'/mna/mail-begeleider', { method:'POST', headers:{'Content-Type':'application/json','x-tussen-key':S.code},
         body: JSON.stringify({ to: email, trajectNaam: t.kantoor_naam||S.code, tussenCode: tussenCode, subject: 'Toegang als tussenpersoon — '+(t.kantoor_naam||'M&A-traject'), html: html }) });
       var rd = await res.json();
-      if (rd.ok) { stEl.innerHTML='<span style="color:var(--teal)">&#10003; Verstuurd</span>'; btnEl.innerHTML='&#10003; Ok'; }
+      if (rd.ok) { stEl.innerHTML=rd.overgeslagen?'<span style="color:var(--muted)">Testadres: niet verstuurd</span>':'<span style="color:var(--teal)">&#10003; Verstuurd</span>'; btnEl.innerHTML='&#10003; Ok'; }
       else { stEl.innerHTML='<span style="color:var(--red)">'+esc(rd.error||'Fout')+'</span>'; btnEl.disabled=false; btnEl.textContent='Verstuur'; }
     } catch(e) { stEl.innerHTML='<span style="color:var(--red)">Verbindingsfout</span>'; btnEl.disabled=false; btnEl.textContent='Verstuur'; }
   };

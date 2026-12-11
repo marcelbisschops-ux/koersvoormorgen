@@ -306,7 +306,7 @@ function psMatchesHtml() {
         + (bev ? '<div class="wr-sub">Waarde en kans van deze match worden de verwachting van het mandaat.</div><button type="button" class="btn btn-sm" data-id="' + wrEsc(k.id) + '" data-t="' + wrEsc(m.traject_id) + '" onclick="psMatchNaarMandaat(this.dataset.t,this.dataset.id)">Bevestigen</button><button type="button" class="btn-outline wr-klein" onclick="PS.bevestig=null;psTeken()">Annuleren</button>'
           : ((k.transactiewaarde !== null || k.kans_pct !== null) ? '<button type="button" class="btn-outline wr-klein" data-id="' + wrEsc(k.id) + '" onclick="PS.bevestig=\'mandaat:\'+this.dataset.id;psTeken()">Gebruik voor het mandaat</button>' : '')) + '</td></tr>';
     }).join('');
-    kop = kop.replace('</span>', '</span> <button type="button" class="wr-link wr-klein" data-t="' + wrEsc(m.traject_id) + '" onclick="openTraject(this.dataset.t)">Kandidaten in het dossier</button>');
+    kop = kop.replace('</span>', '</span> <button type="button" class="wr-link wr-klein" data-t="' + wrEsc(m.traject_id) + '" onclick="psKandidatenInDossier(this.dataset.t)">Kandidaten in het dossier</button>');
     return kop + '<div class="wr-tabel-wrap"><table class="wr-tabel"><thead><tr><th>Kandidaat</th><th>Transactiewaarde (€)</th><th>Kans (%)</th><th class="ps-getal">Fee</th><th class="ps-getal">Gewogen</th><th></th></tr></thead><tbody>' + rijen + '</tbody></table></div></div>';
   }).join('');
   return h + (blokken || '<div class="wr-leeg">Geen matches met deze status.</div>');
@@ -547,6 +547,14 @@ function psKaartKies(soort, id, centreer, traject) {
   PS.kaartSel = { soort: soort, id: id, traject: traject || '' };
   if (centreer) { var p = psKaartData().punten.filter(function (q) { return q.id === id; })[0]; if (p) { var v = PS.kaartView || {}; PS.kaartView = { lat: p.lat, lon: p.lon, z: Math.max(v.z || 0, 11) }; } }
   psTeken();
+}
+// Bevinding KANDIDATENLINK-1211: de kandidaten staan in het dossier als begeleider (mna.html, scherm Kandidaten), niet in
+// het trajectscherm van het portaal. Alleen met de eigen begeleiderscode uit de eigen trajectenlijst; anders het
+// trajectscherm zoals voorheen (daar staat Open als begeleider).
+function psKandidatenInDossier(tid) {
+  var code = p1cEigenTrajectCode(G.trajecten, tid);
+  if (!code) { openTraject(tid); return; }
+  window.open(p1cMnaUrl(code, WORKER, _WORKER_WHITELIST[1]) + '&screen=kandidaten', '_blank');
 }
 function psKaartMatch(e, form) {
   e.preventDefault();

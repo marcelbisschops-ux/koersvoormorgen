@@ -1119,7 +1119,7 @@ export async function draaiKoopmandaatTargetflowUiChecks(root = process.cwd()) {
     const ctx = vm.createContext({ URLSearchParams });
     vm.runInContext(knip(html, '// P1C-ADV-PURE-BEGIN', '// P1C-ADV-PURE-END', 'adv.html'), ctx);
     const f = ctx.p1cFoutMelding;
-    check(f(409, { error: 'x', reden: 'match_ontbreekt' }).includes('match met de koper heeft vastgelegd') && f(409, { error: 'x', reden: 'vrijgave_ontbreekt' }).includes('identiteitsvrijgave')
+    check(f(409, { error: 'x', reden: 'match_ontbreekt' }).includes('match met de koper hebt vastgelegd') && f(409, { error: 'x', reden: 'vrijgave_ontbreekt' }).includes('identiteitsvrijgave')
       && f(409, { error: 'x', reden: 'gearchiveerd' }).includes('Herstel de target eerst') && [f(409, { reden: 'match_ontbreekt' }), f(409, { reden: 'gearchiveerd' })].every((m) => m.includes('Er is niets gestart')),
       'promotie: match_ontbreekt, vrijgave_ontbreekt en gearchiveerd krijgen een begrijpelijke uitleg (niets gestart)');
     check(f(409, {}) === 'Deze target is al gepromoveerd.' && f(403, { error: 'Log in als de adviseur', reden: 'identiteit_onbekend' }) === 'Log in als de adviseur', 'bestaande P1C-meldingen ongewijzigd');

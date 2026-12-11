@@ -203,9 +203,15 @@ function mtToonElement(el) {
   if (s === 'uitvoer') s = blok.getAttribute('data-mt-eigen');
   if (s && s !== 'altijd' && s !== 'weg' && s !== MT.scherm) { MT.scherm = s; mtToepassen(); mtZijbalk(); }
 }
+// Startscherm uit de URL (?screen=kandidaten, vanuit Matching in het adviseursportaal). Alleen bekende scherm-id's;
+// mtToepassen valt terug op het dashboard als het scherm voor dit traject niet beschikbaar is.
+function mtStartScherm() {
+  var w = ''; try { w = new URLSearchParams(location.search).get('screen') || ''; } catch (e) {}
+  return MT_SCHERMEN.some(function (s) { return s[0] === w; }) && w !== 'handleiding' ? w : 'dashboard';
+}
 function mtMount() {
   if (typeof S === 'undefined' || !S) return;
-  if (S.code !== MT.code) { MT.code = S.code; MT.scherm = 'dashboard'; MT.kandidatenBekend = undefined; }
+  if (S.code !== MT.code) { MT.code = S.code; MT.scherm = mtStartScherm(); MT.kandidatenBekend = undefined; }
   mtZijbalk();
   if (mtActief() && S.screen === 'begeleider') mtToepassen();
 }

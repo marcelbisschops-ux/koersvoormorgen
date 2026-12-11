@@ -4790,7 +4790,7 @@ async function renderGebruikersTab(el) {
           body: JSON.stringify({naam: btn.dataset.naam, email: btn.dataset.email, _resend: btn.dataset.id})
         });
         var rd = await rr.json();
-        if (rd.ok) { toast('Uitnodiging opnieuw verstuurd.', 'ok'); }
+        if (rd.ok) { toast(rd.mail_overgeslagen ? 'Uitnodiging klaargezet (testadres, geen e-mail verstuurd).' : rd.mail_verzonden === false ? 'Uitnodiging klaargezet, maar de e-mail kon niet worden verstuurd.' : 'Uitnodiging opnieuw verstuurd.', rd.mail_verzonden === false && !rd.mail_overgeslagen ? 'err' : 'ok'); }
         else { toast('Fout: ' + (rd.error||'onbekend'), 'err'); }
         btn.disabled = false; btn.textContent = '✉ Opnieuw sturen';
       });
@@ -6211,7 +6211,7 @@ function toonUitnodigenModal() {
       var d = await r.json();
       if (d.ok) {
         document.body.removeChild(ov);
-        toast('Uitnodiging verstuurd naar ' + email + '.', 'ok');
+        toast(d.mail_overgeslagen ? 'Uitnodiging klaargezet voor ' + email + ' (testadres, geen e-mail verstuurd).' : d.mail_verzonden === false ? 'Account aangemaakt, maar de uitnodiging aan ' + email + ' kon niet worden verstuurd.' : 'Uitnodiging verstuurd naar ' + email + '.', d.mail_verzonden === false && !d.mail_overgeslagen ? 'err' : 'ok');
         // Refresh gebruikerslijst
         var tc = document.getElementById('tc');
         if (tc) renderGebruikersTab(tc);
