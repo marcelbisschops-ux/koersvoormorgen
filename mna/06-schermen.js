@@ -2026,9 +2026,9 @@ function bindAll(){
     wAi2Btn.disabled=true;wAi2Btn.textContent='Genereren...';
     out2.style.display='block';
     toast('⚙️ Bezig met genereren: AI-waardering (second opinion)...','info',4000);
-    out2.innerHTML='<div style="color:var(--muted);font-size:13px">AI bepaalt een onafhankelijke waardering... (kan 15-30 sec duren)</div>';
+    out2.innerHTML='<div style="color:var(--muted);font-size:13px">AI bepaalt een onafhankelijke waardering... (kan 30-90 sec duren)</div>';
     try{
-      var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify({code:S.code})},180000);
+      var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify({code:S.code})},300000);
       var rd2=await resp2.json();
       if(!rd2.ok){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(rd2.error||'onbekende fout')+'</div>';wAi2Btn.disabled=false;wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');return;}
       var w2=rd2.waardering||{};

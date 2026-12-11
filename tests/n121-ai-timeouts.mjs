@@ -21,9 +21,10 @@ const WORKER = 'https://worker.test';
 const BGKEY = 'TSYN0001';
 const AI_MS = 180000;
 // N-217/ACCEPT-013/014 (30-11-2026): de zes gestreamde documentgeneraties (backend tot 280 s, incl. eventuele
-// cijfer-herstelronde) wachten 300 s; de overige AI-calls blijven 180 s.
+// cijfer-herstelronde) wachten 300 s; de overige AI-calls blijven 180 s. Acceptatie 11-12-2026: waarderingsrapport en
+// second opinion lopen sindsdien ook gestreamd met herstelronde (backend tot 280 s) en wachten dus ook 300 s.
 const STREAM_MS = 300000;
-const STREAM = new Set(["WORKER+'/mna/document/'+type+'/genereer'", "WORKER+'/mna/dealvoorstel/hoofdstukken/genereer'", "WORKER+'/mna/document/bieding/genereer'", "WORKER+'/mna/spa/genereer'", "WORKER+'/mna/risicoraamwerk/genereer'", "WORKER+'/mna/verkoopmemorandum/genereer'"]);
+const STREAM = new Set(["WORKER+'/mna/waardering/rapport-genereren'", "WORKER+'/mna/waardering/genereer'", "WORKER+'/mna/document/'+type+'/genereer'", "WORKER+'/mna/dealvoorstel/hoofdstukken/genereer'", "WORKER+'/mna/document/bieding/genereer'", "WORKER+'/mna/spa/genereer'", "WORKER+'/mna/risicoraamwerk/genereer'", "WORKER+'/mna/verkoopmemorandum/genereer'"]);
 const msVan = (url) => (STREAM.has(url) ? STREAM_MS : AI_MS);
 
 // De 13 AI-generatiecalls: URL-expressie en opts-literal exact zoals vóór N-121 (alleen de timeout
