@@ -438,3 +438,29 @@ html[data-ui="2"] .fase-nav>*{flex-wrap:wrap;gap:8px}
 @media (max-width:640px){html[data-ui="2"][data-portaal="marilyn"] .wrap>*{max-width:100%;overflow-x:auto}html[data-ui="2"][data-portaal="marilyn"] .wrap{padding:16px}}
 /* 09-12-2026: fase-label in de donkere portaalkop leesbaar */
 html[data-ui="2"] #cover-fase-badge{background:#e6f2ef!important;color:#1d4a42!important;border-color:#e6f2ef!important}
+
+/* MAES-BRANDING-1211: kantoorlogo uit de huisstijlinstelling (per kantoor, nooit vast in de code).
+   Het logo staat op een witte plaat zodat ook een donker of gekleurd logo leesbaar is op de navy navigatie.
+   Koers voor Morgen staat er dan alleen subtiel bij als ondersteunend platform. */
+.kvm-kantoorlogo{display:inline-flex;align-items:center;background:#fff;border-radius:6px;padding:4px 8px;line-height:0;flex:none}
+.kvm-kantoorlogo img{display:block;width:auto;height:auto;max-height:26px;max-width:170px;object-fit:contain}
+.kvm-kantoorlogo--wr{display:flex;justify-content:flex-start;margin:0 0 14px;padding:8px 10px}
+.kvm-kantoorlogo--wr img{max-height:34px;max-width:100%}
+.kvm-kantoorlogo--zij{display:flex;align-self:stretch;margin:0 0 8px;padding:8px 10px}
+.kvm-kantoorlogo--zij img{max-height:34px;max-width:100%}
+.kvm-via{font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;opacity:.75;white-space:nowrap}
+.mt-zij-kop .kvm-via{margin-top:4px}
+.hdr-brand .kvm-via{margin-right:1.5rem}
+html[data-ui="2"] .mt-zij-kop .kvm-via{color:var(--k2-nav-sub)}
+@media (min-width:961px){
+  html[data-ui="2"][data-portaal="adv"] .kvm-kantoorlogo--wr{position:absolute;top:12px;left:12px;right:12px;height:52px;margin:0}
+  /* Met zijbalk staan logo en platformvermelding daar al; niet nogmaals in de kopregel. */
+  body:has(.wr-nav) .hdr .kvm-kantoorlogo--hdr,body:has(.wr-nav) .hdr .kvm-via{display:none}
+  html[data-ui="2"][data-portaal="adv"] .kvm-via--wr{margin-top:auto;padding:14px 12px 0;color:var(--k2-nav-sub)}
+}
+@media (max-width:960px){
+  /* Mobiel: geen extra ruimte in de opengeklapte navigatie; het logo staat in de kopregel. */
+  .kvm-kantoorlogo--wr,.kvm-via--wr{display:none}
+  .kvm-kantoorlogo--hdr img{max-height:22px;max-width:120px}
+  .hdr .kvm-via{display:none}
+}

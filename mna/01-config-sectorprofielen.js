@@ -95,8 +95,15 @@ function partijLabels(type){
 
 // Eigen huisstijl van de adviseur (BRAND._logoUrl, gezet bij traject-login als de adviseur een
 // logo heeft ingesteld): toont het logo i.p.v. de standaard-merkstip in de headers.
+// MAES-BRANDING-1211: het logo komt uit de bestaande huisstijlinstelling van de eigenaar van het traject (per kantoor
+// verschillend, nooit vast in de code). Alleen een https-adres wordt gebruikt.
+function kantoorLogoUrl(){
+  var u=BRAND._logoUrl?String(BRAND._logoUrl):'';
+  return /^https:\/\/[^\s"'<>]+$/.test(u)?u:'';
+}
 function brandMerkHtml(){
-  if(BRAND._logoUrl) return '<img src="'+String(BRAND._logoUrl).replace(/"/g,'&quot;')+'" alt="" style="height:16px;width:auto;max-width:70px;border-radius:2px;vertical-align:middle;object-fit:contain">';
+  var u=kantoorLogoUrl();
+  if(u) return '<span class="kvm-kantoorlogo kvm-kantoorlogo--hdr"><img src="'+u.replace(/&/g,'&amp;')+'" alt="Logo '+String(BRAND.platform||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')+'"></span>';
   return '<div class="wdot"></div>';
 }
 

@@ -24,7 +24,9 @@ function backend(opts = {}) {
   const api = (r) => {
     let b = {}; try { b = r.body ? JSON.parse(r.body) : {}; } catch (e) { b = {}; }
     if (r.pad.startsWith('/gebruikers/crm/') && !crm) return { status: 403, json: { error: 'De relatiemodule staat niet aan voor je kantoor. Neem contact op met Bisschops Financing.' } };
-    if (r.pad === '/adviseur/trajecten' && r.method === 'POST') return { json: { ok: true, sessie_token: r.headers['x-gebruiker-token'] ? null : SESSIE, naam: 'Synth Partner', bedrijf: 'Synth Kantoor', trajecten: [TRAJECT], traject_limiet: 5, modules: { traject: true }, voorwaarden: { gv_akkoord: true, gv_versie: '2.0' } } };
+    if (r.pad === '/adviseur/trajecten' && r.method === 'POST') return { json: Object.assign({ ok: true, sessie_token: r.headers['x-gebruiker-token'] ? null : SESSIE, naam: 'Synth Partner', bedrijf: 'Synth Kantoor', trajecten: [TRAJECT], traject_limiet: 5, modules: { traject: true }, voorwaarden: { gv_akkoord: true, gv_versie: '2.0' } }, o.branding ? { branding: o.branding } : {}) };
+    // MAES-BRANDING-1211: synthetisch logo (geen echt kantoorlogo in de testfixture).
+    if (r.pad.startsWith('/adviseur/logo/')) return { raw: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="40"><rect width="200" height="40" fill="#2b2964"/><text x="10" y="27" fill="#fff" font-size="20">Synth</text></svg>', type: 'image/svg+xml' };
     if (r.pad === '/mna/werkruimte/kantoor') {
       const leden = rol === 'eigenaar'
         ? [{ id: 'u1', naam: 'Synth Partner', email: 'partner@voorbeeld.invalid', rol: 'eigenaar', status: 'actief', laatst_ingelogd: 1700000000000, crm_toegang: 'team', ik: true }, { id: 'u2', naam: 'Synth Collega', email: 'collega@voorbeeld.invalid', rol: 'lid', status: 'actief', laatst_ingelogd: null, crm_toegang: 'eigen', ik: false }]
@@ -165,6 +167,7 @@ async function onderschep(context, baseURL, api) {
       if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
       if (VERTRAGING[u.pathname]) await new Promise((res) => setTimeout(res, VERTRAGING[u.pathname]));
       const r = await api({ method: req.method(), pad: u.pathname, zoek: u.search, headers: req.headers(), body: req.postData() });
+      if (r && r.raw) return route.fulfill({ status: 200, headers: cors, contentType: r.type, body: r.raw });
       return route.fulfill({ status: (r && r.status) || (r ? 200 : 404), headers: cors, contentType: 'application/json', body: JSON.stringify(r ? r.json : { error: 'fixture: onbekend' }) });
     }
     extern.push(u.origin + u.pathname);
@@ -1343,4 +1346,37 @@ test('Mijn acties: zelfstandige actie aanmaken, koppelen, ontkoppelen, afronden 
   await expect(page.locator('body')).toContainText('Eigen actie');
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
+});
+
+// MAES-BRANDING-1211: het kantoorlogo uit de huisstijlinstelling staat linksboven in de navigatie; Koers voor Morgen alleen
+// subtiel. Zonder ingesteld logo blijft alles zoals het was (andere kantoren behouden hun eigen of het standaardmerk).
+test('kantoorlogo: linksboven in de navigatie, subtiel platform, desktop en mobiel; zonder logo ongewijzigd', async ({ page, context, baseURL }) => {
+  const logo = STAGING + '/adviseur/logo/u1?v=1';
+  const { net } = await start(page, context, baseURL, { branding: { brand_naam: 'Synth & Partners', brand_kleur: '', brand_logo_url: logo, brand_adres: '', brand_kvk: '' } });
+  const zij = page.locator('.wr-nav .kvm-kantoorlogo--wr img');
+  await expect(zij).toBeVisible();
+  await expect(zij).toHaveAttribute('alt', 'Logo Synth & Partners');
+  expect(await zij.evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  const b = await zij.boundingBox(), w = await page.locator('.wr-wissel').boundingBox();
+  expect(b.x).toBeLessThan(40); expect(b.y).toBeLessThan(70); expect(b.y + b.height).toBeLessThanOrEqual(w.y); // linksboven, boven de schakelaar
+  await expect(page.locator('.wr-nav .kvm-via--wr')).toHaveText('via Koers voor Morgen');
+  await expect(page.locator('.hdr .kvm-via').first()).toBeHidden();
+  await expect(page.locator('.hdr .kvm-kantoorlogo--hdr').first()).toBeHidden(); // niet dubbel
+  await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
+  await expect(page.locator('.wr-nav .kvm-kantoorlogo--wr img')).toBeVisible(); // ook in de partner-/kantooromgeving
+  await page.screenshot({ path: 'test-results/branding-desktop.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.wr-nav .kvm-kantoorlogo--wr')).toBeHidden();
+  await expect(page.locator('.hdr .kvm-kantoorlogo--hdr img').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  await page.screenshot({ path: 'test-results/branding-mobiel.png' });
+  expect(net.fouten).toEqual([]);
+});
+
+test('kantoorlogo: geen logo ingesteld of geen https-adres geeft het standaardmerk', async ({ page, context, baseURL }) => {
+  const { net } = await start(page, context, baseURL, { branding: { brand_naam: '', brand_kleur: '', brand_logo_url: 'javascript:alert(1)', brand_adres: '', brand_kvk: '' } });
+  await expect(page.locator('.kvm-kantoorlogo')).toHaveCount(0);
+  await expect(page.locator('.hdr .kvm-via')).toHaveCount(0);
+  await expect(page.locator('.hdr-brand').first()).toContainText(/Koers voor Morgen/i);
+  expect(net.fouten).toEqual([]);
 });

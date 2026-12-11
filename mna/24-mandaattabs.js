@@ -166,8 +166,13 @@ function mtZijbalk() {
   var actief = S.screen === 'begeleider' ? MT.scherm : MT_SCREEN_MENU[S.screen];
   var items = S.screen === 'begeleider' ? mtBeschikbaar() : mtSchermen().filter(function (s) { return s[0] !== 'kandidaten' || (MT.kandidatenBekend !== false); });
   var t = S.traject || {};
-  var h = '<div class="mt-zij-kop"><span class="mt-zij-merk">Koers voor <b>Morgen</b></span><span class="mt-zij-traject" title="' + mtEsc(t.kantoor_naam || '') + '">' + mtEsc(t.kantoor_naam || 'Traject') + '</span>'
+  var logo = typeof kantoorLogoUrl === 'function' ? kantoorLogoUrl() : '';
+  var h = '<div class="mt-zij-kop">' + (logo
+      ? '<span class="kvm-kantoorlogo kvm-kantoorlogo--zij"><img src="' + mtEsc(logo) + '" alt="Logo ' + mtEsc(BRAND.platform || '') + '"></span>'
+      : '<span class="mt-zij-merk">Koers voor <b>Morgen</b></span>')
+    + '<span class="mt-zij-traject" title="' + mtEsc(t.kantoor_naam || '') + '">' + mtEsc(t.kantoor_naam || 'Traject') + '</span>'
     + (t.traject_type ? '<span class="mt-zij-type">' + mtEsc(t.traject_type) + '</span>' : '')
+    + (logo ? '<span class="kvm-via">via Koers voor Morgen</span>' : '')
     + (mtUi2() && typeof WORKER !== 'undefined' && /staging/.test(WORKER) && !/\.pages\.dev$/.test(location.hostname) ? '<span class="mt-zij-omgeving">Testomgeving (staging)</span>' : '') + '</div><ul class="mt-zij-lijst">';
   items.forEach(function (s) {
     h += '<li><button type="button" class="mt-zij-knop" data-mt-naar="' + s[0] + '"' + (actief === s[0] ? ' aria-current="page"' : '') + '><span class="mt-zij-ico" aria-hidden="true">' + (mtUi2() ? mtIcoon(s[0]) : s[2]) + '</span><span>' + mtEsc(s[1]) + '</span></button></li>';

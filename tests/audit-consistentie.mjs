@@ -1627,7 +1627,7 @@ log('34. Productpunt 31: doorzoekbare handleiding en "Leg mij dit uit" (ingebedd
       if (!esc) throw new Error('esc() niet gevonden in adv.html');
       const deel = knip(script, 'function renderAdvHandleiding(){', '// Security-fix 17 aug 2026 (fix 6)', 'adv.html renderAdvHandleiding');
       let uit = null;
-      const ctx = vm.createContext({ BRAND: { platform: 'KVM', suffix: 'Portaal' }, VIEW: '', G: { proef: false, proefTot: null, isTester: false }, render: (h) => { uit = h; } });
+      const ctx = vm.createContext({ BRAND: { platform: 'KVM', suffix: 'Portaal' }, VIEW: '', G: { proef: false, proefTot: null, isTester: false }, render: (h) => { uit = h; }, advHdrMerk: () => 'KVM Portaal' }); // MAES-BRANDING-1211: kopregelhelper buiten het geknipte deel
       vm.runInContext(esc[0] + '\n' + deel, ctx, { filename: 'adv.html#handleiding' });
       ctx.renderAdvHandleiding();
       return { html: uit, hbZoek: ctx.hbZoek, src: deel };

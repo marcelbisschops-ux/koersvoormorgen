@@ -53,7 +53,11 @@ function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnr
 function wrNav(actief) {
   var modus = WR.modus = wrModusVan(actief);
   var knop = function (i) { return '<button type="button" class="wr-nav-knop' + (i[0] === actief ? ' wr-nav-actief' : '') + '"' + (i[0] === actief ? ' aria-current="page"' : '') + ' onclick="wrToon(\'' + i[0] + '\')">' + i[1] + '</button>'; };
-  var h = '<div class="wr-schil"><aside class="wr-nav" aria-label="Hoofdnavigatie"><div class="wr-wissel" role="group" aria-label="Werkruimte">'
+  // MAES-BRANDING-1211: kantoorlogo linksboven uit de bestaande huisstijlinstelling (geen vast logo in de code).
+  var logo = typeof advLogoUrl === 'function' ? advLogoUrl() : '';
+  var h = '<div class="wr-schil"><aside class="wr-nav" aria-label="Hoofdnavigatie">'
+    + (logo ? '<div class="kvm-kantoorlogo kvm-kantoorlogo--wr"><img src="' + logo.replace(/&/g, '&amp;') + '" alt="Logo ' + esc((G.branding && G.branding.brand_naam) || G.bedrijf || '') + '"></div>' : '')
+    + '<div class="wr-wissel" role="group" aria-label="Werkruimte">'
     + '<button type="button" class="wr-wissel-knop' + (modus === 'kantoor' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'kantoor') + '" onclick="wrToon(\'kdash\')">Kantoor</button>'
     + '<button type="button" class="wr-wissel-knop' + (modus === 'mijn' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'mijn') + '" onclick="wrToon(\'dashboard\')">Mijn werkruimte</button></div>';
   WR_MENU[modus].forEach(function (g) {
@@ -64,12 +68,12 @@ function wrNav(actief) {
     var open = g[1].some(function (i) { return i[0] === actief; }) || (keuze === undefined ? !smal : !keuze);
     h += '<details class="wr-groep"' + (open ? ' open' : '') + ' data-groep="' + wrEsc(sleutel) + '" ontoggle="WR.navDicht[this.getAttribute(\'data-groep\')]=!this.open"><summary class="wr-groep-kop">' + g[0] + '</summary>' + g[1].map(knop).join('') + '</details>';
   });
-  return h + '</aside><div class="wr-inhoud">';
+  return h + (logo ? '<div class="kvm-via kvm-via--wr">via Koers voor Morgen</div>' : '') + '</aside><div class="wr-inhoud">';
 }
 function wrNavSluit() { return '</div></div>'; }
 // UX-11 (04-12): één kop op alle schermen van de werkruimte (was: twee verschillende koppen).
 function wrHdr() {
-  return '<div class="hdr"><div class="hdr-brand"><div class="hdr-dot"></div>' + BRAND.platform + ' ' + BRAND.suffix + '</div><div class="hdr-right">'
+  return '<div class="hdr"><div class="hdr-brand">' + (typeof advHdrMerk === 'function' ? advHdrMerk() : '<div class="hdr-dot"></div>' + BRAND.platform + ' ' + BRAND.suffix) + '</div><div class="hdr-right">'
     + '<span class="hdr-user">Ingelogd als <span class="hdr-name">' + wrEsc(G.naam) + '</span>' + (G.bedrijf ? ' &middot; ' + wrEsc(G.bedrijf) : '') + '</span>'
     + '<button class="btn-outline" onclick="renderAdvHandleiding()">&#128214; Handleiding</button>'
     + '<a class="btn-outline" href="/platform/beveiliging-en-gegevens" target="_blank" rel="noopener" style="text-decoration:none">&#128274; Beveiliging &amp; continuïteit</a>'
