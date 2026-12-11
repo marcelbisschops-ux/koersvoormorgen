@@ -50,7 +50,9 @@ function hash() {
   return createHash('sha256').update(regels.map((x) => x.pad + ' ' + x.blob).join('\n')).digest('hex');
 }
 function productSchoon() { // getest wordt de werkboom: alleen geldig als die voor productbestanden gelijk is aan HEAD
-  const gewijzigd = git('diff', '--name-only', 'HEAD').split('\n').filter(Boolean).filter(isProduct);
+  // Codex R-N63 (FAIL 1): ook nieuwe, nog niet gevolgde productbestanden tellen (die zitten wel in de geteste werkboom).
+  const gewijzigd = git('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean)
+    .map((r) => r.slice(3).replace(/^.* -> /, '').replace(/^"|"$/g, '')).filter(isProduct);
   return gewijzigd.length === 0 ? null : gewijzigd;
 }
 function lees() { try { return JSON.parse(readFileSync(CERT, 'utf8')); } catch (e) { return []; } }
@@ -87,6 +89,8 @@ else if (cmd === 'netwerk') {
   const rapport = JSON.parse(readFileSync(a1, 'utf8')); const fouten = [];
   const loop = (s) => { for (const sp of s.specs || []) for (const t of sp.tests || []) for (const r of t.results || []) if (r.status !== 'passed' && r.status !== 'skipped') fouten.push({ file: sp.file, titel: sp.title, tekst: (r.errors || []).map((e) => e.message || '').join('\n') + (r.error ? r.error.message || '' : '') }); (s.suites || []).forEach(loop); };
   (rapport.suites || []).forEach(loop);
+  // Codex R-N63 (FAIL 2): globale rapportfouten (setup, teardown, laadfouten) zijn nooit een netwerkfout; onbekende vorm ook niet.
+  if (!Array.isArray(rapport.suites) || (Array.isArray(rapport.errors) && rapport.errors.length) || (rapport.errors && !Array.isArray(rapport.errors))) process.exit(3);
   if (!fouten.length || !fouten.every((f) => NET.test(f.tekst))) process.exit(3);
   console.log([...new Set(fouten.map((f) => 'tests/' + f.file.replace(/^tests\//, '')))].join(' '));
 }
