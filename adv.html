@@ -456,6 +456,9 @@ var VIEW='dashboard'; // dashboard | detail
 var TRAJECT=null;
 
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+// R-VW-RUWE-CODE-1211: nooit een ruwe foutcode tonen. Een serverbericht (message) gaat voor; anders vertaalt
+// wrVertaalFout (adv-werkruimte.js) de trajectvoorwaardencode naar een begrijpelijke melding.
+function advFout(d,alt){d=d||{};if(typeof d.message==='string'&&d.message&&d.error==='voorwaarden_niet_geaccepteerd')return d.message;if(typeof wrVertaalFout==='function')d=wrVertaalFout(Object.assign({},d));return (typeof d.error==='string'&&d.error)||alt;}
 // N-120 batch F: de inlogcode van de verkoper zoals de server die bepaalt (zelfde regel als verkoperInlogcodeVan in
 // mna/01): veld aanwezig → die waarde (leeg = nog geen werkende code); oudere server zonder veld → traject-ID.
 function verkoperInlogcodeVan(t){if(!t)return '';if(Object.prototype.hasOwnProperty.call(t,'verkoper_inlogcode'))return t.verkoper_inlogcode||'';return t.id||t.code||'';}
@@ -1433,7 +1436,7 @@ function uploadDocument(id, tussenCode){
         document.body.removeChild(ov);
         laadDocumenten(id, tussenCode);
       } else {
-        ge('up-err').textContent=d.error||'Upload mislukt.';ge('up-err').style.display='block';
+        ge('up-err').textContent=advFout(d,'Upload mislukt.');ge('up-err').style.display='block';
         btn.disabled=false;btn.textContent='↑ Uploaden';
       }
     }catch(e){ge('up-err').textContent='Verbindingsfout: '+e.message;ge('up-err').style.display='block';btn.disabled=false;btn.textContent='↑ Uploaden';}
@@ -1508,7 +1511,7 @@ function nieuwGesprek(id, tussenCode){
       });
       var d=await r.json();
       if(d.ok||d.id){toast('Gesprek opgeslagen.','ok');document.body.removeChild(ov);laadGesprekken(id,tussenCode);}
-      else{ge('gs-err').textContent=d.error||'Fout.';ge('gs-err').style.display='block';btn.disabled=false;btn.textContent='Opslaan';}
+      else{ge('gs-err').textContent=advFout(d,'Fout.');ge('gs-err').style.display='block';btn.disabled=false;btn.textContent='Opslaan';}
     }catch(e){ge('gs-err').textContent='Verbindingsfout.';ge('gs-err').style.display='block';btn.disabled=false;btn.textContent='Opslaan';}
   };
 }
@@ -1556,7 +1559,7 @@ async function slaNotitieOp(id){
     var d=await r.json().catch(function(){return {};});
     if(r.ok&&d.ok){ADV_NOTITIE_BASIS[id]=tekst;toast('Notitie opgeslagen.','ok');return;}
     if(d.code==='VELD_CONFLICT'){toast('De notitie is intussen elders gewijzigd. Je ziet nu de actuele tekst met jouw niet-opgeslagen tekst eronder; pas aan en sla opnieuw op.','err');laadAdvNotitie(id,tekst);return;}
-    toast(d.error||'Fout bij opslaan.','err');
+    toast(advFout(d,'Fout bij opslaan.'),'err');
   }catch(e){toast('Verbindingsfout.','err');}
 }
 
@@ -1654,7 +1657,7 @@ function nieuwTraject(kans){
           crm_opportunity_id:ov._kans&&ov._kans.crm_opportunity_id?ov._kans.crm_opportunity_id:undefined}
       });
       var d=await r.json();
-      if(!d.ok){err.textContent=d.error||'Fout.';err.style.display='block';btn.disabled=false;btn.textContent='Aanmaken';return;}
+      if(!d.ok){err.textContent=advFout(d,'Fout.');err.style.display='block';btn.disabled=false;btn.textContent='Aanmaken';return;}
       // Eigen specialist (optioneel) — alleen posten als er daadwerkelijk iets is ingevuld. Gebruikt
       // de zojuist ontvangen tussen_code als auth, exact zoals /mna/eigen-specialist dat verwacht
       // (nooit de x-admin-key: Marcel mag deze identiteit nooit zien, zie worker/34-eigen-specialisten.js).
@@ -1668,7 +1671,7 @@ function nieuwTraject(kans){
           })},15000);
           var esD=await esR.json().catch(function(){return{};});
           if(esD&&esD.ok) esFeeHtml='<br>&#10003; Eigen specialist toegevoegd'+(esD.fee_geboekt?(' (eenmalige fee &euro; '+Number(esD.fee_geboekt).toLocaleString('nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2})+' geboekt)'):'');
-          else esFeeHtml='<br><span style="color:var(--red)">&#9888; Eigen specialist niet toegevoegd: '+esc((esD&&esD.error)||'onbekende fout')+' — probeer dit later opnieuw vanuit het traject.</span>';
+          else esFeeHtml='<br><span style="color:var(--red)">&#9888; Eigen specialist niet toegevoegd: '+esc(advFout(esD,'onbekende fout'))+' — probeer dit later opnieuw vanuit het traject.</span>';
         }catch(e){ esFeeHtml='<br><span style="color:var(--red)">&#9888; Eigen specialist niet toegevoegd (verbindingsfout) — probeer dit later opnieuw vanuit het traject.</span>'; }
       }
       var uitn=d.uitnodigingen||{};
@@ -1964,7 +1967,7 @@ async function exportDossierAdv(id, btn){
     var r=await fetch(WORKER+'/adviseur/export/'+encodeURIComponent(id),{headers:{'x-gebruiker-token':G.token}});
     if(!r.ok){
       var d=await r.json().catch(function(){return{};});
-      throw new Error(d.error||'Download mislukt.');
+      throw new Error(advFout(d,'Download mislukt.'));
     }
     var cd=r.headers.get('Content-Disposition')||'';
     var naamMatch=cd.match(/filename="([^"]+)"/);
@@ -1996,7 +1999,7 @@ function initMatchingAdv(id, tussenCode, t){
       var r=await fetch(WORKER+'/mna/matching/beschikbaar',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':tussenCode},body:JSON.stringify({code:id,beschikbaar:nieuw})});
       var d=await r.json();
       if(d.ok){t.beschikbaar_voor_matching=nieuw?1:0;toast(nieuw?'Zichtbaar gemaakt op matching-pagina.':'Verborgen van matching-pagina.','ok');}
-      else{toast(d.error||'Fout bij opslaan.','err');e.target.checked=!nieuw;}
+      else{toast(advFout(d,'Fout bij opslaan.'),'err');e.target.checked=!nieuw;}
     }catch(err){toast('Verbindingsfout.','err');e.target.checked=!nieuw;}
     e.target.disabled=false;
   });
@@ -2061,7 +2064,7 @@ function initMeekijkersAdv(id, tussenCode, sector){
           ge('mk-adv-naam').value='';ge('mk-adv-verloopt').value='';ge('mk-adv-toestemming').checked=false;
           toast('Meekijker-code aangemaakt: '+d.viewer_code,'ok');
           laadLijst();
-        }else{err.style.display='block';err.textContent='Fout: '+(d.error||'onbekend');}
+        }else{err.style.display='block';err.textContent='Fout: '+advFout(d,'onbekend');}
         btn.disabled=false;btn.textContent='+ Meekijker aanmaken';
       }).catch(function(){err.style.display='block';err.textContent='Verbindingsfout.';btn.disabled=false;btn.textContent='+ Meekijker aanmaken';});
   };
@@ -2147,7 +2150,7 @@ async function toonAdvBewerkModal(id){
     try{
       var r=await fetch(WORKER+'/adviseur/traject/update/'+id,{method:'POST',headers:{'Content-Type':'application/json','x-gebruiker-token':G.token},body:JSON.stringify(payload)});
       var d=await r.json();
-      if(!d.ok){err.textContent=d.error||'Fout bij opslaan.';err.style.display='block';btn.disabled=false;btn.textContent='Opslaan';return;}
+      if(!d.ok){err.textContent=advFout(d,'Fout bij opslaan.');err.style.display='block';btn.disabled=false;btn.textContent='Opslaan';return;}
       Object.assign(t,{kantoor_naam:payload.kantoor_naam,contact_naam:payload.contact_naam,contact_email:payload.contact_email,verkoper_kvk:payload.verkoper_kvk,verkoper_adres:payload.verkoper_adres,koper_naam:payload.koper_naam,koper_contact:payload.koper_contact,koper_email:payload.koper_email,koper_kvk:payload.koper_kvk,koper_adres:payload.koper_adres,koper_rechtsvorm:payload.koper_rechtsvorm});
       document.body.removeChild(ov);
       toast('Gegevens opgeslagen.','ok');

@@ -47,4 +47,26 @@ for (const [f, src] of [['adv-persoonlijk.js', P], ['adv-bezoek.js', B]]) {
   const kaal = (src.match(/then\(function \(j\) \{ return \{ status: r\.status, json: j \|\| \{\} \}/g) || []).length;
   ok(f === 'adv-bezoek.js' ? kaal === 1 : kaal === 0, f + ': ' + (f === 'adv-bezoek.js' ? 'alleen de profielbijwerking (gebruikerstoken, geen trajectgate) blijft kaal' : 'geen kale antwoordverwerking meer'), kaal);
 }
+
+// R-VW-RUWE-CODE-1211 (Codex FAIL): ook directe adviseurfetches in adv.html (uploadmodal e.a.) vertalen de code.
+const ADV = fs.readFileSync(path.join(ROOT, 'adv.html'), 'utf8');
+const W2 = fs.readFileSync(path.join(ROOT, 'adv-werkruimte.js'), 'utf8');
+const pak2 = (src, start) => { const i = src.indexOf(start); if (i < 0) return null; let d = 0, j = src.indexOf('{', i + start.length - 1); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; } return src.slice(i, j + 1); };
+const fAdv = pak2(ADV, 'function advFout('), fVert = pak2(W2, 'function wrVertaalFout(');
+ok(!!fAdv && !!fVert, 'advFout en wrVertaalFout gevonden');
+const cx = {}; vm.createContext(cx); vm.runInContext(fVert + '\n' + fAdv, cx);
+const af = (d, a) => vm.runInContext('advFout(' + JSON.stringify(d) + ',' + JSON.stringify(a) + ')', cx);
+ok(!/voorwaarden_niet_geaccepteerd/.test(af({ error: 'voorwaarden_niet_geaccepteerd' }, 'x')) && /Accepteer eerst de voorwaarden/.test(af({ error: 'voorwaarden_niet_geaccepteerd' }, 'x')), 'advFout vertaalt de trajectcode');
+ok(af({ error: 'voorwaarden_niet_geaccepteerd', message: 'Serverbericht.' }, 'x') === 'Serverbericht.', 'serverbericht gaat voor');
+ok(af({ error: 'Bestand te groot' }, 'x') === 'Bestand te groot' && af({}, 'Upload mislukt.') === 'Upload mislukt.', 'overige fouten en terugval ongewijzigd');
+// Exacte uploadhandler uit adv.html met een gestubde 403 van de trajectgate.
+const h = pak2(ADV, "ge('up-ok').onclick=async function(){");
+const el = {}; const ge = (id) => (el[id] = el[id] || { textContent: '', style: {}, value: 'financieel', checked: false, disabled: false, files: [{ name: 'fictief.pdf' }] });
+const cu = { ge, el, WORKER: 'https://w', tussenCode: 'TCODE', id: 'T1', FormData: class { append() {} }, toast() {}, laadDocumenten() {}, document: { body: { removeChild() {} } }, ov: {},
+  fetchMetTimeout: async () => ({ status: 403, json: async () => ({ error: 'voorwaarden_niet_geaccepteerd' }) }) };
+vm.createContext(cu); vm.runInContext(fVert + '\n' + fAdv + '\n' + h.replace("ge('up-ok').onclick=", 'var upload='), cu);
+await vm.runInContext('upload.call(ge("up-ok"))', cu);
+ok(!/voorwaarden_niet_geaccepteerd/.test(el['up-err'].textContent) && /Accepteer eerst de voorwaarden/.test(el['up-err'].textContent), 'uploadmodal: begrijpelijke melding bij 403 trajectgate', el['up-err'].textContent);
+const kaalAdv = (ADV.match(/\b(d|esD)\.error\|\|'(Upload mislukt|Fout|Fout bij opslaan|Download mislukt|onbekend|onbekende fout)\./g) || []).length;
+ok(kaalAdv === 0, 'adv.html: geen trajectpad toont d.error meer letterlijk', kaalAdv);
 console.log(`\n${n - fout}/${n} geslaagd`); process.exit(fout ? 1 : 0);
