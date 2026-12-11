@@ -57,8 +57,10 @@ if (stap === 'klaarzetten') {
   if (!uit.json || !uit.json.ok || !uit.json.token) stop('uitnodigen: ' + uit.status);
   registreerGeheim(uit.json.token);
   const s = { gid: uit.json.id, synth_email: email, gestart: new Date().toISOString() };
-  log(s, 'synthetisch testaccount uitgenodigd (.invalid, testaccount; uitnodigingsmail niet verzonden: ' + (uit.json.mail_verzonden ? 'JA — STOP' : 'klopt') + ')');
-  if (uit.json.mail_verzonden) stop('Onverwacht: uitnodigingsmail verzonden.');
+  // mail_verzonden is ook true bij een overgeslagen .invalid-adres (BEVINDING MAILVERZONDEN-INVALID-1211): bewijs uit mna_maillog.
+  const inv = d1("SELECT count(*) AS n, sum(CASE WHEN provider_id IS NOT NULL THEN 1 ELSE 0 END) AS verstuurd FROM mna_maillog WHERE ts >= " + Date.parse(s.gestart) + " AND ontvanger_masker LIKE '%e2e-test.koersvoormorgen.invalid%'")[0] || {};
+  log(s, 'synthetisch testaccount uitgenodigd (.invalid, testaccount); uitnodiging in maillog: ' + Number(inv.n || 0) + ' regel(s), daadwerkelijk verstuurd: ' + Number(inv.verstuurd || 0));
+  if (Number(inv.verstuurd || 0) > 0) stop('Onverwacht: uitnodigingsmail daadwerkelijk verstuurd.');
   const vk = await api('POST', '/gebruikers/verkoop/' + s.gid, { traject_limiet: 3, modules: { traject: true, contracten: true, ai_analyse: false, qa: true, export: true, crm: true } });
   if (vk.status !== 200) stop('modules: ' + vk.status);
   const g = d1('SELECT kantoor_id, mfa, is_tester, status FROM bf_gebruikers WHERE id=' + q(s.gid))[0] || {};
@@ -98,8 +100,8 @@ if (stap === 'klaarzetten') {
   const codes = d1('SELECT count(*) AS n FROM bf_mfa_codes WHERE gebruiker_id=' + q(s.gid))[0].n;
   s.adres_terug_op = new Date().toISOString();
   log(s, 'accountadres terug op het synthetische adres; sessie actief: ' + (Number(na.sessie) ? 'ja' : 'nee') + '; MFA-coderijen: ' + codes);
-  const mails = d1('SELECT count(*) AS n, sum(CASE WHEN status=' + q('skipped') + ' THEN 1 ELSE 0 END) AS overgeslagen FROM mna_maillog WHERE ts >= ' + Date.parse(s.gestart))[0];
-  log(s, 'maillog sinds start (hele platform, ter info): ' + mails.n + ' poging(en)');
+  const mails = d1('SELECT categorie, status, count(*) AS n, sum(CASE WHEN provider_id IS NOT NULL THEN 1 ELSE 0 END) AS verstuurd FROM mna_maillog WHERE ts >= ' + Date.parse(s.gestart) + ' GROUP BY categorie, status');
+  log(s, 'maillog sinds start (hele platform; verwacht: precies één verstuurde MFA-code naar het aangewezen adres): ' + JSON.stringify(mails.map((m) => [m.categorie, m.status, Number(m.n), Number(m.verstuurd)])));
 } else if (stap === 'opruimen') {
   const s = staat(); if (!s || s.opgeruimd) stop('Geen proefaccount.');
   const g = d1('SELECT email FROM bf_gebruikers WHERE id=' + q(s.gid))[0];
