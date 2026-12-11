@@ -36,6 +36,10 @@ $S schrijf stag-1 241 >/dev/null; echo nieuw > extra.js
 $S geldig stag-1 >/dev/null; ok 'ongevolgd productbestand → ongeldig' $? 1
 $S schrijf stag-8 1 >/dev/null; $S geldig stag-8 >/dev/null; ok 'geen certificaat bij ongevolgd productbestand' $? 1
 rm extra.js; $S geldig stag-1 >/dev/null; ok 'na verwijderen weer geldig' $? 0
+# Codex R-N63-R2: hernoemen van een productbestand naar een niet-productpad
+git mv app.html HERNOEMD.md; $S geldig stag-1 >/dev/null; ok 'productbestand hernoemd naar .md → ongeldig' $? 1
+git mv HERNOEMD.md app.html; $S geldig stag-1 >/dev/null; ok 'terug hernoemd → weer geldig' $? 0
+echo wijz >> app.html; $S geldig stag-1 >/dev/null; ok 'gewijzigd eerste porcelainveld (spatie vooraan) → ongeldig' $? 1; git checkout -q app.html
 # Netwerkregel
 mk(){ printf '{"suites":[{"specs":[{"file":"%s","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"%s"}]}]}]}]}]}' "$1" "$2" > r.json; }
 mk x.spec.js 'TypeError: fetch failed'; ok 'fetch failed → herhalen' "$($S netwerk r.json)" tests/x.spec.js
@@ -47,6 +51,10 @@ $S netwerk r.json >/dev/null; ok 'gemengd netwerk + functioneel → geen herhali
 # Codex R-N63 (FAIL 2): globale rapportfouten of onbekende rapportvorm nooit als netwerkfout
 printf '{"errors":[{"message":"Error in globalSetup: expected 200"}],"suites":[{"specs":[{"file":"x.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"fetch failed"}]}]}]}]}]}' > r.json
 $S netwerk r.json >/dev/null; ok 'globale setupfout + fetch failed → geen herhaling' $? 3
+printf '{"suites":[{"specs":[{"file":"x.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"fetch failed"},{"message":"Expected: 200 Received: 403"}]}]}]}]}]}' > r.json
+$S netwerk r.json >/dev/null; ok 'één resultaat met netwerk- én functionele fout → geen herhaling' $? 3
+printf '{"suites":[{"specs":[{"file":"x.spec.js","title":"t","tests":[{"results":[{"status":"failed","errors":[]}]}]}]}]}' > r.json
+$S netwerk r.json >/dev/null; ok 'gefaald resultaat zonder foutmelding → geen herhaling' $? 3
 printf '{"errors":[]}' > r.json; $S netwerk r.json >/dev/null; ok 'rapport zonder suites → geen herhaling' $? 3
 printf '{"errors":"x","suites":[]}' > r.json; $S netwerk r.json >/dev/null; ok 'onbekende foutvorm → geen herhaling' $? 3
 [ "$F" = 0 ] && echo "✓ suite-certificaat: alle controles groen" || { echo "✗ suite-certificaat: $F gefaald"; exit 1; }

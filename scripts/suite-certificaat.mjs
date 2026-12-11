@@ -51,8 +51,14 @@ function hash() {
 }
 function productSchoon() { // getest wordt de werkboom: alleen geldig als die voor productbestanden gelijk is aan HEAD
   // Codex R-N63 (FAIL 1): ook nieuwe, nog niet gevolgde productbestanden tellen (die zitten wel in de geteste werkboom).
-  const gewijzigd = git('status', '--porcelain', '--untracked-files=all').split('\n').filter(Boolean)
-    .map((r) => r.slice(3).replace(/^.* -> /, '').replace(/^"|"$/g, '')).filter(isProduct);
+  // Codex R-N63-R2: bij hernoemen/kopiëren telt zowel bron- als doelpad (-z: geen quoting, oorspronkelijk pad als los veld).
+  const delen = execFileSync('git', ['status', '--porcelain', '-z', '--untracked-files=all'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).split('\0'), paden = []; // niet trimmen: eerste veld kan met een spatie beginnen
+  for (let i = 0; i < delen.length; i++) {
+    const r = delen[i]; if (!r) continue;
+    paden.push(r.slice(3));
+    if (/[RC]/.test(r.slice(0, 2)) && delen[i + 1]) paden.push(delen[++i]);
+  }
+  const gewijzigd = paden.filter(isProduct);
   return gewijzigd.length === 0 ? null : gewijzigd;
 }
 function lees() { try { return JSON.parse(readFileSync(CERT, 'utf8')); } catch (e) { return []; } }
@@ -87,11 +93,12 @@ else if (cmd === 'netwerk') {
   // Alleen ondubbelzinnige netwerksignalen. Een time-out, een verkeerde status of een assertie telt NIET als netwerkfout.
   const NET = /fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|ENOTFOUND|socket hang up|net::ERR_(CONNECTION|NETWORK|INTERNET|NAME_NOT_RESOLVED|TIMED_OUT)|\bHTTP 0\b/;
   const rapport = JSON.parse(readFileSync(a1, 'utf8')); const fouten = [];
-  const loop = (s) => { for (const sp of s.specs || []) for (const t of sp.tests || []) for (const r of t.results || []) if (r.status !== 'passed' && r.status !== 'skipped') fouten.push({ file: sp.file, titel: sp.title, tekst: (r.errors || []).map((e) => e.message || '').join('\n') + (r.error ? r.error.message || '' : '') }); (s.suites || []).forEach(loop); };
+  const loop = (s) => { for (const sp of s.specs || []) for (const t of sp.tests || []) for (const r of t.results || []) if (r.status !== 'passed' && r.status !== 'skipped') fouten.push({ file: sp.file, titel: sp.title, berichten: (r.errors || []).map((e) => (e && e.message) || '').concat(r.error ? [r.error.message || ''] : []) }); (s.suites || []).forEach(loop); };
   (rapport.suites || []).forEach(loop);
   // Codex R-N63 (FAIL 2): globale rapportfouten (setup, teardown, laadfouten) zijn nooit een netwerkfout; onbekende vorm ook niet.
   if (!Array.isArray(rapport.suites) || (Array.isArray(rapport.errors) && rapport.errors.length) || (rapport.errors && !Array.isArray(rapport.errors))) process.exit(3);
-  if (!fouten.length || !fouten.every((f) => NET.test(f.tekst))) process.exit(3);
+  // Codex R-N63-R2: elke afzonderlijke fout moet een netwerkfout zijn; een resultaat zonder foutmelding telt niet als netwerk.
+  if (!fouten.length || !fouten.every((f) => f.berichten.length && f.berichten.every((m) => NET.test(m)))) process.exit(3);
   console.log([...new Set(fouten.map((f) => 'tests/' + f.file.replace(/^tests\//, '')))].join(' '));
 }
 else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|netwerk'); process.exit(2); }
