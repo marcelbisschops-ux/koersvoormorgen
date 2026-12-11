@@ -34,7 +34,7 @@ test('#62: geen pop-up bij printen; kennisname eenmalig bij genereren, op naam v
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await ent; await page.waitForTimeout(800);
-  const naam = await page.evaluate(() => S.traject.begeleider_naam || '');
+  const naam = await page.evaluate(() => S.traject.begeleider_naam || S.traject.begeleider_email || '');
   if (await page.evaluate(() => document.documentElement.getAttribute('data-ui') === '2')) {
     await page.click('#mt-zij [data-mt-naar="journey"]'); await page.waitForTimeout(800);
     await page.evaluate(() => { const k = document.getElementById('bg-teaser-actie'); const p = k && k.closest('[data-jr-paneel]'); if (p && p.hidden) { const b = document.querySelector('#jr-begeleider [data-jr-fase="' + p.getAttribute('data-jr-paneel') + '"]'); if (b) b.click(); } });
@@ -62,7 +62,7 @@ test('#62: geen pop-up bij printen; kennisname eenmalig bij genereren, op naam v
   await expect(page.locator('#kennisname-generatie'), 'geen tweede kennisname in dezelfde sessie').toHaveCount(0);
   await page.waitForTimeout(800);
   const rijen = d1("SELECT actie, extra FROM mna_audit WHERE code IN ('" + VID + "','" + V + "','" + T + "') AND actie IN ('reliance_bevestiging','reliance_kennisname') ORDER BY id");
-  const verwacht = (naam ? naam + ' ' : '') + '(begeleider)';
+  const verwacht = naam ? naam + ' (begeleider)' : 'begeleider';
   expect(rijen.map((r) => r.actie), 'één print-vastlegging en één kennisname').toEqual(['reliance_bevestiging', 'reliance_kennisname']);
   expect(JSON.parse(rijen[0].extra).bevestigd_door).toBe(verwacht);
   expect(JSON.parse(rijen[0].extra).wijze).toBe('ingelogde_identiteit');

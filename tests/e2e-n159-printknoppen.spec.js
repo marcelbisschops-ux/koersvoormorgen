@@ -30,7 +30,7 @@ test('N-159: printknoppen schermrapporten printen direct en worden vastgelegd', 
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await ent; await page.waitForTimeout(800);
-  const naam = await page.evaluate(() => S.traject.begeleider_naam || '');
+  const naam = await page.evaluate(() => S.traject.begeleider_naam || S.traject.begeleider_email || '');
   for (const [scherm, type] of SCHERMEN) {
     await page.evaluate((s) => { S.screen = s; renderApp(); }, scherm);
     await page.waitForTimeout(600);
@@ -47,6 +47,6 @@ test('N-159: printknoppen schermrapporten printen direct en worden vastgelegd', 
   await page.waitForTimeout(800);
   const rijen = d1("SELECT extra FROM mna_audit WHERE code IN ('" + VID + "','" + V + "','" + T + "') AND actie='reliance_bevestiging' ORDER BY id").map((r) => JSON.parse(r.extra));
   expect(rijen.map((r) => r.document_type)).toEqual(SCHERMEN.map((s) => s[1]));
-  const verwacht = (naam ? naam + ' ' : '') + '(begeleider)';
+  const verwacht = naam ? naam + ' (begeleider)' : 'begeleider';
   expect(rijen.every((r) => r.bevestigd_door === verwacht && r.wijze === 'ingelogde_identiteit')).toBe(true);
 });

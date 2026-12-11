@@ -20,9 +20,9 @@ function ingelogdeIdentiteit() {
   var t = (S && S.traject) || {};
   var rol = (S && S.rol) || '';
   var label = { tussenpersoon: 'begeleider', verkoper: 'verkoper', koper: 'koper' }[rol] || rol || 'gebruiker';
-  var naam = rol === 'tussenpersoon' ? t.begeleider_naam
-    : rol === 'verkoper' ? (t.tekenbevoegde_naam || t.contact_naam)
-    : rol === 'koper' ? (t.koper_contact || t.koper_naam) : '';
+  var naam = rol === 'tussenpersoon' ? (t.begeleider_naam || t.begeleider_email)
+    : rol === 'verkoper' ? (t.tekenbevoegde_naam || t.contact_naam || t.contact_email)
+    : rol === 'koper' ? (t.koper_contact || t.koper_naam || t.koper_email) : '';
   naam = String(naam || '').trim().slice(0, 120);
   return naam ? naam + ' (' + label + ')' : label;
 }
