@@ -2934,7 +2934,7 @@ function renderBegeleiderDashboard(app){
       if(bgPdfStaat.base64){payload.eigen_pdf_base64=bgPdfStaat.base64;payload.eigen_pdf_naam=bgPdfStaat.naam;payload.eigen_pdf_mime=bgPdfStaat.mime;}
       var er=await fetch(WORKER+ep,{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
       var ed=await er.json();
-      if(ed.ok){ebtn.textContent='✓ Verstuurd';if(ed.opslag_mislukt)toast('Verstuurd, maar het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
+      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';if(ed.opslag_mislukt)toast('Verstuurd, maar het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
         // P1-fix (Breaker-heropname 22 sep 2026): dit veld bestond al (bem/excl), maar werd nergens
         // getoond — de begeleider zag dus nooit dat de reviewcyclus-registratie was mislukt (en dus
         // dat tekenen terecht geblokkeerd blijft tot een geslaagde herverzending).
@@ -3268,7 +3268,7 @@ function renderBegeleiderDashboard(app){
       if(bgPdfStaat.base64){payload.eigen_pdf_base64=bgPdfStaat.base64;payload.eigen_pdf_naam=bgPdfStaat.naam;payload.eigen_pdf_mime=bgPdfStaat.mime;}
       var er=await fetch(WORKER+ep,{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
       var ed=await er.json();
-      if(ed.ok){ebtn.textContent='✓ Verstuurd';if(ed.opslag_mislukt)toast('Verstuurd, maar het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
+      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';if(ed.opslag_mislukt)toast('Verstuurd, maar het bestand kon niet blijvend worden opgeslagen in het platform — download achteraf werkt hierdoor niet. Bewaar zelf een kopie.','err',8000);
         // P1-fix (Breaker-heropname 22 sep 2026): dit veld bestond al (bem/excl), maar werd nergens
         // getoond — de begeleider zag dus nooit dat de reviewcyclus-registratie was mislukt (en dus
         // dat tekenen terecht geblokkeerd blijft tot een geslaagde herverzending).
@@ -3659,7 +3659,7 @@ function renderBegeleiderDashboard(app){
       if(dvPdfStaat.base64){payload.eigen_pdf_base64=dvPdfStaat.base64;payload.eigen_pdf_naam=dvPdfStaat.naam;payload.eigen_pdf_mime=dvPdfStaat.mime;}
       var er=await fetch(WORKER+'/mna/dealvoorstel/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
       var ed=await er.json();
-      if(ed.ok){ebtn.textContent='✓ Verstuurd';var st=document.getElementById('dv-opslag-status');if(st)st.textContent='Verstuurd naar partijen.';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
+      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';var st=document.getElementById('dv-opslag-status');if(st)st.textContent=mailVerzendLabel(ed)?('Niet alles verstuurd: '+mailVerzendLabel(ed)+'.'):'Verstuurd naar partijen.';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
       });
     };
     // DV-AUTOVERZEND-1012: opslaan is een aparte handeling; er wordt niets verstuurd.
@@ -4149,7 +4149,7 @@ function renderBegeleiderDashboard(app){
       if(bdPdfStaat.base64){payload.eigen_pdf_base64=bdPdfStaat.base64;payload.eigen_pdf_naam=bdPdfStaat.naam;payload.eigen_pdf_mime=bdPdfStaat.mime;}
       var er=await fetch(WORKER+'/mna/bieding/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},body:JSON.stringify(payload)});
       var ed=await er.json();
-      if(ed.ok){ebtn.textContent='✓ Verstuurd';var st=document.getElementById('bd-opslag-status');if(st)st.textContent='Verstuurd naar partijen.';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
+      if(ed.ok){ebtn.textContent=mailVerzendLabel(ed)||'✓ Verstuurd';var st=document.getElementById('bd-opslag-status');if(st)st.textContent=mailVerzendLabel(ed)?('Niet alles verstuurd: '+mailVerzendLabel(ed)+'.'):'Verstuurd naar partijen.';}else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Verstuur naar partijen';}
       });
     };
     document.getElementById('bd-naar-dd').onclick=async function(){
@@ -4315,7 +4315,7 @@ function renderBegeleiderDashboard(app){
         var d=await r.json();
         if(!d.ok){errEl.textContent=d.error||'Versturen mislukt.';errEl.style.display='block';btn.disabled=false;btn.textContent='✉ Versturen';return;}
         document.body.removeChild(ov);
-        toast('Document verstuurd.','ok');
+        toast(mailVerzendLabel(d)?('Document: '+mailVerzendLabel(d)+'.'):'Document verstuurd.','ok');
       }catch(e){errEl.textContent='Verbindingsfout — probeer opnieuw.';errEl.style.display='block';btn.disabled=false;btn.textContent='✉ Versturen';}
     };
   }
@@ -5188,12 +5188,12 @@ function renderBegeleiderDashboard(app){
           if(!toList.length){ toast('Geen e-mailadres bekend voor de gekozen ontvanger(s)','err'); vs.disabled=false; vs.textContent='✉ Versturen naar partijen'; return; }
           var re=await fetch(WORKER+'/mna/document/eigen/versturen',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S.code},
             body:JSON.stringify({code:S.traject.id,bestand_base64:mouPdfStaat.base64,bestand_naam:mouPdfStaat.naam,bestand_mime:mouPdfStaat.mime,to:toList})}).then(function(x){return x.json();}).catch(function(){return{};});
-          if(re.ok){ toast('Eigen bestand verstuurd','ok'); bgMouRender(); }
+          if(re.ok){ toast(mailVerzendLabel(re)?('Eigen bestand: '+mailVerzendLabel(re)):'Eigen bestand verstuurd','ok'); bgMouRender(); }
           else { toast(re.error||'Versturen mislukt','err'); vs.disabled=false; vs.textContent='✉ Versturen naar partijen'; }
           return;
         }
         var r=await bgMouApi('POST','/document/'+encodeURIComponent(_mouDocId)+'/verstuur',{adressaten:adr});
-        if(r.ok&&r.json.ok){ toast('Verstuurd'+(r.json.mail_verstuurd?(' ('+r.json.mail_verstuurd+' e-mail'+(r.json.mail_verstuurd===1?'':'s')+')'):''),'ok'); bgMouRender(); }
+        if(r.ok&&r.json.ok){ toast(mailVerzendLabel(r.json)?('Niet alles verstuurd: '+mailVerzendLabel(r.json)):'Verstuurd'+(r.json.mail_verstuurd?(' ('+r.json.mail_verstuurd+' e-mail'+(r.json.mail_verstuurd===1?'':'s')+')'):''),'ok'); bgMouRender(); }
         else { toast((r.json&&r.json.error)||'Versturen mislukt','err'); vs.disabled=false; vs.textContent='✉ Versturen naar partijen'; }
       };
       // Signhost — hergebruikt /mna/signhost/stuur ongewijzigd, met de daadwerkelijk samengestelde
@@ -5512,7 +5512,7 @@ function renderBegeleiderDashboard(app){
         if(voorbeeldVan!==tekstNu||!document.getElementById('teaser-akkoord').checked){toast('Maak eerst een voorbeeld met grafieken van deze tekst en vink je akkoord aan.','err');return;}
         btn.disabled=true;btn.textContent='Versturen...';
         var r=await fetchMetTimeout(WORKER+'/mna/teaser/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code,teaser_tekst:tekstNu,to:[naarAdres],akkoord_visueel:true})},30000).then(function(x){return x.json();}).catch(function(){return{error:'Verbindingsfout.'};});
-        if(r.ok){toast('Teaser verstuurd naar '+naarAdres+'.','ok');document.getElementById('teaser-email-naar').value='';}
+        if(r.ok){toast(mailVerzendLabel(r)?('Teaser: '+mailVerzendLabel(r)+'.'):('Teaser verstuurd naar '+naarAdres+'.'),'ok');document.getElementById('teaser-email-naar').value='';}
         else{if(r.code==='HERLEIDBAAR'){document.getElementById('teaser-controle').innerHTML=teaserTreffersHtml(r.treffers);teaserResetAkkoord();document.getElementById('teaser-controle').innerHTML=teaserTreffersHtml(r.treffers);}toast('Fout: '+(r.error||'onbekend'),'err');}
         btn.disabled=false;btn.textContent='✉ Verstuur';
       };
@@ -5837,7 +5837,7 @@ window.vmKeuzeHtml = function () {
         btn.disabled=true;btn.textContent='Versturen...';
         var tekstNu=(isDef()&&!nieuwConcept)?opgeslagen():document.getElementById('verkoopmemo-txt').value;
         var r=await fetchMetTimeout(WORKER+'/mna/verkoopmemorandum/email',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({code:S.code,verkoopmemorandum_tekst:tekstNu,to:[naarAdres]})},30000).then(function(x){return x.json();}).catch(function(){return{error:'Verbindingsfout.'};});
-        if(r.ok){toast('Verkoopmemorandum verstuurd naar '+naarAdres+'.','ok');}
+        if(r.ok){toast(mailVerzendLabel(r)?('Verkoopmemorandum: '+mailVerzendLabel(r)+'.'):('Verkoopmemorandum verstuurd naar '+naarAdres+'.'),'ok');}
         else{toast('Fout: '+(r.error||'onbekend'),'err');}
         btn.disabled=false;btn.textContent='✉ Verstuur';
       };

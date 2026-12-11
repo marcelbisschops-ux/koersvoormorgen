@@ -29,6 +29,14 @@ function verkoperInlogcodeVan(t) {
 // eens tot een foutscherm. fetchMetTimeout geeft zo'n aanroep altijd een eindpunt: na `ms` wordt
 // hij afgebroken en gooit hij, net als een echte netwerkfout, zodat de bestaande catch-afhandeling
 // (toast/foutmelding/knop weer actief) gewoon werkt (Marcel, 11 sep 2026: "blijft hangen met laden").
+// R-BEVINDINGEN-1211: eerlijke verzendmelding. Geeft null als er niets is overgeslagen (dan blijft de gewone melding staan),
+// anders een tekst die niets als verstuurd telt wat bij een testadres is overgeslagen.
+function mailVerzendLabel(d) {
+  var ov = d && d.mail_overgeslagen; if (!ov) return null;
+  var n = typeof ov === 'number' ? ov : 0, v = d && typeof d.mail_verstuurd === 'number' ? d.mail_verstuurd : 0;
+  if (v > 0) return v + ' verstuurd, ' + n + ' testadres' + (n === 1 ? '' : 'sen') + ' overgeslagen';
+  return 'Testadres: niet verstuurd';
+}
 function fetchMetTimeout(url, opts, ms) {
   opts = opts || {};
   ms = ms || 15000;

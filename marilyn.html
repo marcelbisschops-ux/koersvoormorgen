@@ -675,7 +675,7 @@ async function renderPostvakTab(el){
       btn.disabled=true;
       post('/mna/admin/postvak/doorsturen',{id:parseInt(btn.getAttribute('data-id')),naar:naar.trim()}).then(function(res){
         btn.disabled=false;
-        if(res&&res.ok){ toast('Doorgestuurd naar '+naar,'ok'); } else { toast('Doorsturen mislukt: '+((res&&res.error)||'onbekend'),'err'); }
+        if(res&&res.ok){ toast(res.mail_overgeslagen?'Testadres: niet doorgestuurd':'Doorgestuurd naar '+naar,'ok'); } else { toast('Doorsturen mislukt: '+((res&&res.error)||'onbekend'),'err'); }
       });
     });
   });
@@ -689,7 +689,7 @@ async function renderPostvakTab(el){
       btn.disabled=true;
       post('/mna/admin/postvak/beantwoorden',{id:parseInt(btn.getAttribute('data-id')),naar:naar.trim(),bericht:bericht.trim()}).then(function(res){
         btn.disabled=false;
-        if(res&&res.ok){ toast('Antwoord verstuurd naar '+naar,'ok'); } else { toast('Versturen mislukt: '+((res&&res.error)||'onbekend'),'err'); }
+        if(res&&res.ok){ toast(res.mail_overgeslagen?'Testadres: antwoord niet verstuurd':'Antwoord verstuurd naar '+naar,'ok'); } else { toast('Versturen mislukt: '+((res&&res.error)||'onbekend'),'err'); }
       });
     });
   });
@@ -3195,7 +3195,7 @@ async function toonDetail(id,naam){
             var er=await fetch(WORKER+'/mna/bem/email',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify({code:id,bem_tekst:bemVerzendTekst,to:toList,type:isSell?'verkoop':'aankoop'})});
             var erText=await er.text();
             var ed;try{ed=JSON.parse(erText);}catch(pe){ed={error:'Geen JSON: '+erText.substring(0,150)};}
-            if(ed.ok){ebtn.textContent='✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
+            if(ed.ok){ebtn.textContent=ed.mail_overgeslagen?(ed.mail_verstuurd>0?ed.mail_verstuurd+' verstuurd, '+ed.mail_overgeslagen+' testadres overgeslagen':'Testadres: niet verstuurd'):'✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
             else{toast('Fout ('+er.status+'): '+(ed.error||erText.substring(0,200)),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar opdrachtgever';}
           }catch(fe){toast('Verbindingsfout: '+esc(fe.message),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar opdrachtgever';}
         });
@@ -3239,7 +3239,7 @@ async function toonDetail(id,naam){
             var er=await fetch(WORKER+'/mna/nda/email',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify({code:id,nda_tekst:ndaVerzendTekst,to:toList})});
             var erText=await er.text();
             var ed;try{ed=JSON.parse(erText);}catch(pe){ed={error:'Geen JSON: '+erText.substring(0,150)};}
-            if(ed.ok){ebtn.textContent='✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
+            if(ed.ok){ebtn.textContent=ed.mail_overgeslagen?(ed.mail_verstuurd>0?ed.mail_verstuurd+' verstuurd, '+ed.mail_overgeslagen+' testadres overgeslagen':'Testadres: niet verstuurd'):'✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
             else{toast('Fout ('+er.status+'): '+(ed.error||erText.substring(0,200)),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar partijen';}
           }catch(fe){toast('Verbindingsfout: '+esc(fe.message),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar partijen';}
         });
@@ -3284,7 +3284,7 @@ async function toonDetail(id,naam){
             var er=await fetch(WORKER+'/mna/loi/email',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify({code:id,loi_tekst:loiVerzendTekst,to:toList})});
             var erText=await er.text();
             var ed;try{ed=JSON.parse(erText);}catch(pe){ed={error:'Geen JSON: '+erText.substring(0,150)};}
-            if(ed.ok){ebtn.textContent='✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
+            if(ed.ok){ebtn.textContent=ed.mail_overgeslagen?(ed.mail_verstuurd>0?ed.mail_verstuurd+' verstuurd, '+ed.mail_overgeslagen+' testadres overgeslagen':'Testadres: niet verstuurd'):'✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
             else{toast('Fout ('+er.status+'): '+(ed.error||erText.substring(0,200)),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar partijen';}
           }catch(fe){toast('Verbindingsfout: '+esc(fe.message),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar partijen';}
         });
@@ -3328,7 +3328,7 @@ async function toonDetail(id,naam){
           try{
             var er=await fetch(WORKER+'/mna/exclusief/email',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify({code:id,excl_tekst:exclTekst,to:toList})});
             var ed=await er.json();
-            if(ed.ok){ebtn.textContent='✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
+            if(ed.ok){ebtn.textContent=ed.mail_overgeslagen?(ed.mail_verstuurd>0?ed.mail_verstuurd+' verstuurd, '+ed.mail_overgeslagen+' testadres overgeslagen':'Testadres: niet verstuurd'):'✓ Verstuurd';setTimeout(function(){ebtn.textContent='✉ Stuur';ebtn.disabled=false;},3000);}
             else{toast('Fout: '+(ed.error||'onbekend'),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar partijen';}
           }catch(fe){toast('Verbindingsfout: '+esc(fe.message),'err');ebtn.disabled=false;ebtn.textContent='✉ Stuur naar partijen';}
         });
