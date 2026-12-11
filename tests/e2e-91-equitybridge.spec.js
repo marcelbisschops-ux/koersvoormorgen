@@ -45,6 +45,7 @@ test('equity bridge: voorstellen, goedkeuren, overzicht en overname in het dealv
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
   const paneel = page.locator('#fin-panel');
+  await paneel.locator('.fin-tab[data-fintab="equity"]').click({ timeout: 20000 }); // tabblad (acceptatiepunt 5)
   await expect(paneel).toContainText('Equity bridge', { timeout: 20000 });
   await paneel.getByRole('button', { name: 'Voorstellen uit de kolommenbalans' }).click();
   await expect(paneel).toContainText('4 nieuw', { timeout: 20000 });

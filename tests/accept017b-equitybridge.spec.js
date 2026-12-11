@@ -56,6 +56,8 @@ async function naarFinancieel(page, context, baseURL, opts) {
   await page.click('#l-btn');
   await page.waitForFunction(() => window.S && S.traject, null, { timeout: 20000 });
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
+  // Acceptatiepunt 5 (12-12): rekenmodules als tabbladen; de begeleider opent het tabblad Equity Bridge.
+  if (!opts || opts.rol !== 'verkoper') { const tab = page.locator('.fin-tab[data-fintab="equity"]'); await tab.waitFor({ timeout: 20000 }); await tab.click(); }
   return net;
 }
 const ea = (page) => page.locator('#fin-ea');
@@ -137,6 +139,7 @@ test('verkoper: geen equity-bridge-analyse in beeld en geen verzoek ernaar', asy
   await expect(page.locator('#fin-panel')).toBeVisible({ timeout: 20000 });
   await page.waitForTimeout(500);
   await expect(page.locator('#fin-ea')).toHaveCount(0);
+  for (const t of ['waardering', 'structuur']) await expect(page.locator('.fin-tab[data-fintab="' + t + '"]')).toHaveCount(0); // alleen begeleider (equity-samenvatting zag de verkoper al vóór de tabbladen)
   expect(net.verzoeken.some((v) => v.pad.startsWith('/mna/financieel/equityanalyse'))).toBe(false);
   expect(net.extern).toEqual([]);
 });

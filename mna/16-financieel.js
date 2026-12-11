@@ -793,14 +793,34 @@ function renderFinancieleAnalyse(faseId) {
   var h = '<div class="panel" id="fin-panel" style="margin-bottom:1rem"><div class="sec-hdr" style="margin:0">&#128202; Normalisaties, prognose en kerncijfers</div>'
     + '<div style="font-size:12px;color:var(--sub);line-height:1.6;margin:.4rem 0">De genormaliseerde EBITDA is de gerapporteerde EBITDA plus of min de goedgekeurde normalisaties. Voorstellen tellen pas mee nadat de adviseur ze heeft goedgekeurd. Een prognose is een scenario en verschijnt alleen na goedkeuring in het memorandum.</div>';
   if (FIN.melding) h += '<div style="font-size:12px;padding:.5rem .75rem;margin-bottom:.5rem;border-radius:var(--r);border:1px solid ' + (FIN.melding.soort === 'ok' ? 'var(--teal);background:var(--teal-bg)' : 'var(--red);background:var(--red-bg)') + '">' + finEsc(FIN.melding.tekst) + '</div>';
+  var kop = h; // kop + uitleg + melding: boven de tabbladen, altijd zichtbaar
   if (FIN.status !== 'ok' || !FIN.data) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN.status === 'fout' ? 'De financiële analyse kon niet worden geladen.' : 'Laden…') + '</div></div>';
   var d = FIN.data, dis = FIN.bezig ? ' disabled' : '';
   h += finAansluitingHtml(d) + finHistorieAansluitingHtml(d)
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:.6rem">' + (isTussen() ? '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finVoorstellen()"' + dis + '>Voorstellen van KVM ophalen</button>' : '')
     + '<button class="btn-ghost btn-sm" style="font-size:11px" onclick="finOpenForm()"' + dis + '>Normalisatie voorstellen</button></div>'
-    + finAiHtml(d) + (FIN.form ? finFormHtml() : '') + finMetingHtml(d) + d.normalisaties.map(finNmHtml).join('') + finPrognoseHtml(d) + finWkHtml() + finEqHtml(d) + finWsHtml(d) + finEaHtml() + finTvHtml();
-  return h + '</div>';
+    + finAiHtml(d) + (FIN.form ? finFormHtml() : '') + finMetingHtml(d) + d.normalisaties.map(finNmHtml).join('');
+  // Acceptatiepunt 5 (12-12-2026, werkregel 71): rekenmodules als tabbladen in plaats van één lange kolom. Zelfde
+  // bestaande onderdelen en rekenbron; alle tabbladen staan in de pagina (verborgen), dus invoer en ids blijven werken.
+  var delen = [['analyse', 'Analyse en normalisatie', h.slice(kop.length)],
+    ['prognose', 'Forecast en scenario', finPrognoseHtml(d)],
+    ['werkkapitaal', 'Werkkapitaal en OHW', finWkHtml()],
+    ['equity', 'Equity Bridge', finEqHtml(d) + finEaHtml()],
+    ['waardering', 'Waardering', finWsHtml(d) + finNaarSchermHtml('Waarderingsscherm openen (multiple, DCF, rolling forecast)')],
+    ['structuur', 'Transactie- en betalingsstructuur', finTvHtml() + finNaarSchermHtml('Earn-out en betalingsstructuur openen')]]
+    .filter(function (x) { return x[0] === 'analyse' || String(x[2]).replace(/<[^>]*>/g, '').trim(); });
+  if (!delen.some(function (x) { return x[0] === FIN.tab; })) FIN.tab = 'analyse';
+  var balk = '<div class="fin-tabs" role="tablist" style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin:.6rem 0 .4rem">'
+    + delen.map(function (x) { var aan = x[0] === FIN.tab; return '<button type="button" role="tab" class="fin-tab" data-fintab="' + x[0] + '" aria-selected="' + aan + '" onclick="finKiesTab(\'' + x[0] + '\')" style="font-size:12px;padding:6px 10px;border:none;border-bottom:2px solid ' + (aan ? 'var(--teal)' : 'transparent') + ';background:none;color:' + (aan ? 'var(--head)' : 'var(--sub)') + ';font-weight:' + (aan ? '600' : '400') + ';cursor:pointer">' + x[1] + '</button>'; }).join('') + '</div>';
+  return kop + balk + delen.map(function (x) { return '<div class="fin-tabblad" role="tabpanel" data-fintab="' + x[0] + '"' + (x[0] === FIN.tab ? '' : ' style="display:none"') + '>' + x[2] + '</div>'; }).join('') + '</div>';
 }
+function finKiesTab(t) {
+  FIN.tab = t;
+  var p = document.getElementById('fin-panel'); if (!p) return;
+  p.querySelectorAll('.fin-tab').forEach(function (b) { var aan = b.getAttribute('data-fintab') === t; b.setAttribute('aria-selected', String(aan)); b.style.borderBottomColor = aan ? 'var(--teal)' : 'transparent'; b.style.color = aan ? 'var(--head)' : 'var(--sub)'; b.style.fontWeight = aan ? '600' : '400'; });
+  p.querySelectorAll('.fin-tabblad').forEach(function (d) { d.style.display = d.getAttribute('data-fintab') === t ? '' : 'none'; });
+}
+function finNaarSchermHtml(label) { return isTussen() ? '<div style="margin-top:.6rem"><button type="button" class="btn-ghost btn-sm" style="font-size:11px" onclick="S.screen=\'waardering\';renderApp()">' + label + ' &rarr;</button></div>' : ''; }
 // Dealvoorstel (mna/04): genormaliseerde EBITDA en goedgekeurde prognose als expliciete keuze, nooit automatisch.
 // KVM-014 / werkregel 59 (26-11-2026): centrale grondslag voor het waarderingsscherm (mna/03 dvBerekenWaardering).
 // Aparte cache per traject (los van het financiële paneel); null = niet beschikbaar → zichtbare terugval op DD-velden.

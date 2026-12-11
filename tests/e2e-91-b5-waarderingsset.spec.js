@@ -52,6 +52,7 @@ test('waarderingsset: maken, goedkeuren, rekenuitkomst, overname dealvoorstel en
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
   const paneel = page.locator('#fin-panel');
+  await paneel.locator('.fin-tab[data-fintab="waardering"]').click({ timeout: 20000 }); // tabblad (acceptatiepunt 5)
   await expect(paneel).toContainText('Nog geen waarderingsset.', { timeout: 20000 });
   await paneel.getByRole('button', { name: 'Waarderingsset maken' }).click();
   const veld = (label) => paneel.getByLabel(label, { exact: false });
