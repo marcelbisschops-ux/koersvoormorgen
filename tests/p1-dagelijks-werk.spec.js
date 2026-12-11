@@ -7,6 +7,7 @@
 // Draaien: set -a; . tests/.env.staging.local; set +a; WORKER_URL=https://kantoorinzicht-staging.marcel-bisschops.workers.dev npx playwright test tests/p1-dagelijks-werk.spec.js
 import { test, expect } from '@playwright/test';
 import fs from 'fs';
+import { execFileSync } from 'node:child_process';
 import { api, leesAdminKey, WORKER, zetMfaUitVoorTest, verwijderTestGebruiker, d1, ruimTrajectOp } from './lib.mjs';
 
 const ADMIN = leesAdminKey();
@@ -39,8 +40,25 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   fs.mkdirSync('tests/rapporten', { recursive: true });
   fs.writeFileSync('tests/rapporten/p1-dagelijks-werk-' + Date.now() + '.json', JSON.stringify(RAPPORT, null, 2));
-  if (S.gid) for (const t of d1("SELECT id FROM mna_trajecten WHERE gebruiker_id='" + String(S.gid).replace(/'/g, "''") + "'")) await ruimTrajectOp(t.id, ADMIN);
-  if (S.gid) console.log('opruimen: ' + JSON.stringify((await verwijderTestGebruiker(S.gid, ADMIN)).json));
+  // Alleen staging (spec weigert productie): KVM_P1_GEEN_OPRUIM=1 laat alles staan en schrijft de startsleutels weg, om de
+  // volledige voetafdruk te meten (tests/synth-voetafdruk.mjs). Daarna altijd zelf opruimen.
+  if (process.env.KVM_P1_GEEN_OPRUIM === '1') {
+    const tr = S.gid ? d1("SELECT id FROM mna_trajecten WHERE gebruiker_id='" + String(S.gid).replace(/'/g, "''") + "'").map((t) => t.id) : [];
+    fs.writeFileSync('tests/rapporten/p1-voetafdruk-sleutels.json', JSON.stringify({ gid: S.gid, kantoor: S.kantoor, email: S.email, trajecten: tr }));
+    return;
+  }
+  // Volledige opruiming (11-12-2026): trajecten, account én het kantoor met relaties/kansen/activiteiten; de oude
+  // opruiming liet die kantoorrijen staan. tests/synth-opruimen.mjs weigert alles wat niet aantoonbaar synthetisch is.
+  if (S.gid) {
+    try {
+      const uit = execFileSync('node', ['tests/synth-opruimen.mjs', '--db', 'kantoorinzicht-staging', '--gid', String(S.gid)], { encoding: 'utf8', env: { ...process.env, KVM_ADMIN_KEY: ADMIN }, timeout: 600000 });
+      console.log('opruimen: ' + uit.trim().split('\n').pop());
+    } catch (e) {
+      console.log('opruimen volledig mislukt, terugval: ' + String((e.stdout || e.message || '')).trim().split('\n').pop());
+      for (const t of d1("SELECT id FROM mna_trajecten WHERE gebruiker_id='" + String(S.gid).replace(/'/g, "''") + "'")) await ruimTrajectOp(t.id, ADMIN);
+      console.log('opruimen: ' + JSON.stringify((await verwijderTestGebruiker(S.gid, ADMIN)).json));
+    }
+  }
 });
 
 async function login(page) {
