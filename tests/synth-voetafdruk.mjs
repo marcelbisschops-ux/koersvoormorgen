@@ -21,7 +21,9 @@ const sleutels = new Set(arg('--sleutel').filter(Boolean)); const gezien = new S
 let ronde = 0;
 while (ronde++ < 6) {
   const nieuw = [...sleutels].filter((s) => !gezien.has(s)); if (!nieuw.length) break; nieuw.forEach((s) => gezien.add(s));
-  const lijst = nieuw.map(q).join(',');
+  // Werkruimte-scopes (worker/55: 'kantoor:<id>' / 'gebruiker:<id>', o.a. fin_reeks_maand, fin_forecast_snapshot) verwijzen
+  // met een voorvoegsel; zonder deze varianten bleven die rijen na opruimen staan (gevonden 11-12-2026, p1-kantoorfinancien).
+  const lijst = nieuw.flatMap((s) => [s, 'kantoor:' + s, 'gebruiker:' + s]).map(q).join(',');
   const taken = [];
   for (const t of tabellen) {
     const alle = kolomVan(t.sql); const cols = alle.filter(sleutelKolom); if (!cols.length) continue;
@@ -33,7 +35,7 @@ while (ronde++ < 6) {
     const uit = d1Multi(blok.map((x) => x.sql).join(';\n'));
     blok.forEach((x, j) => {
       for (const r of uit[j] || []) {
-        const k = x.t.name + '#' + r.id; const via = x.cols.filter((c) => r[c] != null && gezien.has(String(r[c])));
+        const k = x.t.name + '#' + r.id; const via = x.cols.filter((c) => r[c] != null && gezien.has(String(r[c]).replace(/^(kantoor|gebruiker):/, '')));
         if (!treffers.has(k)) treffers.set(k, { tabel: x.t.name, id: r.id, via: via.join(',') });
         if (x.heeftId && r.id != null) sleutels.add(String(r.id));
       }
