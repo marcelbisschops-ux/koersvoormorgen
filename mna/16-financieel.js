@@ -805,7 +805,8 @@ function renderFinancieleAnalyse(faseId) {
   var delen = [['analyse', 'Analyse en normalisatie', h.slice(kop.length)],
     ['prognose', 'Forecast en scenario', finPrognoseHtml(d)],
     ['werkkapitaal', 'Werkkapitaal en OHW', finWkHtml()],
-    ['equity', 'Equity Bridge', finEqHtml(d) + finEaHtml()],
+    ['equity', 'Equity Bridge', finEqHtml(d)],
+    ['onderhandeling', 'Onderhandeling equity bridge', finEaHtml()],
     ['waardering', 'Waardering', finWsHtml(d) + finNaarSchermHtml('Waarderingsscherm openen (multiple, DCF, rolling forecast)')],
     ['structuur', 'Transactie- en betalingsstructuur', finTvHtml() + finNaarSchermHtml('Earn-out en betalingsstructuur openen')]]
     .filter(function (x) { return x[0] === 'analyse' || String(x[2]).replace(/<[^>]*>/g, '').trim(); });
