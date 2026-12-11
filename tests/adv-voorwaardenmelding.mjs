@@ -1,0 +1,50 @@
+// Bevinding MFA-productieproef 11-12: "Op longlist zetten" op de kaart toonde de ruwe code voorwaarden_niet_geaccepteerd.
+// Eén vertaling (wrVertaalFout) voor wrApi, bvApi en de kaartmatch. Echte functiebronnen in een vm-context, geen netwerk.
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+let n = 0, fout = 0; const ok = (c, m, d) => { n++; if (c) console.log('✓ ' + m); else { fout++; console.log('✗ ' + m + (d !== undefined ? '  ' + JSON.stringify(d).slice(0, 300) : '')); } };
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const bron = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const fnBron = (src, naam) => { const i = src.indexOf('function ' + naam + '('); if (i < 0) throw new Error('niet gevonden: ' + naam); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && --d === 0) break; } return src.slice(i, j + 1); };
+const RUW = 'voorwaarden_niet_geaccepteerd';
+const mk = (extra) => { const c = Object.assign({ console, WORKER: 'https://synth.invalid', G: { token: 'tok', trajecten: [{ id: 'T1', kantoor_naam: 'Synth BV' }] }, antwoord: { status: 403, json: { error: RUW } }, meldingen: [],
+  fetchMetTimeout: async () => ({ status: c.antwoord.status, json: async () => JSON.parse(JSON.stringify(c.antwoord.json)) }) }, extra || {}); vm.createContext(c); return c; };
+const W = bron('adv-werkruimte.js'), B = bron('adv-bezoek.js'), P = bron('adv-persoonlijk.js');
+
+// 1. helper
+{ const c = mk(); vm.runInContext(fnBron(W, 'wrVertaalFout'), c);
+  const t = c.wrVertaalFout({ error: RUW });
+  ok(!t.error.includes(RUW) && /Accepteer eerst de voorwaarden van dit traject/.test(t.error), 'helper: ruwe code wordt een begrijpelijke melding', t);
+  ok(c.wrVertaalFout({ error: 'iets anders' }).error === 'iets anders', 'helper: andere fouten ongewijzigd');
+  ok(JSON.stringify(c.wrVertaalFout(null)) === '{}', 'helper: leeg antwoord veilig'); }
+// 2. wrApi gebruikt de helper
+{ const c = mk(); vm.runInContext(fnBron(W, 'wrVertaalFout') + '\n' + fnBron(W, 'wrApi'), c);
+  const r = await c.wrApi('POST', '/x', {}); ok(r.status === 403 && !String(r.json.error).includes(RUW), 'wrApi: geen ruwe code', r); }
+// 3. bvApi in adv.html (helper aanwezig) en in mna.html (helper afwezig: ongewijzigd, geen ReferenceError)
+for (const metHelper of [true, false]) {
+  const c = mk({ BV: { opts: {} } }); c.bvVensterActueel = () => true; c.bvTraject = () => true;
+  vm.runInContext((metHelper ? fnBron(W, 'wrVertaalFout') + '\n' : '') + fnBron(B, 'bvApi'), c);
+  let r, err = null; try { r = await c.bvApi('POST', '/x', {}); } catch (e) { err = e; }
+  ok(!err && r.status === 403 && (metHelper ? !String(r.json.error).includes(RUW) : r.json.error === RUW), 'bvApi ' + (metHelper ? 'in adv.html: vertaald' : 'in mna.html: geen fout, eigen afhandeling blijft'), err ? String(err) : r);
+}
+// 4. kaartmatch (de gevonden route): de melding in het scherm bevat de begrijpelijke tekst, niet de code
+{ const c = mk({ PS: { kaart: [{ id: 'O1', naam: 'Synth Relatie BV', plaats: 'Utrecht' }], bezig: false } });
+  c.p1cEigenTrajectCode = () => 'TK1'; c.psMeld = (soort, tekst) => c.meldingen.push([soort, tekst]); c.psActief = () => false; c.psTeken = () => {};
+  vm.runInContext(fnBron(W, 'wrVertaalFout') + '\n' + fnBron(P, 'psKaartMatch'), c);
+  c.psKaartMatch({ preventDefault() {} }, { dataset: { id: 'O1' }, traject: { value: 'T1' } });
+  for (let k = 0; k < 20 && !c.meldingen.length; k++) await new Promise((r) => setImmediate(r));
+  const m = c.meldingen[0] || [];
+  ok(m[0] === 'fout' && !String(m[1]).includes(RUW) && /Mijn trajecten/.test(m[1]), 'kaartmatch: 403 toont de begrijpelijke melding', c.meldingen);
+  ok(c.PS.bezig === false, 'kaartmatch: knop weer vrij na de fout');
+  c.antwoord = { status: 200, json: { nieuw: true } }; c.meldingen.length = 0;
+  c.psKaartMatch({ preventDefault() {} }, { dataset: { id: 'O1' }, traject: { value: 'T1' } });
+  for (let k = 0; k < 20 && !c.meldingen.length; k++) await new Promise((r) => setImmediate(r));
+  ok((c.meldingen[0] || [])[0] === 'ok' && /longlist/.test((c.meldingen[0] || [])[1]), 'kaartmatch: succes ongewijzigd', c.meldingen);
+}
+// 5. geen enkel adviseurspad laat de code nog rauw door
+for (const [f, src] of [['adv-persoonlijk.js', P], ['adv-bezoek.js', B]]) {
+  const kaal = (src.match(/then\(function \(j\) \{ return \{ status: r\.status, json: j \|\| \{\} \}/g) || []).length;
+  ok(f === 'adv-bezoek.js' ? kaal === 1 : kaal === 0, f + ': ' + (f === 'adv-bezoek.js' ? 'alleen de profielbijwerking (gebruikerstoken, geen trajectgate) blijft kaal' : 'geen kale antwoordverwerking meer'), kaal);
+}
+console.log(`\n${n - fout}/${n} geslaagd`); process.exit(fout ? 1 : 0);

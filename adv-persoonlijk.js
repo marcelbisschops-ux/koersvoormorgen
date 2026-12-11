@@ -555,7 +555,7 @@ function psKaartMatch(e, form) {
   PS.bezig = true;
   var tok = G.token;
   fetchMetTimeout(WORKER + '/mna/kandidaten/toevoegen', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': tc }, body: JSON.stringify({ code: tc, naam: x.naam, plaats: x.plaats || '', bron: 'handmatig', idem: 'kaart-' + x.id }), cache: 'no-store' }, 20000)
-    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); }, function () { return { status: 0, json: { error: 'Geen verbinding. Er is niets vastgelegd; probeer het opnieuw.' } }; })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: wrVertaalFout(j) }; }); }, function () { return { status: 0, json: { error: 'Geen verbinding. Er is niets vastgelegd; probeer het opnieuw.' } }; })
     .then(function (r) {
       PS.bezig = false; if (G.token !== tok) return;
       var m = (G.trajecten || []).filter(function (t) { return t.id === tid; })[0];

@@ -17,6 +17,13 @@ function wrIdem() { return (window.crypto && crypto.randomUUID) ? crypto.randomU
 function wrDatum(v) { if (!v) return ''; var d = typeof v === 'number' ? new Date(v) : new Date(String(v) + (String(v).length === 10 ? 'T00:00:00' : '')); return isNaN(d) ? '' : d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric' }); }
 function wrEuro(n) { return n === null || n === undefined ? null : '€ ' + Number(n).toLocaleString('nl-NL', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); }
 function wrVandaagIso() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+// Nooit de technische code tonen: de begeleider accepteert de voorwaarden van het traject in het trajectscherm.
+// Eén vertaling voor alle adviseursmodules (wrApi, bvApi, kaartmatch), zodat geen pad de ruwe code laat zien.
+function wrVertaalFout(j) {
+  j = j || {};
+  if (j.error === 'voorwaarden_niet_geaccepteerd') j.error = 'Accepteer eerst de voorwaarden van dit traject: open het traject via Mijn trajecten; bovenaan staan de voorwaarden. Er is niets gewijzigd.';
+  return j;
+}
 function wrApi(methode, pad, body) {
   var opts = { method: methode, headers: { 'x-gebruiker-token': G.token }, cache: 'no-store' };
   if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
@@ -24,9 +31,7 @@ function wrApi(methode, pad, body) {
   // nooit aan de aanroeper doorgegeven. Zo kan geen enkele callback gegevens of meldingen van de vorige gebruiker tonen.
   var tok = G.token;
   return fetchMetTimeout(WORKER + pad, opts, 20000).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j = j || {};
-      // Nooit de technische code tonen: de begeleider accepteert de voorwaarden van het traject in het trajectscherm.
-      if (j.error === 'voorwaarden_niet_geaccepteerd') j.error = 'Accepteer eerst de voorwaarden van dit traject: open het traject via Mijn trajecten; bovenaan staan de voorwaarden. Er is niets gewijzigd.';
-      return { status: r.status, json: j }; }); })
+      return { status: r.status, json: wrVertaalFout(j) }; }); })
     .catch(function () { return { status: 0, json: { error: 'Geen verbinding. Er is niets gewijzigd; probeer het opnieuw.' } }; })
     .then(function (x) { return tok === G.token ? x : new Promise(function () {}); }); // ook zonder token: nette foutmelding
 }

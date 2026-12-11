@@ -30,7 +30,7 @@ function bvApi(methode, pad, body, timeout) {
   if (!bvVensterActueel(BV)) return Promise.resolve({ status: 401, json: { error: 'Open het bezoekverslag opnieuw vanuit je huidige sessie.' } });
   var opts = { method: methode, headers: bvTraject() ? { 'x-tussen-key': BV.opts.sleutel || '' } : { 'x-gebruiker-token': G.token }, cache: 'no-store' };
   if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
-  return fetchMetTimeout(WORKER + pad, opts, timeout || 20000).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: j || {} }; }); })
+  return fetchMetTimeout(WORKER + pad, opts, timeout || 20000).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, json: typeof wrVertaalFout === 'function' ? wrVertaalFout(j) : (j || {}) }; }); })
     .catch(function () { return { status: 0, json: { error: 'Geen verbinding.' } }; });
 }
 function bvNuLokaal() { var d = new Date(); d.setSeconds(0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
