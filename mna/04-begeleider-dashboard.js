@@ -4636,6 +4636,7 @@ function renderBegeleiderDashboard(app){
   async function bgMouApi(method,pad,body){
     var opt={method:method,headers:{'x-tussen-key':bgMouKey()}};
     if(body!==undefined){ opt.headers['Content-Type']='application/json'; opt.body=JSON.stringify(body); }
+    if(method==='POST'&&typeof kennisnameNodigVoor==='function'&&kennisnameNodigVoor('/mna/tos'+pad,opt)) await kennisnameBijGeneratie(); // acceptatie 11-12: kennisname bij definitief maken
     try{ var r=await fetch(WORKER+'/mna/tos'+pad,opt); var d=await r.json().catch(function(){return{};}); return {status:r.status,ok:r.ok,json:d}; }
     catch(e){ return {status:0,ok:false,json:{error:'Verbindingsfout'}}; }
   }

@@ -33,6 +33,8 @@ test('werkconcept blijft bij het eigen dossier: opslaan en versturen geweigerd n
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 30000 });
   await page.waitForTimeout(1200);
+  // Kennisname bij genereren (acceptatie 11-12-2026) is apart bewezen in e2e-62; hier gaat het om de werkconcepten.
+  await page.evaluate(() => { S._kennisnameGeneratie = 'Synth (begeleider)'; });
   await page.locator('button:visible, a:visible').filter({ hasText: /^Journey$/ }).first().click();
   await page.waitForTimeout(800);
   await page.locator('[data-jr-fase="9"]:visible').first().click();
@@ -78,6 +80,8 @@ async function naarFase9(page) {
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 30000 });
   await page.waitForTimeout(1200);
+  // Kennisname bij genereren (acceptatie 11-12-2026) is apart bewezen in e2e-62; hier gaat het om de werkconcepten.
+  await page.evaluate(() => { S._kennisnameGeneratie = 'Synth (begeleider)'; });
   await page.locator('button:visible, a:visible').filter({ hasText: /^Journey$/ }).first().click();
   await page.waitForTimeout(800);
   await page.locator('[data-jr-fase="9"]:visible').first().click();

@@ -1,6 +1,6 @@
-// N-159 (besluit Marcel 19-11-2026): de printknoppen van schermrapporten tonen de bestaande kennisname-pop-up vóór het
-// printen. STAGING, synthetisch traject, geen mail. Per scherm: annuleren = geen print/geen vastlegging; bevestigen = één
-// print zonder pop-up in beeld + vastlegging; opnieuw printen = geen tweede pop-up, wel gelogd (herhaling).
+// N-159 (besluit Marcel 19-11-2026), herzien acceptatie 11-12-2026: de printknoppen van schermrapporten printen direct,
+// zonder pop-up en zonder naaminvoer; elke print wordt vastgelegd op naam van de ingelogde gebruiker. STAGING, synthetisch
+// traject, geen mail. Per scherm: precies één print, geen dialoog in beeld, één vastlegging.
 import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
@@ -21,7 +21,7 @@ test.afterAll(async () => { if (VID) await ruimTrajectOp(VID, ADMIN); });
 
 const SCHERMEN = [['begeleider', 'scherm_dashboard'], ['waardering', 'scherm_waardering'], ['dataroom', 'scherm_dataroom'], ['cover', 'scherm_overzicht'], ['main', 'scherm_due_diligence'], ['summary', 'scherm_samenvatting']];
 
-test('N-159: printknoppen schermrapporten via de kennisname-pop-up', async ({ page }) => {
+test('N-159: printknoppen schermrapporten printen direct en worden vastgelegd', async ({ page }) => {
   test.setTimeout(150000);
   await page.addInitScript(() => { window.__prints = []; window.print = () => { window.__prints.push(!!document.querySelector('[role="dialog"]')); }; });
   await page.goto('/mna.html?worker=' + encodeURIComponent(WORKER));
@@ -30,36 +30,23 @@ test('N-159: printknoppen schermrapporten via de kennisname-pop-up', async ({ pa
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await ent; await page.waitForTimeout(800);
-  let eerste = true;
+  const naam = await page.evaluate(() => S.traject.begeleider_naam || '');
   for (const [scherm, type] of SCHERMEN) {
     await page.evaluate((s) => { S.screen = s; renderApp(); }, scherm);
     await page.waitForTimeout(600);
     const knop = page.locator('button[onclick*="printSchermMetAkkoord"][onclick*="' + type + '"]');
     await expect(knop, 'printknop op scherm ' + scherm).toHaveCount(1);
     const voor = await page.evaluate(() => window.__prints.length);
-    if (eerste) {
-      await knop.click();
-      await expect(page.locator('#reliance-ok')).toBeVisible();
-      await page.locator('#reliance-ann').click();
-      await expect(page.locator('#reliance-ok')).toHaveCount(0);
-      expect(await page.evaluate(() => window.__prints.length), 'annuleren = niet geprint').toBe(voor);
-      await knop.click();
-      await page.locator('#reliance-naam').fill('Synth Begeleider');
-      const a = page.waitForResponse((r) => r.url().includes('/mna/audit') && r.request().method() === 'POST');
-      await page.locator('#reliance-ok').click(); await a;
-      eerste = false;
-    } else {
-      const a = page.waitForResponse((r) => r.url().includes('/mna/audit') && r.request().method() === 'POST');
-      await knop.click(); await a;
-      await expect(page.locator('#reliance-ok'), 'geen tweede pop-up in dezelfde sessie').toHaveCount(0);
-    }
+    const a = page.waitForResponse((r) => r.url().includes('/mna/audit') && r.request().method() === 'POST');
+    await knop.click(); await a;
+    await expect(page.locator('#reliance-naam'), 'geen naamveld').toHaveCount(0);
     const na = await page.evaluate(() => window.__prints);
     expect(na.length, 'precies één print op ' + scherm).toBe(voor + 1);
-    expect(na[na.length - 1], 'pop-up niet in beeld tijdens printen').toBe(false);
+    expect(na[na.length - 1], 'geen dialoog in beeld tijdens printen').toBe(false);
   }
   await page.waitForTimeout(800);
   const rijen = d1("SELECT extra FROM mna_audit WHERE code IN ('" + VID + "','" + V + "','" + T + "') AND actie='reliance_bevestiging' ORDER BY id").map((r) => JSON.parse(r.extra));
   expect(rijen.map((r) => r.document_type)).toEqual(SCHERMEN.map((s) => s[1]));
-  expect(rijen[0].herhaling).toBeUndefined();
-  expect(rijen.slice(1).every((r) => r.herhaling === true && r.bevestigd_door === 'Synth Begeleider')).toBe(true);
+  const verwacht = (naam ? naam + ' ' : '') + '(begeleider)';
+  expect(rijen.every((r) => r.bevestigd_door === verwacht && r.wijze === 'ingelogde_identiteit')).toBe(true);
 });

@@ -960,6 +960,8 @@ test.describe('KANTOORINZICHT 3-ROLLEN E2E', () => {
       await expect(page.locator('#bg-risicoraamwerk-actie')).toBeVisible({ timeout: 10000 });
       const genResp = page.waitForResponse(r => r.url().includes('/mna/risicoraamwerk/genereer') && r.request().method() === 'POST', { timeout: 170000 }); // app wacht zelf tot 180 s (fetchMetTimeout in mna/04)
       await page.locator('#bg-risicoraamwerk-actie').click();
+      // Acceptatie 11-12-2026: eenmalige kennisname vóór de eerste generatie in de sessie (geen naamveld).
+      await page.locator('#kennisname-ok').click({ timeout: 15000 });
       let genOk = false;
       try { const r = await genResp; genOk = r.ok(); } catch (e) {}
       await page.waitForFunction(() => {

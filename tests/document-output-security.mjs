@@ -266,7 +266,7 @@ function laadComposer(root, opts = {}) {
     doc.body.appendChild = () => { eff.modals++; }; doc.body.removeChild = () => {};
     const basis = doc.getElementById;
     doc.getElementById = (id) => rel[id] || basis(id);
-    delen.push(knip(src05, 'function toonRelianceAkkoord(titel, docType, onAkkoord) {', '\n}\n'), knip(src05, 'function printDoc(tekst, titel, docType) {', '\n}\n'),
+    delen.push(knip(src05, 'function ingelogdeIdentiteit() {', '\n}\n'), knip(src05, 'function toonRelianceAkkoord(titel, docType, onAkkoord) {', '\n}\n'), knip(src05, 'function printDoc(tekst, titel, docType) {', '\n}\n'),
       knip(src05, 'var printTosDefinitief = (function () {', '\n})();\n'), knip(src05, 'function printDocNaAkkoord(tekst, titel, docType) {', '\n}\n'));
   }
   vm.runInContext(delen.concat(kvm005Blok()).join('\n'), ctx, { filename: 'mna/04#composer' });
@@ -2056,25 +2056,13 @@ export async function draaiDocumentOutputSecurityChecks(root = process.cwd()) {
       check(naEerste === 0 && t.eff.html.length === 1 && !watermerk(t.eff.html[0]) && !t.eff.toasts.length, 'printversie dubbele klik: alleen de nieuwste aanvraag print, één keer');
     }
     {
-      const t = laadPv(); delete t.S._relianceBevestigdDoor;
-      await t.ctx.bgMouRender(undefined, undefined, 'MOU', 'doc-F'); klikPrint(t); await naPrint(t);
-      const modaal = t.eff.modals === 1 && t.eff.html.length === 0;
-      t.rel['reliance-ann'].onclick();
-      check(modaal && t.eff.html.length === 0 && t.eff.audit.length === 0 && !t.eff.toasts.length, 'printversie reliance annuleren: pas na verificatie gevraagd, annuleren print niets');
-    }
-    {
-      const t = laadPv(); delete t.S._relianceBevestigdDoor;
-      await t.ctx.bgMouRender(undefined, undefined, 'MOU', 'doc-F'); klikPrint(t); await naPrint(t);
-      await t.ctx.bgMouRender(undefined, undefined, 'MOU', 'doc-B');
-      t.rel['reliance-naam'].value = 'Synthetische Begeleider'; t.rel['reliance-ok'].onclick();
-      check(t.eff.html.length === 0 && t.eff.toasts.length === 1 && /intussen gewijzigd/.test(t.eff.toasts[0].msg), 'printversie reliance bevestigd na documentwissel: geen PDF van het oude document');
-    }
-    {
-      const t = laadPv(); delete t.S._relianceBevestigdDoor;
+      // Acceptatie 11-12-2026: kennisname hoort bij genereren/definitief maken; printen vraagt geen pop-up of naam meer,
+      // legt wel per print de reliance-bevestiging vast op naam van de ingelogde gebruiker.
+      const t = laadPv(); delete t.S._relianceBevestigdDoor; t.S.traject = Object.assign({}, t.S.traject || {}, { begeleider_naam: 'Synthetische Begeleider' }); t.S.rol = 'tussenpersoon';
       await t.ctx.bgMouRender(undefined, undefined, 'NDA', 'doc-N'); klikPrint(t); await naPrint(t);
-      t.rel['reliance-naam'].value = 'Synthetische Begeleider'; t.rel['reliance-ok'].onclick();
-      check(t.eff.html.length === 1 && !watermerk(t.eff.html[0]) && t.S._relianceBevestigdDoor === 'Synthetische Begeleider' && t.eff.audit.length === 1,
-        'printversie reliance bevestigd: definitieve print na de bestaande reliance-bevestiging');
+      const a = t.eff.audit[0] || { d: {} };
+      check(t.eff.modals === 0 && t.eff.html.length === 1 && !watermerk(t.eff.html[0]) && t.eff.audit.length === 1 && a.type === 'reliance_bevestiging' && a.d.bevestigd_door === 'Synthetische Begeleider (begeleider)' && a.d.wijze === 'ingelogde_identiteit',
+        'printversie zonder pop-up: definitieve print direct, één reliance-vastlegging op naam van de ingelogde begeleider');
     }
   });
 

@@ -1707,21 +1707,35 @@ function printHtmlDocument(docHtml){
   var handmatigMelding=function(){
     alert('Kon het document niet automatisch printen. Gebruik '+(navigator.platform&&navigator.platform.indexOf('Mac')>-1?'⌘P':'Ctrl+P')+'.');
   };
+  // Stabiliteit (acceptatie 11-12-2026, "printen liep eerst vast"): (1) niet onbeperkt wachten op het laden van
+  // externe bronnen (lettertypen) — uiterlijk na 4 s wordt toch geprint; (2) het printframe pas opruimen ná het
+  // printvenster (afterprint), niet na vaste 2 s: in Safari keert print() direct terug en brak het vroege
+  // opruimen de afdrukvoorbeeldweergave; (3) één printframe tegelijk, een vorige wordt eerst opgeruimd.
+  var oud=document.getElementById('kvm-printframe'); if(oud&&oud.parentNode) oud.parentNode.removeChild(oud);
   var ifr=document.createElement('iframe');
+  ifr.id='kvm-printframe';
   ifr.setAttribute('aria-hidden','true');
-  ifr.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0;opacity:0';
+  ifr.setAttribute('tabindex','-1');
+  ifr.style.cssText='position:fixed;width:0;height:0;border:0;right:0;bottom:0;opacity:0;pointer-events:none';
   document.body.appendChild(ifr);
+  var opgeruimd=false;
+  var ruimOp=function(){ if(opgeruimd)return; opgeruimd=true; setTimeout(function(){ if(ifr&&ifr.parentNode) ifr.parentNode.removeChild(ifr); try{ window.focus(); }catch(e){} },500); };
   try{
     var idoc=ifr.contentWindow.document;
     idoc.open(); idoc.write(docHtml); idoc.close();
+    var geprint=false;
     var doPrint=function(){
-      try{ ifr.contentWindow.focus(); ifr.contentWindow.print(); }catch(e){ handmatigMelding(); }
-      setTimeout(function(){ if(ifr && ifr.parentNode) ifr.parentNode.removeChild(ifr); },2000);
+      if(geprint)return; geprint=true;
+      try{
+        ifr.contentWindow.addEventListener('afterprint',ruimOp);
+        ifr.contentWindow.focus(); ifr.contentWindow.print();
+      }catch(e){ ruimOp(); handmatigMelding(); return; }
+      setTimeout(ruimOp,60000); // vangnet als de browser geen afterprint meldt
     };
     if(idoc.readyState==='complete') setTimeout(doPrint,350);
-    else ifr.onload=function(){ setTimeout(doPrint,350); };
+    else { ifr.onload=function(){ setTimeout(doPrint,350); }; setTimeout(doPrint,4000); }
   }catch(e){
-    if(ifr && ifr.parentNode) ifr.parentNode.removeChild(ifr);
+    ruimOp();
     handmatigMelding();
   }
 }

@@ -40,9 +40,15 @@ function mailVerzendLabel(d) {
 function fetchMetTimeout(url, opts, ms) {
   opts = opts || {};
   ms = ms || 15000;
-  var ctrl = new AbortController();
-  var timer = setTimeout(function(){ ctrl.abort(); }, ms);
-  return fetch(url, Object.assign({}, opts, { signal: ctrl.signal })).finally(function(){ clearTimeout(timer); });
+  var start = function () {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function(){ ctrl.abort(); }, ms);
+    return fetch(url, Object.assign({}, opts, { signal: ctrl.signal })).finally(function(){ clearTimeout(timer); });
+  };
+  // Acceptatie 11-12-2026: de kennisname hoort bij het genereren of definitief maken van een document, niet bij
+  // printen of bekijken. Eén keer per sessie, vóór de eerste generatie; de wachttijd start pas daarna.
+  if (typeof kennisnameNodigVoor === 'function' && kennisnameNodigVoor(url, opts)) return kennisnameBijGeneratie().then(start);
+  return start();
 }
 // White-label basis — centrale merkconfig. Eén plek om de productnaam/exploitant te wijzigen.
 // Later uitbreidbaar naar per-adviseur (uit de DB). Wijzig hier = overal in de UI-chrome.

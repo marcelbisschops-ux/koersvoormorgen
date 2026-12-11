@@ -1,6 +1,8 @@
-// #62 (12-09, bevinding 15): disclaimer als pop-up met vastlegging vóór printen. Runtimeproef op STAGING in de echte
-// begeleidersweergave: teaser (opgeslagen, geen AI) → Print/PDF → kennisname-popup → zonder naam geweigerd → met naam
-// bevestigd → vastlegging in mna_audit (reliance_bevestiging, bevestigd_door); tweede print logt opnieuw (herhaling).
+// #62 (12-09, bevinding 15), herzien acceptatie 11-12-2026 (Marcel): de kennisname hoort bij genereren of definitief
+// maken, niet bij printen. Runtimeproef op STAGING in de echte begeleidersweergave: teaser (opgeslagen) → Print/PDF zonder
+// pop-up en zonder naaminvoer, wel vastlegging (reliance_bevestiging op naam van de ingelogde begeleider) → Opnieuw
+// genereren (AI-antwoord gesimuleerd, geen kosten) → eenmalige kennisname op naam van de ingelogde begeleider
+// (reliance_kennisname) → tweede generatie zonder nieuwe kennisname.
 // Fictief, geen verzending, testadres .invalid. mna_audit blijft bewust bewaard (besluit P4), het traject wordt opgeruimd.
 import { test, expect } from '@playwright/test';
 import fs from 'fs';
@@ -21,36 +23,49 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if (V) await ruimTrajectOp(VID, ADMIN); });
 
-test('#62: kennisname-popup vóór printen, naam verplicht, vastlegging per actie', async ({ page }) => {
+test('#62: geen pop-up bij printen; kennisname eenmalig bij genereren, op naam van de ingelogde gebruiker', async ({ page }) => {
   test.setTimeout(90000);
   await page.addInitScript(() => { window.print = () => {}; window.open = () => ({ document: { write() {}, close() {} }, focus() {}, print() {}, close() {} }); });
+  let generaties = 0;
+  await page.route('**/mna/teaser/genereer', async (route) => { generaties++; await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, teaser_tekst: 'Gesimuleerde teasertekst ' + generaties + '.' }) }); });
   await page.goto('/mna.html?worker=' + encodeURIComponent(WORKER));
   await page.locator('#l-code').fill(T);
   const ent = page.waitForResponse((r) => r.url().includes('/mna/entiteiten/'), { timeout: 30000 });
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await ent; await page.waitForTimeout(800);
+  const naam = await page.evaluate(() => S.traject.begeleider_naam || '');
   if (await page.evaluate(() => document.documentElement.getAttribute('data-ui') === '2')) {
     await page.click('#mt-zij [data-mt-naar="journey"]'); await page.waitForTimeout(800);
     await page.evaluate(() => { const k = document.getElementById('bg-teaser-actie'); const p = k && k.closest('[data-jr-paneel]'); if (p && p.hidden) { const b = document.querySelector('#jr-begeleider [data-jr-fase="' + p.getAttribute('data-jr-paneel') + '"]'); if (b) b.click(); } });
   }
   await page.locator('#bg-teaser-actie').click();
-  await page.locator('#teaser-print-btn').click();
-  await expect(page.locator('#reliance-ok')).toBeVisible({ timeout: 10000 });
-  await page.locator('#reliance-ok').click();
-  await expect(page.locator('#reliance-err')).toBeVisible();
-  await page.locator('#reliance-naam').fill('Synth Begeleider');
+  // 1. Printen: geen pop-up, geen naamveld, wel een vastlegging.
   const audit1 = page.waitForResponse((r) => r.url().includes('/mna/audit') && r.request().method() === 'POST');
-  await page.locator('#reliance-ok').click();
-  await audit1;
-  await expect(page.locator('#reliance-ok')).toHaveCount(0);
-  const audit2 = page.waitForResponse((r) => r.url().includes('/mna/audit') && r.request().method() === 'POST');
   await page.locator('#teaser-print-btn').click();
+  await audit1;
+  await expect(page.locator('#reliance-naam')).toHaveCount(0);
+  await expect(page.locator('#kennisname-generatie')).toHaveCount(0);
+  // 2. Genereren: eenmalige kennisname, zonder naamveld, op naam van de ingelogde begeleider.
+  await page.locator('#teaser-nieuw-btn').click();
+  await expect(page.locator('#kennisname-ok')).toBeVisible({ timeout: 10000 });
+  expect(generaties, 'de generatie start pas na de kennisname').toBe(0);
+  await expect(page.locator('#kennisname-generatie input')).toHaveCount(0);
+  const audit2 = page.waitForResponse((r) => r.url().includes('/mna/audit') && r.request().method() === 'POST');
+  await page.locator('#kennisname-ok').click();
   await audit2;
-  await expect(page.locator('#reliance-ok')).toHaveCount(0); // eenmalig per sessie, maar wel opnieuw gelogd
+  await expect(page.locator('#kennisname-generatie')).toHaveCount(0);
+  await expect.poll(() => generaties).toBe(1);
+  await expect(page.locator('#teaser-nieuw-btn')).toBeVisible({ timeout: 10000 });
+  await page.locator('#teaser-nieuw-btn').click();
+  await expect.poll(() => generaties).toBe(2);
+  await expect(page.locator('#kennisname-generatie'), 'geen tweede kennisname in dezelfde sessie').toHaveCount(0);
   await page.waitForTimeout(800);
-  const rijen = d1("SELECT actie, extra FROM mna_audit WHERE code IN ('" + VID + "','" + V + "','" + T + "') AND actie='reliance_bevestiging' ORDER BY id");
-  expect(rijen.length, 'twee vastleggingen (eerste kennisname + herhaling)').toBe(2);
-  expect(JSON.parse(rijen[0].extra).bevestigd_door).toBe('Synth Begeleider');
-  expect(JSON.parse(rijen[1].extra).herhaling).toBe(true);
+  const rijen = d1("SELECT actie, extra FROM mna_audit WHERE code IN ('" + VID + "','" + V + "','" + T + "') AND actie IN ('reliance_bevestiging','reliance_kennisname') ORDER BY id");
+  const verwacht = (naam ? naam + ' ' : '') + '(begeleider)';
+  expect(rijen.map((r) => r.actie), 'één print-vastlegging en één kennisname').toEqual(['reliance_bevestiging', 'reliance_kennisname']);
+  expect(JSON.parse(rijen[0].extra).bevestigd_door).toBe(verwacht);
+  expect(JSON.parse(rijen[0].extra).wijze).toBe('ingelogde_identiteit');
+  expect(JSON.parse(rijen[1].extra).bevestigd_door).toBe(verwacht);
+  expect(JSON.parse(rijen[1].extra).moment).toBe('genereren');
 });

@@ -1,5 +1,5 @@
 // © 2026 Bisschops Financing B.V. Alle rechten voorbehouden.
-// Reliance-bevestiging vóór printen/bekijken (12 sep 2026, Marcel — harde eis): de disclaimer stond
+// [Historie; vervangen door de regeling hieronder op 11-12-2026] Reliance-bevestiging vóór printen/bekijken (12 sep 2026, Marcel — harde eis): de disclaimer stond
 // voorheen vast onder elk geprint document, wat het onbruikbaar maakte om een schone versie aan een
 // cliënt/derde te geven. Nu: een eenmalige pop-up per print-actie die de bevestiging in de database
 // vastlegt (secAuditLog → /mna/audit, zelfde mechanisme als elders), i.p.v. permanente tekst in het
@@ -10,46 +10,65 @@
 // tegenpartij verstrekte kopie, een ander vraagstuk dan dit scherm-/printgebruik door de adviseur zelf.
 // N-159 (besluit Marcel 19-11-2026): ook de printknoppen van schermrapporten lopen via dezelfde kennisname-pop-up
 // (eenmalig per sessie, elke print gelogd). De pop-up is weg vóór window.print(), dus de rapportinhoud blijft gelijk.
+// Acceptatie 11-12-2026 (Marcel): kennisname bij genereren of definitief maken, niet bij printen/bekijken.
+// - Genereren/definitief maken (begeleider): eenmalig per sessie een kennisname van de vaste disclaimer, op naam van
+//   de ingelogde gebruiker (geen naamveld). Vastgelegd als 'reliance_kennisname' in mna_audit.
+// - Printen/bekijken: geen pop-up en geen naaminvoer meer; elke print wordt nog steeds vastgelegd als
+//   'reliance_bevestiging' op naam van de ingelogde gebruiker. De pop-up stond vóór window.print(); de afdruk zelf
+//   verandert dus niet. Verstuurde kopieën (backend) houden hun voettekst ongewijzigd.
+function ingelogdeIdentiteit() {
+  var t = (S && S.traject) || {};
+  var rol = (S && S.rol) || '';
+  var label = { tussenpersoon: 'begeleider', verkoper: 'verkoper', koper: 'koper' }[rol] || rol || 'gebruiker';
+  var naam = rol === 'tussenpersoon' ? t.begeleider_naam
+    : rol === 'verkoper' ? (t.tekenbevoegde_naam || t.contact_naam)
+    : rol === 'koper' ? (t.koper_contact || t.koper_naam) : '';
+  naam = String(naam || '').trim().slice(0, 120);
+  return naam ? naam + ' (' + label + ')' : label;
+}
+function kennisnameNodigVoor(url, opts) {
+  if (!S || !S.code || S.rol !== 'tussenpersoon' || S._kennisnameGeneratie) return false;
+  if (!opts || String(opts.method || 'GET').toUpperCase() !== 'POST') return false;
+  return /\/(genereer|rapport-genereren|finaliseer)(\?|$)/.test(String(url || ''));
+}
+var _kennisnameBezig = null;
+function kennisnameBijGeneratie() {
+  if (S._kennisnameGeneratie) return Promise.resolve();
+  if (_kennisnameBezig) return _kennisnameBezig;
+  _kennisnameBezig = new Promise(function (klaar) {
+    var wie = ingelogdeIdentiteit();
+    var ov = document.createElement('div');
+    ov.id = 'kennisname-generatie';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;display:flex;align-items:center;justify-content:center;padding:1.5rem';
+    var mo = document.createElement('div');
+    mo.setAttribute('role', 'dialog'); mo.setAttribute('aria-modal', 'true'); mo.setAttribute('aria-labelledby', 'kennisname-titel');
+    mo.style.cssText = 'background:var(--panel);border:1px solid var(--border2);border-radius:var(--r2);padding:1.75rem;max-width:520px;width:100%;max-height:90vh;overflow-y:auto';
+    var voettekst = (typeof RELIANCE_VOETTEKST !== 'undefined') ? RELIANCE_VOETTEKST : '';
+    mo.innerHTML = '<div id="kennisname-titel" style="font-family:Playfair Display,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.75rem">Voordat je een document opstelt</div>'
+      + '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:.9rem 1rem;margin-bottom:.75rem;font-size:12px;line-height:1.7;color:var(--sub);font-style:italic">' + esc(voettekst) + '</div>'
+      + '<div style="font-size:12px;color:var(--mid);margin-bottom:1rem">Je kennisname wordt vastgelegd op naam van <strong>' + esc(wie) + '</strong>. Daarna kun je in deze sessie zonder onderbreking genereren, bekijken, downloaden en printen.</div>'
+      + '<div style="display:flex;justify-content:flex-end"><button id="kennisname-ok" class="btn" style="font-size:12px;padding:7px 18px">&#10003; Ik heb kennisgenomen &mdash; doorgaan</button></div>';
+    ov.appendChild(mo);
+    document.body.appendChild(ov);
+    var knop = document.getElementById('kennisname-ok');
+    knop.focus();
+    knop.onclick = function () {
+      S._kennisnameGeneratie = wie;
+      if (typeof secAuditLog === 'function') secAuditLog('reliance_kennisname', { moment: 'genereren', bevestigd_door: wie, wijze: 'ingelogde_identiteit' });
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      _kennisnameBezig = null;
+      klaar();
+    };
+  });
+  return _kennisnameBezig;
+}
 function printSchermMetAkkoord(titel, docType) {
   toonRelianceAkkoord(titel, docType, function () { window.print(); });
 }
 function toonRelianceAkkoord(titel, docType, onAkkoord) {
-  // Eenmalig per sessie (13 sep 2026, Marcel: "komt erg vaak terug... belemmert het fijne gevoel" —
-  // de tekst is bij elke print identiek, dus herhaalde kennisname voegt niets toe). De eerste
-  // bevestiging binnen deze S-sessie volstaat; latere print-acties loggen gewoon door (audit-spoor
-  // blijft per actie bestaan, alleen zonder de popup opnieuw te tonen) tot uitloggen/herladen.
-  if (S._relianceBevestigdDoor) {
-    if (typeof secAuditLog === 'function') secAuditLog('reliance_bevestiging', { document_type: docType, titel: titel, bevestigd_door: S._relianceBevestigdDoor, herhaling: true });
-    onAkkoord();
-    return;
-  }
-  var ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2000;display:flex;align-items:center;justify-content:center;padding:1.5rem';
-  var mo = document.createElement('div');
-  mo.setAttribute('role', 'dialog'); mo.setAttribute('aria-modal', 'true'); mo.setAttribute('aria-labelledby', 'reliance-modal-titel');
-  mo.style.cssText = 'background:var(--panel);border:1px solid var(--border2);border-radius:var(--r2);padding:2rem;max-width:520px;width:100%;max-height:90vh;overflow-y:auto';
-  var voettekst = (typeof RELIANCE_VOETTEKST !== 'undefined') ? RELIANCE_VOETTEKST : '';
-  mo.innerHTML = '<div id="reliance-modal-titel" style="font-family:Playfair Display,serif;font-size:1.15rem;color:var(--head);font-weight:600;margin-bottom:.75rem">Vóór het printen/bekijken</div>'
-    + '<div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:.9rem 1rem;margin-bottom:1rem;font-size:12px;line-height:1.7;color:var(--sub);font-style:italic">' + esc(voettekst) + '</div>'
-    + '<div style="margin-bottom:.75rem"><label style="font-size:11px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px">Uw naam</label>'
-    + '<input type="text" id="reliance-naam" placeholder="Voor- en achternaam" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;font-family:IBM Plex Sans,sans-serif;color:var(--sub);outline:none"></div>'
-    + '<div id="reliance-err" style="display:none;color:var(--red);font-size:12px;margin-bottom:.5rem"></div>'
-    + '<div style="display:flex;gap:8px;justify-content:flex-end">'
-    + '<button id="reliance-ann" class="btn-ghost" style="font-size:12px;padding:7px 14px">Annuleren</button>'
-    + '<button id="reliance-ok" class="btn" style="font-size:12px;padding:7px 18px">&#10003; Ik heb kennisgenomen &mdash; doorgaan</button>'
-    + '</div>';
-  ov.appendChild(mo);
-  document.body.appendChild(ov);
-  document.getElementById('reliance-ann').onclick = function () { document.body.removeChild(ov); };
-  document.getElementById('reliance-ok').onclick = function () {
-    var naam = document.getElementById('reliance-naam').value.trim();
-    var errEl = document.getElementById('reliance-err');
-    if (!naam) { errEl.style.display = 'block'; errEl.textContent = 'Naam is verplicht.'; return; }
-    S._relianceBevestigdDoor = naam;
-    if (typeof secAuditLog === 'function') secAuditLog('reliance_bevestiging', { document_type: docType, titel: titel, bevestigd_door: naam });
-    document.body.removeChild(ov);
-    onAkkoord();
-  };
+  var wie = ingelogdeIdentiteit();
+  if (typeof secAuditLog === 'function') secAuditLog('reliance_bevestiging', { document_type: docType, titel: titel, bevestigd_door: wie, wijze: 'ingelogde_identiteit', kennisname_bij_genereren: !!S._kennisnameGeneratie });
+  onAkkoord();
 }
 function printDoc(tekst, titel, docType) {
   toonRelianceAkkoord(titel, docType, function () { printDocNaAkkoord(tekst, titel, docType); });
