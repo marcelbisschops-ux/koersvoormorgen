@@ -26,17 +26,45 @@ function ingelogdeIdentiteit() {
   naam = String(naam || '').trim().slice(0, 120);
   return naam ? naam + ' (' + label + ')' : label;
 }
+// De bevestiging geldt uitsluitend binnen deze login, gebruikersidentiteit, rol en dossiersleutel.
+// Houd de binding buiten S: geen sleutel of sessiegegevens in opgeslagen trajectdata.
+var _kennisnameBezig = null, _kennisnameAkkoord = null;
+function kennisnameContext() {
+  var staat = S, code = S.code, rol = S.rol, sleutel = S._bgKey, wie = ingelogdeIdentiteit();
+  var identiteit = function () {
+    var t = S.traject || {};
+    return [t.begeleider_email, t.begeleider_id, S.gebruiker_id, typeof SEC !== 'undefined' && SEC.loginAt];
+  };
+  var gebruiker = identiteit();
+  return { wie: wie, geldig: function () {
+    return S === staat && S.code === code && S.rol === rol && S._bgKey === sleutel && S.screen !== 'login'
+      && ingelogdeIdentiteit() === wie && identiteit().every(function (v, i) { return v === gebruiker[i]; })
+      && (typeof SEC === 'undefined' || !SEC.loginAt || Date.now() < SEC.loginAt + SEC.SESSION_MS);
+  }};
+}
+function resetKennisname() {
+  if (_kennisnameBezig) _kennisnameBezig.stop();
+  _kennisnameAkkoord = null;
+  if (S) delete S._kennisnameGeneratie;
+}
 function kennisnameNodigVoor(url, opts) {
-  if (!S || !S.code || S.rol !== 'tussenpersoon' || S._kennisnameGeneratie) return false;
+  if (_kennisnameBezig && !_kennisnameBezig.context.geldig()) resetKennisname();
+  if (_kennisnameAkkoord && !_kennisnameAkkoord.geldig()) resetKennisname();
+  if (!S || !S.code || S.rol !== 'tussenpersoon' || _kennisnameAkkoord) return false;
   if (!opts || String(opts.method || 'GET').toUpperCase() !== 'POST') return false;
   return /\/(genereer|rapport-genereren|finaliseer)(\?|$)/.test(String(url || ''));
 }
-var _kennisnameBezig = null;
+function controleerKennisname(context) {
+  if (!context || context !== _kennisnameAkkoord || !context.geldig()) throw new Error('Sessie gewijzigd. Start opnieuw.');
+}
 function kennisnameBijGeneratie() {
-  if (S._kennisnameGeneratie) return Promise.resolve();
-  if (_kennisnameBezig) return _kennisnameBezig;
-  _kennisnameBezig = new Promise(function (klaar) {
-    var wie = ingelogdeIdentiteit();
+  if (_kennisnameAkkoord && _kennisnameAkkoord.geldig()) return Promise.resolve(_kennisnameAkkoord);
+  if (_kennisnameBezig && _kennisnameBezig.context.geldig()) return _kennisnameBezig.belofte;
+  resetKennisname();
+  var context = kennisnameContext(), wie = context.wie;
+  var wacht = { context: context };
+  _kennisnameBezig = wacht;
+  wacht.belofte = new Promise(function (klaar, weiger) {
     var ov = document.createElement('div');
     ov.id = 'kennisname-generatie';
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;display:flex;align-items:center;justify-content:center;padding:1.5rem';
@@ -51,23 +79,58 @@ function kennisnameBijGeneratie() {
     ov.appendChild(mo);
     document.body.appendChild(ov);
     var knop = document.getElementById('kennisname-ok');
-    knop.focus();
-    knop.onclick = function () {
-      S._kennisnameGeneratie = wie;
-      if (typeof secAuditLog === 'function') secAuditLog('reliance_kennisname', { moment: 'genereren', bevestigd_door: wie, wijze: 'ingelogde_identiteit' });
+    function sluit() {
       if (ov.parentNode) ov.parentNode.removeChild(ov);
-      _kennisnameBezig = null;
-      klaar();
+      if (_kennisnameBezig === wacht) _kennisnameBezig = null;
+    }
+    wacht.stop = function () {
+      sluit();
+      weiger(new Error('Sessie gewijzigd. Start opnieuw.'));
     };
+    knop.onclick = function () {
+      if (_kennisnameBezig !== wacht || !context.geldig()) return wacht.stop();
+      try {
+        if (typeof secAuditLog !== 'function') throw new Error('Vastlegging niet beschikbaar.');
+        secAuditLog('reliance_kennisname', { moment: 'genereren', bevestigd_door: wie, wijze: 'ingelogde_identiteit' });
+        if (_kennisnameBezig !== wacht || !context.geldig()) return wacht.stop();
+        _kennisnameAkkoord = context;
+        S._kennisnameGeneratie = wie;
+        sluit();
+        klaar(context);
+      } catch (e) { sluit(); weiger(e); }
+    };
+    knop.focus();
   });
-  return _kennisnameBezig;
+  return wacht.belofte;
+}
+// Afdrukken van schermrapporten: geselecteerde labels en volledige invoer in normaal afbreekbare tekst.
+// Geen extra invoervelden, verborgen gegevens of bedieningsknoppen op papier.
+function ruimAfdrukVeldenOp() {
+  document.querySelectorAll('[data-kvm-afdrukwaarde]').forEach(function (el) { el.remove(); });
+  document.querySelectorAll('.kvm-afdrukbron').forEach(function (el) { el.classList.remove('kvm-afdrukbron'); });
+}
+function bereidAfdrukVeldenVoor() {
+  ruimAfdrukVeldenOp();
+  document.querySelectorAll('#app select, #app textarea, #app input:not([type]), #app input[type="text"], #app input[type="number"]').forEach(function (el) {
+    if (el.closest('[hidden], [aria-hidden="true"], .overlay, [role="dialog"], .fin-tabs, #mt-zij, #mt-balk')) return;
+    if (el.hidden || getComputedStyle(el).display === 'none' || getComputedStyle(el).visibility === 'hidden') return;
+    var span = document.createElement('span');
+    span.setAttribute('data-kvm-afdrukwaarde', '');
+    span.textContent = el.tagName === 'SELECT' ? Array.from(el.selectedOptions).map(function (o) { return o.label; }).join(', ') : el.value;
+    el.after(span);
+    el.classList.add('kvm-afdrukbron');
+  });
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('beforeprint', bereidAfdrukVeldenVoor);
+  window.addEventListener('afterprint', ruimAfdrukVeldenOp);
 }
 function printSchermMetAkkoord(titel, docType) {
   toonRelianceAkkoord(titel, docType, function () { window.print(); });
 }
 function toonRelianceAkkoord(titel, docType, onAkkoord) {
   var wie = ingelogdeIdentiteit();
-  if (typeof secAuditLog === 'function') secAuditLog('reliance_bevestiging', { document_type: docType, titel: titel, bevestigd_door: wie, wijze: 'ingelogde_identiteit', kennisname_bij_genereren: !!S._kennisnameGeneratie });
+  if (typeof secAuditLog === 'function') secAuditLog('reliance_bevestiging', { document_type: docType, titel: titel, bevestigd_door: wie, wijze: 'ingelogde_identiteit', kennisname_bij_genereren: !!(typeof _kennisnameAkkoord !== 'undefined' && _kennisnameAkkoord && _kennisnameAkkoord.geldig()) });
   onAkkoord();
 }
 function printDoc(tekst, titel, docType) {

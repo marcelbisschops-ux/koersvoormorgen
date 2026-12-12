@@ -47,7 +47,10 @@ function fetchMetTimeout(url, opts, ms) {
   };
   // Acceptatie 11-12-2026: de kennisname hoort bij het genereren of definitief maken van een document, niet bij
   // printen of bekijken. Eén keer per sessie, vóór de eerste generatie; de wachttijd start pas daarna.
-  if (typeof kennisnameNodigVoor === 'function' && kennisnameNodigVoor(url, opts)) return kennisnameBijGeneratie().then(start);
+  if (typeof kennisnameNodigVoor === 'function' && kennisnameNodigVoor(url, opts)) return kennisnameBijGeneratie().then(function (context) {
+    controleerKennisname(context);
+    return start();
+  });
   return start();
 }
 // White-label basis — centrale merkconfig. Eén plek om de productnaam/exploitant te wijzigen.

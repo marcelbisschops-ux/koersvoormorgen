@@ -151,11 +151,13 @@ var SEC = {
 };
 
 function secReset() {
+  if (typeof resetKennisname === "function") resetKennisname();
   SEC.loginAt = 0; SEC.lastActivity = 0; SEC.attempts = 0;
   clearTimeout(SEC._expTimer); clearTimeout(SEC._warnTimer); clearTimeout(SEC._actTimer);
 }
 
 function secStartSession() {
+  if (typeof resetKennisname === "function") resetKennisname();
   var now = Date.now();
   SEC.loginAt = now; SEC.lastActivity = now;
   clearTimeout(SEC._expTimer); clearTimeout(SEC._warnTimer);
@@ -3111,6 +3113,7 @@ async function refreshData(){
       basisExtraStart(d.data);
       if(d.data && d.data.length) loadDataFromDB(d.data);
       S.rol = d.rol;
+      if (typeof kennisnameNodigVoor === 'function') kennisnameNodigVoor('', null);
       // Na een tijdelijke laadfout opnieuw proberen; geslaagde sessies laden maar één keer.
       if (typeof laadSectorProfielenVoorSessie === 'function') laadSectorProfielenVoorSessie();
       S.modules = d.modules || S.modules || null;

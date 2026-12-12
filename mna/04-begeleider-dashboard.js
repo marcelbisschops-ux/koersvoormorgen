@@ -803,7 +803,7 @@ function kmTfBegeleiderKaart(t){
 
 function bindKoopmandaatScherm(magBewerken){
   var uitBtn=ge('km-uitloggen');
-  if(uitBtn)uitBtn.onclick=function(){S={screen:'login'};renderApp();};
+  if(uitBtn)uitBtn.onclick=function(){if(typeof resetKennisname==='function')resetKennisname();S={screen:'login'};renderApp();};
   if(!magBewerken){
     // P1C: koperdoorgang naar het eigen traject. Alleen een door de backend bevestigde koperrol met
     // geldige code opent het traject; elke andere uitkomst geeft een melding en geen doorgang.
@@ -4636,7 +4636,10 @@ function renderBegeleiderDashboard(app){
   async function bgMouApi(method,pad,body){
     var opt={method:method,headers:{'x-tussen-key':bgMouKey()}};
     if(body!==undefined){ opt.headers['Content-Type']='application/json'; opt.body=JSON.stringify(body); }
-    if(method==='POST'&&typeof kennisnameNodigVoor==='function'&&kennisnameNodigVoor('/mna/tos'+pad,opt)) await kennisnameBijGeneratie(); // acceptatie 11-12: kennisname bij definitief maken
+    if(method==='POST'&&typeof kennisnameNodigVoor==='function'&&kennisnameNodigVoor('/mna/tos'+pad,opt)) {
+      try { controleerKennisname(await kennisnameBijGeneratie()); }
+      catch(e) { return {status:0,ok:false,json:{error:'Kennisname afgebroken. Start opnieuw.'}}; }
+    }
     try{ var r=await fetch(WORKER+'/mna/tos'+pad,opt); var d=await r.json().catch(function(){return{};}); return {status:r.status,ok:r.ok,json:d}; }
     catch(e){ return {status:0,ok:false,json:{error:'Verbindingsfout'}}; }
   }

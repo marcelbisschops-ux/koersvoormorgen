@@ -156,7 +156,10 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--s
 .btn-del{background:transparent;border:1px solid var(--border2);color:var(--red);font-family:'IBM Plex Sans',sans-serif;cursor:pointer;border-radius:var(--r)}
 .btn-del:hover{background:var(--red-bg);border-color:var(--red)}
 @keyframes prog{from{width:20%}to{width:85%}}
+[data-kvm-afdrukwaarde]{display:none}
 @media print{
+  [data-kvm-afdrukwaarde]{display:inline!important;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+  .kvm-afdrukbron{display:none!important}
   @page{margin:2cm;size:A4}
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   .btn,.btn-ghost,.btn-gen,.fase-nav,.fase-grid,.prog-bar{display:none!important}
@@ -165,7 +168,7 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--s
      elementen van de werkomgeving (zijbalk/bovenbalk, ververs-knop, demonstratiebalk, dialogen); de inhoud krijgt de
      volle paginabreedte. */
   #mt-zij,#bg-ververs-fab,#kvm-demobalk,#mt-balk,.overlay,[role="dialog"],#kennisname-generatie,#kvm-printframe{display:none!important}
-  button,input[type="button"],input[type="submit"],select{display:none!important}
+  button,input[type="button"],input[type="submit"]{display:none!important}
   #app.mt-shell{display:block!important}
   .fin-tabblad{display:block!important}.fin-tabs{display:none!important}
   #app.mt-shell .wrap,.wrap{max-width:none!important;width:auto!important}
