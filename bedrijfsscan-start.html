@@ -323,7 +323,22 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 const WORKER = KVM_OMGEVING.worker; // N-224
 // White-label basis — centrale merkconfig voor de publieke scan (zelfde patroon als de rest).
 const BRAND = { platform:'Koers voor Morgen', bedrijf:'Bisschops Financing B.V.', bedrijfKort:'Bisschops Financing BV' };
-function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// KVM-056 (16-12-2026): invoer lezen zoals een bezoeker die typt. Geeft null bij twijfel; nooit een gok.
+// "1.500.000", "1500000", "€ 1.500.000,00" en "1.500.000,-" zijn hetzelfde bedrag; "1,5 mln" of "1.5" wordt geweigerd.
+function leesBedrag(v){
+  var t=String(v==null?'':v).replace(/€|eur(o)?('s)?/gi,'').replace(/,-+\s*$/,'').replace(/\s+/g,'');
+  if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t))t=t.replace(/\./g,'');
+  else if(/^\d{1,3}(,\d{3})+$/.test(t))t=t.replace(/,/g,'');
+  if(!/^\d+(,\d{1,2})?$/.test(t))return null;
+  return Math.round(parseFloat(t.replace(',','.')));
+}
+function leesPercentage(v,min,max){
+  var t=String(v==null?'':v).replace('%','').replace(/\s+/g,'').replace(',','.');
+  if(!/^-?\d+(\.\d+)?$/.test(t))return null;
+  var n=parseFloat(t);
+  return n>=min&&n<=max?n:null;
+}
 // Vaste taalregels voor elke AI-prompt op deze pagina (5 aug 2026, Marcel: analyses bevatten soms
 // onnatuurlijk/vertaald Nederlands — vooral inconsistent u/je-gebruik en Engelse zinsconstructies
 // zoals "niet een X" i.p.v. "geen X"). Eén centrale plek i.p.v. losse, licht verschillende
@@ -1093,7 +1108,10 @@ async function callAI(prompt, maxTokens, paren) {
   });
   if (!resp.ok) {
     const errTxt = await resp.text().catch(() => String(resp.status));
-    throw new Error('Worker fout ' + resp.status + ': ' + errTxt.substring(0, 200));
+    const fout = new Error('Worker fout ' + resp.status + ': ' + errTxt.substring(0, 200));
+    // 429 = daglimiet of budget: de server geeft daarvoor een tekst die voor de bezoeker bedoeld is.
+    if (resp.status === 429) { try { fout.bezoeker = JSON.parse(errTxt).error || ''; } catch (e) {} }
+    throw fout;
   }
   const data = await resp.json();
   if (data.error) throw new Error(data.error);
@@ -1116,6 +1134,7 @@ function opschonen(tekst) {
     .trim();
 }
 
+function aiMislukt(e){console.error('generateAI fout:',e);ST.aiLoading=false;ST.aiText='__ERROR__';updateAI(true);}
 async function generateAI(){
   // Haal actuele benchmarks op uit D1
   if(!ST._benchmarks){
@@ -1520,15 +1539,16 @@ async function generateAI(){
     const _isNetwork=_msg.toLowerCase().includes('fetch')||_msg.toLowerCase().includes('network')||_msg.toLowerCase().includes('failed')||err.name==='TypeError';
     const _isTimeout=_msg.toLowerCase().includes('timeout')||_msg.toLowerCase().includes('aborted');
     const _isServer=_msg.toLowerCase().includes('worker fout 5');
-    const _uitleg=_isTimeout?'De verbinding heeft te lang geduurd. Controleer uw internetverbinding en probeer opnieuw.'
+    const _uitleg=err.bezoeker?err.bezoeker:_isTimeout?'De verbinding heeft te lang geduurd. Controleer uw internetverbinding en probeer opnieuw.'
       :_isNetwork?'Geen verbinding met de server. Controleer uw internetverbinding.'
       :_isServer?'De server heeft een fout gemeld. Probeer het over een minuut opnieuw.'
       :'Het rapport kon niet worden gegenereerd. Probeer het opnieuw.';
+    ST.aiFout=_uitleg; // updateAI() hieronder tekent dezelfde uitleg opnieuw
     if(_errEl)_errEl.innerHTML=
       '<div style="padding:2rem;text-align:center;max-width:420px;margin:0 auto">'
       +'<div style="font-size:2rem;margin-bottom:.75rem">&#9888;&#65039;</div>'
       +'<p style="color:var(--head);font-size:14px;font-weight:600;margin-bottom:.5rem">Rapport niet beschikbaar</p>'
-      +'<p style="color:var(--mid);font-size:13px;margin-bottom:1.25rem">'+_uitleg+'</p>'
+      +'<p style="color:var(--mid);font-size:13px;margin-bottom:1.25rem">'+esc(_uitleg)+'</p>'
       +'<button class="btn-gen" onclick="generateAI()" style="margin:0 auto 1rem">&#8635; Opnieuw proberen</button>'
       +'<br><button class="btn-ghost" onclick="window.location.reload()" style="margin:0 auto;font-size:12px">Pagina herladen</button>'
       +'</div>';
@@ -1596,7 +1616,7 @@ function updateAI(final=false){
 function renderAIText(text,cursor=false){
   if(ST.aiLoading)return'<div style="text-align:center;padding:2.5rem 2rem"><div class="ai-spinner"></div><p style="margin-top:1.25rem;color:var(--head);font-size:15px;font-weight:600">&#9749; Uw rapport wordt opgesteld</p><p style="margin-top:.5rem;color:var(--muted);font-size:13px">Neem gerust een kopje koffie &#9749; of doe wat rek- en strekoefeningen &#127939;</p><p style="margin-top:.25rem;color:var(--muted);font-size:12px">(duurt 2-3 minuten)</p></div>';
   if(!text)return'<div class="ai-placeholder"><div class="ai-placeholder-icon">&#9672;</div><p class="ai-placeholder-text">Klik op "Genereer AI-advies" voor een gepersonaliseerd strategisch memo.</p></div>';
-  if(text==='__ERROR__')return'<div class="ai-placeholder"><div class="ai-placeholder-icon" style="opacity:.5">&#9888;</div><p class="ai-placeholder-text" style="margin-bottom:1rem">Kon niet verbinden.</p><button class="btn-gen" onclick="generateAI()" style="margin:0 auto">Opnieuw proberen</button></div>';
+  if(text==='__ERROR__')return'<div class="ai-placeholder"><div class="ai-placeholder-icon" style="opacity:.5">&#9888;</div><p class="ai-placeholder-text" style="margin-bottom:1rem">'+esc(ST.aiFout||'Het rapport kon niet worden gegenereerd. Probeer het opnieuw.')+'</p><button class="btn-gen" onclick="generateAI()" style="margin:0 auto">Opnieuw proberen</button></div>';
   if(text==='__LIMIT__')return'<div class="ai-placeholder"><div class="ai-placeholder-icon" style="color:var(--gold)">&#9888;</div><p class="ai-placeholder-text" style="margin-bottom:.5rem"><strong>Rapport-limiet bereikt</strong></p><p style="font-size:13px;color:var(--muted);text-align:center;max-width:380px;margin:0 auto">U heeft het maximale aantal rapporten bereikt. Neem contact op via <a href="mailto:marcel@bisschopsfinancing.nl" style="color:var(--teal)">marcel@bisschopsfinancing.nl</a>.</p></div>';
   // Security-fix 17 aug 2026: text komt uit de AI en ging voorheen ongefilterd in innerHTML —
   // eerst esc() toepassen, dan pas de markdown-achtige opmaak erop loslaten.
@@ -1701,7 +1721,31 @@ function formatOmzet(v){
   if(isNaN(n))return v;
   return '€'+n.toLocaleString('nl-NL');
 }
+// KVM-056: bij een nieuw scherm of een nieuw onderdeel altijd bovenaan beginnen. Zonder dit bleef de pagina op de
+// oude scrollpositie staan en stond het eerste verplichte veld boven beeld.
+function naarBoven(){window.scrollTo({top:0,left:0,behavior:'instant'});}
+function toonScherm(naam){ST.screen=naam;render();naarBoven();}
+// Invoer bewaren zolang dit tabblad open is (sessionStorage: alleen in de eigen browser, niets naar de server).
+const BEWAAR_SLEUTEL='kvm-bedrijfsscan';
+function bewaarInvoer(){
+  try{
+    if(!['intro','intake','questions'].includes(ST.screen))return;
+    sessionStorage.setItem(BEWAAR_SLEUTEL,JSON.stringify({screen:ST.screen,sector:ST.sector,gekozen:ST._sectorGekozen,section:ST.section,answers:ST.answers,profile:ST.profile,groupId:ST.groupId}));
+  }catch(e){}
+}
+function wisInvoer(){try{sessionStorage.removeItem(BEWAAR_SLEUTEL);}catch(e){}}
+function herstelInvoer(){
+  try{
+    const b=JSON.parse(sessionStorage.getItem(BEWAAR_SLEUTEL)||'null');
+    if(!b||!b.gekozen||!SECTIONS_BY_SECTOR[b.sector])return;
+    setScanSector(b.sector);ST._sectorGekozen=true;
+    ST.answers=b.answers||{};ST.profile={...ST.profile,...(b.profile||{})};ST.groupId=b.groupId||null;
+    ST.section=Math.min(Math.max(parseInt(b.section)||0,0),SECTIONS.length-1);
+    ST.screen=['intake','questions'].includes(b.screen)?b.screen:'intro';
+  }catch(e){}
+}
 function render(){
+  bewaarInvoer();
   setScanTitle();
   const app=document.getElementById('app');
   const screens={intro:rIntro,intake:rIntake,questions:rQuestions,results:rResults,'group-create':rGroupCreate,'group-join':rGroupJoin,'group-created':rGroupCreated,dashboard:()=>rDashboard(ST.groupData),'dashboard-error':rDashboardError,'rapport-ophalen':rRapportOphalen};
@@ -1712,18 +1756,18 @@ function render(){
 function rIntro(){
   const vragenTotaal=SECTIONS.reduce((n,sec)=>n+sec.questions.length,0);
   const scenarioTotaal=Object.keys(SCENARIOS).length;
-  const sectorKnoppen=SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick${(ST._sectorGekozen&&ST.sector===o.k)?' sel':''}" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('');
+  const sectorKnoppen=SECTOR_KEUZE.map(o=>`<button type="button" aria-pressed="${!!(ST._sectorGekozen&&ST.sector===o.k)}" class="sector-pick${(ST._sectorGekozen&&ST.sector===o.k)?' sel':''}" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('');
   const sectorGekozen=ST._sectorGekozen;
-  return`<div class="intro-wrap"><div class="intro-grid"></div><div class="intro-inner"><div class="wordmark"><div class="wdot"></div>${BRAND.platform}<div class="wdot"></div></div><div class="eyebrow">Strategisch analyse-instrument &middot; AI-powered</div><h1 class="intro-h1">Strategische <em>Bedrijfs</em>scan</h1><p class="intro-sub">Een PE-ge\xefnspireerde analyse van uw onderneming. In 10 minuten een volledig strategisch profiel, positioneringsmatrix en AI-adviesrapport op maat.</p><div class="kpi-row"><div class="kpi-item"><div class="kpi-num">${SECTIONS.length}</div><div class="kpi-lbl">Dimensies</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">${vragenTotaal}</div><div class="kpi-lbl">Vragen</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">${scenarioTotaal}</div><div class="kpi-lbl">Scenario&#39;s</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">AI</div><div class="kpi-lbl">Advies</div></div></div><div style="max-width:580px;margin:0 auto 1.75rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:.6rem">Kies uw sector om te starten</div><div class="sector-picker">${sectorKnoppen}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden op uw sector afgestemd. Meer sectoren volgen.</div><div id="sector-nudge" style="display:none;font-size:12px;font-weight:600;color:var(--gold);margin-top:.6rem">&#9888; Kies eerst hierboven uw sector &#8212; de scan wordt daarop afgestemd.</div></div><div class="dim-row">${SECTIONS.map(s=>`<span class="dim-chip">${s.label}</span>`).join('')}</div><div style="margin-bottom:2rem">
+  return`<div class="intro-wrap"><div class="intro-grid"></div><div class="intro-inner"><div class="wordmark"><div class="wdot"></div>${BRAND.platform}<div class="wdot"></div></div><div class="eyebrow">Strategisch analyse-instrument &middot; AI-powered</div><h1 class="intro-h1">Strategische <em>Bedrijfs</em>scan</h1><p class="intro-sub">Een PE-ge\xefnspireerde analyse van uw onderneming. In 10 minuten een volledig strategisch profiel, positioneringsmatrix en AI-adviesrapport op maat.</p><div class="kpi-row"><div class="kpi-item"><div class="kpi-num">${SECTIONS.length}</div><div class="kpi-lbl">Dimensies</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">${vragenTotaal}</div><div class="kpi-lbl">Vragen</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">${scenarioTotaal}</div><div class="kpi-lbl">Scenario&#39;s</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">AI</div><div class="kpi-lbl">Advies</div></div></div><div style="max-width:580px;margin:0 auto 1.75rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:.6rem">Kies uw sector om te starten</div><div class="sector-picker">${sectorKnoppen}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden op uw sector afgestemd. Meer sectoren volgen.</div><div style="margin-top:1.25rem"><button type="button" class="btn-adv" id="start-knop" style="font-size:15px;padding:14px 32px">Start de scan</button></div><div id="sector-nudge" role="alert" style="display:none;font-size:12px;font-weight:600;color:var(--gold);margin-top:.6rem">&#9888; Kies eerst hierboven uw sector &#8212; de scan wordt daarop afgestemd.</div></div><div class="dim-row">${SECTIONS.map(s=>`<span class="dim-chip">${s.label}</span>`).join('')}</div><div style="margin-bottom:2rem">
 <div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:.75rem">Voor \xe9\xe9n ${SL().zn}</div>
 <div class="route-cards" style="max-width:580px;margin:0 auto 1.5rem">
-<div class="route-card highlight" id="route-solo" style="border:2px solid var(--teal);background:var(--teal-bg)">
+<div class="route-card highlight" id="route-solo" role="button" tabindex="0" style="border:2px solid var(--teal);background:var(--teal-bg)">
 <div class="route-icon">&#9672;</div>
 <div class="route-title" style="color:var(--teal)">Start individuele scan</div>
 <div class="route-desc">Vul de scan in en ontvang direct uw persoonlijk strategisch rapport met AI-advies op maat. In 10 minuten compleet.</div>
 <div style="margin-top:.75rem;font-size:12px;font-weight:600;color:var(--teal)">\u2192 Direct starten</div>
 </div>
-<div class="route-card" id="route-rapport" style="border:1px solid var(--border2)">
+<div class="route-card" id="route-rapport" role="button" tabindex="0" style="border:1px solid var(--border2)">
 <div class="route-icon">&#128274;</div>
 <div class="route-title">Rapport ophalen</div>
 <div class="route-desc">Eerder een scan gedaan? Haal uw rapport op met uw persoonlijke rapportcode.</div>
@@ -1732,17 +1776,17 @@ function rIntro(){
 </div>
 <div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem">Voor meerdere kantoren</div>
 <div class="route-cards" style="max-width:580px;margin:0 auto">
-<div class="route-card" id="route-group-create">
+<div class="route-card" id="route-group-create" role="button" tabindex="0">
 <div class="route-icon">\u229e</div>
 <div class="route-title">Groep aanmaken</div>
 <div class="route-desc">Maak een groepscode aan en nodig kantoren uit. U beheert het vergelijkingsdashboard.</div>
 </div>
-<div class="route-card" id="route-group-join">
+<div class="route-card" id="route-group-join" role="button" tabindex="0">
 <div class="route-icon">\u2295</div>
 <div class="route-title">Deelnemen aan groep</div>
 <div class="route-desc">U heeft een groepscode ontvangen en wilt uw scan indienen voor benchmarkvergelijking.</div>
 </div>
-<div class="route-card" id="route-dashboard">
+<div class="route-card" id="route-dashboard" role="button" tabindex="0">
 <div class="route-icon">\u25a4</div>
 <div class="route-title">Dashboard bekijken</div>
 <div class="route-desc">Bekijk alle ingediende scans, benchmarks en vergelijkingen van uw groep.</div>
@@ -1796,15 +1840,14 @@ function rDashboardError(){return`<div class="page-wrap narrow"><div class="page
 
 function rIntake(){
   const p=ST.profile;
-  return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">STAP 1 \u2014 ${SL().profielTitel}</div></div><div class="anim"><div style="font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--white);font-weight:600;margin-bottom:.5rem">Vertel ons over uw ${SL().zn}</div><div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:2rem">Deze gegevens personaliseren uw AI-adviesrapport.${ST.groupId?` <span style="color:var(--teal)">Deelname aan groep <strong>${ST.groupId}</strong>.</span>`:''}</div></div>${!ST._sectorGekozen?`<div style="max-width:580px;margin:0 0 1.5rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">&#9888; Kies eerst uw sector</div><div class="sector-picker">${SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('')}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden hierop afgestemd.</div></div>`:''}<div style="font-size:11px;color:var(--muted);margin-bottom:1rem">Groene velden zijn verplicht, overige zijn optioneel.</div><div style="background:linear-gradient(135deg,var(--teal-bg) 0%,var(--panel) 100%);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:.75rem"><div style="font-size:1.25rem;flex-shrink:0">&#128161;</div><div><div style="font-size:13px;font-weight:600;color:var(--head);margin-bottom:.3rem">Hoe meer context, hoe scherper het advies</div><div style="font-size:12px;color:var(--mid);line-height:1.65">De verplichte velden leveren al een volledig rapport. Door ook uw specialisme, doelgroep, software en context in te vullen wordt het advies specifieker &#8212; afgestemd op uw situatie, niet op de sector als geheel.</div></div></div><div class="form-grid anim a1"><div class="field required" style="grid-column:1/-1"><label>${SL().typeLabel}</label>${isAccountancyScan()?`<select id="f-kantoortype"><option value="">Selecteer...</option><option value="accountantskantoor"${p.kantoorType==='accountantskantoor'?' selected':''}>Accountantskantoor</option><option value="administratiekantoor"${p.kantoorType==='administratiekantoor'?' selected':''}>Administratiekantoor</option></select>`:`<input type="text" id="f-kantoortype" placeholder="bijv. bakkerij, installatiebedrijf, groothandel, adviesbureau" value="${p.kantoorType&&p.kantoorType!=='onbekend'?p.kantoorType:''}">`}</div><div class="field required" style="position:relative"><label>Naam ${SL().zn}</label><input type="text" id="f-naam" placeholder="Naam ${SL().zn}" value="${p.naam}"></div><div class="field"><label>E-mailadres (optioneel)</label><input type="email" id="f-email" placeholder="E-mailadres" value="${p.email}"></div><div class="field"><label>Regio</label><input type="text" id="f-regio" placeholder="Regio" value="${p.regio}"></div><div class="field required" style="position:relative"><label>Aantal medewerkers (exact)</label><input type="number" id="f-fte" min="1" max="999" value="${p.fte}"></div><div class="field required" style="position:relative"><label>Jaaromzet</label><input type="text" id="f-omzet" placeholder="Jaaromzet in euro's" value="${p.omzet}"></div><div class="field"><label>Specialisme of niche</label><input type="text" id="f-spec" placeholder="Specialisme of niche" value="${p.specialisme}"></div><div class="field"><label>Primaire doelgroep</label><input type="text" id="f-doel" placeholder="Primaire doelgroep" value="${p.doelgroep}"></div><div class="field"><label>Gebruikte software</label><input type="text" id="f-sw" placeholder="Gebruikte software" value="${p.software}"></div><div class="field"${isAccountancyScan()?'':' style="display:none"'}><label>SBI-code (optioneel)</label><select id="f-sbi"><option value="">Selecteer SBI-code...</option><optgroup label="Accountancy"><option value="6920" ${p.sbi==='6920'?' selected':''}>6920 — Accountancy en belastingadvies</option><option value="6920.1" ${p.sbi==='6920.1'?' selected':''}>6920.1 — Registeraccountants en AA-accountants</option><option value="6920.2" ${p.sbi==='6920.2'?' selected':''}>6920.2 — Overige accountancy</option></optgroup><optgroup label="Belastingadvies"><option value="6920.3" ${p.sbi==='6920.3'?' selected':''}>6920.3 — Belastingadviseurs</option></optgroup><optgroup label="Administratie"><option value="6920.4" ${p.sbi==='6920.4'?' selected':''}>6920.4 — Administratiekantoren</option><option value="6920.5" ${p.sbi==='6920.5'?' selected':''}>6920.5 — Salarisadministratie</option></optgroup><optgroup label="Advies"><option value="7022" ${p.sbi==='7022'?' selected':''}>7022 — Bedrijfsadvies en managementconsultancy</option><option value="6619" ${p.sbi==='6619'?' selected':''}>6619 — Overige financiële dienstverlening</option></optgroup></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Uw SBI-code staat op het KVK-uittreksel. Maakt benchmarks nauwkeuriger.</div></div><div class="field required" style="position:relative"><label>EBITDA-marge</label><input type="text" id="f-ebitda" placeholder="EBITDA-marge in %" value="${p.ebitda}"></div><div class="field required" style="position:relative"><label>Aandeel vaste omzet</label><input type="text" id="f-recurring" placeholder="Aandeel vaste omzet in %" value="${p.recurring}"></div><div class="field required"><label>Strategische ambitie</label><select id="f-ambitie"><option value="">Selecteer...</option>${['Stabiel houden','Groeien (organisch)','Groeien (via overnames)','Fusie of samenwerking','Verkoop','Opvolging regelen'].map(v=>`<option${p.ambitie===v?' selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-grid full anim a2"><div class="field"><label>Aanvullende context (optioneel)</label><textarea id="f-context" placeholder="Wat speelt er momenteel?">${p.context}</textarea><div style="font-size:12px;color:var(--muted,#647581);margin-top:4px">Noem hier geen namen van personen of klanten en geen afkorting van uw bedrijfsnaam. De bedrijfsnaam zelf en contactgegevens halen wij weg voordat de tekst wordt geanalyseerd.</div></div></div><div class="note-box anim a2"><strong>Privacy:</strong> Gegevens worden alleen gebruikt voor uw rapport en eventuele groepsvergelijking. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div class="scan-nav anim a3"><button class="btn-ghost" id="back-intro">Terug</button><button class="btn-adv" id="start-scan">Naar de vragenlijst</button></div></div>`;
+  return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">STAP 1 \u2014 ${SL().profielTitel}</div></div><div class="anim"><div style="font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--white);font-weight:600;margin-bottom:.5rem">Vertel ons over uw ${SL().zn}</div><div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:2rem">Deze gegevens personaliseren uw AI-adviesrapport.${ST.groupId?` <span style="color:var(--teal)">Deelname aan groep <strong>${ST.groupId}</strong>.</span>`:''}</div></div>${!ST._sectorGekozen?`<div style="max-width:580px;margin:0 0 1.5rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">&#9888; Kies eerst uw sector</div><div class="sector-picker">${SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('')}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden hierop afgestemd.</div></div>`:''}<div style="font-size:11px;color:var(--muted);margin-bottom:1rem">Velden met een * zijn verplicht, de overige zijn optioneel.</div><div style="background:linear-gradient(135deg,var(--teal-bg) 0%,var(--panel) 100%);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:.75rem"><div style="font-size:1.25rem;flex-shrink:0">&#128161;</div><div><div style="font-size:13px;font-weight:600;color:var(--head);margin-bottom:.3rem">Hoe meer context, hoe scherper het advies</div><div style="font-size:12px;color:var(--mid);line-height:1.65">De verplichte velden leveren al een volledig rapport. Door ook uw specialisme, doelgroep, software en context in te vullen wordt het advies specifieker &#8212; afgestemd op uw situatie, niet op de sector als geheel.</div></div></div><div class="form-grid anim a1"><div class="field required" style="grid-column:1/-1"><label for="f-kantoortype">${SL().typeLabel}</label>${isAccountancyScan()?`<select id="f-kantoortype"><option value="">Selecteer...</option><option value="accountantskantoor"${p.kantoorType==='accountantskantoor'?' selected':''}>Accountantskantoor</option><option value="administratiekantoor"${p.kantoorType==='administratiekantoor'?' selected':''}>Administratiekantoor</option></select>`:`<input type="text" id="f-kantoortype" value="${p.kantoorType&&p.kantoorType!=='onbekend'?esc(p.kantoorType):''}">`}</div><div class="field required" style="position:relative"><label for="f-naam">Naam ${SL().zn}</label><input type="text" id="f-naam" placeholder="Naam ${SL().zn}" value="${esc(p.naam)}"></div><div class="field"><label for="f-email">E-mailadres (optioneel)</label><input type="email" id="f-email" placeholder="E-mailadres" value="${esc(p.email)}"></div><div class="field"><label for="f-regio">Regio</label><input type="text" id="f-regio" placeholder="Regio" value="${esc(p.regio)}"></div><div class="field required" style="position:relative"><label for="f-fte">Aantal medewerkers (exact)</label><input type="number" id="f-fte" min="1" max="999" value="${esc(p.fte)}"></div><div class="field required" style="position:relative"><label for="f-omzet">Jaaromzet</label><input type="text" id="f-omzet" placeholder="Jaaromzet in euro's" value="${esc(p.omzet)}"></div><div class="field"><label for="f-spec">Specialisme of niche</label><input type="text" id="f-spec" placeholder="Specialisme of niche" value="${esc(p.specialisme)}"></div><div class="field"><label for="f-doel">Primaire doelgroep</label><input type="text" id="f-doel" placeholder="Primaire doelgroep" value="${esc(p.doelgroep)}"></div><div class="field"><label for="f-sw">Gebruikte software</label><input type="text" id="f-sw" placeholder="Gebruikte software" value="${esc(p.software)}"></div><div class="field"${isAccountancyScan()?'':' style="display:none"'}><label for="f-sbi">SBI-code (optioneel)</label><select id="f-sbi"><option value="">Selecteer SBI-code...</option><optgroup label="Accountancy"><option value="6920" ${p.sbi==='6920'?' selected':''}>6920 — Accountancy en belastingadvies</option><option value="6920.1" ${p.sbi==='6920.1'?' selected':''}>6920.1 — Registeraccountants en AA-accountants</option><option value="6920.2" ${p.sbi==='6920.2'?' selected':''}>6920.2 — Overige accountancy</option></optgroup><optgroup label="Belastingadvies"><option value="6920.3" ${p.sbi==='6920.3'?' selected':''}>6920.3 — Belastingadviseurs</option></optgroup><optgroup label="Administratie"><option value="6920.4" ${p.sbi==='6920.4'?' selected':''}>6920.4 — Administratiekantoren</option><option value="6920.5" ${p.sbi==='6920.5'?' selected':''}>6920.5 — Salarisadministratie</option></optgroup><optgroup label="Advies"><option value="7022" ${p.sbi==='7022'?' selected':''}>7022 — Bedrijfsadvies en managementconsultancy</option><option value="6619" ${p.sbi==='6619'?' selected':''}>6619 — Overige financiële dienstverlening</option></optgroup></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Uw SBI-code staat op het KVK-uittreksel. Maakt benchmarks nauwkeuriger.</div></div><div class="field required" style="position:relative"><label for="f-ebitda">EBITDA-marge</label><input type="text" id="f-ebitda" placeholder="EBITDA-marge in %" value="${esc(p.ebitda)}"></div><div class="field required" style="position:relative"><label for="f-recurring">Aandeel vaste omzet</label><input type="text" id="f-recurring" placeholder="Aandeel vaste omzet in %" value="${esc(p.recurring)}"></div><div class="field required"><label for="f-ambitie">Strategische ambitie</label><select id="f-ambitie"><option value="">Selecteer...</option>${['Stabiel houden','Groeien (organisch)','Groeien (via overnames)','Fusie of samenwerking','Verkoop','Opvolging regelen'].map(v=>`<option${p.ambitie===v?' selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-grid full anim a2"><div class="field"><label for="f-context">Aanvullende context (optioneel)</label><textarea id="f-context" placeholder="Wat speelt er momenteel?">${esc(p.context)}</textarea><div style="font-size:12px;color:var(--muted,#647581);margin-top:4px">Noem hier geen namen van personen of klanten en geen afkorting van uw bedrijfsnaam. De bedrijfsnaam zelf en contactgegevens halen wij weg voordat de tekst wordt geanalyseerd.</div></div></div><div class="note-box anim a2"><strong>Privacy:</strong> Gegevens worden alleen gebruikt voor uw rapport en eventuele groepsvergelijking. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div id="intake-fout" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-bottom:1rem"></div><div class="scan-nav anim a3"><button class="btn-ghost" id="back-intro">Terug</button><button type="button" class="btn-adv" id="start-scan">Naar de vragenlijst</button></div></div>`;
 }
 
 function rQuestions(){
   const sec=SECTIONS[ST.section];const total=SECTIONS.length;
-  const answered=sec.questions.every(q=>ST.answers[q.id]!==undefined);
   const isLast=ST.section===total-1;
   const steps=SECTIONS.map((_,i)=>`<div class="p-step${i<ST.section?' done':i===ST.section?' active':''}"></div>`).join('');
-  return`<div class="page-wrap"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step mono">STAP ${ST.section+1}/${total}</div></div><div class="prog-section"><div class="prog-top"><div class="prog-lbl">${sec.label}</div><div class="prog-frac">${ST.section+1} / ${total}</div></div><div class="prog-track"><div class="prog-fill" style="width:${(ST.section/total)*100}%"></div></div><div class="prog-steps">${steps}</div></div><div class="anim"><span class="sec-badge">${sec.icon}</span><div class="sec-title">${sec.label}</div><div class="sec-desc">${sec.desc}</div></div><div class="q-stack">${sec.questions.map((q,qi)=>{const v=ST.answers[q.id];return q.type==='select' ? `<div class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><select class="q-select" data-q="${q.id}" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;margin-top:4px;color:var(--sub)"><option value="">Selecteer...</option>${q.options?q.options.map((o,oi)=>`<option value="${oi+1}" ${v===oi+1?'selected':''} >${o}</option>`).join(''):''}` + `</select></div>` : `<div class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><div class="likert">${[1,2,3,4,5].map(n=>`<button class="l-btn${v===n?' sel':''}" data-q="${q.id}" data-v="${n}">${n}</button>`).join('')}</div><div class="likert-axis"><span>1 = Helemaal niet</span><span>5 = Volledig</span></div></div>`;}).join('')}</div><div class="scan-nav"><div class="nav-info">${Object.keys(ST.answers).length} / ${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} beantwoord</div><div style="display:flex;gap:10px"><button class="btn-ghost" id="prev-btn" ${ST.section===0?'disabled':''}>Terug</button><button class="btn-adv" id="next-btn" ${!answered?'disabled':''}>${isLast?'Genereer rapport':'Volgende'}</button></div></div></div>`;
+  return`<div class="page-wrap"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step mono">STAP ${ST.section+1}/${total}</div></div><div class="prog-section"><div class="prog-top"><div class="prog-lbl">${sec.label}</div><div class="prog-frac">${ST.section+1} / ${total}</div></div><div class="prog-track"><div class="prog-fill" style="width:${(ST.section/total)*100}%"></div></div><div class="prog-steps">${steps}</div></div><div class="anim"><span class="sec-badge">${sec.icon}</span><div class="sec-title">${sec.label}</div><div class="sec-desc">${sec.desc}</div></div><div class="q-stack">${sec.questions.map((q,qi)=>{const v=ST.answers[q.id];return q.type==='select' ? `<div data-vraag="${q.id}" class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><select class="q-select" data-q="${q.id}" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;margin-top:4px;color:var(--sub)"><option value="">Selecteer...</option>${q.options?q.options.map((o,oi)=>`<option value="${oi+1}" ${v===oi+1?'selected':''} >${o}</option>`).join(''):''}` + `</select></div>` : `<div data-vraag="${q.id}" class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><div class="likert">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n} van 5" aria-pressed="${v===n}" class="l-btn${v===n?' sel':''}" data-q="${q.id}" data-v="${n}">${n}</button>`).join('')}</div><div class="likert-axis"><span>1 = Helemaal niet</span><span>5 = Volledig</span></div></div>`;}).join('')}</div><div id="vraag-fout" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-bottom:1rem"></div><div class="scan-nav"><div class="nav-info"><span id="vraag-teller">${Object.keys(ST.answers).length}</span> / ${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} beantwoord</div><div style="display:flex;gap:10px"><button type="button" class="btn-ghost" id="prev-btn">Terug</button><button type="button" class="btn-adv" id="next-btn">${isLast?'Genereer rapport':'Volgende'}</button></div></div></div>`;
 }
 
 function rResults(){
@@ -1815,10 +1858,10 @@ function rResults(){
   const bench=62;
   const p=ST.profile;
   const now=new Date().toLocaleDateString('nl-NL',{year:'numeric',month:'long',day:'numeric'});
-  const naam=p.naamAnon?'Anoniem kantoor':p.naam;
-  return`<div class="page-wrap"><div class="r-header anim"><div class="r-brand-row"><div class="r-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="r-date">${now}</div></div>${naam?`<div class="kantoor-slug">${naam}${p.regio?' &middot; '+p.regio:''}</div>`:''}  <h2 class="report-title">Strategisch <em>profiel</em> &amp; adviesrapport</h2><p class="report-sub">37 indicatoren &middot; 11 dimensies${p.fte?' &middot; '+p.fte+' fte':''}${p.omzet?' &middot; '+formatOmzet(p.omzet):''}</p></div><div class="score-hero anim a1"><div class="score-circle"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" fill="none" stroke="var(--border)" stroke-width="6"/><circle cx="55" cy="55" r="48" fill="none" stroke="${vd.color}" stroke-width="6" stroke-dasharray="${2*Math.PI*48}" stroke-dashoffset="${2*Math.PI*48*(1-ov/100)}" stroke-linecap="round"/></svg><div class="score-inner"><div class="score-big">${ov}</div><div class="score-denom">/100</div></div></div><div><div style="margin-bottom:.5rem"><span style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:${vd.bg};color:${vd.color};border:1px solid ${vd.color}44">${vd.label}</span></div><div class="score-explain">${vd.txt}</div></div></div><div class="sec-lbl anim a1">Managementsamenvatting</div>
+  const naam=esc(p.naamAnon?'Anoniem kantoor':p.naam);
+  return`<div class="page-wrap"><div class="r-header anim"><div class="r-brand-row"><div class="r-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="r-date">${now}</div></div>${naam?`<div class="kantoor-slug">${naam}${p.regio?' &middot; '+esc(p.regio):''}</div>`:''}  <h2 class="report-title">Strategisch <em>profiel</em> &amp; adviesrapport</h2><p class="report-sub">${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} indicatoren &middot; ${SECTIONS.length} dimensies${p.fte?' &middot; '+esc(p.fte)+' fte':''}${p.omzet?' &middot; '+esc(formatOmzet(p.omzet)):''}</p></div><div class="score-hero anim a1"><div class="score-circle"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" fill="none" stroke="var(--border)" stroke-width="6"/><circle cx="55" cy="55" r="48" fill="none" stroke="${vd.color}" stroke-width="6" stroke-dasharray="${2*Math.PI*48}" stroke-dashoffset="${2*Math.PI*48*(1-ov/100)}" stroke-linecap="round"/></svg><div class="score-inner"><div class="score-big">${ov}</div><div class="score-denom">/100</div></div></div><div><div style="margin-bottom:.5rem"><span style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:${vd.bg};color:${vd.color};border:1px solid ${vd.color}44">${vd.label}</span></div><div class="score-explain">${vd.txt}</div></div></div><div class="sec-lbl anim a1">Managementsamenvatting</div>
 <div class="summary-box anim a1" id="summary-box">${renderSummary()}</div>
-${(p.ebitda||p.recurring)?`<div class="sec-lbl anim a2">Financi\xeble kengetallen</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:2rem">${[p.ebitda?{l:'EBITDA-marge',v:p.ebitda,b:'Benchmark: 17-22%'}:null,p.recurring?{l:'Vaste omzet',v:p.recurring,b:'PE/koper-streefwaarde: >70%'}:null].filter(Boolean).map(k=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">${k.l}</div><div style="font-size:1.2rem;font-weight:600;color:var(--head);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">${k.v}</div><div style="font-size:10px;color:var(--muted)">${k.b}</div></div>`).join('')}</div>`:''}
+${(p.ebitda||p.recurring)?`<div class="sec-lbl anim a2">Financi\xeble kengetallen</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:2rem">${[p.ebitda?{l:'EBITDA-marge',v:esc(p.ebitda)+'%',b:'Benchmark: 17-22%'}:null,p.recurring?{l:'Vaste omzet',v:esc(p.recurring)+'%',b:'PE/koper-streefwaarde: >70%'}:null].filter(Boolean).map(k=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">${k.l}</div><div style="font-size:1.2rem;font-weight:600;color:var(--head);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">${k.v}</div><div style="font-size:10px;color:var(--muted)">${k.b}</div></div>`).join('')}</div>`:''}
 <div class="sec-lbl anim a2">Strategische scenario&#39;s</div><div class="scenario-cards anim a3">${top3.map((sc,i)=>`<div class="sc-card"><div class="sc-hdr" data-k="${sc.k}"><span class="sc-rank${i===0?' pri':''}">${i===0?'AANBEVOLEN':i===1?'ALTERNATIEF':'OPTIONEEL'}</span><span class="sc-name${i===0?' pri':''}">${sc.name}</span><span class="sc-fit mono">${sc.score}% fit</span><span class="sc-chev${ST.openScenario===sc.k?' open':''}">&#9662;</span></div><div class="sc-body${ST.openScenario===sc.k?' open':''}"><div class="actions-lbl">Concrete vervolgstappen</div><div class="action-items">${sc.actions.map((a,ai)=>`<div class="action-item"><span class="act-num">0${ai+1}</span><div><div class="act-title">${a.t}</div><div class="act-desc">${a.d}</div><div class="act-horizon">${a.h}</div></div></div>`).join('')}</div></div></div>`).join('')}</div><div class="sec-lbl anim a3">Scores per dimensie <span style="font-size:10px;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0">\u2014 bewijslaag</span></div>
 <div style="font-size:12px;color:var(--mid);line-height:1.6;padding:10px 16px;background:var(--card);border-left:3px solid var(--teal);border-radius:0 var(--r) var(--r) 0;margin-bottom:1rem">Deze analyse is gebaseerd op zelfrapportage. Scores geven richting aan strategische aandachtspunten en vormen geen formeel waarderings- of due diligence-advies.</div><div class="dim-grid anim a2">${SECTIONS.map(sec=>{const v=s[sec.id];const f=df(v);return`<div class="dim-card"><div class="dim-top"><div class="dim-name">${sec.label}</div><div class="dim-val" style="color:${dc(v)}">${v}</div></div><div class="dim-bar-bg"><div class="dim-bar" style="width:${v}%;background:${dc(v)}"></div></div><div class="dim-flag" style="color:${f.c}">${f.l}</div></div>`;}).join('')}</div><div class="sec-lbl anim a3">Positioneringsmatrix</div><div class="matrix-sec anim a2"><div class="matrix-title">Strategische positiematrix</div><div class="matrix-sub">Schaalbaarheid &amp; commercieel (X) &middot; Winstkracht &amp; klantbinding (Y)</div><div class="matrix-body"><svg viewBox="0 0 270 220" style="flex-shrink:0;width:100%;max-width:270px;height:auto"><rect x="30" y="10" width="220" height="170" fill="var(--card)" rx="4"/><rect x="30" y="10" width="110" height="85" fill="rgba(224,82,82,.07)" rx="4"/><rect x="140" y="10" width="110" height="85" fill="rgba(201,168,76,.07)"/><rect x="30" y="95" width="110" height="85" fill="rgba(201,168,76,.07)"/><rect x="140" y="95" width="110" height="85" fill="rgba(61,107,99,.07)" rx="4"/><line x1="140" y1="10" x2="140" y2="180" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><line x1="30" y1="95" x2="250" y2="95" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><text x="85" y="26" text-anchor="middle" font-size="9" fill="${mx<=50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Kwetsbaar</text><text x="195" y="26" text-anchor="middle" font-size="9" fill="${mx<=50&&my>50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Groei mogelijk</text><text x="85" y="172" text-anchor="middle" font-size="9" fill="${mx>50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Stabiel</text><text x="195" y="172" text-anchor="middle" font-size="9" fill="${mx>50&&my>50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Sterk platform</text><text x="140" y="207" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="IBM Plex Sans">Schaal &amp; commercieel</text><circle cx="${30+(bench/100)*220}" cy="${180-((bench/100)*170)}" r="5" fill="none" stroke="var(--gold)" stroke-width="1.5" opacity=".6"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="9" fill="var(--teal)" opacity=".2"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="5" fill="var(--teal)"/></svg><div class="quadrant-list">${[{q:'Sterk platform',d:'Hoge schaal + hoge winstkracht.',a:mx>50&&my>50},{q:'Groei mogelijk',d:'Lage schaal + hoge winstkracht.',a:mx<=50&&my>50},{q:'Stabiel / defensief',d:'Hoge schaal + lagere winstkracht.',a:mx>50&&my<=50},{q:'Kwetsbaar',d:'Lage schaal + lage winstkracht.',a:mx<=50&&my<=50}].map(i=>`<div class="q-item${i.a?' active':''}"><div class="q-dot" style="background:${i.a?'var(--teal)':'var(--border2)'}"></div><div><div class="q-iname">${i.q}</div><div class="q-idesc">${i.d}</div></div></div>`).join('')}</div></div></div><div class="sec-lbl anim a1">Strategisch advies op maat</div><div class="ai-panel anim a3"><div class="ai-panel-hdr"><div class="ai-title-group"><span class="ai-badge-el">${BRAND.platform} &middot; AI</span><div><div class="ai-panel-name">Strategisch advies op maat</div><div class="ai-panel-sub">Op basis van zelfrapportage &middot; Scores zijn indicatief</div></div></div><button class="btn-gen" id="gen-btn" onclick="generateAI()" ${ST.aiLoading?'disabled':''}>${ST.aiLoading?'Genereren...':ST.aiText&&ST.aiText!=='__ERROR__'?'Opnieuw genereren':'Genereer AI-advies'}</button></div><div class="ai-body"><div id="ai-out">${renderAIText(ST.aiText,false)}</div></div></div><div class="r-footer anim a4"><div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1.5rem;font-size:11px;color:var(--muted);line-height:1.7"><strong style="color:var(--sub)">Disclaimer</strong> &mdash; Dit rapport is gegenereerd op basis van zelfrapportage door de gebruiker en is uitsluitend bedoeld als indicatief strategisch oriëntatie-instrument. De uitkomsten, scores en aanbevelingen vormen geen formeel advies, geen waarderings- of due diligence-rapport en geen accountants- of juridisch oordeel. ${BRAND.bedrijfKort} aanvaardt geen aansprakelijkheid voor beslissingen die (mede) worden genomen op basis van de inhoud van dit rapport. Voor een formele waardering, due diligence of strategisch advies dient u een gekwalificeerde adviseur te raadplegen. &copy; 2026 ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div><div style="background:var(--teal-bg);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1.5rem 2rem;margin-bottom:1.5rem;text-align:center"><div style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.5rem">Wilt u de uitkomsten bespreken?</div><div style="font-size:13px;color:var(--mid);line-height:1.7;margin-bottom:1rem">Marcel Bisschops is M&amp;A-adviseur${isAccountancyScan()?' gespecialiseerd in accountantskantoren \u2014 met een achtergrond als bestuurder binnen de sector en een breed netwerk van kantoren en softwareleveranciers':' \u2014 met ruime ervaring in bedrijfsoverdracht, fusies en waardering'}. Een gesprek duurt 30 minuten en is vrijblijvend.</div><div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap"><button id="callback-btn" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">\ud83d\udccb Stuur terugbelverzoek</button><button onclick="window.location.href='tel:+31638689888'" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">\ud83d\udcde 06 - 38 68 98 88</button><button onclick="toonFeedbackModal()" style="display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--teal);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:1.5px solid var(--teal);cursor:pointer">&#9993; Feedback</button></div></div><p class="footer-note">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} \u2014 ${BRAND.platform}. Aanbevelingen zijn indicatief en vormen geen formeel advies.</p>${ST.savedScanId?`<div style="background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);padding:.75rem 1rem;margin-bottom:.75rem"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div style="font-size:12px;font-weight:600;color:var(--teal);margin-bottom:2px">&#128274; Uw persoonlijke rapportcode</div><div style="font-family:IBM Plex Mono,monospace;font-size:18px;font-weight:700;letter-spacing:.12em;color:var(--head)">${ST.savedScanId}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Bewaar deze code. Gebruik &#8220;Rapport ophalen&#8221; op de beginpagina om dit rapport later terug te zien.</div></div><button onclick="navigator.clipboard.writeText(ST.savedScanId).then(function(){this.innerHTML='&#10003; Gekopieerd';}.bind(this))" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:IBM Plex Sans,sans-serif;white-space:nowrap">Kopieer code</button></div></div>`:''}<div class="footer-btns"><button class="btn-print" onclick="setTimeout(function(){window.print()},300)">&#128438; Printen</button>${ST.groupId?`<button class="btn-ghost" id="view-group-btn">Dashboard</button>`:''}<button class="btn-restart" id="restart-btn">Nieuwe scan</button></div></div></div>`;
 }
@@ -1920,14 +1963,14 @@ function rDashboard(){
       +'<td style="padding:11px 14px;font-weight:600;color:#0d1b2a">'
         +'<span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:'+sb+';color:'+sc+';font-size:10px;font-weight:700;text-align:center;line-height:20px;margin-right:6px">'+(i+1)+'</span>'
         +esc(o.name||'Anoniem')+'</td>'
-      +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+(o.fte||'\u2014')+'</td>'
+      +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+esc(o.fte||'\u2014')+'</td>'
       +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+fmtOmzet(o.revenue)+'</td>'
-      +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+(o.ebitda||'\u2014')+'</td>'
-      +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+(o.recurring||'\u2014')+'</td>'
-      +'<td style="padding:11px 14px;font-size:12px;color:#42525e">'+(o.ambitie||'\u2014')+'</td>'
+      +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+esc(o.ebitda||'\u2014')+'</td>'
+      +'<td style="padding:11px 14px;font-size:12px;text-align:right;font-family:IBM Plex Mono,monospace">'+esc(o.recurring||'\u2014')+'</td>'
+      +'<td style="padding:11px 14px;font-size:12px;color:#42525e">'+esc(o.ambitie||'\u2014')+'</td>'
       +'<td style="padding:11px 14px;text-align:center">'
         +'<span style="font-family:IBM Plex Mono,monospace;font-size:13px;font-weight:600;padding:3px 10px;border-radius:4px;background:'+sb+';color:'+sc+'">'+o.overall+'</span></td>'
-      +'<td style="padding:11px 14px"><span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:3px;background:rgba(61,107,99,.1);color:#3d6b63;border:1px solid #12352d">'+(o.top_scenario||'\u2014').split(' ').slice(0,2).join(' ')+'</span></td>'
+      +'<td style="padding:11px 14px"><span style="font-size:10px;font-weight:600;padding:2px 7px;border-radius:3px;background:rgba(61,107,99,.1);color:#3d6b63;border:1px solid #12352d">'+esc((o.top_scenario||'\u2014').split(' ').slice(0,2).join(' '))+'</span></td>'
       +'<td style="padding:11px 14px;text-align:center"><button onclick="event.stopPropagation();toonKantoorDetail(\''+i+'\')" style="font-size:11px;padding:3px 8px;background:transparent;border:1px solid #bfc8d0;color:#42525e;border-radius:4px;cursor:pointer">Detail</button></td>'
       +'</tr>';
   }).join(''):'<tr><td colspan="9" style="padding:1.5rem;text-align:center;color:#647581;font-style:italic">Beheerder heeft scores niet openbaar gemaakt.</td></tr>';
@@ -1971,7 +2014,7 @@ function rDashboard(){
   </div>
   <div style="background:#fff;border:1px solid #d9dee3;border-radius:10px;padding:1.25rem;text-align:center">
     <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#647581;margin-bottom:.4rem">Top scenario</div>
-    <div style="font-size:14px;font-weight:600;color:#0d1b2a;margin-top:.3rem">${topSc?topSc[0].split(' ')[0]:'\u2014'}</div>
+    <div style="font-size:14px;font-weight:600;color:#0d1b2a;margin-top:.3rem">${topSc?esc(topSc[0].split(' ')[0]):'\u2014'}</div>
   </div>
 </div>
 
@@ -2039,14 +2082,14 @@ function toonKantoorDetail(idx){
   mo.style.cssText='background:#f6f2ea;border-radius:12px;padding:2rem;max-width:680px;width:100%;max-height:90vh;overflow-y:auto;position:relative';
   mo.innerHTML='<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem">'
     +'<div><div style="font-size:1.2rem;font-weight:600;color:#0d1b2a">'+esc(o.name||'Anoniem')+'</div>'
-    +'<div style="font-size:13px;color:#647581">'+(o.fte?o.fte+' fte':'')+' &middot; Score: <strong style="color:'+sc(o.overall)+'">'+o.overall+'/100</strong></div></div>'
+    +'<div style="font-size:13px;color:#647581">'+(o.fte?esc(o.fte)+' fte':'')+' &middot; Score: <strong style="color:'+sc(o.overall)+'">'+o.overall+'/100</strong></div></div>'
     +'<div style="display:flex;gap:8px;align-items:center"><button id="det-ai-btn" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:IBM Plex Sans,sans-serif">&#127775; AI-analyse</button><button id="det-sluit" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#647581;padding:4px">&times;</button></div></div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:1.5rem">'
-    +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">Omzet</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+(o.revenue||'—')+'</div></div>'
-    +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">EBITDA</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+(o.ebitda||'—')+'</div></div>'
-    +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">Vast omzet</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+(o.recurring||'—')+'</div></div></div>'
+    +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">Omzet</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+esc(o.revenue||'—')+'</div></div>'
+    +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">EBITDA</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+esc(o.ebitda||'—')+'</div></div>'
+    +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">Vast omzet</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+esc(o.recurring||'—')+'</div></div></div>'
     +'<div style="background:rgba(61,107,99,.08);border-radius:8px;padding:10px 14px;margin-bottom:1.5rem;font-size:13px;color:#3d6b63;font-weight:600">'
-    +'Ambitie: '+(o.ambitie||'—')+' &rarr; '+( o.top_scenario||'—')+'</div>'
+    +'Ambitie: '+esc(o.ambitie||'—')+' &rarr; '+esc(o.top_scenario||'—')+'</div>'
     +'<div style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#647581;margin-bottom:.75rem">Scores per dimensie</div>'
     +'<table style="width:100%;border-collapse:collapse"><tbody>'+dimRows+'</tbody></table>';
   ov.appendChild(mo);document.body.appendChild(ov);
@@ -2177,14 +2220,17 @@ function downloadGroepsRapport(){
 function bindEvents(){
   const $=id=>document.getElementById(id);
   const on=(id,ev,fn)=>{const el=$(id);if(el)el['on'+ev]=fn;};
-  on('back-intro','click',()=>{ST.screen='intro';render();});
-  document.querySelectorAll('.sector-pick').forEach(b=>{b.onclick=()=>{setScanSector(b.dataset.sector);ST._sectorGekozen=true;ST.answers={};ST.section=0;ST.scores=null;ST.scenarios=null;ST._waarderingConfig=null;ST.aiText=null;render();};});
-  on('route-solo','click',()=>{
+  on('back-intro','click',()=>toonScherm('intro'));
+  document.querySelectorAll('.sector-pick').forEach(b=>{b.onclick=()=>{const anders=!ST._sectorGekozen||ST.sector!==b.dataset.sector;setScanSector(b.dataset.sector);ST._sectorGekozen=true;if(anders){ST.answers={};ST.section=0;ST.profile.kantoorType='';ST.scores=null;ST.scenarios=null;ST._waarderingConfig=null;ST.aiText=null;}render();};});
+  const startSolo=()=>{
     if(!ST._sectorGekozen){const n=$('sector-nudge');if(n){n.style.display='block';n.scrollIntoView({behavior:'smooth',block:'center'});}return;}
-    ST.groupId=null;ST.screen='intake';render();
-  });
-  on('route-group-join','click',()=>{ST.screen='group-join';render();});
-  on('route-group-create','click',()=>{ST.screen='group-create';render();});
+    ST.groupId=null;toonScherm('intake');
+  };
+  on('route-solo','click',startSolo);
+  on('start-knop','click',startSolo);
+  document.querySelectorAll('.route-card').forEach(k=>{k.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();k.click();}};});
+  on('route-group-join','click',()=>toonScherm('group-join'));
+  on('route-group-create','click',()=>toonScherm('group-create'));
   on('route-dashboard','click',async()=>{
   const code=prompt('Voer uw groepscode of beheerderscode in:','');
   if(!code)return;
@@ -2235,7 +2281,7 @@ function bindEvents(){
       if(btn){btn.textContent='\u2713 Gekopieerd';setTimeout(()=>{btn.textContent='Kopieer codes';},2000);}
     }).catch(()=>alert('Codes: '+(ST.groupId||'')+' / '+(ST.adminCode||'')));
   });
-  on('start-scan-group-btn','click',()=>{ST.screen='intake';render();});
+  on('start-scan-group-btn','click',()=>toonScherm('intake'));
   on('view-dashboard-btn','click',()=>{ST.isGroupAdmin=true;loadGroup(ST.groupId);});
   on('save-code-btn','click',()=>{
     const adminCode=ST.adminCode||'';
@@ -2250,43 +2296,80 @@ function bindEvents(){
   on('do-join-group','click',()=>{
     const code=$('gj-code')?.value?.trim().toUpperCase();
     if(!code||code.length<4){alert('Voer een geldige groepscode in.');return;}
-    ST.groupId=code;ST.screen='intake';render();
+    ST.groupId=code;toonScherm('intake');
   });
+  // Profiel: elke wijziging meteen onthouden, ook als de bezoeker teruggaat of de pagina ververst.
+  const profielVelden={'f-kantoortype':'kantoorType','f-naam':'naam','f-email':'email','f-regio':'regio','f-fte':'fte','f-omzet':'omzet','f-spec':'specialisme','f-doel':'doelgroep','f-sw':'software','f-sbi':'sbi','f-ebitda':'ebitda','f-recurring':'recurring','f-ambitie':'ambitie','f-context':'context'};
+  Object.entries(profielVelden).forEach(([id,k])=>{const el=$(id);if(!el)return;el.oninput=el.onchange=()=>{ST.profile[k]=el.value;bewaarInvoer();veldFout(id,'');};});
+  function veldFout(id,tekst){
+    const el=$(id);if(!el)return;
+    let m=$(id+'-fout');
+    if(!tekst){if(m)m.remove();el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');el.style.borderColor='';return;}
+    if(!m){m=document.createElement('div');m.id=id+'-fout';m.className='veld-fout';m.style.cssText='font-size:12px;font-weight:600;color:var(--red)';el.insertAdjacentElement('afterend',m);}
+    m.textContent=tekst;el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',m.id);el.style.borderColor='var(--red)';
+  }
   on('start-scan','click',()=>{
-    if(!ST._sectorGekozen){alert('Kies eerst uw sector bovenaan deze pagina.');window.scrollTo({top:0,behavior:'smooth'});return;}
-    const fte=$('f-fte')?.value?.trim();
-    const omzet=$('f-omzet')?.value?.trim();
-    const omzetfte='';
-    const ebitda=$('f-ebitda')?.value?.trim();
-    const recurring=$('f-recurring')?.value?.trim();
-    const naam=$('f-naam')?.value?.trim();
-    const ambitie=$('f-ambitie')?.value?.trim();
-    const ktCheck=document.getElementById('f-kantoortype')?.value||'';
-    if(!naam||!fte||!omzet||!ebitda||!recurring||!ambitie||!ktCheck){
-      alert('Vul alle verplichte velden in (gemarkeerd met *):\nNaam kantoor, medewerkers, jaaromzet, EBITDA-marge, aandeel vaste omzet en strategische ambitie.');return;
+    if(!ST._sectorGekozen){const f=$('intake-fout');f.textContent='Kies eerst uw sector bovenaan deze pagina.';f.style.display='block';naarBoven();return;}
+    const w=id=>($(id)?.value||'').trim();
+    const omzet=leesBedrag(w('f-omzet')),ebitda=leesPercentage(w('f-ebitda'),-1000,100),recurring=leesPercentage(w('f-recurring'),0,100),fte=parseFloat(w('f-fte'));
+    // Elk verplicht veld krijgt zijn eigen melding bij het veld zelf, in de volgorde van het formulier.
+    const fouten=[
+      ['f-kantoortype',!w('f-kantoortype')&&(isAccountancyScan()?'Kies het type kantoor.':'Vul het type onderneming of de branche in.')],
+      ['f-naam',!w('f-naam')&&'Vul de naam in.'],
+      ['f-fte',!(fte>0)&&'Vul het aantal medewerkers in.'],
+      ['f-omzet',omzet===null&&(w('f-omzet')?'Vul de jaaromzet in als bedrag in hele euro\u2019s, zonder letters.':'Vul de jaaromzet in.')],
+      ['f-ebitda',ebitda===null&&(w('f-ebitda')?'Vul een percentage van maximaal 100 in.':'Vul de EBITDA-marge in.')],
+      ['f-recurring',recurring===null&&(w('f-recurring')?'Vul een percentage tussen 0 en 100 in.':'Vul het aandeel vaste omzet in.')],
+      ['f-ambitie',!w('f-ambitie')&&'Kies een strategische ambitie.'],
+    ];
+    fouten.forEach(([id,t])=>veldFout(id,t||''));
+    const open=fouten.filter(x=>x[1]);
+    const melding=$('intake-fout');
+    if(open.length){
+      melding.textContent=open.length===1?'Nog \xe9\xe9n veld nodig: '+open[0][1]:'Nog '+open.length+' velden nodig. Ze zijn hierboven aangegeven.';
+      melding.style.display='block';
+      const eerste=$(open[0][0]);eerste.scrollIntoView({behavior:'instant',block:'center'});eerste.focus({preventScroll:true});
+      return;
     }
-    const saveConsent=true;
-    const kantoorType=document.getElementById('f-kantoortype')?.value||'onbekend';
-    ST.profile={naam,naamAnon:false,saveConsent,kantoorType,email:$('f-email')?.value||'',regio:$('f-regio')?.value||'',fte,omzet,specialisme:$('f-spec')?.value||'',doelgroep:$('f-doel')?.value||'',software:$('f-sw')?.value||'',sbi:$('f-sbi')?.value||'',ambitie,context:$('f-context')?.value||'',omzetfte,ebitda,recurring};
-    ST.screen='questions';render();
+    ST.profile={naam:w('f-naam'),naamAnon:false,saveConsent:true,kantoorType:w('f-kantoortype'),email:w('f-email'),regio:w('f-regio'),fte:String(fte),omzet:String(omzet),specialisme:w('f-spec'),doelgroep:w('f-doel'),software:w('f-sw'),sbi:w('f-sbi'),ambitie:w('f-ambitie'),context:w('f-context'),omzetfte:'',ebitda:String(ebitda).replace('.',','),recurring:String(recurring).replace('.',',')};
+    toonScherm('questions');
   });
-  on('prev-btn','click',()=>{if(ST.section>0){ST.section--;render();}});
+  on('prev-btn','click',()=>{if(ST.section>0){ST.section--;toonScherm('questions');}else toonScherm('intake');});
   on('next-btn','click',async()=>{
     const sec=SECTIONS[ST.section];
-    if(!sec.questions.every(q=>ST.answers[q.id]!==undefined))return;
-    if(ST.section<SECTIONS.length-1){ST.section++;render();}
-    else{ST.scores=calcScores();ST.scenarios=rankScenarios(ST.scores);ST.screen='results';render();window.scrollTo(0,0);setTimeout(function(){generateAI();},100);saveScanToGroup().catch(function(e){console.error('saveScanToGroup fout:',e);});}
+    const open=sec.questions.filter(q=>ST.answers[q.id]===undefined);
+    if(open.length){
+      const m=$('vraag-fout');m.textContent=open.length===1?'Nog \xe9\xe9n vraag open in dit onderdeel.':'Nog '+open.length+' vragen open in dit onderdeel.';m.style.display='block';
+      const k=document.querySelector('.q-card[data-vraag="'+open[0].id+'"]');if(k){k.style.borderColor='var(--red)';k.scrollIntoView({behavior:'instant',block:'center'});}
+      return;
+    }
+    if(ST.section<SECTIONS.length-1){ST.section++;toonScherm('questions');}
+    else{
+      // Een herlading of een stap terug kan nooit tot een rapport met ontbrekende antwoorden leiden.
+      const gat=SECTIONS.findIndex(x=>x.questions.some(q=>ST.answers[q.id]===undefined));
+      if(gat>=0){ST.section=gat;toonScherm('questions');return;}
+      ST.scores=calcScores();ST.scenarios=rankScenarios(ST.scores);wisInvoer();toonScherm('results');setTimeout(function(){generateAI().catch(aiMislukt);},100);saveScanToGroup().catch(function(e){console.error('saveScanToGroup fout:',e);});
+    }
   });
-  document.querySelectorAll('.l-btn').forEach(b=>{b.onclick=()=>{ST.answers[b.dataset.q]=parseInt(b.dataset.v);render();};});
-  document.querySelectorAll('.q-select').forEach(s=>{s.onchange=()=>{if(s.value)ST.answers[s.dataset.q]=parseInt(s.value);render();};});
-  document.querySelectorAll('.q-select').forEach(s=>{s.onchange=()=>{if(s.value)ST.answers[s.dataset.q]=parseInt(s.value);render();};});
+  // Antwoord: alleen de kaart zelf bijwerken, zodat de pagina niet opnieuw opbouwt en de plek op het scherm gelijk blijft.
+  function antwoord(q,v){
+    ST.answers[q]=v;bewaarInvoer();
+    const k=document.querySelector('.q-card[data-vraag="'+q+'"]');if(!k)return;
+    k.classList.add('answered');k.style.borderColor='';
+    const w=k.querySelector('.q-val');if(w){w.textContent=v;w.classList.add('set');}
+    k.querySelectorAll('.l-btn').forEach(b=>{const aan=parseInt(b.dataset.v)===v;b.classList.toggle('sel',aan);b.setAttribute('aria-pressed',aan);});
+    const n=$('vraag-teller');if(n)n.textContent=Object.keys(ST.answers).length;
+    const m=$('vraag-fout');if(m)m.style.display='none';
+  }
+  document.querySelectorAll('.l-btn').forEach(b=>{b.onclick=()=>antwoord(b.dataset.q,parseInt(b.dataset.v));});
+  document.querySelectorAll('.q-select').forEach(x=>{x.onchange=()=>{if(x.value)antwoord(x.dataset.q,parseInt(x.value));};});
   document.querySelectorAll('.sc-hdr').forEach(h=>{h.onclick=()=>{const k=h.dataset.k;ST.openScenario=ST.openScenario===k?null:k;render();};});
   document.querySelectorAll('.office-hdr').forEach(h=>{h.onclick=()=>{const id=h.dataset.oid;ST.openOffice=ST.openOffice===id?null:id;render();};});
   on('gen-btn','click',()=>generateAI());
   on('view-group-btn','click',()=>loadGroup(ST.groupId));
   on('refresh-dash','click',()=>loadGroup(ST.groupId));
-  on('route-rapport','click',()=>{ST.screen='rapport-ophalen';render();});
-  on('rapport-terug','click',()=>{ST.screen='intro';render();});
+  on('route-rapport','click',()=>toonScherm('rapport-ophalen'));
+  on('rapport-terug','click',()=>toonScherm('intro'));
   on('rapport-ophalen-btn','click',async function(){
     var code=document.getElementById('rapport-code-input');
     if(!code||!code.value.trim())return;
@@ -2299,7 +2382,6 @@ function bindEvents(){
       var resp=await fetch(WORKER+'/rapport/'+id,{signal:AbortSignal.timeout(15000)});
       var data={};
       try{data=await resp.json();}catch(e){}
-      console.log('Rapport ophalen:',resp.status,JSON.stringify(data).substring(0,200));
       if(resp.status===404)throw new Error('Rapport met code '+id+' bestaat niet. Controleer de code of vraag een nieuw rapport aan.');
       if(!resp.ok||data.error)throw new Error(data.error||'Rapport niet gevonden (code: '+id+')');
       // Herstel state volledig
@@ -2332,8 +2414,7 @@ function bindEvents(){
       };
       ST.aiText=data.rapport_tekst||'';
       ST.aiLoading=false;
-      ST.screen='results';
-      render();
+      toonScherm('results');
     }catch(e){
       console.error('Rapport ophalen fout:',e);
       const _isNet=e.name==='TypeError'||e.message.toLowerCase().includes('fetch')||e.message.toLowerCase().includes('network');
@@ -2387,7 +2468,7 @@ function bindEvents(){
     }
   });
   on('callback-btn','click',()=>showCallbackModal());
-  on('restart-btn','click',()=>{if(ST.groupData)ST.groupData._aiTekst='';ST={...ST,screen:'intro',_sectorGekozen:false,section:0,answers:{},scores:null,scenarios:null,openScenario:null,openOffice:null,aiText:null,aiLoading:false,_smvKlaar:false,savedScanId:null,adminCode:null,profile:{naam:'',naamAnon:false,email:'',regio:'',fte:'',omzet:'',specialisme:'',doelgroep:'',software:'',ambitie:'',context:'',omzetfte:'',ebitda:'',recurring:'',saveConsent:true,sbi:''}};render();window.scrollTo(0,0);});
+  on('restart-btn','click',()=>{wisInvoer();if(ST.groupData)ST.groupData._aiTekst='';ST={...ST,screen:'intro',_sectorGekozen:false,section:0,answers:{},scores:null,scenarios:null,openScenario:null,openOffice:null,aiText:null,aiLoading:false,_smvKlaar:false,savedScanId:null,adminCode:null,profile:{naam:'',naamAnon:false,email:'',regio:'',fte:'',omzet:'',specialisme:'',doelgroep:'',software:'',ambitie:'',context:'',omzetfte:'',ebitda:'',recurring:'',saveConsent:true,sbi:''}};render();window.scrollTo(0,0);});
 }
 
 
@@ -2492,6 +2573,7 @@ function showCallbackModal(){
   };
 }
 
+herstelInvoer();
 render();
 
 </script>

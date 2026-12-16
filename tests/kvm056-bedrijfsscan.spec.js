@@ -1,0 +1,199 @@
+// KVM-056/KVM-057: volledige bezoekersreis door de publieke bedrijfsscan, in een echte browser, zonder inlog.
+// Al het verkeer naar de backend wordt hier onderschept: geen AI-kosten, geen opslag en geen communicatie.
+import { test, expect } from '@playwright/test';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' };
+const SECTOREN = ['accountancy', 'itsoftware', 'mkb', 'verhuizingen', 'zorg'];
+let server, basis;
+
+test.beforeAll(async () => {
+  server = http.createServer((q, a) => {
+    const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]));
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { a.writeHead(404); return a.end(); }
+    a.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' });
+    a.end(fs.readFileSync(f));
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  basis = 'http://127.0.0.1:' + server.address().port;
+});
+test.afterAll(() => server.close());
+
+const CONFIG = { beschikbaar: true, basisconfig: { regulier: { versie: 't', curve_punten: [[100000, 4], [1000000, 6]], kwaliteit_gewicht_min: 1, kwaliteit_gewicht_max: 1, kwaliteit_dimensie_gewichten: {}, dealbreaker_regels: [] } },
+  marktfactoren: [], marktconfig: { versie: 't', gewicht_per_sleutel: {}, max_correctie: 1, ondergrens_eindmultiple: 1, bovengrens_eindmultiple: 12 } };
+
+async function open(page, { aiStatus = 200, aiBody = { text: '## Scorekaart en samenvatting\nTestrapport <b>x</b>.' } } = {}) {
+  const log = { verkeer: [], fouten: [], dialogen: [] };
+  page.on('pageerror', (e) => log.fouten.push(String(e)));
+  page.on('dialog', (d) => { log.dialogen.push(d.message()); d.dismiss(); });
+  await page.route((u) => !u.href.startsWith(basis), async (route) => {
+    const r = route.request(); const u = new URL(r.url());
+    if (u.host === 'cdnjs.cloudflare.com') return route.fulfill({ contentType: 'text/javascript', body: 'window.Chart=function(){}' });
+    const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(b) });
+    if (r.method() === 'OPTIONS') return json({});
+    log.verkeer.push({ host: u.host, pad: u.pathname, methode: r.method(), body: r.postData() ? JSON.parse(r.postData()) : null });
+    if (u.pathname === '/ai') return json(aiBody, aiStatus);
+    if (u.pathname === '/benchmarks') return json([]);
+    if (u.pathname === '/waardering/config') return json(CONFIG);
+    if (u.pathname === '/group/join') return json({ scan_id: 'SCANTEST0001', overall: 50 });
+    if (u.pathname === '/rapport/save') return json({ ok: true, id: 'RAPPORTTST' });
+    if (u.pathname === '/rapport/check') return json({ blocked: false });
+    return json({ ok: true });
+  });
+  await page.goto(basis + '/bedrijfsscan-start.html');
+  return log;
+}
+async function profiel(page, sector, extra = {}) {
+  if (sector === 'accountancy') await page.selectOption('#f-kantoortype', 'accountantskantoor');
+  else await page.fill('#f-kantoortype', 'groothandel');
+  const v = { naam: 'Fictief "Test" & Zn', fte: '12', omzet: '1.500.000', ebitda: '15%', recurring: '62,5', ...extra };
+  for (const [k, w] of Object.entries(v)) await page.fill('#f-' + k, w);
+  await page.selectOption('#f-ambitie', 'Verkoop');
+}
+async function beantwoord(page, n) {
+  const kaarten = page.locator('.q-card'); const aantal = await kaarten.count(); const gegeven = {};
+  for (let i = 0; i < aantal; i++) {
+    const k = kaarten.nth(i); const id = await k.getAttribute('data-vraag'); const w = ((n + i) % 5) + 1;
+    if (await k.locator('select').count()) { const o = await k.locator('option').count(); const x = Math.min(w, o - 1); await k.locator('select').selectOption(String(x)); gegeven[id] = x; }
+    else { await k.locator('.l-btn').nth(w - 1).click(); gegeven[id] = w; }
+  }
+  return gegeven;
+}
+const inBeeld = (page, sel) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+
+for (const sector of SECTOREN) {
+  test(`volledige reis van landingspagina tot rapport: ${sector}`, async ({ page }) => {
+    test.setTimeout(90000);
+    const log = await open(page);
+    await page.goto(basis + '/bedrijfsscan.html');
+    await page.locator('a[href$="bedrijfsscan-start.html"]').first().click();
+    await page.locator(`.sector-pick[data-sector="${sector}"]`).click();
+    await page.click('#start-knop');
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await profiel(page, sector);
+    await page.click('#start-scan');
+    const gegeven = {}; let n = 0;
+    const totaal = await page.evaluate(() => SECTIONS.length);
+    for (; n < totaal; n++) {
+      expect(await page.evaluate(() => ST.section)).toBe(n);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      Object.assign(gegeven, await beantwoord(page, n));
+      await page.click('#next-btn');
+    }
+    await expect(page.locator('#ai-out')).toContainText('Testrapport <b>x</b>');
+    // Onafhankelijke narekening van de scores: gemiddelde van de antwoorden, omgekeerde vragen gespiegeld.
+    const r = await page.evaluate(() => ({ scores: ST.scores, secties: SECTIONS.map((s) => ({ id: s.id, v: s.questions.map((q) => q.id) })), om: [...REVERSE], overall: overall(ST.scores), top: ST.scenarios[0].score, sc: ST.scenarios.map((x) => x.score) }));
+    for (const s of r.secties) {
+      const som = s.v.reduce((a, q) => a + (r.om.includes(q) ? 6 - gegeven[q] : gegeven[q]), 0);
+      expect(r.scores[s.id], s.id).toBe(Math.round((som / (s.v.length * 5)) * 100));
+    }
+    const w = Object.values(r.scores);
+    expect(r.overall).toBe(Math.round(w.reduce((a, b) => a + b, 0) / w.length));
+    expect(r.sc).toEqual([...r.sc].sort((a, b) => b - a));
+    await expect(page.locator('.score-big')).toHaveText(String(r.overall));
+    await expect(page.locator('#app')).toContainText('€1.500.000');
+    await expect(page.locator('#app')).toContainText('Fictief "Test" & Zn');
+    await expect(page.locator('#app')).toContainText('RAPPORTTST', { timeout: 8000 });
+    // Waarde-indicatie alleen voor accountancy: EBITDA 15% van 1.500.000 = 225.000, dus nooit op een verkeerd gelezen omzet.
+    const prompt = log.verkeer.find((x) => x.pad === '/ai').body.messages[0].content;
+    expect(prompt).toContain('€225.000 absoluut');
+    if (sector === 'accountancy') {
+      // Handmatig: 4 + (225.000-100.000)/900.000 x 2 = 4,28 -> 4,3x; 225.000 x 4,3 = 967.500 -> afgerond 970.000.
+      expect(prompt).toContain('indicatief €970.000 (EBITDA multiple 4,3x');
+    }
+    if (sector !== "accountancy") expect(prompt).toContain('Waarderingsmodel nog niet beschikbaar');
+    expect(log.verkeer.filter((x) => x.pad === '/ai')).toHaveLength(1);
+    // Geen communicatie: het terugbelverzoek (mail) en de feedback worden nooit vanzelf verstuurd.
+    expect([...new Set(log.verkeer.map((x) => x.pad))].filter((p) => !['/pageview', '/ai', '/benchmarks', '/waardering/config', '/waardering/resultaat', '/group/join', '/rapport/save'].includes(p))).toEqual([]);
+    expect([...new Set(log.verkeer.map((x) => x.host))]).toEqual(['kantoorinzicht-staging.marcel-bisschops.workers.dev']);
+    expect(log.fouten).toEqual([]); expect(log.dialogen).toEqual([]);
+  });
+}
+
+test('vastloper: ontbrekend type onderneming wordt genoemd en staat in beeld', async ({ page }) => {
+  const log = await open(page);
+  await page.click('#start-knop');
+  await expect(page.locator('#sector-nudge')).toBeVisible();
+  await page.click('.sector-pick[data-sector="mkb"]'); await page.click('#start-knop');
+  expect(await inBeeld(page, '#f-kantoortype')).toBe(true);
+  await profiel(page, 'mkb'); await page.fill('#f-kantoortype', '');
+  await page.click('#start-scan');
+  await expect(page.locator('#f-kantoortype-fout')).toContainText('type onderneming');
+  expect(await inBeeld(page, '#f-kantoortype')).toBe(true);
+  await expect(page.locator('#f-kantoortype')).toBeFocused();
+  await page.fill('#f-kantoortype', 'bakkerij'); await page.click('#start-scan');
+  await expect(page.locator('.q-card').first()).toBeVisible();
+  expect(log.dialogen).toEqual([]);
+});
+
+test('validatie van bedragen en percentages: lezen of weigeren, nooit gokken', async ({ page }) => {
+  await open(page);
+  const u = await page.evaluate(() => ({
+    goed: ['1500000', '1.500.000', '€ 1.500.000,00', '1.500.000,-', '1 500 000', '1,500,000'].map(leesBedrag), klein: leesBedrag('750.000'),
+    fout: ['1,5 mln', '1.5', '1.50.000', '-5', 'abc', ''].map(leesBedrag),
+    pct: [leesPercentage('15%', -1000, 100), leesPercentage('12,5', -1000, 100), leesPercentage('-8', -1000, 100), leesPercentage('101', 0, 100), leesPercentage('-1', 0, 100), leesPercentage('x', 0, 100)] }));
+  expect(u.goed).toEqual(Array(6).fill(1500000)); expect(u.klein).toBe(750000); expect(u.fout).toEqual(Array(6).fill(null));
+  expect(u.pct).toEqual([15, 12.5, -8, null, null, null]);
+});
+
+test('vorige, volgende, open vragen en behoud van invoer na verversen', async ({ page }) => {
+  const log = await open(page);
+  await page.click('.sector-pick[data-sector="zorg"]'); await page.click('#start-knop');
+  await profiel(page, 'zorg'); await page.click('#start-scan');
+  await page.click('#next-btn');
+  await expect(page.locator('#vraag-fout')).toBeVisible();
+  expect(await page.evaluate(() => ST.section)).toBe(0);
+  const a = await beantwoord(page, 2); await page.click('#next-btn');
+  await page.locator('.l-btn').nth(1).click();
+  await page.reload();
+  expect(await page.evaluate(() => [ST.screen, ST.section, Object.keys(ST.answers).length])).toEqual(['questions', 1, Object.keys(a).length + 1]);
+  await page.click('#prev-btn');
+  expect(await page.evaluate(() => ST.answers)).toMatchObject(a);
+  await expect(page.locator('.q-card.answered')).toHaveCount(Object.keys(a).length);
+  await page.click('#prev-btn');
+  await expect(page.locator('#f-naam')).toHaveValue('Fictief "Test" & Zn');
+  await page.click('#back-intro'); await page.click('.sector-pick[data-sector="zorg"]');
+  expect(await page.evaluate(() => Object.keys(ST.answers).length)).toBe(Object.keys(a).length + 1);
+  expect(log.verkeer).toEqual([]); // niets verlaat de browser vóór het rapport
+});
+
+test('AI niet beschikbaar: de bezoeker ziet de echte reden en houdt zijn scores', async ({ page }) => {
+  const tekst = 'De AI-analyse is vandaag niet meer beschikbaar.';
+  await open(page, { aiStatus: 429, aiBody: { error: tekst } });
+  await page.click('.sector-pick[data-sector="mkb"]'); await page.click('#start-knop');
+  await profiel(page, 'mkb'); await page.click('#start-scan');
+  const totaal = await page.evaluate(() => SECTIONS.length);
+  for (let i = 0; i < totaal; i++) { await beantwoord(page, i); await page.click('#next-btn'); }
+  await expect(page.locator('#ai-out')).toContainText(tekst);
+  await expect(page.locator('.score-big')).toBeVisible();
+});
+
+test('groepsdashboard voert gegevens van andere deelnemers nooit als code uit', async ({ page }) => {
+  const log = await open(page);
+  await page.evaluate(() => {
+    const x = '<img src=x onerror="window.__xss=1">';
+    ST.groupData = { group: { id: 'ABCDEF', name: x, dashboard_public: 1 }, cumulative: {}, offices: [{ name: x, fte: x, revenue: '1000000', ebitda: x, recurring: x, ambitie: x, top_scenario: x, overall: 50, scores: {} }], _aiTekst: 'x' };
+    toonScherm('dashboard'); toonKantoorDetail(0);
+  });
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => [window.__xss, document.querySelectorAll('img[src=x]').length])).toEqual([undefined, 0]);
+  expect(log.fouten).toEqual([]);
+});
+
+for (const [naam, breedte, hoogte] of [['desktop', 1440, 900], ['mobiel', 390, 844]]) {
+  test(`geen zijwaartse scroll en bruikbare knoppen op ${naam}`, async ({ page }) => {
+    await page.setViewportSize({ width: breedte, height: hoogte });
+    await open(page);
+    const past = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await past();
+    await page.click('.sector-pick[data-sector="accountancy"]'); await page.click('#start-knop'); await past();
+    await profiel(page, 'accountancy'); await page.click('#start-scan'); await past();
+    const totaal = await page.evaluate(() => SECTIONS.length);
+    for (let i = 0; i < totaal; i++) { await beantwoord(page, i); await page.click('#next-btn'); }
+    await expect(page.locator('#ai-out')).toContainText('Testrapport'); await past();
+  });
+}
