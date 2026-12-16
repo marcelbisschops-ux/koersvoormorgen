@@ -1,5 +1,5 @@
-// N-160 (12-11-2026): in fase Financieel geen knop 'Genereer advies' voor de begeleider (server weigert dat), wel een
-// eerlijke uitleg; in andere fasen blijft de knop. Er wordt niet geklikt (geen AI-aanroep).
+// N-160, vervangen door KVM-037 (16-12-2026): in fase Financieel is 'Genereer advies' er alleen voor de adviseur; de verkoper
+// krijgt een eerlijke uitleg (de server weigert); in andere fasen blijft de knop. Er wordt niet geklikt (geen AI-aanroep).
 // STAGING, fictief, geen AI, ruimt op.
 import fs from 'fs';
 import { test, expect } from '@playwright/test';
@@ -19,18 +19,18 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if (T) { const r = await ruimTrajectOp(T.code, ADMIN); expect(r && r.ok).toBeTruthy(); } });
 
-test('Genereer advies: verborgen in Financieel voor de begeleider, zichtbaar in Commercieel', async ({ browser }) => {
+test('Genereer advies: in Financieel alleen voor de adviseur, in Commercieel ook voor de verkoper', async ({ browser }) => {
   test.setTimeout(90000);
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   const fouten = []; page.on('pageerror', (e) => fouten.push(e.message));
   await page.goto('/mna.html?worker=' + encodeURIComponent(WORKER));
-  await page.locator('#l-code').fill(T.tussen_code);
+  await page.locator('#l-code').fill(T.v);
   await page.locator('#l-btn').click();
-  await page.waitForFunction(() => window.S && S.rol === 'tussenpersoon', null, { timeout: 20000 });
+  await page.waitForFunction(() => window.S && S.rol === 'verkoper', null, { timeout: 20000 });
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
   await expect(page.locator('.ai-panel')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#gen-btn')).toHaveCount(0);
-  await expect(page.locator('.ai-panel')).toContainText('niet beschikbaar voor de begeleider');
+  await expect(page.locator('.ai-panel')).toContainText('De financiële analyse maakt je adviseur');
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'commercieel'); renderApp(); });
   await expect(page.locator('#gen-btn')).toBeVisible({ timeout: 15000 });
   // Review: tijdens het laden blijft de laadindicator staan (if/else-keten intact).
@@ -38,5 +38,13 @@ test('Genereer advies: verborgen in Financieel voor de begeleider, zichtbaar in 
   await expect(page.locator('.ai-body .spin')).toBeVisible();
   await expect(page.locator('.ai-body')).not.toContainText('Klik op Genereer advies');
   await page.evaluate(() => { S.aiLoading['commercieel'] = false; renderApp(); });
+  const adv = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  adv.on('pageerror', (e) => fouten.push(e.message));
+  await adv.goto('/mna.html?worker=' + encodeURIComponent(WORKER));
+  await adv.locator('#l-code').fill(T.tussen_code);
+  await adv.locator('#l-btn').click();
+  await adv.waitForFunction(() => window.S && S.rol === 'tussenpersoon', null, { timeout: 20000 });
+  await adv.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
+  await expect(adv.locator('#gen-btn')).toBeVisible({ timeout: 15000 });
   expect(fouten).toEqual([]);
 });
