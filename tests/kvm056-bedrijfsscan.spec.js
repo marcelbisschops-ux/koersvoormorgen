@@ -152,6 +152,8 @@ test('vorige, volgende, open vragen en behoud van invoer na verversen', async ({
   await page.locator('.l-btn').nth(1).click();
   await page.reload();
   expect(await page.evaluate(() => [ST.screen, ST.section, Object.keys(ST.answers).length])).toEqual(['questions', 1, Object.keys(a).length + 1]);
+  await page.click('.p-step[data-stap="0"]'); expect(await page.evaluate(() => ST.section)).toBe(0);
+  await page.click('.p-step[data-stap="1"]'); await expect(page.locator('.p-step[data-stap="5"]')).toBeDisabled();
   await page.click('#prev-btn');
   expect(await page.evaluate(() => ST.answers)).toMatchObject(a);
   await expect(page.locator('.q-card.answered')).toHaveCount(Object.keys(a).length);
@@ -183,6 +185,25 @@ test('groepsdashboard voert gegevens van andere deelnemers nooit als code uit', 
   await page.waitForTimeout(400);
   expect(await page.evaluate(() => [window.__xss, document.querySelectorAll('img[src=x]').length])).toEqual([undefined, 0]);
   expect(log.fouten).toEqual([]);
+});
+
+test('kop en voet zijn gelijk aan de rest van de website', () => {
+  const deel = (f, re) => fs.readFileSync(path.join(ROOT, f), 'utf8').match(re)[0];
+  for (const re of [/<header class="nav">[\s\S]*?<\/header>/, /<footer class="foot">[\s\S]*?<\/footer>/]) expect(deel('bedrijfsscan-start.html', re)).toBe(deel('bedrijfsscan.html', re));
+});
+
+test('resultaat: matrixlabel bij het punt klopt en geen accountancynorm bij mkb', async ({ page }) => {
+  await open(page);
+  for (const [x, y, label] of [[90, 90, 'Sterk platform'], [20, 90, 'Groei mogelijk'], [90, 20, 'Stabiel'], [20, 20, 'Kwetsbaar']]) {
+    const r = await page.evaluate(([x, y]) => {
+      setScanSector('mkb'); ST.scores = Object.fromEntries(SECTIONS.map((s) => [s.id, 50])); Object.assign(ST.scores, { schaal: x, auto: x, commercieel: x, winst: y, klant: y, partner: y });
+      ST.scenarios = rankScenarios(ST.scores); ST.profile = { ...ST.profile, naam: 'x', ebitda: '15', recurring: '40' }; toonScherm('results');
+      const svg = document.querySelector('.matrix-body svg'); const c = [...svg.querySelectorAll('circle')].pop(); const px = +c.getAttribute('cx'), py = +c.getAttribute('cy');
+      const l = [...svg.querySelectorAll('text')].slice(0, 4).sort((a, b) => Math.hypot(a.getAttribute('x') - px, a.getAttribute('y') - py) - Math.hypot(b.getAttribute('x') - px, b.getAttribute('y') - py))[0];
+      return { l: l.textContent, actief: document.querySelector('.q-item.active .q-iname').textContent, tekst: document.getElementById('app').textContent };
+    }, [x, y]);
+    expect(r.l).toBe(label); expect(r.actief).toContain(label); expect(r.tekst).not.toContain('17-22%');
+  }
 });
 
 for (const [naam, breedte, hoogte] of [['desktop', 1440, 900], ['mobiel', 390, 844]]) {

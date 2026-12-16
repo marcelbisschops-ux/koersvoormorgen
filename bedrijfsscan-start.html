@@ -1,5 +1,5 @@
-<!-- © 2026 Bisschops Financing B.V. Alle rechten voorbehouden. -->
 <!DOCTYPE html>
+<!-- © 2026 Bisschops Financing B.V. Alle rechten voorbehouden. -->
 <html lang="nl">
 <head>
 <meta charset="UTF-8">
@@ -7,152 +7,135 @@
 <script src="/assets/kvm-getal.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Strategische Bedrijfsscan - Koers voor Morgen</title>
-<!-- BUILD: 27 May 10:45 -->
 <link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="./assets/kvm.css">
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-/* Huisstijl Koers voor Morgen (1 sep 2026): nachtblauw #0D1B2A, petrolgroen #3D6B63,
-   warm off-white #F6F2EA, koel lichtgrijs, goud #C49A4A. --red blijft semantisch. */
+/* KVM-057: deze pagina gebruikt de publieke huisstijl uit assets/kvm.css. Hieronder staan alleen de onderdelen die de
+   scan extra nodig heeft; de namen verwijzen naar dezelfde kleuren als op de rest van de website. */
 :root{
-  --void:#f6f2ea;--panel:#ffffff;--card:#ebeef1;
-  --border:#d9dee3;--border2:#bfc8d0;--muted:#647581;--mid:#42525e;
-  --body:#2f3d47;--sub:#16232e;--head:#0d1b2a;--white:#0a0805;
-  --teal:#3d6b63;--teal-dim:#2c4f4a;--teal-dark:#12352d;--teal-bg:rgba(61,107,99,.1);
-  --gold:#c49a4a;--gold-bg:rgba(196,154,74,.12);
-  --red:#e05252;--red-bg:rgba(224,82,82,.1);
+  --void:#f6f2ea;--panel:#fff;--card:#efe9dc;--border:#d9d2c4;--border2:#c5bba8;
+  --mid:#33414c;--sub:#16232e;--head:#16232e;--white:#16232e;
+  --teal:#3d6b63;--teal-dim:#345c55;--teal-dark:#8fb1aa;--teal-bg:rgba(61,107,99,.09);
+  --gold:#8a6b28;--gold-bg:rgba(196,154,74,.14);--red:#a3463b;--red-bg:rgba(176,85,74,.1);
   --r:6px;--r2:10px;
 }
-@media(prefers-color-scheme:dark){
-  :root{
-    --void:#0d1b2a;--panel:#132534;--card:#16293a;
-    --border:#24384a;--border2:#33485c;--muted:#8ca0ae;--mid:#a6b8c4;
-    --body:#c6d3db;--sub:#e2e9ee;--head:#f4f1e9;--white:#f6f2ea;
-    --teal:#5e9b8f;--teal-dim:#4a8377;--teal-dark:#9cc8bd;--teal-bg:rgba(94,155,143,.16);
-    --gold:#d8b36a;--gold-bg:rgba(216,179,106,.14);
-    --red:#f07070;--red-bg:rgba(240,112,112,.12);
-  }
-  .ai-h2{color:#e8e4da!important}
-  .ai-h3{color:#bfc8d0!important}
-  .field input,.field select,.field textarea{color:#ebeef1!important;background:#2e2c29!important;border-color:#4a4845!important}
-  .field input::placeholder,.field textarea::placeholder{color:#7a7875}
-  .field select option{background:#2e2c29;color:#ebeef1}
-  .field label,.field .field-label{color:#bfc8d0}
-  .intake-wrap,.intake-card{background:#242220}
-  .field-hint{color:#7a7875}
-}
-html{scroll-behavior:smooth}
-body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--body);min-height:100vh;font-size:15px;line-height:1.6}
+#app .eyebrow{margin-bottom:1rem}
+#app .hero__sub{margin-top:1.2rem}
+#app .summary-box h4{margin-bottom:.9rem}
 .mono{font-family:'IBM Plex Mono',monospace}
-#app{min-height:100vh}
-.page-wrap{max-width:900px;margin:0 auto;padding:2rem 2rem 5rem}
+#app{min-height:70vh;font-size:15px;line-height:1.6}
+.page-wrap{max-width:900px;margin:0 auto;padding:1rem clamp(1.1rem,4vw,2rem) 5rem}
 .page-wrap.narrow{max-width:680px}
-.page-hdr{display:flex;align-items:center;justify-content:space-between;padding:1.5rem 0;border-bottom:1px solid var(--border);margin-bottom:2.5rem}
-.page-brand{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-.page-step{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
+.page-hdr{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 0;border-bottom:1px solid var(--border);margin-bottom:2rem}
+.page-brand{font-size:12.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.page-step{font-size:13px;color:var(--muted)}
 .wdot{width:6px;height:6px;border-radius:50%;background:var(--teal);flex-shrink:0}
-.sec-lbl{font-size:10px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;display:flex;align-items:center;gap:10px}
+.sec-lbl{font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;display:flex;align-items:center;gap:10px}
 .sec-lbl::after{content:'';flex:1;height:1px;background:var(--border)}
-.btn-ghost{background:transparent;border:1px solid var(--border2);color:var(--mid);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;padding:10px 20px;border-radius:var(--r);cursor:pointer;transition:all .12s}
+.btn-ghost::after{display:none}
+.btn-ghost{line-height:1.4;background:transparent;border:1px solid var(--border2);color:var(--mid);font-family:'Inter',sans-serif;font-size:15px;font-weight:600;padding:12px 22px;border-radius:var(--r);cursor:pointer;transition:all .12s}
 .btn-ghost:hover{border-color:var(--mid);color:var(--sub)}
 .btn-ghost:disabled{opacity:0;pointer-events:none}
-.btn-adv{background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 24px;border-radius:var(--r);border:none;cursor:pointer;transition:all .12s}
+.btn-adv{background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:15px;line-height:1.4;font-weight:600;padding:13px 26px;border-radius:var(--r);border:none;cursor:pointer;transition:all .12s}
 .btn-adv:hover{background:var(--teal-dim)}
 .btn-adv:disabled{background:var(--border2);color:var(--muted);cursor:default}
-.field{display:flex;flex-direction:column;gap:6px}
-.field label{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:0;min-width:0}
+.field label{font-size:14px;font-weight:600;color:var(--sub)}
 .field.required label::after{content:' *';color:var(--red);font-size:11px}
-.field.required input,.field.required select,.field.required textarea{border-color:var(--border2)}
-.field.required input:not([value='']),.field.required select:not([value='']){border-color:var(--teal)}
-.field input,.field select,.field textarea{background:var(--panel);border:1px solid var(--border2);border-radius:var(--r);color:#0d1b2a;font-family:'IBM Plex Sans',sans-serif;font-size:13px;padding:10px 12px;outline:none;transition:border-color .12s;-webkit-appearance:none;width:100%}.field.required input,.field.required select,.field.required textarea{background:#eaf1ef;border-color:var(--teal-dark)}
+.field input,.field select,.field textarea{background:var(--panel);border:1px solid var(--border2);border-radius:var(--r);color:var(--sub);font-family:'Inter',sans-serif;font-size:16px;line-height:1.4;padding:11px 13px;transition:border-color .12s;width:100%}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--teal)}
 .field select option{background:var(--panel)}
 .field textarea{resize:vertical;min-height:70px}
 .field input::placeholder,.field textarea::placeholder{color:var(--muted)}
-.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:1.5rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:1.5rem;align-items:start}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr}}
 .form-grid.full{grid-template-columns:1fr}
-.intro-wrap{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:4rem 2rem;position:relative;overflow:hidden}
-.intro-wrap::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 600px 400px at 70% 30%,rgba(61,107,99,.04),transparent 70%),radial-gradient(ellipse 400px 600px at 20% 80%,rgba(201,168,76,.03),transparent 70%);pointer-events:none}
-.intro-grid{position:absolute;inset:0;background-image:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px);background-size:60px 60px;opacity:.4;pointer-events:none}
-.intro-inner{max-width:700px;width:100%;text-align:center;position:relative;z-index:1}
-.wordmark{display:inline-flex;align-items:center;gap:10px;margin-bottom:2.5rem;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
-.eyebrow{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--teal);margin-bottom:1.25rem}
-.intro-h1{font-family:'Playfair Display',serif;font-size:clamp(2.2rem,5vw,3.6rem);font-weight:600;color:var(--white);line-height:1.1;margin-bottom:1.25rem}
-.intro-h1 em{font-style:italic;color:var(--teal)}
-.intro-sub{font-size:15px;color:var(--sub);line-height:1.75;max-width:500px;margin:0 auto 2.5rem;font-weight:300}
-.kpi-row{display:flex;justify-content:center;gap:2rem;margin-bottom:2.5rem;flex-wrap:wrap}
-.kpi-item{text-align:center}
-.kpi-num{font-family:'Playfair Display',serif;font-size:2rem;font-weight:600;color:var(--head);line-height:1;margin-bottom:.2rem}
-.kpi-lbl{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.kpi-div{width:1px;height:36px;background:var(--border2);align-self:center}
-.dim-row{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-bottom:2.5rem}
-.dim-chip{font-size:11px;font-weight:500;padding:4px 11px;border-radius:3px;border:1px solid var(--border2);color:var(--mid);background:var(--panel)}
-.intro-foot{margin-top:3rem;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:8px;justify-content:center}
-.intro-foot::before,.intro-foot::after{content:'';flex:1;max-width:80px;height:1px;background:var(--border)}
-.route-cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:2.5rem;max-width:580px;margin-left:auto;margin-right:auto}
-@media(max-width:500px){.route-cards{grid-template-columns:1fr}}
+.start{padding-block:clamp(2.5rem,5vw,4.5rem)}
+.start h1{font-size:clamp(2.1rem,4.6vw,3.2rem)}
+.start .split{grid-template-columns:1fr 1.05fr;align-items:center}
+.start .hero__sub{font-size:1.1rem;margin-top:1.1rem}
+.start .proof__v{font-size:1.7rem}
+@media(max-width:620px){.start .proof{grid-template-columns:repeat(3,auto);justify-content:start}.start .proof .proof__stat{padding-left:.9rem;border-left:1px solid var(--hair-d)}.start .proof .proof__stat:first-child{padding-left:0;border-left:0}}
+@media(max-width:860px){.start .split{grid-template-columns:1fr}}
+.keuze{background:#fff;border-radius:var(--r-lg);padding:1.6rem;color:var(--body);box-shadow:0 14px 40px -14px rgba(13,27,42,.45)}
+#app .keuze h2{color:var(--ink);font-size:var(--fs-lg);margin-bottom:.3rem}
+.keuze .uitleg{font-size:var(--fs-sm);color:var(--muted);margin-bottom:1.1rem}
+.keuze .btn-adv{width:100%;margin-top:1.1rem;font-size:1rem;padding:15px 24px}
+.extra{display:grid;grid-template-columns:1fr 1fr;gap:clamp(2rem,5vw,4rem)}
+@media(max-width:860px){.extra{grid-template-columns:1fr}}
+#app .extra h2{font-size:var(--fs-lg);margin-bottom:.7rem}
+.extra p{font-size:var(--fs-sm);margin-bottom:.8rem}
+#app .extra p{margin-bottom:.8rem}
+.extra a{color:var(--petrol);text-decoration:underline;text-underline-offset:2px}
+.dim-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:1.2rem}
+.dim-chip{font-size:13px;font-weight:500;padding:4px 11px;border-radius:var(--r);border:1px solid var(--border2);color:var(--mid);background:var(--panel)}
+.route-cards{display:grid;grid-template-columns:1fr;gap:10px}
 .sector-picker{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 @media(max-width:500px){.sector-picker{grid-template-columns:1fr}}
 .sector-pick{display:flex;flex-direction:column;gap:3px;text-align:left;background:var(--panel);border:1px solid var(--border2);border-radius:var(--r2);padding:12px 14px;cursor:pointer;transition:all .15s;font-family:inherit}
 .sector-pick:hover{border-color:var(--teal)}
-.sector-pick.sel{border-color:var(--teal);background:var(--teal-bg)}
-.sector-pick .sp-label{font-size:13px;font-weight:600;color:var(--head)}
+.sector-pick.sel{border-color:var(--teal);background:var(--teal-bg);box-shadow:inset 0 0 0 1px var(--teal)}
+.sector-pick .sp-label{font-size:15px;font-weight:600;color:var(--head)}
 .sector-pick.sel .sp-label{color:var(--teal)}
-.sector-pick .sp-hint{font-size:11px;color:var(--muted);line-height:1.5}
-.route-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;text-align:left;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:.75rem}
-.route-card:hover{border-color:var(--teal);transform:translateY(-2px)}
-.route-icon{font-size:1.4rem}
-.route-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--head);font-weight:600}
-.route-desc{font-size:12px;color:var(--mid);line-height:1.6}
+.sector-pick .sp-hint{font-size:13px;color:var(--muted);line-height:1.5}
+.route-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1rem 1.25rem;text-align:left;cursor:pointer;transition:border-color .15s;display:flex;flex-direction:column;gap:.2rem}
+.route-card:hover{border-color:var(--teal)}
+.route-title{font-family:'Newsreader',Georgia,serif;font-size:1.1rem;color:var(--head);font-weight:600}
+.route-desc{font-size:14px;color:var(--mid);line-height:1.6}
 .group-panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:2rem;margin-bottom:2rem}
-.group-panel-title{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--head);font-weight:600;margin-bottom:.4rem}
+.group-panel-title{font-family:'Newsreader',Georgia,serif;font-size:1.3rem;color:var(--head);font-weight:600;margin-bottom:.4rem}
 .group-panel-sub{font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:1.5rem}
 .code-display{font-family:'IBM Plex Mono',monospace;font-size:2.4rem;font-weight:500;color:var(--teal);letter-spacing:.2em;text-align:center;padding:1.5rem;background:var(--card);border:1px solid var(--border2);border-radius:var(--r2);margin:1.5rem 0}
-.note-box{font-size:12px;color:var(--muted);line-height:1.6;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1.5rem}
+.note-box{font-size:14px;color:var(--muted);line-height:1.6;padding:12px 14px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin-bottom:1.5rem}
 .note-box strong{color:var(--sub)}
 .prog-section{margin-bottom:2.5rem}
 .prog-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:.75rem}
-.prog-lbl{font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
-.prog-frac{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)}
-.prog-track{height:2px;background:var(--border2);border-radius:1px;position:relative;overflow:visible}
+.prog-lbl{font-size:14px;font-weight:600;color:var(--teal)}
+.prog-frac{font-size:14px;color:var(--muted)}
+.prog-track{display:none;height:2px;background:var(--border2);border-radius:1px;position:relative;overflow:visible}
 .prog-fill{height:100%;background:var(--teal);border-radius:1px;transition:width .5s cubic-bezier(.4,0,.2,1);position:relative}
 .prog-fill::after{content:'';position:absolute;right:-3px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 12px rgba(61,107,99,.5)}
-.prog-steps{display:flex;gap:3px;margin-top:10px}
-.p-step{flex:1;height:3px;border-radius:1px;background:var(--border);transition:background .3s}
+.prog-steps{display:flex;gap:4px;margin-top:10px}
+.p-step{flex:1;height:6px;padding:0;border:0;border-radius:3px;background:var(--border);transition:background .3s;cursor:default}
+.p-step.klik{cursor:pointer}
+.p-step.klik:hover{background:var(--teal)}
 .p-step.done{background:var(--teal-dark)}
 .p-step.active{background:var(--teal)}
 .sec-badge{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:500;color:var(--teal);border:1px solid var(--teal-dark);background:var(--teal-bg);padding:2px 8px;border-radius:3px;display:inline-block;margin-bottom:.6rem}
-.sec-title{font-family:'Playfair Display',serif;font-size:1.5rem;color:var(--white);font-weight:600;margin-bottom:.4rem}
-.sec-desc{font-size:14px;color:var(--mid);line-height:1.65;margin-bottom:2rem}
+.sec-title{font-family:'Newsreader',Georgia,serif;font-size:2rem;line-height:1.15;color:var(--white);font-weight:600;margin-bottom:.4rem}
+.sec-desc{font-size:16px;color:var(--mid);line-height:1.65;margin-bottom:2rem}
 .q-stack{display:flex;flex-direction:column;gap:12px;margin-bottom:2.5rem}
 .q-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem 1.5rem;transition:border-color .15s}
-.q-card.answered{border-color:var(--border2)}
+.q-card.answered{border-color:var(--teal-dark)}
 .q-row{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1rem}
-.q-text{font-size:14px;color:var(--sub);line-height:1.6;flex:1}
-.q-hint{font-size:11px;color:var(--muted);font-style:italic;margin-top:3px}
+.q-text{font-size:16px;font-weight:500;color:var(--sub);line-height:1.6;flex:1}
+.q-hint{font-size:13.5px;color:var(--muted);margin-top:3px}
 .q-val{font-family:'IBM Plex Mono',monospace;font-size:18px;font-weight:500;color:var(--muted);min-width:24px;text-align:right;flex-shrink:0;transition:color .12s}
 .q-val.set{color:var(--teal)}
 .likert{display:flex;gap:6px}
-.l-btn{flex:1;border:1px solid var(--border);background:var(--card);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;padding:9px 4px;border-radius:var(--r);cursor:pointer;transition:all .1s;text-align:center}
+.l-btn{flex:1;border:1px solid var(--border2);background:#fff;color:var(--mid);font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:500;min-height:46px;padding:9px 4px;border-radius:var(--r);cursor:pointer;transition:all .1s;text-align:center}
 .l-btn:hover{border-color:var(--border2);color:var(--sub);background:var(--panel)}
-.l-btn.sel{background:var(--teal-bg);border-color:var(--teal);color:var(--teal)}
-.likert-axis{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);letter-spacing:.05em;margin-top:6px;padding:0 2px;text-transform:uppercase}
+.l-btn.sel{background:var(--teal);border-color:var(--teal);color:#fff}
+.likert-axis{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px;padding:0 2px}
 .scan-nav{display:flex;align-items:center;justify-content:space-between;padding:1.5rem 0 0;border-top:1px solid var(--border)}
-.nav-info{font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
+.nav-info{font-size:14px;color:var(--muted)}
+@media(max-width:480px){.scan-nav{flex-wrap:wrap;gap:1rem}.nav-info{width:100%}.q-card{padding:1.1rem}.summary-box{padding:1.1rem}.score-hero{padding:1.25rem;gap:1.1rem}.sc-hdr{flex-wrap:wrap;padding:1rem}.sc-name{flex-basis:60%}}
 .r-header{border-bottom:1px solid var(--border);padding:1.5rem 0 2rem;margin-bottom:2.5rem}
 .r-brand-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
-.r-brand{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
-.r-date{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
-.kantoor-slug{font-family:'Playfair Display',serif;font-size:1rem;color:var(--teal);font-style:italic;margin-bottom:.3rem}
-.report-title{font-family:'Playfair Display',serif;font-size:clamp(1.6rem,3.5vw,2.4rem);font-weight:600;color:var(--white);line-height:1.1;margin-bottom:.5rem}
+.r-brand{font-size:12.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.r-date{font-family:'IBM Plex Mono',monospace;font-size:13px;color:var(--muted)}
+.kantoor-slug{font-family:'Newsreader',Georgia,serif;font-size:1rem;color:var(--teal);font-style:italic;margin-bottom:.3rem}
+.report-title{font-family:'Newsreader',Georgia,serif;font-size:clamp(1.6rem,3.5vw,2.4rem);font-weight:500;color:var(--white);line-height:1.1;margin-bottom:.5rem}
 .report-title em{font-style:italic;color:var(--teal)}
-.report-sub{font-size:13px;color:var(--mid);line-height:1.65}
+.report-sub{font-size:15px;color:var(--mid);line-height:1.65}
 .score-hero{display:flex;align-items:center;gap:2rem;background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:2rem 2.5rem;margin-bottom:1.25rem}
 .score-circle{position:relative;flex-shrink:0;width:110px;height:110px}
 .score-circle svg{transform:rotate(-90deg)}
 .score-inner{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.score-big{font-family:'Playfair Display',serif;font-size:2.2rem;font-weight:600;color:var(--white);line-height:1}
+.score-big{font-family:'Newsreader',Georgia,serif;font-size:2.2rem;font-weight:500;color:var(--white);line-height:1}
 .score-denom{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace}
-.score-explain{font-size:13px;color:var(--mid);line-height:1.65}
+.score-explain{font-size:16px;color:var(--mid);line-height:1.65}
 .bench-strip{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:12px 16px;margin-bottom:2rem;font-size:12px;flex-wrap:wrap}
 .bench-lbl{color:var(--muted);font-weight:500;white-space:nowrap}
 .bench-track{flex:1;min-width:120px;height:6px;background:var(--border2);border-radius:3px;position:relative}
@@ -165,17 +148,17 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 @media(max-width:560px){.dim-grid{grid-template-columns:1fr}}
 .dim-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .dim-top{display:flex;align-items:center;justify-content:space-between}
-.dim-name{font-size:12px;font-weight:500;color:var(--sub)}
+.dim-name{font-size:14.5px;font-weight:500;color:var(--sub)}
 .dim-val{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500}
 .dim-bar-bg{height:4px;background:var(--border2);border-radius:2px;overflow:hidden}
 .dim-bar{height:100%;border-radius:2px;transition:width .8s cubic-bezier(.4,0,.2,1)}
-.dim-flag{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+.dim-flag{font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
 .matrix-sec{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:2rem;margin-bottom:2.5rem}
-.matrix-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.25rem}
-.matrix-sub{font-size:12px;color:var(--muted);margin-bottom:1.5rem}
+.matrix-title{font-family:'Newsreader',Georgia,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.25rem}
+.matrix-sub{font-size:14px;color:var(--muted);margin-bottom:1.5rem}
 .matrix-body{display:flex;gap:1.5rem;align-items:flex-start;flex-wrap:wrap}
 .quadrant-list{flex:1;min-width:180px;display:flex;flex-direction:column;gap:8px}
-.q-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:var(--r);border:1px solid transparent;font-size:12px}
+.q-item{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:var(--r);border:1px solid transparent;font-size:14px}
 .q-item.active{border-color:var(--teal);background:var(--teal-bg)}
 .q-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:3px}
 .q-iname{color:var(--sub);font-weight:500;line-height:1.4}
@@ -184,29 +167,29 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 .sc-card{border-radius:var(--r2);border:1px solid var(--border);overflow:hidden}
 .sc-hdr{display:flex;align-items:center;gap:12px;padding:1rem 1.5rem;background:var(--panel);cursor:pointer;transition:background .12s}
 .sc-hdr:hover{background:var(--card)}
-.sc-rank{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;border:1px solid var(--border2);color:var(--muted);padding:2px 7px;border-radius:3px;flex-shrink:0}
+.sc-rank{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:500;border:1px solid var(--border2);color:var(--muted);padding:2px 7px;border-radius:3px;flex-shrink:0}
 .sc-rank.pri{border-color:var(--teal-dark);color:var(--teal);background:var(--teal-bg)}
-.sc-name{font-size:14px;font-weight:600;color:var(--head);flex:1}
+.sc-name{font-size:16px;font-weight:600;color:var(--head);flex:1}
 .sc-name.pri{color:var(--teal)}
-.sc-fit{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted)}
+.sc-fit{font-family:'IBM Plex Mono',monospace;font-size:14px;color:var(--muted)}
 .sc-chev{color:var(--muted);font-size:11px;transition:transform .2s}
 .sc-chev.open{transform:rotate(180deg)}
 .sc-body{padding:1.25rem 1.5rem;background:var(--card);border-top:1px solid var(--border);display:none}
 .sc-body.open{display:block}
-.actions-lbl{font-size:10px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem}
+.actions-lbl{font-size:12.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem}
 .action-items{display:flex;flex-direction:column;gap:8px}
 .action-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--panel);border-radius:var(--r);border:1px solid var(--border)}
 .act-num{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;color:var(--teal);border:1px solid var(--teal-dark);background:var(--teal-bg);padding:1px 6px;border-radius:2px;flex-shrink:0;margin-top:1px}
-.act-title{font-size:13px;color:var(--sub);font-weight:500;line-height:1.5}
-.act-desc{font-size:12px;color:var(--mid);line-height:1.5;margin-top:2px}
-.act-horizon{font-size:10px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:3px}
+.act-title{font-size:15px;color:var(--sub);font-weight:500;line-height:1.5}
+.act-desc{font-size:14px;color:var(--mid);line-height:1.5;margin-top:2px}
+.act-horizon{font-size:13px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:3px}
 .ai-panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;margin-bottom:2.5rem}
 .ai-panel-hdr{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);background:var(--card);gap:1rem;flex-wrap:wrap}
 .ai-badge-el{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:rgba(61,107,99,.12);color:var(--teal);border:1px solid var(--teal-dark)}
 .ai-title-group{display:flex;align-items:center;gap:10px}
-.ai-panel-name{font-family:'Playfair Display',serif;font-size:1rem;color:var(--head);font-weight:600}
-.ai-panel-sub{font-size:12px;color:var(--muted);margin-top:1px}
-.btn-gen{display:flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:12px;font-weight:600;padding:9px 18px;border-radius:var(--r);border:none;cursor:pointer;transition:all .12s;white-space:nowrap;flex-shrink:0}
+.ai-panel-name{font-family:'Newsreader',Georgia,serif;font-size:1rem;color:var(--head);font-weight:600}
+.ai-panel-sub{font-size:13.5px;color:var(--muted);margin-top:1px}
+.btn-gen{display:flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:12px;font-weight:600;padding:9px 18px;border-radius:var(--r);border:none;cursor:pointer;transition:all .12s;white-space:nowrap;flex-shrink:0}
 .btn-gen:hover{background:var(--teal-dim)}
 .btn-gen:disabled{background:var(--border2);color:var(--muted);cursor:default}
 .ai-body{padding:1.5rem}
@@ -216,34 +199,34 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 .ai-loading{display:flex;align-items:center;gap:12px;padding:.5rem 0;font-size:13px;color:var(--mid)}
 .ai-spinner{width:16px;height:16px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--teal);animation:spin .7s linear infinite;flex-shrink:0}
 @keyframes spin{to{transform:rotate(360deg)}}
-.ai-output{font-size:14px;color:var(--mid);line-height:1.85;max-width:100%}
-.ai-output h3{font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--head);font-weight:600;margin:2rem 0 .75rem;padding-top:1.5rem;border-top:2px solid var(--border)}
+.ai-output{font-size:16px;color:var(--mid);line-height:1.85;max-width:100%}
+.ai-output h3{font-family:'Newsreader',Georgia,serif;font-size:1.15rem;color:var(--head);font-weight:600;margin:2rem 0 .75rem;padding-top:1.5rem;border-top:2px solid var(--border)}
 .ai-output h3:first-child{margin-top:0;padding-top:0;border-top:none}
 .ai-output p{margin-bottom:.85rem;color:var(--mid)}
 .ai-output strong{color:var(--sub);font-weight:600}
 .ai-output ul{margin:.5rem 0 1rem 1.25rem;display:flex;flex-direction:column;gap:6px}
-.ai-output ul li{font-size:13px;line-height:1.7}
+.ai-output ul li{font-size:15.5px;line-height:1.7}
 .ai-output hr{border:none;border-top:1px solid var(--border);margin:1.5rem 0}
 .ai-cursor{display:inline-block;width:2px;height:14px;background:var(--teal);margin-left:2px;vertical-align:text-bottom;animation:blink .8s steps(1) infinite}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 .r-footer{border-top:1px solid var(--border);padding-top:2rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-top:1rem}
-.footer-note{font-size:12px;color:var(--muted);max-width:380px;line-height:1.6}
+.footer-note{font-size:13px;color:var(--muted);max-width:380px;line-height:1.6}
 .footer-btns{display:flex;gap:10px;flex-wrap:wrap}
-.btn-print{background:transparent;border:1px solid var(--border2);color:var(--mid);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;padding:10px 18px;border-radius:var(--r);cursor:pointer;transition:all .12s}
+.btn-print{background:transparent;border:1px solid var(--border2);color:var(--mid);font-family:'Inter',sans-serif;font-size:13px;font-weight:500;padding:10px 18px;border-radius:var(--r);cursor:pointer;transition:all .12s}
 .btn-print:hover{border-color:var(--mid);color:var(--sub)}
-.btn-restart{background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer;transition:all .12s}
+.btn-restart{background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer;transition:all .12s}
 .btn-restart:hover{background:var(--teal-dim)}
 .dash-head{margin-bottom:2.5rem}
-.dash-title{font-family:'Playfair Display',serif;font-size:2rem;color:var(--white);font-weight:600;margin-bottom:.4rem}
+.dash-title{font-family:'Newsreader',Georgia,serif;font-size:2rem;color:var(--white);font-weight:600;margin-bottom:.4rem}
 .dash-title em{font-style:italic;color:var(--teal)}
 .dash-sub{font-size:13px;color:var(--mid)}
 .dash-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:2.5rem}
 @media(max-width:600px){.dash-stats{grid-template-columns:repeat(2,1fr)}}
 .stat-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;text-align:center}
-.stat-num{font-family:'Playfair Display',serif;font-size:2rem;font-weight:600;color:var(--head);line-height:1;margin-bottom:.3rem}
+.stat-num{font-family:'Newsreader',Georgia,serif;font-size:2rem;font-weight:600;color:var(--head);line-height:1;margin-bottom:.3rem}
 .stat-lbl{font-size:11px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .radar-wrap{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.5rem;margin-bottom:2rem}
-.radar-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.25rem}
+.radar-title{font-family:'Newsreader',Georgia,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.25rem}
 .radar-sub{font-size:12px;color:var(--muted);margin-bottom:1.25rem}
 .office-list{display:flex;flex-direction:column;gap:10px;margin-bottom:2.5rem}
 .office-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden}
@@ -276,7 +259,7 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 .loading-screen .ai-spinner{width:32px;height:32px;border-width:3px}
 .loading-screen p{font-size:14px;color:var(--mid)}
 .error-screen{text-align:center;padding:4rem 2rem}
-.error-screen h3{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--head);margin-bottom:.75rem}
+.error-screen h3{font-family:'Newsreader',Georgia,serif;font-size:1.4rem;color:var(--head);margin-bottom:.75rem}
 .error-screen p{font-size:14px;color:var(--mid);margin-bottom:1.5rem}
 @media(max-width:480px){.matrix-sec{padding:1rem}.matrix-body{flex-direction:column}.quadrant-list{width:100%}}
 @media print{
@@ -292,10 +275,11 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
   .sc-body{display:block!important}
   .btn-gen,.btn-print,.btn-restart,.btn-ghost,.footer-btns{display:none!important}
   .r-footer{border-top:1px solid #ddd;padding-top:1rem}
-  header,footer{display:none!important}
+  header,footer,.nav,.foot{display:none!important}
+  #app{font-size:12px}
 }
 .ai-generating{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3rem 2rem;text-align:center;gap:1.5rem}
-.ai-gen-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--head);font-weight:600}
+.ai-gen-title{font-family:'Newsreader',Georgia,serif;font-size:1.1rem;color:var(--head);font-weight:600}
 .ai-gen-bar-wrap{width:280px;height:6px;background:var(--border2);border-radius:3px;overflow:hidden}
 .ai-gen-bar{height:100%;background:var(--teal);border-radius:3px;width:0%;transition:width 1.5s ease}
 .ai-gen-steps{display:flex;flex-direction:column;gap:6px;text-align:left;min-width:220px;margin-top:.5rem}
@@ -305,19 +289,64 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--b
 .ai-gen-dot{width:6px;height:6px;border-radius:50%;background:var(--border2);flex-shrink:0;transition:background .3s}
 .ai-gen-step.active .ai-gen-dot{background:var(--teal);box-shadow:0 0 8px rgba(61,107,99,.4)}
 .ai-gen-step.done .ai-gen-dot{background:var(--teal)}
-@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-.anim{animation:fadeUp .35s ease forwards}
-.a1{animation-delay:.06s;opacity:0}.a2{animation-delay:.12s;opacity:0}.a3{animation-delay:.18s;opacity:0}.a4{animation-delay:.24s;opacity:0}
 .summary-box{background:var(--panel);border:1px solid var(--border);border-left:4px solid var(--teal);border-radius:0 var(--r2) var(--r2) 0;padding:1.5rem 2rem;margin-bottom:2rem}
-.summary-box h4{font-family:'Playfair Display',serif;font-size:1rem;color:var(--head);font-weight:600;margin-bottom:.75rem}
-.summary-box p{font-size:14px;color:var(--mid);line-height:1.75;margin-bottom:.5rem}
+.summary-box h4{font-family:'Newsreader',Georgia,serif;font-size:1rem;color:var(--head);font-weight:600;margin-bottom:.75rem}
+.summary-box p{font-size:15.5px;color:var(--mid);line-height:1.75;margin-bottom:.5rem}
 .summary-box p:last-child{margin-bottom:0}
 </style>
 </head>
 <body>
-<a href="https://koersvoormorgen.nl/" aria-label="Terug naar koersvoormorgen.nl"
-   style="position:fixed;top:12px;left:14px;z-index:9998;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;background:rgba(13,27,42,.92);border:1px solid #24384a;font:600 12px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#e6edf2;text-decoration:none">&larr; koersvoormorgen.nl</a>
-<div id="app"></div>
+<header class="nav">
+  <div class="nav__in">
+    <a class="nav__brand" href="./">Koers voor <b>Morgen</b></a>
+    <button class="nav__toggle" aria-label="Menu" aria-expanded="false">&#9776;</button>
+    <nav class="nav__links" aria-label="Hoofdnavigatie">
+      <a href="./platform/">Platform</a>
+      <a href="./m-en-a-expertise/">M&amp;A Expertise</a>
+      <a href="./cases/">Cases</a>
+      <a href="./inzichten/">Inzichten</a>
+      <a href="./bedrijfsscan.html">Bedrijfsscan</a>
+      <a class="nav__cta" href="./afspraak.html">Plan een gesprek</a>
+      <a class="nav__login" href="./inloggen.html">Inloggen</a>
+    </nav>
+  </div>
+</header>
+<main id="app"></main>
+<footer class="foot">
+  <div class="foot__grid">
+    <div class="foot__brand"><b>Koers voor Morgen</b>Van complexiteit naar koers, van besluit naar beweging.</div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="./platform/">Overzicht</a></li>
+      <li><a href="./platform/dataroom-en-fases.html">Dataroom &amp; fases</a></li>
+      <li><a href="./platform/ai-signalen.html">AI-signalen</a></li>
+      <li><a href="./platform/beveiliging-en-gegevens.html">Beveiliging &amp; gegevens</a></li>
+      <li><a href="./platform/voor-adviseurs.html">Voor adviseurs</a></li>
+      <li><a href="./platform/matching.html">Matching <span style="color:var(--muted-d)">(b&#232;ta)</span></a></li>
+    </ul></div>
+    <div><h4>M&amp;A Expertise</h4><ul>
+      <li><a href="./m-en-a-expertise/">Overzicht</a></li>
+      <li><a href="./m-en-a-expertise/complexe-transacties.html">Complexe transacties</a></li>
+      <li><a href="./m-en-a-expertise/due-diligence-begeleiding.html">Due diligence</a></li>
+      <li><a href="./m-en-a-expertise/integratie-en-pmi.html">Integratie &amp; PMI</a></li>
+      <li><a href="./m-en-a-expertise/regie.html">Regie</a></li>
+    </ul></div>
+    <div><h4>Meer</h4><ul>
+      <li><a href="./bedrijfsscan.html">Bedrijfsscan</a></li>
+      <li><a href="./cases/">Cases</a></li>
+      <li><a href="./inzichten/">Inzichten</a></li>
+      <li><a href="./contact.html">Contact</a></li>
+      <li><a href="./inloggen.html">Inloggen</a></li>
+    </ul></div>
+  </div>
+  <div class="foot__legal">
+    <span>&copy; 2026 Bisschops Financing B.V.</span>
+    <a href="./privacy.html">Privacyverklaring</a>
+    <a href="./voorwaarden.html">Voorwaarden</a>
+    <a href="https://www.linkedin.com/in/marcelbisschops">LinkedIn</a>
+    <a href="mailto:marcel@bisschopsfinancing.nl">marcel@bisschopsfinancing.nl</a>
+    <a href="tel:+31638689888">+31 6 38 68 98 88</a>
+  </div>
+</footer>
 <script>
 
 /* ======== CONFIG ======== */
@@ -1748,45 +1777,29 @@ function render(){
 }
 
 function rIntro(){
-  const vragenTotaal=SECTIONS.reduce((n,sec)=>n+sec.questions.length,0);
-  const scenarioTotaal=Object.keys(SCENARIOS).length;
-  const sectorKnoppen=SECTOR_KEUZE.map(o=>`<button type="button" aria-pressed="${!!(ST._sectorGekozen&&ST.sector===o.k)}" class="sector-pick${(ST._sectorGekozen&&ST.sector===o.k)?' sel':''}" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('');
-  const sectorGekozen=ST._sectorGekozen;
-  return`<div class="intro-wrap"><div class="intro-grid"></div><div class="intro-inner"><div class="wordmark"><div class="wdot"></div>${BRAND.platform}<div class="wdot"></div></div><div class="eyebrow">Strategisch analyse-instrument &middot; AI-powered</div><h1 class="intro-h1">Strategische <em>Bedrijfs</em>scan</h1><p class="intro-sub">Een PE-ge\xefnspireerde analyse van uw onderneming. In 10 minuten een volledig strategisch profiel, positioneringsmatrix en AI-adviesrapport op maat.</p><div class="kpi-row"><div class="kpi-item"><div class="kpi-num">${SECTIONS.length}</div><div class="kpi-lbl">Dimensies</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">${vragenTotaal}</div><div class="kpi-lbl">Vragen</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">${scenarioTotaal}</div><div class="kpi-lbl">Scenario&#39;s</div></div><div class="kpi-div"></div><div class="kpi-item"><div class="kpi-num">AI</div><div class="kpi-lbl">Advies</div></div></div><div style="max-width:580px;margin:0 auto 1.75rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:.6rem">Kies uw sector om te starten</div><div class="sector-picker">${sectorKnoppen}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden op uw sector afgestemd. Meer sectoren volgen.</div><div style="margin-top:1.25rem"><button type="button" class="btn-adv" id="start-knop" style="font-size:15px;padding:14px 32px">Start de scan</button></div><div id="sector-nudge" role="alert" style="display:none;font-size:12px;font-weight:600;color:var(--gold);margin-top:.6rem">&#9888; Kies eerst hierboven uw sector &#8212; de scan wordt daarop afgestemd.</div></div><div class="dim-row">${SECTIONS.map(s=>`<span class="dim-chip">${s.label}</span>`).join('')}</div><div style="margin-bottom:2rem">
-<div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-bottom:.75rem">Voor \xe9\xe9n ${SL().zn}</div>
-<div class="route-cards" style="max-width:580px;margin:0 auto 1.5rem">
-<div class="route-card highlight" id="route-solo" role="button" tabindex="0" style="border:2px solid var(--teal);background:var(--teal-bg)">
-<div class="route-icon">&#9672;</div>
-<div class="route-title" style="color:var(--teal)">Start individuele scan</div>
-<div class="route-desc">Vul de scan in en ontvang direct uw persoonlijk strategisch rapport met AI-advies op maat. In 10 minuten compleet.</div>
-<div style="margin-top:.75rem;font-size:12px;font-weight:600;color:var(--teal)">\u2192 Direct starten</div>
-</div>
-<div class="route-card" id="route-rapport" role="button" tabindex="0" style="border:1px solid var(--border2)">
-<div class="route-icon">&#128274;</div>
-<div class="route-title">Rapport ophalen</div>
-<div class="route-desc">Eerder een scan gedaan? Haal uw rapport op met uw persoonlijke rapportcode.</div>
-<div style="margin-top:.75rem;font-size:12px;font-weight:600;color:var(--mid)">\u2192 Code invoeren</div>
-</div>
-</div>
-<div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:.75rem">Voor meerdere kantoren</div>
-<div class="route-cards" style="max-width:580px;margin:0 auto">
-<div class="route-card" id="route-group-create" role="button" tabindex="0">
-<div class="route-icon">\u229e</div>
-<div class="route-title">Groep aanmaken</div>
-<div class="route-desc">Maak een groepscode aan en nodig kantoren uit. U beheert het vergelijkingsdashboard.</div>
-</div>
-<div class="route-card" id="route-group-join" role="button" tabindex="0">
-<div class="route-icon">\u2295</div>
-<div class="route-title">Deelnemen aan groep</div>
-<div class="route-desc">U heeft een groepscode ontvangen en wilt uw scan indienen voor benchmarkvergelijking.</div>
-</div>
-<div class="route-card" id="route-dashboard" role="button" tabindex="0">
-<div class="route-icon">\u25a4</div>
-<div class="route-title">Dashboard bekijken</div>
-<div class="route-desc">Bekijk alle ingediende scans, benchmarks en vergelijkingen van uw groep.</div>
-</div>
-</div>
-</div><div class="intro-foot">Vertrouwelijk &middot; Gebaseerd op PE &amp; M&amp;A-criteria &middot; Powered by Claude AI</div><div style="margin-top:1rem;max-width:540px;margin-left:auto;margin-right:auto"><div style="background:var(--panel);border:1px solid var(--teal);border-radius:var(--r2);padding:1.25rem;text-align:left;margin-bottom:1rem"><div style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-bottom:.5rem">Wat is ${BRAND.platform}?</div><p style="font-size:12px;color:var(--mid);line-height:1.7;margin-bottom:.5rem">${BRAND.platform} is een strategisch zelfanalyse-instrument voor ${sectorGekozen?SL().introWat:'ondernemingen in de accountancy, het mkb, de zorg, IT &amp; software en de verhuisbranche'}. De scan geeft inzicht in uw positie op elf strategische dimensies en maakt inzichtelijk hoe klaar uw ${sectorGekozen?SL().zn:'onderneming'} is voor de volgende fase - van groei en automatisering tot samenwerking, fusie of overdracht.</p><p style="font-size:11px;color:var(--muted);line-height:1.6"><strong style="color:var(--sub)">Let op:</strong> Deze scan is uitsluitend bedoeld voor ${sectorGekozen?SL().znMv:'ondernemingen'} zelf. Het gebruik door M&amp;A-adviseurs of intermediairs voor klantanalyse zonder licentieafspraak met ${BRAND.bedrijfKort} is niet toegestaan.</p></div><div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7;padding:8px 0">&#128274; Versleuteld via HTTPS &middot; Opgeslagen bij Cloudflare binnen de Europese Unie (EU-jurisdictie) &middot; Verwerking conform AVG &middot; <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div style="font-size:11px;color:var(--muted);text-align:center;margin-top:.5rem">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div></div></div></div>`;}
+  const g=ST._sectorGekozen;
+  const vragen=SECTIONS.reduce((n,x)=>n+x.questions.length,0);
+  const sectorKnoppen=SECTOR_KEUZE.map(o=>{const aan=g&&ST.sector===o.k;return `<button type="button" aria-pressed="${aan}" class="sector-pick${aan?' sel':''}" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`;}).join('');
+  return `<section class="section s-dark s-bg start" style="--bg:url(/assets/img/bedrijfsscan-polder.jpg); --bg-pos:center 30%"><div class="wrap split">
+<div><p class="eyebrow">Gratis bedrijfsscan</p><h1>Waar staat uw onderneming?</h1>
+<p class="hero__sub">Beantwoord een reeks korte stellingen en zie direct waar uw onderneming sterk staat, waar de risico\u2019s zitten en welke scenario\u2019s daarbij passen. U sluit af met een adviesrapport op maat.</p>
+<div class="proof"><div class="proof__stat"><div class="proof__v">${SECTIONS.length}</div><div class="proof__k">dimensies</div></div><div class="proof__stat"><div class="proof__v">${vragen}</div><div class="proof__k">stellingen</div></div><div class="proof__stat"><div class="proof__v">\xb1 15</div><div class="proof__k">minuten</div></div></div></div>
+<div class="keuze"><h2>In welke sector werkt u?</h2><div class="uitleg">De stellingen en scenario\u2019s worden op uw sector afgestemd.</div><div class="sector-picker">${sectorKnoppen}</div>
+<button type="button" class="btn-adv" id="start-knop">Start de scan</button>
+<div id="sector-nudge" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-top:.8rem">Kies eerst hierboven uw sector.</div></div>
+</div></section>
+<section class="section s-light section--tight"><div class="wrap extra">
+<div><h2>Wat meet de scan?</h2><div class="dim-row">${SECTIONS.map(x=>`<span class="dim-chip">${x.label}</span>`).join('')}</div>
+<p>De scan geeft inzicht in uw positie op elf strategische dimensies en maakt zichtbaar hoe klaar uw ${g?SL().zn:'onderneming'} is voor de volgende fase: groei, samenwerking, fusie of overdracht.</p>
+<p>De uitkomst berust op uw eigen antwoorden en is een indicatie, geen formeel advies of waardering. De scan is bedoeld voor ${g?SL().znMv:'ondernemingen'} zelf. Gebruik door M&amp;A-adviseurs of intermediairs voor klantanalyse vraagt een licentieafspraak met ${BRAND.bedrijfKort}.</p>
+<p>Uw gegevens worden versleuteld verzonden en gebruikt om het rapport te maken en te bewaren. Lees meer in de <a href="privacy.html">privacyverklaring</a>.</p></div>
+<div><h2>Al eerder een scan gedaan of samen met anderen?</h2><div class="route-cards">
+<div class="route-card" id="route-rapport" role="button" tabindex="0"><div class="route-title">Rapport ophalen</div><div class="route-desc">Haal uw rapport op met uw persoonlijke rapportcode.</div></div>
+<div class="route-card" id="route-group-create" role="button" tabindex="0"><div class="route-title">Groep aanmaken</div><div class="route-desc">Nodig meerdere ondernemingen uit en vergelijk de uitkomsten.</div></div>
+<div class="route-card" id="route-group-join" role="button" tabindex="0"><div class="route-title">Deelnemen aan een groep</div><div class="route-desc">U heeft een groepscode ontvangen.</div></div>
+<div class="route-card" id="route-dashboard" role="button" tabindex="0"><div class="route-title">Groepsdashboard bekijken</div><div class="route-desc">Bekijk de ingediende scans van uw groep.</div></div>
+</div></div></div></section>`;
+}
 
 function rGroupCreate(){return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">Groep aanmaken</div></div><div class="group-panel anim"><div class="group-panel-title">Nieuwe groep aanmaken</div><div class="group-panel-sub">Na aanmaken kunt u de code direct kopiëren en opslaan.</div><div class="form-grid full"><div class="field"><label>Naam van de groep</label><input type="text" id="gc-name" placeholder="Naam van de groep"></div></div>
 <div class="note-box" style="border-color:var(--teal)"><strong>Dashboard zichtbaarheid:</strong><label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;cursor:pointer;font-size:13px;color:var(--sub)"><input type="checkbox" id="gc-public" checked style="width:16px;height:16px;accent-color:var(--teal);margin-top:2px;flex-shrink:0"><span>Deelnemers mogen het volledige dashboard zien, inclusief scores van andere kantoren</span></label></div>
@@ -1820,7 +1833,7 @@ function rGroupJoin(){return`<div class="page-wrap narrow"><div class="page-hdr"
 function rRapportOphalen(){
   return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">Rapport ophalen</div></div>
 <div class="intake-wrap">
-  <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;font-weight:600;color:var(--head);margin-bottom:.5rem">Uw rapport ophalen</h2>
+  <h2 style="font-family:'Newsreader',Georgia,serif;font-size:1.4rem;font-weight:600;color:var(--head);margin-bottom:.5rem">Uw rapport ophalen</h2>
   <p style="font-size:14px;color:var(--muted);margin-bottom:1.5rem">Voer uw rapportcode in om uw eerder gemaakte scan terug te zien.</p>
   <div class="field required"><label>Rapportcode</label><input id="rapport-code-input" type="text" placeholder="Rapportcode" style="text-transform:uppercase;letter-spacing:.05em" maxlength="20"/></div>
   <div id="rapport-error" style="color:var(--red);font-size:13px;margin-top:.5rem;display:none">Rapportcode niet gevonden. Controleer de code en probeer opnieuw.</div>
@@ -1834,14 +1847,14 @@ function rDashboardError(){return`<div class="page-wrap narrow"><div class="page
 
 function rIntake(){
   const p=ST.profile;
-  return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">STAP 1 \u2014 ${SL().profielTitel}</div></div><div class="anim"><div style="font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--white);font-weight:600;margin-bottom:.5rem">Vertel ons over uw ${SL().zn}</div><div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:2rem">Deze gegevens personaliseren uw AI-adviesrapport.${ST.groupId?` <span style="color:var(--teal)">Deelname aan groep <strong>${ST.groupId}</strong>.</span>`:''}</div></div>${!ST._sectorGekozen?`<div style="max-width:580px;margin:0 0 1.5rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">&#9888; Kies eerst uw sector</div><div class="sector-picker">${SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('')}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden hierop afgestemd.</div></div>`:''}<div style="font-size:11px;color:var(--muted);margin-bottom:1rem">Velden met een * zijn verplicht, de overige zijn optioneel.</div><div style="background:linear-gradient(135deg,var(--teal-bg) 0%,var(--panel) 100%);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:.75rem"><div style="font-size:1.25rem;flex-shrink:0">&#128161;</div><div><div style="font-size:13px;font-weight:600;color:var(--head);margin-bottom:.3rem">Hoe meer context, hoe scherper het advies</div><div style="font-size:12px;color:var(--mid);line-height:1.65">De verplichte velden leveren al een volledig rapport. Door ook uw specialisme, doelgroep, software en context in te vullen wordt het advies specifieker &#8212; afgestemd op uw situatie, niet op de sector als geheel.</div></div></div><div class="form-grid anim a1"><div class="field required" style="grid-column:1/-1"><label for="f-kantoortype">${SL().typeLabel}</label>${isAccountancyScan()?`<select id="f-kantoortype"><option value="">Selecteer...</option><option value="accountantskantoor"${p.kantoorType==='accountantskantoor'?' selected':''}>Accountantskantoor</option><option value="administratiekantoor"${p.kantoorType==='administratiekantoor'?' selected':''}>Administratiekantoor</option></select>`:`<input type="text" id="f-kantoortype" value="${p.kantoorType&&p.kantoorType!=='onbekend'?esc(p.kantoorType):''}">`}</div><div class="field required" style="position:relative"><label for="f-naam">Naam ${SL().zn}</label><input type="text" id="f-naam" placeholder="Naam ${SL().zn}" value="${esc(p.naam)}"></div><div class="field"><label for="f-email">E-mailadres (optioneel)</label><input type="email" id="f-email" placeholder="E-mailadres" value="${esc(p.email)}"></div><div class="field"><label for="f-regio">Regio</label><input type="text" id="f-regio" placeholder="Regio" value="${esc(p.regio)}"></div><div class="field required" style="position:relative"><label for="f-fte">Aantal medewerkers (exact)</label><input type="number" id="f-fte" min="1" max="999" value="${esc(p.fte)}"></div><div class="field required" style="position:relative"><label for="f-omzet">Jaaromzet</label><input type="text" id="f-omzet" placeholder="Jaaromzet in euro's" value="${esc(p.omzet)}"></div><div class="field"><label for="f-spec">Specialisme of niche</label><input type="text" id="f-spec" placeholder="Specialisme of niche" value="${esc(p.specialisme)}"></div><div class="field"><label for="f-doel">Primaire doelgroep</label><input type="text" id="f-doel" placeholder="Primaire doelgroep" value="${esc(p.doelgroep)}"></div><div class="field"><label for="f-sw">Gebruikte software</label><input type="text" id="f-sw" placeholder="Gebruikte software" value="${esc(p.software)}"></div><div class="field"${isAccountancyScan()?'':' style="display:none"'}><label for="f-sbi">SBI-code (optioneel)</label><select id="f-sbi"><option value="">Selecteer SBI-code...</option><optgroup label="Accountancy"><option value="6920" ${p.sbi==='6920'?' selected':''}>6920 — Accountancy en belastingadvies</option><option value="6920.1" ${p.sbi==='6920.1'?' selected':''}>6920.1 — Registeraccountants en AA-accountants</option><option value="6920.2" ${p.sbi==='6920.2'?' selected':''}>6920.2 — Overige accountancy</option></optgroup><optgroup label="Belastingadvies"><option value="6920.3" ${p.sbi==='6920.3'?' selected':''}>6920.3 — Belastingadviseurs</option></optgroup><optgroup label="Administratie"><option value="6920.4" ${p.sbi==='6920.4'?' selected':''}>6920.4 — Administratiekantoren</option><option value="6920.5" ${p.sbi==='6920.5'?' selected':''}>6920.5 — Salarisadministratie</option></optgroup><optgroup label="Advies"><option value="7022" ${p.sbi==='7022'?' selected':''}>7022 — Bedrijfsadvies en managementconsultancy</option><option value="6619" ${p.sbi==='6619'?' selected':''}>6619 — Overige financiële dienstverlening</option></optgroup></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Uw SBI-code staat op het KVK-uittreksel. Maakt benchmarks nauwkeuriger.</div></div><div class="field required" style="position:relative"><label for="f-ebitda">EBITDA-marge</label><input type="text" id="f-ebitda" placeholder="EBITDA-marge in %" value="${esc(p.ebitda)}"></div><div class="field required" style="position:relative"><label for="f-recurring">Aandeel vaste omzet</label><input type="text" id="f-recurring" placeholder="Aandeel vaste omzet in %" value="${esc(p.recurring)}"></div><div class="field required"><label for="f-ambitie">Strategische ambitie</label><select id="f-ambitie"><option value="">Selecteer...</option>${['Stabiel houden','Groeien (organisch)','Groeien (via overnames)','Fusie of samenwerking','Verkoop','Opvolging regelen'].map(v=>`<option${p.ambitie===v?' selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-grid full anim a2"><div class="field"><label for="f-context">Aanvullende context (optioneel)</label><textarea id="f-context" placeholder="Wat speelt er momenteel?">${esc(p.context)}</textarea><div style="font-size:12px;color:var(--muted,#647581);margin-top:4px">Noem hier geen namen van personen of klanten en geen afkorting van uw bedrijfsnaam. De bedrijfsnaam zelf en contactgegevens halen wij weg voordat de tekst wordt geanalyseerd.</div></div></div><div class="note-box anim a2"><strong>Privacy:</strong> Gegevens worden alleen gebruikt voor uw rapport en eventuele groepsvergelijking. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div id="intake-fout" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-bottom:1rem"></div><div class="scan-nav anim a3"><button class="btn-ghost" id="back-intro">Terug</button><button type="button" class="btn-adv" id="start-scan">Naar de vragenlijst</button></div></div>`;
+  return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">${SL().profielTitel}</div></div><div class="anim"><div style="font-family:'Newsreader',Georgia,serif;font-size:1.8rem;color:var(--white);font-weight:600;margin-bottom:.5rem">Vertel ons over uw ${SL().zn}</div><div style="font-size:15px;color:var(--mid);line-height:1.65;margin-bottom:2rem">Deze gegevens personaliseren uw AI-adviesrapport.${ST.groupId?` <span style="color:var(--teal)">Deelname aan groep <strong>${ST.groupId}</strong>.</span>`:''}</div></div>${!ST._sectorGekozen?`<div style="max-width:580px;margin:0 0 1.5rem"><div style="font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">&#9888; Kies eerst uw sector</div><div class="sector-picker">${SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('')}</div><div style="font-size:13px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden hierop afgestemd.</div></div>`:''}<div style="font-size:13px;color:var(--muted);margin-bottom:1rem">Velden met een * zijn verplicht, de overige zijn optioneel.</div><div style="background:linear-gradient(135deg,var(--teal-bg) 0%,var(--panel) 100%);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:.75rem"><div><div style="font-size:13px;font-weight:600;color:var(--head);margin-bottom:.3rem">Hoe meer context, hoe scherper het advies</div><div style="font-size:14px;color:var(--mid);line-height:1.65">De verplichte velden leveren al een volledig rapport. Door ook uw specialisme, doelgroep, software en context in te vullen wordt het advies specifieker: afgestemd op uw situatie, niet op de sector als geheel.</div></div></div><div class="form-grid anim a1"><div class="field required" style="grid-column:1/-1"><label for="f-kantoortype">${SL().typeLabel}</label>${isAccountancyScan()?`<select id="f-kantoortype"><option value="">Selecteer...</option><option value="accountantskantoor"${p.kantoorType==='accountantskantoor'?' selected':''}>Accountantskantoor</option><option value="administratiekantoor"${p.kantoorType==='administratiekantoor'?' selected':''}>Administratiekantoor</option></select>`:`<input type="text" id="f-kantoortype" value="${p.kantoorType&&p.kantoorType!=='onbekend'?esc(p.kantoorType):''}">`}</div><div class="field required" style="position:relative"><label for="f-naam">Naam ${SL().zn}</label><input type="text" id="f-naam" placeholder="Naam ${SL().zn}" value="${esc(p.naam)}"></div><div class="field"><label for="f-email">E-mailadres (optioneel)</label><input type="email" id="f-email" placeholder="E-mailadres" value="${esc(p.email)}"></div><div class="field"><label for="f-regio">Regio</label><input type="text" id="f-regio" placeholder="Regio" value="${esc(p.regio)}"></div><div class="field required" style="position:relative"><label for="f-fte">Aantal medewerkers (exact)</label><input type="number" id="f-fte" min="1" max="999" value="${esc(p.fte)}"></div><div class="field required" style="position:relative"><label for="f-omzet">Jaaromzet</label><input type="text" id="f-omzet" placeholder="Jaaromzet in euro's" value="${esc(p.omzet)}"></div><div class="field"><label for="f-spec">Specialisme of niche</label><input type="text" id="f-spec" placeholder="Specialisme of niche" value="${esc(p.specialisme)}"></div><div class="field"><label for="f-doel">Primaire doelgroep</label><input type="text" id="f-doel" placeholder="Primaire doelgroep" value="${esc(p.doelgroep)}"></div><div class="field"><label for="f-sw">Gebruikte software</label><input type="text" id="f-sw" placeholder="Gebruikte software" value="${esc(p.software)}"></div><div class="field"${isAccountancyScan()?'':' style="display:none"'}><label for="f-sbi">SBI-code (optioneel)</label><select id="f-sbi"><option value="">Selecteer SBI-code...</option><optgroup label="Accountancy"><option value="6920" ${p.sbi==='6920'?' selected':''}>6920 — Accountancy en belastingadvies</option><option value="6920.1" ${p.sbi==='6920.1'?' selected':''}>6920.1 — Registeraccountants en AA-accountants</option><option value="6920.2" ${p.sbi==='6920.2'?' selected':''}>6920.2 — Overige accountancy</option></optgroup><optgroup label="Belastingadvies"><option value="6920.3" ${p.sbi==='6920.3'?' selected':''}>6920.3 — Belastingadviseurs</option></optgroup><optgroup label="Administratie"><option value="6920.4" ${p.sbi==='6920.4'?' selected':''}>6920.4 — Administratiekantoren</option><option value="6920.5" ${p.sbi==='6920.5'?' selected':''}>6920.5 — Salarisadministratie</option></optgroup><optgroup label="Advies"><option value="7022" ${p.sbi==='7022'?' selected':''}>7022 — Bedrijfsadvies en managementconsultancy</option><option value="6619" ${p.sbi==='6619'?' selected':''}>6619 — Overige financiële dienstverlening</option></optgroup></select><div style="font-size:13px;color:var(--muted);margin-top:4px">Uw SBI-code staat op het KVK-uittreksel. Maakt benchmarks nauwkeuriger.</div></div><div class="field required" style="position:relative"><label for="f-ebitda">EBITDA-marge</label><input type="text" id="f-ebitda" placeholder="EBITDA-marge in %" value="${esc(p.ebitda)}"></div><div class="field required" style="position:relative"><label for="f-recurring">Aandeel vaste omzet</label><input type="text" id="f-recurring" placeholder="Aandeel vaste omzet in %" value="${esc(p.recurring)}"></div><div class="field required"><label for="f-ambitie">Strategische ambitie</label><select id="f-ambitie"><option value="">Selecteer...</option>${['Stabiel houden','Groeien (organisch)','Groeien (via overnames)','Fusie of samenwerking','Verkoop','Opvolging regelen'].map(v=>`<option${p.ambitie===v?' selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-grid full anim a2"><div class="field"><label for="f-context">Aanvullende context (optioneel)</label><textarea id="f-context" placeholder="Wat speelt er momenteel?">${esc(p.context)}</textarea><div style="font-size:12px;color:var(--muted,#647581);margin-top:4px">Noem hier geen namen van personen of klanten en geen afkorting van uw bedrijfsnaam. De bedrijfsnaam zelf en contactgegevens halen wij weg voordat de tekst wordt geanalyseerd.</div></div></div><div class="note-box anim a2"><strong>Privacy:</strong> Gegevens worden alleen gebruikt voor uw rapport en eventuele groepsvergelijking. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div id="intake-fout" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-bottom:1rem"></div><div class="scan-nav anim a3"><button class="btn-ghost" id="back-intro">Terug</button><button type="button" class="btn-adv" id="start-scan">Naar de vragenlijst</button></div></div>`;
 }
 
 function rQuestions(){
   const sec=SECTIONS[ST.section];const total=SECTIONS.length;
   const isLast=ST.section===total-1;
-  const steps=SECTIONS.map((_,i)=>`<div class="p-step${i<ST.section?' done':i===ST.section?' active':''}"></div>`).join('');
-  return`<div class="page-wrap"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step mono">STAP ${ST.section+1}/${total}</div></div><div class="prog-section"><div class="prog-top"><div class="prog-lbl">${sec.label}</div><div class="prog-frac">${ST.section+1} / ${total}</div></div><div class="prog-track"><div class="prog-fill" style="width:${(ST.section/total)*100}%"></div></div><div class="prog-steps">${steps}</div></div><div class="anim"><span class="sec-badge">${sec.icon}</span><div class="sec-title">${sec.label}</div><div class="sec-desc">${sec.desc}</div></div><div class="q-stack">${sec.questions.map((q,qi)=>{const v=ST.answers[q.id];return q.type==='select' ? `<div data-vraag="${q.id}" class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><select class="q-select" data-q="${q.id}" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;margin-top:4px;color:var(--sub)"><option value="">Selecteer...</option>${q.options?q.options.map((o,oi)=>`<option value="${oi+1}" ${v===oi+1?'selected':''} >${o}</option>`).join(''):''}` + `</select></div>` : `<div data-vraag="${q.id}" class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><div class="likert">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n} van 5" aria-pressed="${v===n}" class="l-btn${v===n?' sel':''}" data-q="${q.id}" data-v="${n}">${n}</button>`).join('')}</div><div class="likert-axis"><span>1 = Helemaal niet</span><span>5 = Volledig</span></div></div>`;}).join('')}</div><div id="vraag-fout" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-bottom:1rem"></div><div class="scan-nav"><div class="nav-info"><span id="vraag-teller">${Object.keys(ST.answers).length}</span> / ${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} beantwoord</div><div style="display:flex;gap:10px"><button type="button" class="btn-ghost" id="prev-btn">Terug</button><button type="button" class="btn-adv" id="next-btn">${isLast?'Genereer rapport':'Volgende'}</button></div></div></div>`;
+  const steps=SECTIONS.map((x,i)=>{const af=x.questions.every(q=>ST.answers[q.id]!==undefined),kan=i!==ST.section&&(af||SECTIONS.slice(0,i).every(y=>y.questions.every(q=>ST.answers[q.id]!==undefined)));return `<button type="button" class="p-step${i===ST.section?' active':af?' done':''}${kan?' klik':''}" data-stap="${i}" ${kan?'':'disabled'} ${i===ST.section?'aria-current="step"':''} title="${x.label}" aria-label="Onderdeel ${i+1}: ${x.label}${af?', ingevuld':''}"></button>`;}).join('');
+  return`<div class="page-wrap"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">Vragenlijst</div></div><div class="prog-section"><div class="prog-top"><div class="prog-lbl">${sec.label}</div><div class="prog-frac">Onderdeel ${ST.section+1} van ${total}</div></div><div class="prog-track"><div class="prog-fill" style="width:${(ST.section/total)*100}%"></div></div><div class="prog-steps">${steps}</div></div><div class="anim"><div class="sec-title">${sec.label}</div><div class="sec-desc">${sec.desc}</div></div><div class="q-stack">${sec.questions.map((q,qi)=>{const v=ST.answers[q.id];return q.type==='select' ? `<div data-vraag="${q.id}" class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><select class="q-select" data-q="${q.id}" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-size:13px;margin-top:4px;color:var(--sub)"><option value="">Selecteer...</option>${q.options?q.options.map((o,oi)=>`<option value="${oi+1}" ${v===oi+1?'selected':''} >${o}</option>`).join(''):''}` + `</select></div>` : `<div data-vraag="${q.id}" class="q-card${v!==undefined?' answered':''} anim a${qi+1}"><div class="q-row"><div><div class="q-text">${q.q}</div>${q.hint?`<div class="q-hint">${q.hint}</div>`:''}</div><div class="q-val${v!==undefined?' set':''}">${v!==undefined?v:'\u2014'}</div></div><div class="likert">${[1,2,3,4,5].map(n=>`<button type="button" aria-label="${n} van 5" aria-pressed="${v===n}" class="l-btn${v===n?' sel':''}" data-q="${q.id}" data-v="${n}">${n}</button>`).join('')}</div><div class="likert-axis"><span>1 = helemaal niet</span><span>5 = volledig</span></div></div>`;}).join('')}</div><div id="vraag-fout" role="alert" style="display:none;font-size:14px;font-weight:600;color:var(--red);margin-bottom:1rem"></div><div class="scan-nav"><div class="nav-info"><span id="vraag-teller">${Object.keys(ST.answers).length}</span> / ${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} beantwoord</div><div style="display:flex;gap:10px"><button type="button" class="btn-ghost" id="prev-btn">Terug</button><button type="button" class="btn-adv" id="next-btn">${isLast?'Genereer rapport':'Volgende'}</button></div></div></div>`;
 }
 
 function rResults(){
@@ -1853,11 +1866,11 @@ function rResults(){
   const p=ST.profile;
   const now=new Date().toLocaleDateString('nl-NL',{year:'numeric',month:'long',day:'numeric'});
   const naam=esc(p.naamAnon?'Anoniem kantoor':p.naam);
-  return`<div class="page-wrap"><div class="r-header anim"><div class="r-brand-row"><div class="r-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="r-date">${now}</div></div>${naam?`<div class="kantoor-slug">${naam}${p.regio?' &middot; '+esc(p.regio):''}</div>`:''}  <h2 class="report-title">Strategisch <em>profiel</em> &amp; adviesrapport</h2><p class="report-sub">${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} indicatoren &middot; ${SECTIONS.length} dimensies${p.fte?' &middot; '+esc(p.fte)+' fte':''}${p.omzet?' &middot; '+esc(formatOmzet(p.omzet)):''}</p></div><div class="score-hero anim a1"><div class="score-circle"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" fill="none" stroke="var(--border)" stroke-width="6"/><circle cx="55" cy="55" r="48" fill="none" stroke="${vd.color}" stroke-width="6" stroke-dasharray="${2*Math.PI*48}" stroke-dashoffset="${2*Math.PI*48*(1-ov/100)}" stroke-linecap="round"/></svg><div class="score-inner"><div class="score-big">${ov}</div><div class="score-denom">/100</div></div></div><div><div style="margin-bottom:.5rem"><span style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:${vd.bg};color:${vd.color};border:1px solid ${vd.color}44">${vd.label}</span></div><div class="score-explain">${vd.txt}</div></div></div><div class="sec-lbl anim a1">Managementsamenvatting</div>
+  return`<div class="page-wrap"><div class="r-header anim"><div class="r-brand-row"><div class="r-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="r-date">${now}</div></div>${naam?`<div class="kantoor-slug">${naam}${p.regio?' &middot; '+esc(p.regio):''}</div>`:''}  <h2 class="report-title">Strategisch <em>profiel</em> &amp; adviesrapport</h2><p class="report-sub">${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} indicatoren &middot; ${SECTIONS.length} dimensies${p.fte?' &middot; '+esc(p.fte)+' fte':''}${p.omzet?' &middot; '+esc(formatOmzet(p.omzet)):''}</p></div><div class="score-hero anim a1"><div class="score-circle"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" fill="none" stroke="var(--border)" stroke-width="6"/><circle cx="55" cy="55" r="48" fill="none" stroke="${vd.color}" stroke-width="6" stroke-dasharray="${2*Math.PI*48}" stroke-dashoffset="${2*Math.PI*48*(1-ov/100)}" stroke-linecap="round"/></svg><div class="score-inner"><div class="score-big">${ov}</div><div class="score-denom">/100</div></div></div><div><div style="margin-bottom:.5rem"><span style="font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:${vd.bg};color:${vd.color};border:1px solid ${vd.color}44">${vd.label}</span></div><div class="score-explain">${vd.txt}</div></div></div><div class="sec-lbl anim a1">Managementsamenvatting</div>
 <div class="summary-box anim a1" id="summary-box">${renderSummary()}</div>
-${(p.ebitda||p.recurring)?`<div class="sec-lbl anim a2">Financi\xeble kengetallen</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:2rem">${[p.ebitda?{l:'EBITDA-marge',v:esc(p.ebitda)+'%',b:'Benchmark: 17-22%'}:null,p.recurring?{l:'Vaste omzet',v:esc(p.recurring)+'%',b:'PE/koper-streefwaarde: >70%'}:null].filter(Boolean).map(k=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px"><div style="font-size:11px;color:var(--muted);margin-bottom:4px">${k.l}</div><div style="font-size:1.2rem;font-weight:600;color:var(--head);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">${k.v}</div><div style="font-size:10px;color:var(--muted)">${k.b}</div></div>`).join('')}</div>`:''}
-<div class="sec-lbl anim a2">Strategische scenario&#39;s</div><div class="scenario-cards anim a3">${top3.map((sc,i)=>`<div class="sc-card"><div class="sc-hdr" data-k="${sc.k}"><span class="sc-rank${i===0?' pri':''}">${i===0?'AANBEVOLEN':i===1?'ALTERNATIEF':'OPTIONEEL'}</span><span class="sc-name${i===0?' pri':''}">${sc.name}</span><span class="sc-fit mono">${sc.score}% fit</span><span class="sc-chev${ST.openScenario===sc.k?' open':''}">&#9662;</span></div><div class="sc-body${ST.openScenario===sc.k?' open':''}"><div class="actions-lbl">Concrete vervolgstappen</div><div class="action-items">${sc.actions.map((a,ai)=>`<div class="action-item"><span class="act-num">0${ai+1}</span><div><div class="act-title">${a.t}</div><div class="act-desc">${a.d}</div><div class="act-horizon">${a.h}</div></div></div>`).join('')}</div></div></div>`).join('')}</div><div class="sec-lbl anim a3">Scores per dimensie <span style="font-size:10px;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0">\u2014 bewijslaag</span></div>
-<div style="font-size:12px;color:var(--mid);line-height:1.6;padding:10px 16px;background:var(--card);border-left:3px solid var(--teal);border-radius:0 var(--r) var(--r) 0;margin-bottom:1rem">Deze analyse is gebaseerd op zelfrapportage. Scores geven richting aan strategische aandachtspunten en vormen geen formeel waarderings- of due diligence-advies.</div><div class="dim-grid anim a2">${SECTIONS.map(sec=>{const v=s[sec.id];const f=df(v);return`<div class="dim-card"><div class="dim-top"><div class="dim-name">${sec.label}</div><div class="dim-val" style="color:${dc(v)}">${v}</div></div><div class="dim-bar-bg"><div class="dim-bar" style="width:${v}%;background:${dc(v)}"></div></div><div class="dim-flag" style="color:${f.c}">${f.l}</div></div>`;}).join('')}</div><div class="sec-lbl anim a3">Positioneringsmatrix</div><div class="matrix-sec anim a2"><div class="matrix-title">Strategische positiematrix</div><div class="matrix-sub">Schaalbaarheid &amp; commercieel (X) &middot; Winstkracht &amp; klantbinding (Y)</div><div class="matrix-body"><svg viewBox="0 0 270 220" style="flex-shrink:0;width:100%;max-width:270px;height:auto"><rect x="30" y="10" width="220" height="170" fill="var(--card)" rx="4"/><rect x="30" y="10" width="110" height="85" fill="rgba(224,82,82,.07)" rx="4"/><rect x="140" y="10" width="110" height="85" fill="rgba(201,168,76,.07)"/><rect x="30" y="95" width="110" height="85" fill="rgba(201,168,76,.07)"/><rect x="140" y="95" width="110" height="85" fill="rgba(61,107,99,.07)" rx="4"/><line x1="140" y1="10" x2="140" y2="180" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><line x1="30" y1="95" x2="250" y2="95" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><text x="85" y="26" text-anchor="middle" font-size="9" fill="${mx<=50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Kwetsbaar</text><text x="195" y="26" text-anchor="middle" font-size="9" fill="${mx<=50&&my>50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Groei mogelijk</text><text x="85" y="172" text-anchor="middle" font-size="9" fill="${mx>50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Stabiel</text><text x="195" y="172" text-anchor="middle" font-size="9" fill="${mx>50&&my>50?'var(--teal)':'var(--muted)'}" font-family="IBM Plex Sans">Sterk platform</text><text x="140" y="207" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="IBM Plex Sans">Schaal &amp; commercieel</text><circle cx="${30+(bench/100)*220}" cy="${180-((bench/100)*170)}" r="5" fill="none" stroke="var(--gold)" stroke-width="1.5" opacity=".6"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="9" fill="var(--teal)" opacity=".2"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="5" fill="var(--teal)"/></svg><div class="quadrant-list">${[{q:'Sterk platform',d:'Hoge schaal + hoge winstkracht.',a:mx>50&&my>50},{q:'Groei mogelijk',d:'Lage schaal + hoge winstkracht.',a:mx<=50&&my>50},{q:'Stabiel / defensief',d:'Hoge schaal + lagere winstkracht.',a:mx>50&&my<=50},{q:'Kwetsbaar',d:'Lage schaal + lage winstkracht.',a:mx<=50&&my<=50}].map(i=>`<div class="q-item${i.a?' active':''}"><div class="q-dot" style="background:${i.a?'var(--teal)':'var(--border2)'}"></div><div><div class="q-iname">${i.q}</div><div class="q-idesc">${i.d}</div></div></div>`).join('')}</div></div></div><div class="sec-lbl anim a1">Strategisch advies op maat</div><div class="ai-panel anim a3"><div class="ai-panel-hdr"><div class="ai-title-group"><span class="ai-badge-el">${BRAND.platform} &middot; AI</span><div><div class="ai-panel-name">Strategisch advies op maat</div><div class="ai-panel-sub">Op basis van zelfrapportage &middot; Scores zijn indicatief</div></div></div><button class="btn-gen" id="gen-btn" onclick="generateAI()" ${ST.aiLoading?'disabled':''}>${ST.aiLoading?'Genereren...':ST.aiText&&ST.aiText!=='__ERROR__'?'Opnieuw genereren':'Genereer AI-advies'}</button></div><div class="ai-body"><div id="ai-out">${renderAIText(ST.aiText,false)}</div></div></div><div class="r-footer anim a4"><div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1.5rem;font-size:11px;color:var(--muted);line-height:1.7"><strong style="color:var(--sub)">Disclaimer</strong> &mdash; Dit rapport is gegenereerd op basis van zelfrapportage door de gebruiker en is uitsluitend bedoeld als indicatief strategisch oriëntatie-instrument. De uitkomsten, scores en aanbevelingen vormen geen formeel advies, geen waarderings- of due diligence-rapport en geen accountants- of juridisch oordeel. ${BRAND.bedrijfKort} aanvaardt geen aansprakelijkheid voor beslissingen die (mede) worden genomen op basis van de inhoud van dit rapport. Voor een formele waardering, due diligence of strategisch advies dient u een gekwalificeerde adviseur te raadplegen. &copy; 2026 ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div><div style="background:var(--teal-bg);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1.5rem 2rem;margin-bottom:1.5rem;text-align:center"><div style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.5rem">Wilt u de uitkomsten bespreken?</div><div style="font-size:13px;color:var(--mid);line-height:1.7;margin-bottom:1rem">Marcel Bisschops is M&amp;A-adviseur${isAccountancyScan()?' gespecialiseerd in accountantskantoren \u2014 met een achtergrond als bestuurder binnen de sector en een breed netwerk van kantoren en softwareleveranciers':' \u2014 met ruime ervaring in bedrijfsoverdracht, fusies en waardering'}. Een gesprek duurt 30 minuten en is vrijblijvend.</div><div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap"><button id="callback-btn" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">\ud83d\udccb Stuur terugbelverzoek</button><button onclick="window.location.href='tel:+31638689888'" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">\ud83d\udcde 06 - 38 68 98 88</button><button onclick="toonFeedbackModal()" style="display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--teal);font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:1.5px solid var(--teal);cursor:pointer">&#9993; Feedback</button></div></div><p class="footer-note">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} \u2014 ${BRAND.platform}. Aanbevelingen zijn indicatief en vormen geen formeel advies.</p>${ST.savedScanId?`<div style="background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);padding:.75rem 1rem;margin-bottom:.75rem"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div style="font-size:12px;font-weight:600;color:var(--teal);margin-bottom:2px">&#128274; Uw persoonlijke rapportcode</div><div style="font-family:IBM Plex Mono,monospace;font-size:18px;font-weight:700;letter-spacing:.12em;color:var(--head)">${ST.savedScanId}</div><div style="font-size:11px;color:var(--muted);margin-top:2px">Bewaar deze code. Gebruik &#8220;Rapport ophalen&#8221; op de beginpagina om dit rapport later terug te zien.</div></div><button onclick="navigator.clipboard.writeText(ST.savedScanId).then(function(){this.innerHTML='&#10003; Gekopieerd';}.bind(this))" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:IBM Plex Sans,sans-serif;white-space:nowrap">Kopieer code</button></div></div>`:''}<div class="footer-btns"><button class="btn-print" onclick="setTimeout(function(){window.print()},300)">&#128438; Printen</button>${ST.groupId?`<button class="btn-ghost" id="view-group-btn">Dashboard</button>`:''}<button class="btn-restart" id="restart-btn">Nieuwe scan</button></div></div></div>`;
+${(p.ebitda||p.recurring)?`<div class="sec-lbl anim a2">Financi\xeble kengetallen</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:2rem">${[p.ebitda?{l:'EBITDA-marge',v:esc(p.ebitda)+'%',b:isAccountancyScan()?'Benchmark: 17-22%':''}:null,p.recurring?{l:'Vaste omzet',v:esc(p.recurring)+'%',b:isAccountancyScan()?'PE/koper-streefwaarde: >70%':''}:null].filter(Boolean).map(k=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px"><div style="font-size:13px;color:var(--muted);margin-bottom:4px">${k.l}</div><div style="font-size:1.2rem;font-weight:600;color:var(--head);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">${k.v}</div><div style="font-size:13px;color:var(--muted)">${k.b}</div></div>`).join('')}</div>`:''}
+<div class="sec-lbl anim a2">Strategische scenario&#39;s</div><div class="scenario-cards anim a3">${top3.map((sc,i)=>`<div class="sc-card"><div class="sc-hdr" data-k="${sc.k}"><span class="sc-rank${i===0?' pri':''}">${i===0?'AANBEVOLEN':i===1?'ALTERNATIEF':'OPTIONEEL'}</span><span class="sc-name${i===0?' pri':''}">${sc.name}</span><span class="sc-fit mono">${sc.score}% fit</span><span class="sc-chev${ST.openScenario===sc.k?' open':''}">&#9662;</span></div><div class="sc-body${ST.openScenario===sc.k?' open':''}"><div class="actions-lbl">Concrete vervolgstappen</div><div class="action-items">${sc.actions.map((a,ai)=>`<div class="action-item"><span class="act-num">0${ai+1}</span><div><div class="act-title">${a.t}</div><div class="act-desc">${a.d}</div><div class="act-horizon">${a.h}</div></div></div>`).join('')}</div></div></div>`).join('')}</div><div class="sec-lbl anim a3">Scores per dimensie</div>
+<div style="font-size:14px;color:var(--mid);line-height:1.6;padding:10px 16px;background:var(--card);border-left:3px solid var(--teal);border-radius:0 var(--r) var(--r) 0;margin-bottom:1rem">Deze analyse is gebaseerd op zelfrapportage. Scores geven richting aan strategische aandachtspunten en vormen geen formeel waarderings- of due diligence-advies.</div><div class="dim-grid anim a2">${SECTIONS.map(sec=>{const v=s[sec.id];const f=df(v);return`<div class="dim-card"><div class="dim-top"><div class="dim-name">${sec.label}</div><div class="dim-val" style="color:${dc(v)}">${v}</div></div><div class="dim-bar-bg"><div class="dim-bar" style="width:${v}%;background:${dc(v)}"></div></div><div class="dim-flag" style="color:${f.c}">${f.l}</div></div>`;}).join('')}</div><div class="sec-lbl anim a3">Positioneringsmatrix</div><div class="matrix-sec anim a2"><div class="matrix-title">Strategische positiematrix</div><div class="matrix-sub">Schaalbaarheid &amp; commercieel (X) &middot; Winstkracht &amp; klantbinding (Y)</div><div class="matrix-body"><svg viewBox="0 0 270 220" style="flex-shrink:0;width:100%;max-width:270px;height:auto"><rect x="30" y="10" width="220" height="170" fill="var(--card)" rx="4"/><rect x="30" y="10" width="110" height="85" fill="rgba(201,168,76,.07)" rx="4"/><rect x="140" y="10" width="110" height="85" fill="rgba(61,107,99,.07)"/><rect x="30" y="95" width="110" height="85" fill="rgba(224,82,82,.07)"/><rect x="140" y="95" width="110" height="85" fill="rgba(201,168,76,.07)" rx="4"/><line x1="140" y1="10" x2="140" y2="180" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><line x1="30" y1="95" x2="250" y2="95" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><text x="85" y="26" text-anchor="middle" font-size="9" fill="${mx<=50&&my>50?'var(--teal)':'var(--muted)'}" font-family="Inter">Groei mogelijk</text><text x="195" y="26" text-anchor="middle" font-size="9" fill="${mx>50&&my>50?'var(--teal)':'var(--muted)'}" font-family="Inter">Sterk platform</text><text x="85" y="172" text-anchor="middle" font-size="9" fill="${mx<=50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="Inter">Kwetsbaar</text><text x="195" y="172" text-anchor="middle" font-size="9" fill="${mx>50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="Inter">Stabiel</text><text x="140" y="207" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="Inter">Schaal &amp; commercieel</text><circle cx="${30+(bench/100)*220}" cy="${180-((bench/100)*170)}" r="5" fill="none" stroke="var(--gold)" stroke-width="1.5" opacity=".6"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="9" fill="var(--teal)" opacity=".2"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="5" fill="var(--teal)"/></svg><div class="quadrant-list">${[{q:'Sterk platform',d:'Hoge schaal + hoge winstkracht.',a:mx>50&&my>50},{q:'Groei mogelijk',d:'Lage schaal + hoge winstkracht.',a:mx<=50&&my>50},{q:'Stabiel / defensief',d:'Hoge schaal + lagere winstkracht.',a:mx>50&&my<=50},{q:'Kwetsbaar',d:'Lage schaal + lage winstkracht.',a:mx<=50&&my<=50}].map(i=>`<div class="q-item${i.a?' active':''}"><div class="q-dot" style="background:${i.a?'var(--teal)':'var(--border2)'}"></div><div><div class="q-iname">${i.q}</div><div class="q-idesc">${i.d}</div></div></div>`).join('')}</div></div></div><div class="sec-lbl anim a1">Strategisch advies op maat</div><div class="ai-panel anim a3"><div class="ai-panel-hdr"><div class="ai-title-group"><span class="ai-badge-el">${BRAND.platform} &middot; AI</span><div><div class="ai-panel-name">Strategisch advies op maat</div><div class="ai-panel-sub">Op basis van zelfrapportage &middot; Scores zijn indicatief</div></div></div><button class="btn-gen" id="gen-btn" onclick="generateAI()" ${ST.aiLoading?'disabled':''}>${ST.aiLoading?'Genereren...':ST.aiText&&ST.aiText!=='__ERROR__'?'Opnieuw genereren':'Genereer AI-advies'}</button></div><div class="ai-body"><div id="ai-out">${renderAIText(ST.aiText,false)}</div></div></div><div class="r-footer anim a4"><div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1.5rem;font-size:13px;color:var(--muted);line-height:1.7"><strong style="color:var(--sub)">Disclaimer</strong>: dit rapport is gegenereerd op basis van zelfrapportage door de gebruiker en is uitsluitend bedoeld als indicatief strategisch oriëntatie-instrument. De uitkomsten, scores en aanbevelingen vormen geen formeel advies, geen waarderings- of due diligence-rapport en geen accountants- of juridisch oordeel. ${BRAND.bedrijfKort} aanvaardt geen aansprakelijkheid voor beslissingen die (mede) worden genomen op basis van de inhoud van dit rapport. Voor een formele waardering, due diligence of strategisch advies dient u een gekwalificeerde adviseur te raadplegen. &copy; 2026 ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div><div style="background:var(--teal-bg);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1.5rem 2rem;margin-bottom:1.5rem;text-align:center"><div style="font-family:'Newsreader',Georgia,serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.5rem">Wilt u de uitkomsten bespreken?</div><div style="font-size:15px;color:var(--mid);line-height:1.7;margin-bottom:1rem">Marcel Bisschops is M&amp;A-adviseur${isAccountancyScan()?' gespecialiseerd in accountantskantoren, met een achtergrond als bestuurder binnen de sector en een breed netwerk van kantoren en softwareleveranciers':' met ruime ervaring in bedrijfsoverdracht, fusies en waardering'}. Een gesprek duurt 30 minuten en is vrijblijvend.</div><div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap"><button id="callback-btn" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">Stuur terugbelverzoek</button><button onclick="window.location.href='tel:+31638689888'" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">06 - 38 68 98 88</button><button onclick="toonFeedbackModal()" style="display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--teal);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:1.5px solid var(--teal);cursor:pointer">Feedback</button></div></div><p class="footer-note">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} \u2014 ${BRAND.platform}. Aanbevelingen zijn indicatief en vormen geen formeel advies.</p>${ST.savedScanId?`<div style="background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);padding:.75rem 1rem;margin-bottom:.75rem"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div style="font-size:14px;font-weight:600;color:var(--teal);margin-bottom:2px">Uw persoonlijke rapportcode</div><div style="font-family:IBM Plex Mono,monospace;font-size:18px;font-weight:700;letter-spacing:.12em;color:var(--head)">${ST.savedScanId}</div><div style="font-size:13px;color:var(--muted);margin-top:2px">Bewaar deze code. Gebruik &#8220;Rapport ophalen&#8221; op de beginpagina om dit rapport later terug te zien.</div></div><button onclick="navigator.clipboard.writeText(ST.savedScanId).then(function(){this.innerHTML='&#10003; Gekopieerd';}.bind(this))" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap">Kopieer code</button></div></div>`:''}<div class="footer-btns"><button class="btn-print" onclick="setTimeout(function(){window.print()},300)">Printen</button>${ST.groupId?`<button class="btn-ghost" id="view-group-btn">Dashboard</button>`:''}<button class="btn-restart" id="restart-btn">Nieuwe scan</button></div></div></div>`;
 }
 
 
@@ -1901,7 +1914,7 @@ function kantoorRadar(scores){
   const pts=SECTIONS.map((s,i)=>ap(i,scores[s.id]||0)).map(p=>p.join(",")).join(" ");
   const grid=[20,40,60,80,100].map(v=>{const gp=SECTIONS.map((_,i)=>ap(i,v)).map(p=>p.join(",")).join(" ");return '<polygon points="'+gp+'" fill="none" stroke="var(--border)" stroke-width="0.5"/>';}).join("");
   const axes=SECTIONS.map((_,i)=>{const[x,y]=ap(i,100);return '<line x1="'+cx+'" y1="'+cy+'" x2="'+x+'" y2="'+y+'" stroke="var(--border2)" stroke-width="0.5"/>';}).join("");
-  const labs=SECTIONS.map((s,i)=>{const[x,y]=ap(i,107);const lbl=s.label.length>9?s.label.slice(0,8)+"…":s.label;return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="6" fill="var(--muted)" font-family="IBM Plex Sans">'+lbl+'</text>';}).join("");
+  const labs=SECTIONS.map((s,i)=>{const[x,y]=ap(i,107);const lbl=s.label.length>9?s.label.slice(0,8)+"…":s.label;return '<text x="'+x+'" y="'+y+'" text-anchor="middle" font-size="6" fill="var(--muted)" font-family="Inter">'+lbl+'</text>';}).join("");
   return '<svg width="170" height="170" viewBox="0 0 170 170" style="display:block;margin:.25rem auto">'+grid+axes+'<polygon points="'+pts+'" fill="rgba(61,107,99,.15)" stroke="var(--teal)" stroke-width="1.5"/>'+labs+'</svg>';
 }
 function rDashboard(){
@@ -1984,7 +1997,7 @@ function rDashboard(){
 
 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem">
   <div>
-    <div style="font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:600;color:#0d1b2a">${esc(d.group.name)||'Groep'}</div>
+    <div style="font-family:'Newsreader',Georgia,serif;font-size:1.6rem;font-weight:600;color:#0d1b2a">${esc(d.group.name)||'Groep'}</div>
     <div style="font-size:13px;color:#647581;margin-top:2px">Groepscode: <span style="font-family:IBM Plex Mono,monospace;color:#3d6b63">${d.group.id||ST.groupId}</span> &middot; ${offices.length} kantoren &middot; ${new Date().toLocaleDateString('nl-NL')}</div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1996,15 +2009,15 @@ function rDashboard(){
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:2rem">
   <div style="background:#fff;border:1px solid #d9dee3;border-radius:10px;padding:1.25rem;text-align:center">
     <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#647581;margin-bottom:.4rem">Kantoren</div>
-    <div style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:600;color:#3d6b63">${offices.length}</div>
+    <div style="font-family:'Newsreader',Georgia,serif;font-size:2rem;font-weight:600;color:#3d6b63">${offices.length}</div>
   </div>
   <div style="background:#fff;border:1px solid #d9dee3;border-radius:10px;padding:1.25rem;text-align:center">
     <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#647581;margin-bottom:.4rem">Gem. score</div>
-    <div style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:600;color:${scoreColor(avg)}">${avg||'\u2014'}</div>
+    <div style="font-family:'Newsreader',Georgia,serif;font-size:2rem;font-weight:600;color:${scoreColor(avg)}">${avg||'\u2014'}</div>
   </div>
   <div style="background:#fff;border:1px solid #d9dee3;border-radius:10px;padding:1.25rem;text-align:center">
     <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#647581;margin-bottom:.4rem">Hoogste score</div>
-    <div style="font-family:'Playfair Display',serif;font-size:2rem;font-weight:600;color:#0d1b2a">${offices[0]?offices[0].overall:'\u2014'}</div>
+    <div style="font-family:'Newsreader',Georgia,serif;font-size:2rem;font-weight:600;color:#0d1b2a">${offices[0]?offices[0].overall:'\u2014'}</div>
   </div>
   <div style="background:#fff;border:1px solid #d9dee3;border-radius:10px;padding:1.25rem;text-align:center">
     <div style="font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#647581;margin-bottom:.4rem">Top scenario</div>
@@ -2050,7 +2063,7 @@ function rDashboard(){
 
 <div class="r-footer"><p class="footer-note">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Vertrouwelijk.</p>
 <div class="footer-btns">
-  <button class="btn-print" onclick="setTimeout(function(){window.print()},300)">&#128438; Printen</button>
+  <button class="btn-print" onclick="setTimeout(function(){window.print()},300)">Printen</button>
   
   <button class="btn-ghost" id="back-intro">Start</button>
   <button class="btn-adv" id="refresh-dash">Verversen</button>
@@ -2077,7 +2090,7 @@ function toonKantoorDetail(idx){
   mo.innerHTML='<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem">'
     +'<div><div style="font-size:1.2rem;font-weight:600;color:#0d1b2a">'+esc(o.name||'Anoniem')+'</div>'
     +'<div style="font-size:13px;color:#647581">'+(o.fte?esc(o.fte)+' fte':'')+' &middot; Score: <strong style="color:'+sc(o.overall)+'">'+o.overall+'/100</strong></div></div>'
-    +'<div style="display:flex;gap:8px;align-items:center"><button id="det-ai-btn" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:IBM Plex Sans,sans-serif">&#127775; AI-analyse</button><button id="det-sluit" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#647581;padding:4px">&times;</button></div></div>'
+    +'<div style="display:flex;gap:8px;align-items:center"><button id="det-ai-btn" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:6px 14px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif">&#127775; AI-analyse</button><button id="det-sluit" style="background:none;border:none;font-size:1.2rem;cursor:pointer;color:#647581;padding:4px">&times;</button></div></div>'
     +'<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:1.5rem">'
     +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">Omzet</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+esc(o.revenue||'—')+'</div></div>'
     +'<div style="background:#ebeef1;border-radius:8px;padding:10px"><div style="font-size:10px;text-transform:uppercase;font-weight:600;color:#647581;margin-bottom:2px">EBITDA</div><div style="font-size:14px;font-weight:600;color:#0d1b2a">'+esc(o.ebitda||'—')+'</div></div>'
@@ -2220,7 +2233,6 @@ function bindEvents(){
     if(!ST._sectorGekozen){const n=$('sector-nudge');if(n){n.style.display='block';n.scrollIntoView({behavior:'smooth',block:'center'});}return;}
     ST.groupId=null;toonScherm('intake');
   };
-  on('route-solo','click',startSolo);
   on('start-knop','click',startSolo);
   document.querySelectorAll('.route-card').forEach(k=>{k.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();k.click();}};});
   on('route-group-join','click',()=>toonScherm('group-join'));
@@ -2357,6 +2369,7 @@ function bindEvents(){
     const n=$('vraag-teller');if(n)n.textContent=Object.keys(ST.answers).length;
     const m=$('vraag-fout');if(m)m.style.display='none';
   }
+  document.querySelectorAll('.p-step.klik').forEach(b=>{b.onclick=()=>{ST.section=parseInt(b.dataset.stap);toonScherm('questions');};});
   document.querySelectorAll('.l-btn').forEach(b=>{b.onclick=()=>antwoord(b.dataset.q,parseInt(b.dataset.v));});
   document.querySelectorAll('.q-select').forEach(x=>{x.onchange=()=>{if(x.value)antwoord(x.dataset.q,parseInt(x.value));};});
   document.querySelectorAll('.sc-hdr').forEach(h=>{h.onclick=()=>{const k=h.dataset.k;ST.openScenario=ST.openScenario===k?null:k;render();};});
@@ -2475,18 +2488,18 @@ function toonFeedbackModal(){
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:flex;align-items:center;justify-content:center;padding:1.5rem';
   var mo=document.createElement('div');
   mo.style.cssText='background:var(--panel);border:1px solid var(--border2);border-radius:var(--r2);padding:2rem;max-width:440px;width:100%;max-height:90vh;overflow-y:auto';
-  mo.innerHTML='<div style="font-family:Playfair Display,serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.4rem">Feedback of vraag?</div>'
+  mo.innerHTML='<div style="font-family:Newsreader,Georgia,serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.4rem">Feedback of vraag?</div>'
     +'<div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:1.25rem">Stuur een bericht naar Marcel Bisschops. U ontvangt binnen 1 werkdag reactie.</div>'
     +'<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:1rem">'
-    +'<div><label style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Naam</label><input id="fb-naam" type="text" placeholder="Uw naam" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-family:IBM Plex Sans,sans-serif;font-size:13px;color:var(--sub);outline:none"></div>'
-    +'<div><label style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">E-mail of telefoon</label><input id="fb-contact" type="text" placeholder="E-mailadres of telefoonnummer" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-family:IBM Plex Sans,sans-serif;font-size:13px;color:var(--sub);outline:none"></div>'
-    +'<div><label style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Bericht</label><textarea id="fb-bericht" rows="4" placeholder="Uw vraag of opmerking..." style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-family:IBM Plex Sans,sans-serif;font-size:13px;color:var(--sub);outline:none;resize:vertical"></textarea></div>'
+    +'<div><label style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Naam</label><input id="fb-naam" type="text" placeholder="Uw naam" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-family:Inter,sans-serif;font-size:13px;color:var(--sub);outline:none"></div>'
+    +'<div><label style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">E-mail of telefoon</label><input id="fb-contact" type="text" placeholder="E-mailadres of telefoonnummer" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-family:Inter,sans-serif;font-size:13px;color:var(--sub);outline:none"></div>'
+    +'<div><label style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:4px">Bericht</label><textarea id="fb-bericht" rows="4" placeholder="Uw vraag of opmerking..." style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 12px;font-family:Inter,sans-serif;font-size:13px;color:var(--sub);outline:none;resize:vertical"></textarea></div>'
     +'</div>'
     +'<div id="fb-status" style="display:none;font-size:13px;color:var(--teal);margin-bottom:1rem;padding:10px;background:var(--teal-bg);border-radius:var(--r)">Dank voor uw feedback! Marcel neemt dit ter harte.</div>'
     +'<div id="fb-err" style="display:none;font-size:12px;color:var(--red);margin-bottom:.75rem"></div>'
     +'<div style="display:flex;gap:10px">'
-    +'<button id="fb-sluit" style="flex:1;background:transparent;border:1px solid var(--border2);color:var(--mid);border-radius:var(--r);padding:10px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px">Annuleren</button>'
-    +'<button id="fb-send" style="flex:1;background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:10px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px;font-weight:600">Verstuur</button>'
+    +'<button id="fb-sluit" style="flex:1;background:transparent;border:1px solid var(--border2);color:var(--mid);border-radius:var(--r);padding:10px;cursor:pointer;font-family:Inter,sans-serif;font-size:13px">Annuleren</button>'
+    +'<button id="fb-send" style="flex:1;background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:10px;cursor:pointer;font-family:Inter,sans-serif;font-size:13px;font-weight:600">Verstuur</button>'
     +'</div>';
   ov.appendChild(mo);document.body.appendChild(ov);
   ov.addEventListener('click',function(e){if(e.target===ov)ov.remove();});
@@ -2523,7 +2536,7 @@ function showCallbackModal(){
   overlay.id='cb-overlay';
   overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:500;display:flex;align-items:center;justify-content:center;padding:1.5rem';
   overlay.innerHTML='<div style="background:var(--panel);border:1px solid var(--border2);border-radius:var(--r2);padding:2rem;max-width:440px;width:100%;max-height:90vh;overflow-y:auto">'
-    +'<div style="font-family:\'Playfair Display\',serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.4rem">Terugbelverzoek</div>'
+    +'<div style="font-family:\'Newsreader\',Georgia,serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.4rem">Terugbelverzoek</div>'
     +'<div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:1.25rem">Vul uw gegevens in. Marcel Bisschops neemt binnen 1 werkdag contact op. Uw gegevens worden uitsluitend gebruikt voor dit verzoek.</div>'
     +'<div style="display:flex;flex-direction:column;gap:10px;margin-bottom:1.25rem">'
     +'<div class="field"><label>Naam</label><input type="text" id="cb-naam" placeholder="Uw naam"></div>'
@@ -2569,6 +2582,7 @@ function showCallbackModal(){
   };
 }
 
+(function(){var t=document.querySelector('.nav__toggle'),l=document.querySelector('.nav__links');if(t&&l)t.addEventListener('click',function(){t.setAttribute('aria-expanded',l.classList.toggle('open')?'true':'false');});})();
 herstelInvoer();
 render();
 
