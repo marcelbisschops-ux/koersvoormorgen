@@ -56,8 +56,10 @@ try {
   check('exploitatie 2024 = rekenvoorbeeld (EBITDA 134.000, werkkapitaal 33.000, netto schuld 8.500)', j24 && j24.exploitatie.ebitda === 134000 && j24.werkkapitaal === 33000 && j24.netto_schuld === 8500, JSON.stringify(j24 && j24.exploitatie));
   // Fase B: normalisatie (voorstel → goedkeuring), prognose met basiscontrole, KPI, rolgrens
   const nmBody = { jaar: 2024, post: 'algemeen', soort: 'incidenteel', bedrag: 10000, omschrijving: 'Eenmalige verhuiskosten', bron: 'Kolommenbalans 2024, rekening 4300', karakter: 'incidenteel', zekerheid: 'hoog' };
-  const nmV = await api('POST', '/mna/financieel/normalisatie', { body: { code: V, ...nmBody } });
-  check('verkoper stelt normalisatie voor (status voorstel, telt nog niet mee)', nmV.status === 200 && nmV.json.normalisaties.some((n) => n.status === 'voorstel') && nmV.json.jaren.at(-1).genormaliseerd.ebitda === 134000, nmV.status);
+  const nmX = await api('POST', '/mna/financieel/normalisatie', { body: { code: V, ...nmBody } });
+  check('KVM-037: verkoper legt geen normalisatie vast (403)', nmX.status === 403, nmX.status);
+  const nmV = await api('POST', '/mna/financieel/normalisatie', { headers: B, body: { code: T, ...nmBody } });
+  check('begeleider stelt normalisatie voor (status voorstel, telt nog niet mee)', nmV.status === 200 && nmV.json.normalisaties.some((n) => n.status === 'voorstel') && nmV.json.jaren.at(-1).genormaliseerd.ebitda === 134000, nmV.status);
   const nm = nmV.json.normalisaties[0];
   const bkV = await api('POST', '/mna/financieel/normalisatie/beoordeel', { body: { code: V, id: nm.id, rev: nm.rev, status: 'goedgekeurd', motivering: 'x' } });
   check('verkoper kan eigen normalisatie niet goedkeuren (403)', bkV.status === 403, bkV.status);
@@ -73,7 +75,7 @@ try {
   const bk2 = await api('POST', '/mna/financieel/normalisatie/beoordeel', { headers: B, body: { code: T, id: nm2r.id, rev: nm2r.rev, status: 'goedgekeurd', motivering: 'Eenmalig advies.' } });
   check('gewijzigde basis → prognose-goedkeuring vervalt (concept, basis_gewijzigd)', bk2.status === 200 && bk2.json.prognose.status === 'concept' && bk2.json.prognose.basis_gewijzigd === true, JSON.stringify(bk2.json && bk2.json.prognose && bk2.json.prognose.status));
   const vk = await api('GET', '/mna/financieel?code=' + V);
-  check('verkoper ziet financiële analyse (200), onbekende code 404', vk.status === 200 && (await api('GET', '/mna/financieel?code=XX00000')).status === 404, vk.status);
+  check('KVM-037: verkoper ziet financiële analyse niet (403), onbekende code 404', vk.status === 403 && (await api('GET', '/mna/financieel?code=XX00000')).status === 404, vk.status);
   // Fase C: verdienmodel, factuuroverzicht 2024 (fictief, totaal 500.000 = omzet kolommenbalans), klantenanalyse
   const fk = ['Factuurnummer;Factuurdatum;Klant;Bedrag;Werksoort;Branche;Uren;Standaardtarief',
     ...[['Een', 150000, 'Jaarwerk', 'Detailhandel'], ['Twee', 100000, 'Payroll', 'Horeca'], ['Drie', 80000, 'Jaarwerk', 'Bouw'], ['Vier', 70000, 'Advies', 'Bouw'],

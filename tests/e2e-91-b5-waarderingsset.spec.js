@@ -94,8 +94,8 @@ test('waarderingsset: maken, goedkeuren, rekenuitkomst, overname dealvoorstel en
   expect(o).toEqual({ knop: true, voor: String(Math.round(g)), ebitda: String(Math.round(g)), basis: '5', boven: '7', tk: '2', bron: 'waarderingsset-v1' });
   // Rolgrens: koper en verkoper krijgen de set niet via de API.
   for (const [code, kop] of [[V, {}]]) {
-    const x = (await api('GET', '/mna/financieel?code=' + code, { headers: kop })).json || {};
-    expect(x.ok, 'verkoper krijgt het overzicht').toBe(true);
+    const r = await api('GET', '/mna/financieel?code=' + code, { headers: kop }), x = r.json || {};
+    expect(r.status, 'KVM-037: verkoper krijgt de analyse niet').toBe(403);
     expect('waarderingsset' in x || 'waardering_berekend' in x, 'verkoper ziet geen waarderingsset').toBe(false);
   }
 });
