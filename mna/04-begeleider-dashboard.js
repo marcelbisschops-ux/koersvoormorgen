@@ -2313,6 +2313,7 @@ function renderBegeleiderDashboard(app){
     // de knop altijd 'geen introductieovereenkomst gekoppeld' (backend /mna/koopmandaat/traject/{code}/introductie).
     +(t.koopmandaat_target_id?'<button class="btn-outline btn-sm" id="bg-introductie-actie" onclick="toonTrajectIntroductie()">&#128196; Introductieovereenkomst</button>':'')
     +(t.status==='afgesloten'?'':'<button class="btn-ghost btn-sm" id="bg-afsluiten" style="color:var(--red);border-color:var(--red)">&#127937; Traject afsluiten</button>')
+    +'<button class="btn-ghost btn-sm" id="bg-verwijderakkoord" hidden></button>'
     +'<span style="display:inline-block;padding:4px 12px;border-radius:12px;font-size:11px;font-weight:600;background:'+(t.status==='vergrendeld'?'var(--red-bg)':'var(--teal-bg)')+';color:'+(t.status==='vergrendeld'?'var(--red)':'var(--teal)')+';border:1px solid '+(t.status==='vergrendeld'?'var(--red)':'var(--teal-dark)')+'">'+esc(t.status||'actief')+'</span>'
     +'</div></div></div>'
     // #67 (besluit Marcel 19-11-2026, optie B): 'Dossier downloaden' als eigen blok direct onder de kop, zodat het in
@@ -2642,6 +2643,7 @@ function renderBegeleiderDashboard(app){
     finally{dlBtn.disabled=false;dlBtn.innerHTML=oud;}
   };
 
+  koppelVerwijderAkkoord(); // ACCEPT-007
   // Traject afsluiten: dossier-export (ZIP + DD-rapport), downloadmail, daarna 14 dagen tot verwijdering
   var afsBtn=document.getElementById('bg-afsluiten');
   if(afsBtn)afsBtn.onclick=async function(){
@@ -7091,4 +7093,38 @@ function akkoordlinkBeheer(el){
     },function(){el.innerHTML='';});
   };
   teken();
+}
+
+// ACCEPT-007: akkoord van de adviseur voor verwijdering door de platformbeheerder. Alleen bij een dossier van een externe adviseur;
+// de server bepaalt of het van toepassing is. Geven en intrekken worden vastgelegd in het dossierlogboek van de beheerder.
+async function koppelVerwijderAkkoord(){
+  var knop=document.getElementById('bg-verwijderakkoord'); if(!knop)return;
+  var code=S.code,staat=S,url=WORKER+'/mna/traject/verwijderakkoord/'+encodeURIComponent(code);
+  function haal(opts){return fetchMetTimeout(url,Object.assign({headers:{'x-tussen-key':code,'Content-Type':'application/json'}},opts||{}),20000).then(function(r){return r.json();}).catch(function(){return null;});}
+  function zelfde(){return S===staat&&S.code===code&&knop.isConnected;}
+  function toon(d){knop.hidden=!d.van_toepassing;knop.dataset.akkoord=d.akkoord?'1':'';knop.textContent=d.akkoord?'Akkoord voor verwijdering intrekken':'Verwijdering toestaan';knop.title=d.akkoord?'De beheerder mag dit dossier verwijderen tot '+new Date(d.verloopt_op).toLocaleDateString('nl-NL'):'Geef de beheerder van het platform toestemming om dit dossier te verwijderen';}
+  var d=await haal(); if(!zelfde()||!d||!d.ok)return; toon(d);
+  knop.onclick=function(){
+    var geef=!knop.dataset.akkoord,ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2000;display:flex;align-items:center;justify-content:center;padding:1.5rem';
+    ov.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="va-titel" style="background:var(--panel);border:1px solid var(--border2);border-radius:var(--r2);padding:1.5rem;max-width:500px;width:100%">'
+      +'<div id="va-titel" style="font-size:1.05rem;font-weight:600;color:var(--head);margin-bottom:.6rem">'+(geef?'Verwijdering van dit dossier toestaan':'Akkoord intrekken')+'</div>'
+      +'<p style="font-size:13px;color:var(--mid);line-height:1.6;margin:0 0 .8rem">'+(geef?'De beheerder van het platform mag dit dossier daarna 30 dagen lang definitief verwijderen, met alle documenten en gegevens. Je kunt je akkoord intrekken zolang het dossier nog bestaat.':'De beheerder kan dit dossier daarna niet meer verwijderen zolang het loopt.')+'</p>'
+      +(geef?'<label style="display:flex;gap:8px;font-size:13px;margin-bottom:.9rem;cursor:pointer"><input type="checkbox" id="va-veilig" style="width:15px;height:15px;flex-shrink:0;margin-top:2px"> Ik heb het dossier veiliggesteld en gecontroleerd of ik het nog moet bewaren.</label>':'')
+      +'<div id="va-fout" role="alert" style="font-size:12px;color:var(--red);min-height:1.2em"></div><div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn-ghost btn-sm" id="va-terug">Annuleren</button><button class="btn btn-sm" id="va-ok"'+(geef?' disabled':'')+'>'+(geef?'Akkoord geven':'Intrekken')+'</button></div></div>';
+    document.body.appendChild(ov);
+    var ok=ov.querySelector('#va-ok'),vink=ov.querySelector('#va-veilig');
+    function weg(){document.removeEventListener('keydown',toets);ov.remove();if(knop.isConnected)knop.focus();}
+    function toets(e){if(e.key==='Escape')weg();}
+    document.addEventListener('keydown',toets);
+    ov.querySelector('#va-terug').onclick=weg;
+    if(vink){vink.onchange=function(){ok.disabled=!vink.checked;};vink.focus();}else ok.focus();
+    ok.onclick=async function(){
+      if(!zelfde()){weg();toast('Het actieve dossier is intussen gewijzigd. Er is niets vastgelegd.','err',6000);return;}
+      ok.disabled=true;
+      var r=await haal({method:'POST',body:JSON.stringify(geef?{akkoord:true,veiliggesteld:true}:{akkoord:false})});
+      if(r&&r.ok){weg();if(zelfde())toon(r);toast(geef?'Akkoord vastgelegd, geldig tot '+new Date(r.verloopt_op).toLocaleDateString('nl-NL')+'.':'Akkoord ingetrokken.','ok',6000);return;}
+      ok.disabled=false;ov.querySelector('#va-fout').textContent=(r&&r.error)||'Geen verbinding. Probeer het opnieuw.';
+    };
+  };
 }

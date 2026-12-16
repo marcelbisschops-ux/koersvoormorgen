@@ -1465,10 +1465,20 @@ function renderProefTab(el){
   });
 }
 
+// ACCEPT-007: filter blijft staan na verversen en na terugkeer op het tabblad.
+var mnaFilter={zoek:'',soort:''};
+function mnaPast(t){
+  var b=t.beheer||{},afg=!!t.inhoud_afgeschermd;
+  if(mnaFilter.soort==='eigen'&&afg||mnaFilter.soort==='extern'&&!afg||mnaFilter.soort==='test'&&!b.test)return false;
+  var q=mnaFilter.zoek.trim().toLowerCase();
+  return !q||[b.klant||(afg?'':t.kantoor_naam),t.begeleider_naam,t.begeleider_email,b.kantoor].join(' ').toLowerCase().indexOf(q)>=0;
+}
 // MNA TAB
 function renderMnaTab(el){
   var html='<div class="table-wrap"><div class="table-hdr"><div class="table-title">M&amp;A Trajecten</div>'
     +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+    +'<input type="search" id="mna-zoek" aria-label="Zoek op klant, adviseur of kantoor" title="Zoek op klant, adviseur of kantoor" value="'+esc(mnaFilter.zoek)+'" style="width:190px;font-size:12px;padding:6px 9px">'
+    +'<select id="mna-soort" aria-label="Soort traject" style="width:auto;font-size:12px;padding:6px 9px">'+[['','Alle trajecten'],['eigen','Eigen trajecten'],['extern','Andere adviseurs'],['test','Testgegevens']].map(function(o){return '<option value="'+o[0]+'"'+(mnaFilter.soort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
     +'<button class="btn-red" id="btn-del-sel-mna" style="font-size:12px;padding:7px 14px;display:none">&#10005; Verwijder geselecteerde (<span id="sel-cnt-mna">0</span>)</button>'
     +'<button class="btn" style="font-size:12px;padding:7px 14px" id="btn-ref-m">&#8635; Verversen</button>'
     +'<button class="btn" style="font-size:12px;padding:7px 14px" id="btn-nieuw">+ Nieuw traject</button>'
@@ -1476,8 +1486,11 @@ function renderMnaTab(el){
   if(!mnaList.length){
     html+='<div class="empty">Geen trajecten.</div>';
   } else {
-    html+='<table><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-mna" title="Alles"></th><th>Kantoor</th><th>Type</th><th>Status</th><th>Verkoperscode</th><th>Koperscode</th><th>Koper</th><th>Begeleider</th><th>Datum</th><th>Acties</th></tr></thead><tbody>';
+    html+='<table><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-mna" title="Alles"></th><th>Klant</th><th>Type</th><th>Status</th><th>Verkoperscode</th><th>Koperscode</th><th>Koper</th><th>Adviseur en kantoor</th><th>Aangemaakt en laatste activiteit</th><th>Acties</th></tr></thead><tbody>';
     mnaList.forEach(function(t,i){
+      var beh=t.beheer||{};
+      // ACCEPT-007: verwijzing (geen code) voor het gevolgenvenster bij een traject van een andere adviseur.
+      var behRef=t.inhoud_afgeschermd&&/^[0-9a-f]{32}$/.test(String(beh.ref||''))?String(beh.ref):'';
       var verg=t.status==='vergrendeld';
       // N-102: externe (afgeschermde) rij heeft geen traject-id — geen id-afhankelijke acties; alleen een vakje als de backend een verwijzing geeft (#45).
       var afg=!!t.inhoud_afgeschermd;
@@ -1485,13 +1498,13 @@ function renderMnaTab(el){
       // #45: een extern traject dat aantoonbaar geen lopend dossier is (testaccount of verstreken
       // bewaartermijn) krijgt van de backend een verwijzing (geen code) en is dan wel aan te vinken.
       var extRef=afg&&/^[0-9a-f]{32}$/.test(String(t.extern_ref||''))?String(t.extern_ref):'';
-      var extTitel=t.extern_verwijderbaar==='test'?'Extern testtraject (testaccount) — mag worden opgeruimd':'Extern traject, afgesloten en bewaartermijn verstreken — mag worden opgeruimd';
-      html+='<tr><td>'+(afg
+      var extTitel='Extern testtraject (testaccount) — mag worden opgeruimd';
+      html+='<tr data-mna-rij="'+i+'"'+(mnaPast(t)?'':' hidden')+'><td>'+(afg
           ?(extRef
             ?'<input type="checkbox" class="mna-cb" data-id="'+esc(extRef)+'" data-extern="1" title="'+esc(extTitel)+'" style="cursor:pointer">'
-            :'<span style="opacity:.5" title="Afgeschermd — lopend traject van externe adviseur, niet te verwijderen">&#128274;</span>')
+            :'<span style="opacity:.5" title="Traject van een andere adviseur: openen via Beheer">&#128274;</span>')
           :'<input type="checkbox" class="mna-cb" data-id="'+esc(t.id)+'"'+(verg?' disabled title="Vergrendeld"':'')+' style="cursor:pointer">')+'</td>'
-        +'<td style="font-weight:500;color:'+(t.inhoud_afgeschermd?'var(--muted)':'var(--head)')+'" title="'+(t.inhoud_afgeschermd?'Extern adviseurstraject — bedrijfsnaam en overige identiteitsvelden afgeschermd voor Bisschops Financing':'')+'">'+esc(t.kantoor_naam||'—')+'</td>'
+        +'<td style="font-weight:500;color:'+(t.inhoud_afgeschermd?'var(--muted)':'var(--head)')+'" title="'+(t.inhoud_afgeschermd?'Traject van een andere adviseur: dossierinhoud, codes en koper zijn afgeschermd':'')+'">'+esc(beh.klant||t.kantoor_naam||'—')+(afg?'<br><span class="tag" style="font-size:10px">Andere adviseur</span>':'')+(beh.test?'<br><span class="tag" style="font-size:10px;background:var(--gold-bg);color:var(--gold);border-color:var(--gold)">'+(beh.test==='testaccount'?'Testaccount':'Testadres')+'</span>':'')+'</td>'
         +'<td>'+esc(t.traject_type||'—')+(t.opdrachtgever_rol==='koper'?'<br><span class="tag" style="font-size:10px;background:var(--gold-bg);color:var(--gold);border-color:var(--gold)">Kooptraject</span>':'')+(t.sector&&t.sector!=='accountancy'?'<br><span style="font-size:10px;background:var(--teal-bg);color:var(--teal-dim);border:1px solid var(--teal-dark);border-radius:3px;padding:1px 5px">'+esc({mkb:'MKB',zorg:'Zorg',itsoftware:'IT/SW',bouw:'Bouw',transport:'Transport',handel:'Handel',consultancy:'Consultancy',verhuizingen:'Verhuizingen'}[t.sector]||t.sector)+'</span>':'')+'</td>'
         +'<td><span class="tag" style="'+(verg?'background:var(--red-bg);color:var(--red);border-color:var(--red)':'')+'">'+esc(t.status||'actief')+'</span></td>'
         +(t.inhoud_afgeschermd
@@ -1504,12 +1517,13 @@ function renderMnaTab(el){
         +'<td><div style="font-size:11px">'
         +(t.begeleider_naam?'<div style="font-weight:500;color:var(--sub)">'+esc(t.begeleider_naam)+'</div>':'<span style="color:var(--muted);font-size:10px;font-style:italic">Niet ingesteld</span>')
         +(t.begeleider_email?'<div style="color:var(--teal);font-size:10px">'+esc(t.begeleider_email)+'</div>':'')
+        +(beh.kantoor?'<div style="color:var(--muted);font-size:10px">'+esc(beh.kantoor)+'</div>':'')
         +(t.inhoud_afgeschermd
           ?'<div style="margin-top:3px"><span class="code-chip" style="background:var(--card);color:var(--mid);border-color:var(--border2);font-size:10px;opacity:.5" title="Afgeschermd — traject van externe adviseur">&#128274;</span></div>'
           :'<div style="margin-top:3px;display:flex;gap:3px;align-items:center"><span class="code-chip" style="background:var(--card);color:var(--mid);border-color:var(--border2);font-size:10px">'+esc(t.tussen_code||'—')+'</span><button class="copy-btn" data-copy="'+esc(t.tussen_code||'')+'">⎘</button></div>')
 
         +'</div></td>'
-        +'<td class="mono" style="font-size:11px">'+formatDate(t.created_at)+'</td>'
+        +'<td class="mono" style="font-size:11px">'+formatDate(t.created_at)+(beh.laatste_activiteit?'<div style="color:var(--muted);font-size:10px" title="Laatste activiteit">Laatst: '+formatDate(beh.laatste_activiteit)+'</div>':'')+'</td>'
         +'<td style="white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap">'
         +(t.inhoud_afgeschermd
           ?'<span class="btn-ghost" style="font-size:11px;padding:3px 10px;opacity:.5;cursor:not-allowed" title="Afgeschermd — traject van externe adviseur">&#128231; Begeleider</span>'
@@ -1531,7 +1545,7 @@ function renderMnaTab(el){
           ?afgSlot(verg?'&#128275; Ontgrendel':'&#128274; Vergrendel')
             +afgSlot('&#129529; Wis data')
             +afgSlot('&#128279; Koppel')
-            +afgSlot('&#128465;')
+            +(behRef?'<button class="btn-ghost btn-beheer-ext" data-ref="'+esc(behRef)+'" style="font-size:11px;padding:3px 10px;color:var(--red);border-color:var(--red)" title="'+esc(beh.uitleg||'')+'">Beheer en verwijderen</button>':afgSlot('&#128465;'))
           :(verg
             ?'<button class="btn-ghost btn-ontv" data-id="'+esc(t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--teal)">&#128275; Ontgrendel</button>'
             :'<button class="btn-ghost btn-verg" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--gold)">&#128274; Vergrendel</button>')
@@ -1563,12 +1577,17 @@ function renderMnaTab(el){
   el.querySelectorAll('.btn-opslaan').forEach(function(b){b.addEventListener('click',function(){slaOp(mnaList[parseInt(b.dataset.idx)]);});});
   el.querySelectorAll('.btn-verg').forEach(function(b){b.addEventListener('click',function(){vergrendel(b.dataset.id,b.dataset.naam);});});
   el.querySelectorAll('.btn-ontv').forEach(function(b){b.addEventListener('click',function(){ontvergrendel(b.dataset.id);});});
+  el.querySelectorAll('.btn-beheer-ext').forEach(function(b){b.addEventListener('click',function(){toonExternBeheer(b.dataset.ref,b);});});
+  function pasFilter(){el.querySelectorAll('[data-mna-rij]').forEach(function(tr){var zicht=mnaPast(mnaList[Number(tr.getAttribute('data-mna-rij'))]);tr.hidden=!zicht;if(!zicht){var cb=tr.querySelector('.mna-cb');if(cb)cb.checked=false;}});updSelMna();}
+  var mz=document.getElementById('mna-zoek'),ms=document.getElementById('mna-soort');
+  if(mz)mz.addEventListener('input',function(){mnaFilter.zoek=mz.value;pasFilter();});
+  if(ms)ms.addEventListener('change',function(){mnaFilter.soort=ms.value;pasFilter();});
   el.querySelectorAll('.btn-del-mna').forEach(function(b){b.addEventListener('click',function(){deleteMna(b.dataset.id,b.dataset.naam);});});
   el.querySelectorAll('.btn-wis-data').forEach(function(b){b.addEventListener('click',function(){wisTrajectData(b.dataset.id,b.dataset.naam);});});
   el.querySelectorAll('.btn-koppel-geb').forEach(function(b){b.addEventListener('click',function(){koppelTrajectAanGebruiker(b.dataset.id,b.dataset.naam);});});
   function updSelMna(){var n=el.querySelectorAll('.mna-cb:checked').length;var btn=document.getElementById('btn-del-sel-mna');var cnt=document.getElementById('sel-cnt-mna');if(btn)btn.style.display=n>0?'inline-block':'none';if(cnt)cnt.textContent=n;}
   var cbAllM=document.getElementById('cb-all-mna');
-  if(cbAllM)cbAllM.addEventListener('change',function(){el.querySelectorAll('.mna-cb:not(:disabled)').forEach(function(cb){cb.checked=cbAllM.checked;});updSelMna();});
+  if(cbAllM)cbAllM.addEventListener('change',function(){el.querySelectorAll('.mna-cb:not(:disabled)').forEach(function(cb){var tr=cb.closest('tr');cb.checked=cbAllM.checked&&!(tr&&tr.hidden);});updSelMna();});
   el.querySelectorAll('.mna-cb').forEach(function(cb){cb.addEventListener('change',updSelMna);});
   var btnDelM=document.getElementById('btn-del-sel-mna');
   if(btnDelM)btnDelM.addEventListener('click',function(){
@@ -1578,7 +1597,7 @@ function renderMnaTab(el){
     var extern={};cbs.forEach(function(cb){if(cb.dataset.extern==='1')extern[cb.dataset.id]=true;});
     var nExt=Object.keys(extern).length;
     verwijderGekozen({ids:cbs.map(function(cb){return cb.dataset.id;}),pad:function(id){return (extern[id]?'/admin/delete/mna-extern/':'/admin/delete/mna/')+encodeURIComponent(id);},
-      een:'traject',meer:'trajecten',extra:'Per traject worden ook alle bijbehorende data en documenten verwijderd.'+(nExt?' Daarvan '+(nExt===1?'is 1 traject':'zijn '+nExt+' trajecten')+' van een externe adviseur (testaccount of verstreken bewaartermijn); daarvan blijft alleen de wettelijke archiefregel bewaard.':'')+' Gefactureerde kostenposten blijven altijd bewaard.',knop:btnDelM,ververs:refreshData});
+      een:'traject',meer:'trajecten',extra:'Per traject worden ook alle bijbehorende data en documenten verwijderd.'+(nExt?' Daarvan '+(nExt===1?'is 1 traject':'zijn '+nExt+' trajecten')+' van een externe adviseur (testaccount); daarvan blijft alleen de wettelijke archiefregel bewaard.':'')+' Gefactureerde kostenposten blijven altijd bewaard.',knop:btnDelM,ververs:refreshData});
   });
 }
 
@@ -2878,6 +2897,52 @@ async function deleteCallback(id){
     if(d.ok){callbacks=callbacks.filter(function(c){return String(c.id)!==String(id);});renderDashboard();}
     else toast('Fout: '+(d.error||'onbekend'),'err');
   }catch(e){toast('Verbindingsfout.','err');}
+}
+
+// ACCEPT-007: gevolgen bekijken en verwijderen van een traject van een andere adviseur. De server beslist of het mag; dit venster
+// toont alleen wat de server teruggeeft. Er staat nooit een toegangscode in.
+async function toonExternBeheer(ref,knop){
+  var oud=knop.textContent;knop.disabled=true;knop.textContent='Laden...';
+  var d=null,st=0;
+  try{var r=await fetch(WORKER+'/admin/trajectbeheer/'+encodeURIComponent(ref)+'/gevolgen',{headers:{'x-admin-key':adminKey}});st=r.status;d=await r.json();}catch(e){d=null;}
+  knop.disabled=false;knop.textContent=oud;
+  if(!d||!d.ok){toast((d&&d.error)||'Geen verbinding. Probeer het opnieuw.','err',6000);if(st===404)refreshData();return;}
+  var ov=document.createElement('div');ov.className='overlay';
+  var mo=document.createElement('div');mo.className='modal';mo.style.maxWidth='640px';mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','xb-titel');
+  function lijst(kop,items){var z=items.filter(function(x){return x.aantal>0;});return '<div style="flex:1;min-width:170px"><div style="font-size:11px;font-weight:600;color:var(--sub);margin-bottom:4px">'+kop+'</div>'+(z.length?z.map(function(x){return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mid)"><span>'+esc(x.naam)+'</span><strong>'+Number(x.aantal)+'</strong></div>';}).join(''):'<div style="font-size:12px;color:var(--muted)">Niets</div>')+'</div>';}
+  function veld(k,v){return '<div><div style="font-size:10px;color:var(--muted)">'+k+'</div><div style="font-size:12px;color:var(--sub)">'+esc(v||'—')+'</div></div>';}
+  var html='<div class="modal-title" id="xb-titel">'+esc(d.klant||'Traject zonder naam')+(d.test?' <span class="tag" style="font-size:11px;background:var(--gold-bg);color:var(--gold);border-color:var(--gold)">'+(d.test==='testaccount'?'Testaccount':'Testadres')+'</span>':'')+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:1rem">'+veld('Adviseur',d.adviseur)+veld('Kantoor',d.kantoor)+veld('Type',d.type)+veld('Status',d.status)+veld('Aangemaakt',formatDate(d.aangemaakt))+'</div>'
+    +'<div id="xb-stand" style="border:1px solid '+(d.mag?'var(--teal-dark)':'var(--gold)')+';background:'+(d.mag?'var(--teal-bg)':'var(--gold-bg)')+';border-radius:6px;padding:.6rem .8rem;font-size:12px;color:var(--sub);margin-bottom:1rem"><strong>'+(d.mag?'Verwijderen kan.':'Verwijderen kan nu niet.')+'</strong> '+esc(d.uitleg)+(d.tot?' De termijn loopt tot '+formatDate(d.tot)+'.':'')+(d.akkoord?' Gegeven door '+esc(d.akkoord.naam)+' op '+formatDate(d.akkoord.gegeven_op)+'.':'')+'</div>'
+    +'<div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:1rem">'+lijst('Wordt definitief verwijderd',d.gevolgen.weg)+lijst('Wordt losgekoppeld, blijft bestaan',d.gevolgen.losgekoppeld)+lijst('Blijft ongewijzigd',d.gevolgen.blijft)+'</div>';
+  if(d.mag)html+='<div style="font-size:12px;color:var(--mid);margin-bottom:.75rem">Verwijderen is definitief. Alleen een korte archiefregel blijft bewaard. Bestanden worden daarna opgeruimd.</div>'
+    +'<label for="xb-reden" style="font-size:12px;display:block;margin-bottom:3px">Reden</label><select id="xb-reden" style="margin-bottom:.75rem"><option value="">Kies een reden</option>'+Object.keys(d.redenen).map(function(k){return '<option value="'+esc(k)+'">'+esc(d.redenen[k])+'</option>';}).join('')+'</select>'
+    +(d.bewaarcheck?'<label style="display:flex;gap:8px;font-size:12px;margin-bottom:.75rem;cursor:pointer"><input type="checkbox" id="xb-bewaar" style="width:15px;height:15px;flex-shrink:0"> Ik heb gecontroleerd dat er geen wettelijke of contractuele bewaarplicht meer op dit dossier rust.</label>':'')
+    +'<label for="xb-naam" style="font-size:12px;display:block;margin-bottom:3px">Typ de klantnaam ter bevestiging: <strong>'+esc(d.klant)+'</strong></label><input type="text" id="xb-naam" autocomplete="off" style="margin-bottom:.75rem">'
+    +'<div id="xb-fout" role="alert" style="font-size:12px;color:var(--red);min-height:1.2em"></div>';
+  html+='<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn-ghost" id="xb-sluit">'+(d.mag?'Annuleren':'Sluiten')+'</button>'+(d.mag?'<button class="btn-red" id="xb-weg" disabled>Definitief verwijderen</button>':'')+'</div>';
+  mo.innerHTML=html;ov.appendChild(mo);document.body.appendChild(ov);
+  var bezig=false;
+  function sluit(){if(bezig)return;document.removeEventListener('keydown',esct);if(ov.parentNode)ov.parentNode.removeChild(ov);if(knop.isConnected)knop.focus();}
+  function esct(e){if(e.key==='Escape')sluit();}
+  document.addEventListener('keydown',esct);
+  var $=function(id){return document.getElementById(id);};
+  $('xb-sluit').addEventListener('click',sluit);
+  if(!d.mag){$('xb-sluit').focus();return;}
+  function norm(s){return String(s||'').trim().replace(/\s+/g,' ').toLowerCase();}
+  function klaar(){$('xb-weg').disabled=bezig||!$('xb-reden').value||norm($('xb-naam').value)!==norm(d.klant)||(d.bewaarcheck&&!$('xb-bewaar').checked);}
+  $('xb-reden').addEventListener('change',klaar);$('xb-naam').addEventListener('input',klaar);if($('xb-bewaar'))$('xb-bewaar').addEventListener('change',klaar);
+  $('xb-reden').focus();
+  $('xb-weg').addEventListener('click',async function(){
+    if(bezig)return;bezig=true;klaar();$('xb-weg').textContent='Bezig...';$('xb-fout').textContent='';
+    var u=null;
+    try{var r2=await fetch(WORKER+'/admin/trajectbeheer/'+encodeURIComponent(ref)+'/verwijder',{method:'POST',headers:{'x-admin-key':adminKey,'Content-Type':'application/json'},body:JSON.stringify({reden:$('xb-reden').value,bevestiging:$('xb-naam').value,bewaarplicht:$('xb-bewaar')?$('xb-bewaar').checked:undefined,stempel:d.stempel})});u=await r2.json();}catch(e){u=null;}
+    bezig=false;
+    if(u&&u.ok){sluit();toast('Traject van '+(d.klant||'de klant')+' is verwijderd.','ok',6000);refreshData();return;}
+    $('xb-weg').textContent='Definitief verwijderen';klaar();
+    if(u&&u.opnieuw){sluit();toast(u.error,'warn',7000);refreshData();return;}
+    $('xb-fout').textContent=u?(u.error||'Verwijderen is mislukt.'):'Geen antwoord ontvangen. Ververs de lijst om te zien of het traject nog bestaat.';
+  });
 }
 
 async function deleteMna(id,naam){

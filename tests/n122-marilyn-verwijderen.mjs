@@ -280,6 +280,16 @@ function maakWorker() {
       body.ids.forEach((id) => { const f = srv.data.fee.find((x) => x.id === id); if (f && !f.gefactureerd_op && !f.geannuleerd_op && uit !== 'half') { f.geannuleerd_op = 1730000000000; f.geannuleerd_reden = body.reden; gedaan.push(id); } else over.push({ id, reden: 'al_gefactureerd' }); });
       return Promise.resolve(antwoord(200, { ok: true, geannuleerd: gedaan.length, geannuleerd_ids: gedaan, overgeslagen: over }));
     }
+    // ACCEPT-007: gevolgen en verwijderen via het beheervenster.
+    const tb = /^\/admin\/trajectbeheer\/([0-9a-f]{32})\/(gevolgen|verwijder)$/.exec(u.pathname);
+    if (tb) {
+      srv.beheer = srv.beheer || { posts: [], d: {} };
+      if (call.key !== KEY) return Promise.resolve(antwoord(401, { error: 'Unauthorized' }));
+      if (methode === 'GET') return Promise.resolve(srv.beheer.d[tb[1]] ? antwoord(200, srv.beheer.d[tb[1]]) : antwoord(404, { error: 'Dit traject bestaat niet meer. Ververs de lijst.' }));
+      srv.beheer.posts.push({ ref: tb[1], body: JSON.parse(opts.body) });
+      const ub = srv.beheer.uit; if (ub === 'net') return Promise.reject(new TypeError('Failed to fetch')); if (ub) return Promise.resolve(antwoord(ub.status, ub.body));
+      srv.data.mna = srv.data.mna.filter((t) => !(t.beheer && t.beheer.ref === tb[1])); return Promise.resolve(antwoord(200, { ok: true }));
+    }
     for (const [lijst, re, veld] of DELETE_ROUTES) {
       const m = re.exec(u.pathname);
       if (!m || methode !== 'POST') continue;
@@ -320,6 +330,7 @@ async function maakOmgeving(root) {
   const bodyStart = html.indexOf('<body>'), scriptStart = html.indexOf('<script>', bodyStart), scriptEind = html.lastIndexOf('</script>');
   if (bodyStart < 0 || scriptStart < 0 || scriptEind < scriptStart) throw new Error('marilyn.html: body/script niet gevonden');
   const doc = maakDocument(html.slice(bodyStart + 6, scriptStart));
+  if (!doc.removeEventListener) doc.removeEventListener = () => {};
   const srv = maakWorker();
   const st = { toasts: [], confirms: [], confirmAntwoord: true };
   const ctx = vm.createContext({
@@ -961,6 +972,36 @@ export async function draaiN122VerwijderChecks(root = process.cwd()) {
     const t = o.st.toasts.at(-1) || { msg: '' };
     check(t.type === 'warn' && /3 van 4 trajecten verwijderd, 1 niet/.test(t.msg) && /geen toegang/.test(t.msg), '#45: geweigerd extern traject wordt gemeld, niet geslikt');
     check(!o.vakje('mna-cb', 'data-id', REF) && !!o.vakje('mna-cb', 'data-id', REF2), '#45: na verversen is het verwijderde testtraject weg en het geweigerde nog zichtbaar');
+  });
+
+  // ── ACCEPT-007 beheervenster ──
+  await probeer('ACCEPT-007 beheervenster', async () => {
+    const o = await maak();
+    const R1 = 'c'.repeat(32), R2 = 'd'.repeat(32);
+    const ext = (klant, ref, b) => ({ kantoor_naam: '🔒 Extern traject (afgeschermd)', status: 'actief', traject_type: 'Verkoop', inhoud_afgeschermd: true, begeleider_naam: 'Synth Adviseur', created_at: 1, beheer: { klant, kantoor: 'Synth Kantoor Noord', laatste_activiteit: 2, ref, ...b } });
+    o.srv.data.mna.push(ext('Synth Klant Een <b>', R1, { mag: true, stand: 'test', test: 'testaccount', uitleg: 'Testgegevens' }), ext('Synth Klant Twee', R2, { mag: false, stand: 'lopend', test: null, uitleg: 'Lopend dossier' }));
+    const basis = { ok: true, adviseur: 'Synth Adviseur', kantoor: 'Synth Kantoor Noord', type: 'Verkoop', status: 'actief', aangemaakt: 1, redenen: { testgegevens: 'Testgegevens' }, gevolgen: { weg: [{ naam: 'Documenten', aantal: 3 }, { naam: 'Biedingen', aantal: 0 }], losgekoppeld: [], blijft: [{ naam: 'Andere trajecten van deze adviseur', aantal: 2 }] } };
+    o.srv.beheer = { posts: [], d: { [R1]: { ...basis, klant: 'Synth Klant Een <b>', test: 'testaccount', mag: true, stand: 'test', uitleg: 'Testgegevens.', bewaarcheck: true, stempel: 'st1' }, [R2]: { ...basis, klant: 'Synth Klant Twee', mag: false, stand: 'lopend', uitleg: 'De adviseur moet eerst akkoord geven.', stempel: null } } };
+    await o.tab('t-mna'); o.$('btn-ref-m').click(); await settle();
+    const t0 = o.$('tc').textContent;
+    check(/Synth Klant Twee/.test(t0) && /Synth Kantoor Noord/.test(t0) && /Andere adviseur/.test(t0) && /Testaccount/.test(t0) && /Laatst:/.test(t0), 'ACCEPT-007: lijst toont klant, kantoor, herkomst, testmarkering en laatste activiteit');
+    const knop = (r) => o.doc.querySelectorAll('.btn-beheer-ext').find((b) => b.attrs['data-ref'] === r);
+    check(!!knop(R1) && !!knop(R2) && !o.vakje('mna-cb', 'data-id', R2), 'ACCEPT-007: beheerknop per extern traject; een lopend dossier heeft geen vakje voor de bulkselectie');
+    knop(R2).click(); await settle();
+    check(/Verwijderen kan nu niet/.test(o.$('xb-stand').textContent) && /eerst akkoord/.test(o.$('xb-stand').textContent) && !o.$('xb-weg') && !o.$('xb-naam'), 'ACCEPT-007: lopend dossier toont de reden en heeft geen verwijderknop');
+    o.$('xb-sluit').click(); await settle();
+    knop(R1).click(); await settle();
+    check(o.$('xb-weg').disabled === true, 'ACCEPT-007: verwijderknop start uitgeschakeld');
+    const vul = (id, ev, w) => { const e = o.$(id); e.value = w; e.dispatch(ev); };
+    vul('xb-reden', 'change', 'testgegevens'); vul('xb-naam', 'input', 'Synth Klant'); check(o.$('xb-weg').disabled === true, 'ACCEPT-007: onvolledige naam houdt de knop dicht');
+    vul('xb-naam', 'input', 'synth klant een <b>'); check(o.$('xb-weg').disabled === true, 'ACCEPT-007: zonder bewaarcontrole blijft de knop dicht');
+    const bw = o.$('xb-bewaar'); bw.checked = true; bw.dispatch('change'); check(o.$('xb-weg').disabled === false, 'ACCEPT-007: reden, naam en bewaarcontrole samen openen de knop');
+    o.srv.beheer.uit = { status: 403, body: { error: 'Synth geweigerd' } }; o.$('xb-weg').click(); await settle();
+    check(/Synth geweigerd/.test(o.$('xb-fout').textContent) && !!o.$('xb-weg') && !o.$('xb-weg').disabled, 'ACCEPT-007: weigering van de server blijft leesbaar in het venster');
+    o.srv.beheer.uit = 'net'; o.$('xb-weg').click(); await settle(); check(/Ververs de lijst/.test(o.$('xb-fout').textContent), 'ACCEPT-007: zonder antwoord geen succes- of mislukt-claim');
+    o.srv.beheer.uit = null; o.$('xb-weg').click(); await settle();
+    const p = o.srv.beheer.posts.at(-1);
+    check(p.ref === R1 && p.body.reden === 'testgegevens' && p.body.bewaarplicht === true && p.body.stempel === 'st1' && /is verwijderd/.test((o.st.toasts.at(-1) || {}).msg) && !knop(R1) && !!knop(R2), 'ACCEPT-007: verwijderd met reden, bewaarcontrole en gevolgenbewijs; ander traject blijft');
   });
 
   // ── #49 Facturatie-tab ──
