@@ -125,6 +125,7 @@ test('vastloper: ontbrekend type onderneming wordt genoemd en staat in beeld', a
   await expect(page.locator('#f-kantoortype-fout')).toContainText('type onderneming');
   expect(await inBeeld(page, '#f-kantoortype')).toBe(true);
   await expect(page.locator('#f-kantoortype')).toBeFocused();
+  await page.fill('#f-omzet', '1,2 mln'); await page.press('#f-omzet', 'Tab'); await expect(page.locator('#f-omzet')).toHaveValue('1.200.000');
   await page.fill('#f-kantoortype', 'bakkerij'); await page.click('#start-scan');
   await expect(page.locator('.q-card').first()).toBeVisible();
   expect(log.dialogen).toEqual([]);
@@ -133,10 +134,10 @@ test('vastloper: ontbrekend type onderneming wordt genoemd en staat in beeld', a
 test('validatie van bedragen en percentages: lezen of weigeren, nooit gokken', async ({ page }) => {
   await open(page);
   const u = await page.evaluate(() => ({
-    goed: ['1500000', '1.500.000', '€ 1.500.000,00', '1.500.000,-', '1 500 000', '1,500,000'].map(leesBedrag), klein: leesBedrag('750.000'),
-    fout: ['1,5 mln', '1.5', '1.50.000', '-5', 'abc', ''].map(leesBedrag),
+    goed: ['1500000', '1.500.000', '€ 1.500.000,00', '1.500.000,-', '1 500 000', '1,500,000', '1,5 miljoen', '1.5 mln'].map(leesBedrag), klein: leesBedrag('750.000'),
+    fout: ['1,5 mijl', '1-5', '1.50.000', '-5', 'abc', ''].map(leesBedrag),
     pct: [leesPercentage('15%', -1000, 100), leesPercentage('12,5', -1000, 100), leesPercentage('-8', -1000, 100), leesPercentage('101', 0, 100), leesPercentage('-1', 0, 100), leesPercentage('x', 0, 100)] }));
-  expect(u.goed).toEqual(Array(6).fill(1500000)); expect(u.klein).toBe(750000); expect(u.fout).toEqual(Array(6).fill(null));
+  expect(u.goed).toEqual(Array(8).fill(1500000)); expect(u.klein).toBe(750000); expect(u.fout).toEqual(Array(6).fill(null));
   expect(u.pct).toEqual([15, 12.5, -8, null, null, null]);
 });
 

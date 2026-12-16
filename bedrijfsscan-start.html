@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <script src="/assets/kvm-omgeving.js"></script>
+<script src="/assets/kvm-getal.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Strategische Bedrijfsscan - Koers voor Morgen</title>
 <!-- BUILD: 27 May 10:45 -->
@@ -324,15 +325,8 @@ const WORKER = KVM_OMGEVING.worker; // N-224
 // White-label basis — centrale merkconfig voor de publieke scan (zelfde patroon als de rest).
 const BRAND = { platform:'Koers voor Morgen', bedrijf:'Bisschops Financing B.V.', bedrijfKort:'Bisschops Financing BV' };
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
-// KVM-056 (16-12-2026): invoer lezen zoals een bezoeker die typt. Geeft null bij twijfel; nooit een gok.
-// "1.500.000", "1500000", "€ 1.500.000,00" en "1.500.000,-" zijn hetzelfde bedrag; "1,5 mln" of "1.5" wordt geweigerd.
-function leesBedrag(v){
-  var t=String(v==null?'':v).replace(/€|eur(o)?('s)?/gi,'').replace(/,-+\s*$/,'').replace(/\s+/g,'');
-  if(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(t))t=t.replace(/\./g,'');
-  else if(/^\d{1,3}(,\d{3})+$/.test(t))t=t.replace(/,/g,'');
-  if(!/^\d+(,\d{1,2})?$/.test(t))return null;
-  return Math.round(parseFloat(t.replace(',','.')));
-}
+// KVM-060: bedragen via de centrale bedraglezer (assets/kvm-getal.js). Hele euro's, nooit negatief; null bij leeg of onleesbaar.
+function leesBedrag(v){var n=kvmLeesBedrag(v);return n===null||!isFinite(n)||n<0?null:Math.round(n);}
 function leesPercentage(v,min,max){
   var t=String(v==null?'':v).replace('%','').replace(/\s+/g,'').replace(',','.');
   if(!/^-?\d+(\.\d+)?$/.test(t))return null;
@@ -2301,6 +2295,8 @@ function bindEvents(){
   // Profiel: elke wijziging meteen onthouden, ook als de bezoeker teruggaat of de pagina ververst.
   const profielVelden={'f-kantoortype':'kantoorType','f-naam':'naam','f-email':'email','f-regio':'regio','f-fte':'fte','f-omzet':'omzet','f-spec':'specialisme','f-doel':'doelgroep','f-sw':'software','f-sbi':'sbi','f-ebitda':'ebitda','f-recurring':'recurring','f-ambitie':'ambitie','f-context':'context'};
   Object.entries(profielVelden).forEach(([id,k])=>{const el=$(id);if(!el)return;el.oninput=el.onchange=()=>{ST.profile[k]=el.value;bewaarInvoer();veldFout(id,'');};});
+  // Na het invullen laat het veld zien welk bedrag gelezen is (1,5 mln wordt 1.500.000), zodat een vergissing direct opvalt.
+  const omzetVeld=$('f-omzet');if(omzetVeld)omzetVeld.onblur=()=>{const n=leesBedrag(omzetVeld.value);if(n!==null){omzetVeld.value=ST.profile.omzet=kvmBedragTekst(n);bewaarInvoer();}};
   function veldFout(id,tekst){
     const el=$(id);if(!el)return;
     let m=$(id+'-fout');
@@ -2317,7 +2313,7 @@ function bindEvents(){
       ['f-kantoortype',!w('f-kantoortype')&&(isAccountancyScan()?'Kies het type kantoor.':'Vul het type onderneming of de branche in.')],
       ['f-naam',!w('f-naam')&&'Vul de naam in.'],
       ['f-fte',!(fte>0)&&'Vul het aantal medewerkers in.'],
-      ['f-omzet',omzet===null&&(w('f-omzet')?'Vul de jaaromzet in als bedrag in hele euro\u2019s, zonder letters.':'Vul de jaaromzet in.')],
+      ['f-omzet',omzet===null&&(w('f-omzet')?'Dit bedrag is niet leesbaar. Vul de jaaromzet in euro\u2019s in.':'Vul de jaaromzet in.')],
       ['f-ebitda',ebitda===null&&(w('f-ebitda')?'Vul een percentage van maximaal 100 in.':'Vul de EBITDA-marge in.')],
       ['f-recurring',recurring===null&&(w('f-recurring')?'Vul een percentage tussen 0 en 100 in.':'Vul het aandeel vaste omzet in.')],
       ['f-ambitie',!w('f-ambitie')&&'Kies een strategische ambitie.'],
