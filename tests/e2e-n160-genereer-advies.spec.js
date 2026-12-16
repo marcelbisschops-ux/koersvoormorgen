@@ -1,5 +1,5 @@
-// N-160, vervangen door KVM-037 (16-12-2026): in fase Financieel is 'Genereer advies' er alleen voor de adviseur; de verkoper
-// krijgt een eerlijke uitleg (de server weigert); in andere fasen blijft de knop. Er wordt niet geklikt (geen AI-aanroep).
+// N-160, vervangen door KVM-037 (16-12-2026): het AI-adviesblok is een intern analyse-instrument van de adviseur, ook in fase
+// Financieel; de verkoper ziet het nergens (en de server weigert de financiële analyse). Er wordt niet geklikt (geen AI-aanroep).
 // STAGING, fictief, geen AI, ruimt op.
 import fs from 'fs';
 import { test, expect } from '@playwright/test';
@@ -19,7 +19,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { if (T) { const r = await ruimTrajectOp(T.code, ADMIN); expect(r && r.ok).toBeTruthy(); } });
 
-test('Genereer advies: in Financieel alleen voor de adviseur, in Commercieel ook voor de verkoper', async ({ browser }) => {
+test('Genereer advies: voor de adviseur in Financieel en Commercieel, voor de verkoper in geen van beide', async ({ browser }) => {
   test.setTimeout(90000);
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   const fouten = []; page.on('pageerror', (e) => fouten.push(e.message));
@@ -28,16 +28,11 @@ test('Genereer advies: in Financieel alleen voor de adviseur, in Commercieel ook
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.rol === 'verkoper', null, { timeout: 20000 });
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
-  await expect(page.locator('.ai-panel')).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('#gen-btn')).toHaveCount(0);
-  await expect(page.locator('.ai-panel')).toContainText('De financiële analyse maakt je adviseur');
+  await expect(page.locator('body')).toContainText('Jaaromzet jaar 1');
+  await expect(page.locator('.ai-panel')).toHaveCount(0); await expect(page.locator('#gen-btn')).toHaveCount(0);
   await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'commercieel'); renderApp(); });
-  await expect(page.locator('#gen-btn')).toBeVisible({ timeout: 15000 });
-  // Review: tijdens het laden blijft de laadindicator staan (if/else-keten intact).
-  await page.evaluate(() => { S.aiLoading['commercieel'] = true; renderApp(); });
-  await expect(page.locator('.ai-body .spin')).toBeVisible();
-  await expect(page.locator('.ai-body')).not.toContainText('Klik op Genereer advies');
-  await page.evaluate(() => { S.aiLoading['commercieel'] = false; renderApp(); });
+  await expect(page.locator('body')).not.toContainText('Jaaromzet jaar 1');
+  await expect(page.locator('.ai-panel')).toHaveCount(0); await expect(page.locator('#gen-btn')).toHaveCount(0);
   const adv = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   adv.on('pageerror', (e) => fouten.push(e.message));
   await adv.goto('/mna.html?worker=' + encodeURIComponent(WORKER));
@@ -46,5 +41,12 @@ test('Genereer advies: in Financieel alleen voor de adviseur, in Commercieel ook
   await adv.waitForFunction(() => window.S && S.rol === 'tussenpersoon', null, { timeout: 20000 });
   await adv.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex((f) => f.id === 'financieel'); renderApp(); });
   await expect(adv.locator('#gen-btn')).toBeVisible({ timeout: 15000 });
+  await adv.evaluate(() => { S.fase = FASES.findIndex((f) => f.id === 'commercieel'); renderApp(); });
+  await expect(adv.locator('#gen-btn')).toBeVisible({ timeout: 15000 });
+  // Review: tijdens het laden blijft de laadindicator staan (if/else-keten intact).
+  await adv.evaluate(() => { S.aiLoading['commercieel'] = true; renderApp(); });
+  await expect(adv.locator('.ai-body .spin')).toBeVisible();
+  await expect(adv.locator('.ai-body')).not.toContainText('Klik op Genereer advies');
+  await adv.evaluate(() => { S.aiLoading['commercieel'] = false; renderApp(); });
   expect(fouten).toEqual([]);
 });

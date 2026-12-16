@@ -149,7 +149,8 @@ function maakDocument(bodyHtml) {
 const OUD = [
   ['t-scans', 'scans', true], ['t-cb', 'callbacks', true], ['t-leads', 'leads', true], ['t-proef', 'proef', true],
   ['t-mna', 'mna', false], ['t-docs', 'docs', false], ['t-rapp', 'rapporten', false], ['t-bench', 'benchmarks', false],
-  ['t-waardering', 'waardering', false], ['t-waarderingsmodel', 'waarderingsmodel', false], ['t-templates', 'templates', false],
+  ['t-waardering', 'waardering', false], ['t-waarderingsmodel', 'waarderingsmodel', false], ['t-templates', 'templates', false], ['t-testcentrum', 'testcentrum', true], // KVM-055, GO Marcel 16-12-2026
+ 
   ['t-sectoren', 'sectoren', true], ['t-geb', 'gebruikers', true], ['t-kantoren', 'kantoren', true], ['t-tarieven', 'tarieven', true],
   ['t-facturatie', 'facturatie', true], ['t-veiligheid', 'veiligheid', true], ['t-matching', 'matching', true], ['t-sourcing', 'sourcing', true],
   ['t-pool', 'pool', true], ['t-agenda', 'agenda', true], ['t-postvak', 'postvak', true],
@@ -159,7 +160,7 @@ const BESLUIT = {
   commercie: ['leads', 'callbacks', 'proef', 'scans', 'rapporten'],
   operatie: ['mna', 'matching', 'sourcing', 'pool', 'docs', 'agenda', 'postvak'],
   financien: ['tarieven', 'facturatie'],
-  beheer: ['kantoren', 'gebruikers', 'waarderingsmodel', 'waardering', 'benchmarks', 'sectoren', 'templates', 'veiligheid'],
+  beheer: ['kantoren', 'gebruikers', 'waarderingsmodel', 'waardering', 'benchmarks', 'sectoren', 'templates', 'testcentrum', 'veiligheid'],
 };
 
 export async function draaiKvm024Checks(root) {
@@ -215,7 +216,7 @@ export async function draaiKvm024Checks(root) {
   const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r)); };
   const maak = async () => {
     const doc = maakDocument(html.slice(bodyStart + 6, scriptStart));
-    const ctx = vm.createContext({ KVM_OMGEVING: kvmOmgeving(''), document: doc, fetch: fetchNep, location: { search: '' }, URLSearchParams, URL, confirm: () => false, alert: () => {}, prompt: () => null,
+    const ctx = vm.createContext({ KVM_OMGEVING: kvmOmgeving(''), KVM_TC_BEHEER: { toon() {} }, document: doc, fetch: fetchNep, location: { search: '' }, URLSearchParams, URL, confirm: () => false, alert: () => {}, prompt: () => null,
       window: { open() {} }, navigator: { clipboard: { writeText: () => Promise.resolve() } }, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {}, console });
     vm.runInContext(srcScript, ctx, { filename: 'marilyn.html' });
     ctx.toast = () => {};

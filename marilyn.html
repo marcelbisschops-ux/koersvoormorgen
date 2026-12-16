@@ -4,6 +4,8 @@
 <head>
 <meta charset="UTF-8">
 <script src="/assets/kvm-omgeving.js"></script>
+<link rel="stylesheet" href="/assets/kvm-testcentrum.css">
+<script src="/assets/kvm-testcentrum-beheer.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <title>Koers voor Morgen · Beheer</title>
@@ -455,6 +457,7 @@ var MENU_GROEPEN=[
       {tab:'benchmarks',btn:'t-bench',label:'Benchmarks'},
       {tab:'sectoren',btn:'t-sectoren',label:'Sectoren',sa:true}]},
     {tab:'templates',btn:'t-templates',label:'Templates'},
+    {tab:'testcentrum',btn:'t-testcentrum',label:'Testcentrum',sa:true},
     {tab:'veiligheid',btn:'t-veiligheid',label:'Veiligheid',sa:true}]}
 ];
 // Platte lijst van alle zichtbare onderdelen (kopjes uitgevouwen), met hun groep.
@@ -573,6 +576,7 @@ async function laadDashExtra(){
   if(activeTab==='dashboard'){renderNav();var el=document.getElementById('tc');if(el)renderManagementDashboard(el);}
 }
 
+function renderTestcentrumTab(el){KVM_TC_BEHEER.toon(el,adminKey);} // KVM-055, zie assets/kvm-testcentrum-beheer.js
 function renderTab(){
   var el=document.getElementById('tc');
   if(activeTab==='dashboard')renderManagementDashboard(el);
@@ -591,6 +595,7 @@ function renderTab(){
   else if(activeTab==='kantoren')renderKantorenTab(el);
   else if(activeTab==='tarieven')renderTarievenTab(el);
   else if(activeTab==='facturatie')renderFacturatieTab(el);
+  else if(activeTab==='testcentrum')renderTestcentrumTab(el);
   else if(activeTab==='veiligheid')renderVeiligheidTab(el);
   else if(activeTab==='matching')renderMatchingTab(el);
   else if(activeTab==='sourcing')renderSourcingTab(el);

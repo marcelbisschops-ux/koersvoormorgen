@@ -60,6 +60,8 @@ function wrNav(actief) {
     + '<div class="wr-wissel" role="group" aria-label="Werkruimte">'
     + '<button type="button" class="wr-wissel-knop' + (modus === 'kantoor' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'kantoor') + '" onclick="wrToon(\'kdash\')">Kantoor</button>'
     + '<button type="button" class="wr-wissel-knop' + (modus === 'mijn' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'mijn') + '" onclick="wrToon(\'dashboard\')">Mijn werkruimte</button></div>';
+  // KVM-055: het testcentrum staat alleen in het menu als er een testprogramma is toegewezen.
+  if (typeof KVM_TC !== 'undefined') h += KVM_TC.menuHtml(actief === 'testcentrum');
   WR_MENU[modus].forEach(function (g) {
     if (!g[0]) { h += g[1].map(knop).join(''); return; }
     // Op een smal scherm zijn de groepen standaard ingeklapt (behalve die van het actieve scherm); wat je zelf open- of
