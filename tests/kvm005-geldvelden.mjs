@@ -3,6 +3,7 @@
 // Draait de ECHTE functies uit mna/01 (sectorprofielen), mna/02 (bedragveldblok, autoFillFromExtraction/applyOrConflict,
 // getDataForFase) en mna/09 (fbcLokaleAfwijking) in node:vm. Synthetisch, geen netwerk, geen browser.
 // Gebruik: node tests/kvm005-geldvelden.mjs (vanuit de repo-root).
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

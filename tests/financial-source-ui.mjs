@@ -10,6 +10,7 @@
 //
 // Gebruik: node tests/financial-source-ui.mjs   (vanuit de repo-root)
 // Wordt ook aangeroepen door tests/audit-consistentie.mjs (check 27).
+import './lib-getal.mjs';
 
 import fs from 'fs';
 import path from 'path';

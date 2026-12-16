@@ -2,6 +2,7 @@
 // #91 B5 frontend (18-11-2026): waarderingsset-paneel en expliciete overname in het dealvoorstel.
 // Draait de ECHTE mna/16-financieel.js in node:vm met een fetch-stub in de vorm van worker/46 (wsDto/berekenWaarderingsset).
 // Geen netwerk, geen browser, geen AI. Gebruik: node tests/n91-b5-waarderingsset-ui.mjs (vanuit de repo-root).
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

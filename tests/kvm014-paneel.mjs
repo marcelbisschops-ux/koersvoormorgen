@@ -1,5 +1,6 @@
 // KVM-014 stap 5 (26-11-2026): normalisatiepaneel (mna/16) met de echte functies in een vm-context. Escaping, signalen,
 // informatieverzoek, status geparkeerd, eigen categorie en wijzigen via de wijzigroute. Synthetisch, geen netwerk.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

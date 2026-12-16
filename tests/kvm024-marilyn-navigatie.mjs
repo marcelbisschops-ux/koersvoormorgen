@@ -3,6 +3,7 @@
 // mapping (elk oud onderdeel precies één keer bereikbaar, zelfde zichtbaarheidsregel, geen dubbelingen) en het gedrag van
 // het echte script in node:vm met een minimale DOM-fixture (overgenomen uit tests/n123-kantoor-ui.mjs) en een nep-worker.
 // Synthetisch, geen netwerk, verstuurt niets. Gebruik: node tests/kvm024-marilyn-navigatie.mjs
+import './lib-getal.mjs';
 
 import fs from 'fs';
 import path from 'path';

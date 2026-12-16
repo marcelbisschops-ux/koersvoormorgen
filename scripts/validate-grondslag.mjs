@@ -8,6 +8,7 @@
 // multiple; (c) de EBITDA-standaard verandert niet (backwards compatible).
 //
 // Gebruik: node scripts/validate-grondslag.mjs
+import '../tests/lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

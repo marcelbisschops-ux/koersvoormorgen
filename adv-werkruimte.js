@@ -374,14 +374,14 @@ function wrFeeKort(fee) {
 function wrFeeFormHtml(x) {
   var f = (x.fee && x.fee.afspraak) || {}, rev = f.rev || 0, id = wrEsc(x.id);
   return '<h3 class="wr-h3">Verwachte transactie</h3><div class="wr-sub">De verwachte fee wordt berekend uit de honoraria van dit mandaat (hieronder) en deze verwachting. Zodra de closing bij Honoraria is geregistreerd, telt die in plaats van de verwachting.' + (f.door ? ' Laatst vastgelegd door ' + wrEsc(f.door) + ' op ' + wrEsc(wrDatum(f.op)) + '.' : '') + '</div>'
-    + '<form class="wr-form" onsubmit="return wrFee(event,\'' + id + '\',' + rev + ')"><label>Verwachte transactiewaarde (€)<input name="transactiewaarde" type="number" min="0" step="any" inputmode="decimal" value="' + wrEsc(f.transactiewaarde === null || f.transactiewaarde === undefined ? '' : f.transactiewaarde) + '"></label>'
+    + '<form class="wr-form" onsubmit="return wrFee(event,\'' + id + '\',' + rev + ')"><label>Verwachte transactiewaarde (€)<input name="transactiewaarde" ' + kvmBedragVeld() + ' value="' + wrEsc(kvmBedragTekst(f.transactiewaarde)) + '"></label>'
     + '<label>Verwachte closing<input name="verwacht_closing" type="month" value="' + wrEsc(f.verwacht_closing || '') + '"></label>'
     + '<label>Kans op closing (%)<input name="kans_pct" type="number" min="0" max="100" step="1" inputmode="numeric" value="' + wrEsc(f.kans_pct === null || f.kans_pct === undefined ? '' : f.kans_pct) + '"></label>'
     + '<button class="btn btn-sm" type="submit">Verwachting opslaan</button></form>';
 }
 function wrFee(e, tid, rev) {
   e.preventDefault(); if (WR.bezig) return false;
-  var f = e.target, b = { traject_id: tid, rev: rev, verwacht_closing: f.elements.verwacht_closing.value || null, transactiewaarde: f.elements.transactiewaarde.value === '' ? null : Number(f.elements.transactiewaarde.value), kans_pct: !f.elements.kans_pct || f.elements.kans_pct.value === '' ? null : Number(f.elements.kans_pct.value) };
+  var f = e.target, b = { traject_id: tid, rev: rev, verwacht_closing: f.elements.verwacht_closing.value || null, transactiewaarde: kvmLeesBedrag(f.elements.transactiewaarde.value), kans_pct: !f.elements.kans_pct || f.elements.kans_pct.value === '' ? null : Number(f.elements.kans_pct.value) };
   // Review ACCEPT-016: de bestaande toelichting meesturen, zodat opslaan hem niet wist (het formulier heeft geen toelichtingveld).
   var mx = ((WR.overleg && WR.overleg.mandaten) || []).filter(function (y) { return y.id === tid; })[0];
   if (mx && mx.fee && mx.fee.afspraak && mx.fee.afspraak.toelichting) b.toelichting = mx.fee.afspraak.toelichting;
@@ -467,9 +467,9 @@ function wrHonTeken(tid, r) {
   h += '<div id="wr-hon-std-' + t + '"><button type="button" class="wr-link" data-testid="hon-standaard" onclick="wrHonStandaard(\'' + t + '\')">Standaardhonorarium van je kantoor overnemen</button></div>';
   h += '<form class="wr-form" onsubmit="return wrHonOnderdeel(event,\'' + t + '\')"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
     + '<select name="grondslag" aria-label="Grondslag succesfee"><option value="vast">Vast bedrag</option><option value="percentage">Percentage van de transactiewaarde</option></select>'
-    + '<input name="bedrag" type="number" min="0" step="any" inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
+    + '<input name="bedrag" ' + kvmBedragVeld() + ' placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
     + '<input name="percentage" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Percentage" aria-label="Percentage">'
-    + '<input name="minimum" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum (€)" aria-label="Minimum succesfee in euro">'
+    + '<input name="minimum" ' + kvmBedragVeld() + ' placeholder="Minimum (€)" aria-label="Minimum succesfee in euro">'
     + '<input name="looptijd_maanden" type="number" min="1" max="120" step="1" placeholder="Looptijd (maanden)" aria-label="Looptijd retainer in maanden">'
     + '<input name="startdatum" type="date" aria-label="Startdatum retainer"><input name="tail_maanden" type="number" min="0" max="60" step="1" placeholder="Tail (maanden)" aria-label="Tail-periode in maanden">'
     + '<label class="wr-check"><input name="verrekenen" type="checkbox"> verrekenen met de succesfee</label><input name="toelichting" maxlength="500" placeholder="Toelichting" aria-label="Toelichting">'
@@ -479,7 +479,7 @@ function wrHonTeken(tid, r) {
       + ' <button type="button" class="wr-link" onclick="wrHonPost(null,\'' + t + '\',\'/mna/honorarium/gebeurtenis\',{verwijder_id:\'' + wrEsc(g.id) + '\'})">Verwijderen</button></li>';
   }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen gebeurtenissen.</div>')
     + '<form class="wr-form" onsubmit="return wrHonGebeurtenis(event,\'' + t + '\')"><select name="soort" aria-label="Soort gebeurtenis">' + Object.keys(WR_HON_GEB).map(function (k) { return '<option value="' + k + '">' + WR_HON_GEB[k] + '</option>'; }).join('') + '</select>'
-    + '<input name="datum" type="date" required aria-label="Datum gebeurtenis"><input name="transactiewaarde" type="number" min="0" step="any" inputmode="decimal" placeholder="Transactiewaarde bij closing (€)" aria-label="Transactiewaarde bij closing">'
+    + '<input name="datum" type="date" required aria-label="Datum gebeurtenis"><input name="transactiewaarde" ' + kvmBedragVeld() + ' placeholder="Transactiewaarde bij closing (€)" aria-label="Transactiewaarde bij closing">'
     + '<input name="omschrijving" maxlength="200" placeholder="Omschrijving (bijv. welke overeenkomst of introductie)" aria-label="Omschrijving"><button class="btn btn-sm" type="submit">Registreren</button></form>';
   h += '<h4 class="wr-h3">Facturen en betalingen</h4>' + (d.boekingen.length ? '<ul class="wr-besl">' + d.boekingen.map(function (k) {
     var o = d.onderdelen.filter(function (x) { return x.id === k.onderdeel_id; })[0];
@@ -489,7 +489,7 @@ function wrHonTeken(tid, r) {
   }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen facturen of betalingen.</div>')
     + (d.onderdelen.length ? '<form class="wr-form" onsubmit="return wrHonBoeking(event,\'' + t + '\')"><select name="onderdeel_id" aria-label="Vergoedingsonderdeel">' + d.onderdelen.map(function (o) { return '<option value="' + wrEsc(o.id) + '">' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + '</option>'; }).join('') + '</select>'
       + '<select name="soort" aria-label="Factuur of betaling"><option value="factuur">Factuur</option><option value="creditnota">Creditnota</option><option value="betaling">Betaling (van een factuur)</option><option value="voorschot">Voorschot (vooruitbetaling)</option><option value="terugbetaling">Terugbetaling</option></select><input name="datum" type="date" required aria-label="Datum">'
-      + '<input name="bedrag" type="number" min="0.01" step="any" required inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag"><input name="referentie" maxlength="80" placeholder="Factuurnummer of referentie" aria-label="Referentie"><button class="btn btn-sm" type="submit">Vastleggen</button></form>' : '');
+      + '<input name="bedrag" required ' + kvmBedragVeld('0.01') + ' placeholder="Bedrag (€)" aria-label="Bedrag"><input name="referentie" maxlength="80" placeholder="Factuurnummer of referentie" aria-label="Referentie"><button class="btn btn-sm" type="submit">Vastleggen</button></form>' : '');
   el.innerHTML = h;
 }
 // Standaardhonorarium overnemen (besluit 04-12-2026 punt 5): het kantoorsjabloon wordt per onderdeel via dezelfde route
@@ -550,18 +550,19 @@ function wrHonStandaardOk(e, tid) {
   return false;
 }
 function wrHonGetal(v) { return v === '' || v === null || v === undefined ? null : Number(v); }
+function wrHonBedrag(v) { return kvmLeesBedrag(v); } // KVM-060: bedragen nooit via Number()
 function wrHonOnderdeel(e, tid) {
-  var f = e.target.elements, b = { soort: f.soort.value, grondslag: f.grondslag.value, bedrag: wrHonGetal(f.bedrag.value), percentage: wrHonGetal(f.percentage.value), minimum: wrHonGetal(f.minimum.value),
+  var f = e.target.elements, b = { soort: f.soort.value, grondslag: f.grondslag.value, bedrag: wrHonBedrag(f.bedrag.value), percentage: wrHonGetal(f.percentage.value), minimum: wrHonBedrag(f.minimum.value),
     looptijd_maanden: wrHonGetal(f.looptijd_maanden.value), startdatum: f.startdatum.value || null, tail_maanden: wrHonGetal(f.tail_maanden.value), verrekenen_met_succesfee: f.verrekenen.checked, toelichting: f.toelichting.value, idem: wrIdem() };
   return wrHonPost(e, tid, '/mna/honorarium/onderdeel', b);
 }
 function wrHonGebeurtenis(e, tid) {
   var f = e.target.elements;
-  return wrHonPost(e, tid, '/mna/honorarium/gebeurtenis', { soort: f.soort.value, datum: f.datum.value, transactiewaarde: wrHonGetal(f.transactiewaarde.value), omschrijving: f.omschrijving.value, idem: wrIdem() });
+  return wrHonPost(e, tid, '/mna/honorarium/gebeurtenis', { soort: f.soort.value, datum: f.datum.value, transactiewaarde: wrHonBedrag(f.transactiewaarde.value), omschrijving: f.omschrijving.value, idem: wrIdem() });
 }
 function wrHonBoeking(e, tid) {
   var f = e.target.elements;
-  return wrHonPost(e, tid, '/mna/honorarium/boeking', { onderdeel_id: f.onderdeel_id.value, soort: f.soort.value, datum: f.datum.value, bedrag: wrHonGetal(f.bedrag.value), referentie: f.referentie.value, idem: wrIdem() });
+  return wrHonPost(e, tid, '/mna/honorarium/boeking', { onderdeel_id: f.onderdeel_id.value, soort: f.soort.value, datum: f.datum.value, bedrag: wrHonBedrag(f.bedrag.value), referentie: f.referentie.value, idem: wrIdem() });
 }
 // Bij succes opnieuw laden; bij een fout blijft het scherm (en je invoer) staan en verschijnt alleen de melding.
 // Bij een versieconflict laadt het overzicht wel opnieuw: je ziet dan de actuele waarde van de ander.
@@ -911,7 +912,7 @@ function wrPcHandmatigHtml(p) {
     + '<div class="wr-form"><label>Soort <select aria-label="Soort handmatige invoer" onchange="wrPcHmZet(\'soort\',this.value,this)"><option value="budget"' + (hm.soort === 'budget' ? ' selected' : '') + '>Budget</option><option value="realisatie"' + (hm.soort === 'realisatie' ? ' selected' : '') + '>Realisatie</option></select></label>'
     + '<label>Maand <input type="month" aria-label="Maand handmatige invoer" value="' + wrEsc(hm.maand) + '" onchange="wrPcHmZet(\'maand\',this.value,this)"></label></div>';
   if (!inVenster) return h + '<div class="wr-melding wr-oranje-bg" data-testid="pc-handmatig-venster">De waarden van ' + wrEsc(wrMaand(hm.maand)) + ' zijn niet geladen. Kies bij Kerncijfers het jaar ' + (jr || '') + ' om deze maand te bewerken.</div></div>';
-  h += '<div class="wr-form">' + keuzes.map(function (r) { var v = bestaand[r] && bestaand[r][hm.maand], vs = v === undefined || v === null ? '' : String(v); return '<label>' + (WR_PC_RL[r] || wrEsc(r)) + ' <input type="number" step="0.01" data-reeks="' + wrEsc(r) + '" data-vorig="' + wrEsc(vs) + '" aria-label="' + (WR_PC_RL[r] || wrEsc(r)) + ' ' + wrEsc(hm.maand) + '" value="' + wrEsc(vs) + '" style="width:9rem"></label>'; }).join('') + '</div>';
+  h += '<div class="wr-form">' + keuzes.map(function (r) { var v = bestaand[r] && bestaand[r][hm.maand], vs = v === undefined || v === null ? '' : kvmBedragTekst(v); return '<label>' + (WR_PC_RL[r] || wrEsc(r)) + ' <input ' + kvmBedragVeld('') + ' data-reeks="' + wrEsc(r) + '" data-vorig="' + wrEsc(vs) + '" aria-label="' + (WR_PC_RL[r] || wrEsc(r)) + ' ' + wrEsc(hm.maand) + '" value="' + wrEsc(vs) + '" style="width:9rem"></label>'; }).join('') + '</div>';
   if (hm.fouten && hm.fouten.length) h += '<div class="wr-melding wr-rood-bg" data-testid="pc-handmatig-fout"><b>Niet opgeslagen; er is niets gewijzigd.</b><ul class="wr-besl">' + hm.fouten.map(function (f) { return '<li>' + wrEsc(f) + '</li>'; }).join('') + '</ul></div>';
   return h + '<div class="wr-balk"><button type="button" class="btn btn-sm" onclick="wrPcHmOpslaan(this)">Opslaan</button></div></div>';
 }
@@ -927,13 +928,12 @@ function wrPcHmOpslaan(el) {
   var paneel = el.closest('[data-testid="pc-handmatig"]'), waarden = [], fout = [];
   paneel.querySelectorAll('input[data-reeks]').forEach(function (i) {
     var label = WR_PC_RL[i.dataset.reeks] || i.dataset.reeks;
-    // Review 03-12 (P2): ongeldige invoer (bijv. "1.000,50") levert in een getalveld een lege waarde op; nooit als wissen behandelen.
-    if (i.validity && i.validity.badInput) { fout.push(label + ': geen geldig bedrag. Gebruik cijfers met een punt voor decimalen.'); return; }
     var vorigT = i.getAttribute('data-vorig');
     if (i.value === vorigT) return; // ongewijzigd: niet meesturen
-    var b = i.value === '' ? null : Number(i.value);
-    if (b !== null && !isFinite(b)) { fout.push(label + ': geen geldig bedrag.'); return; }
-    waarden.push({ reeks: i.dataset.reeks, maand: hm.maand, bedrag: b, vorig: vorigT === '' ? null : Number(vorigT) });
+    var b = kvmLeesBedrag(i.value);
+    // Onleesbaar is nooit hetzelfde als wissen.
+    if (b !== null && !isFinite(b)) { fout.push(label + ': ' + kvmBedragFout(i)); return; }
+    waarden.push({ reeks: i.dataset.reeks, maand: hm.maand, bedrag: b, vorig: kvmLeesBedrag(vorigT) });
   });
   if (fout.length) { hm.fouten = fout; wrTekenCockpit(); return; }
   if (!waarden.length) { hm.fouten = ['Je hebt niets gewijzigd.']; wrTekenCockpit(); return; }
@@ -1403,19 +1403,19 @@ function wrKansTotaal(lijst) {
   var mist = open.length - bekend;
   return '<div class="wr-sub" data-testid="kans-totaal">Gewogen pipeline van ' + open.length + ' open kans' + (open.length === 1 ? '' : 'en') + ': ' + (bekend ? wrEsc(wrEuro(som)) + (mist ? ' (deels onbekend: ' + mist + ' van ' + open.length + ')' : '') : 'onbekend') + '. Slagingskans × verwachte waarde; vul ze per kans in bij de relatie.</div>';
 }
-var WR_PROFIEL_VELDEN = [['regio', 'Regio', 'text', 100], ['omzet_min', 'Omzet vanaf (€)', 'number'], ['omzet_max', 'Omzet tot (€)', 'number'], ['medewerkers', 'Medewerkers', 'number'], ['diensten', 'Diensten', 'text', 500], ['biedt', 'Biedt (te koop, samenwerking)', 'area', 1000], ['zoekt', 'Zoekt (overname, uitbreiding)', 'area', 1000], ['kantoortype', 'Soort kantoor', 'select']];
+var WR_PROFIEL_VELDEN = [['regio', 'Regio', 'text', 100], ['omzet_min', 'Omzet vanaf (€)', 'bedrag'], ['omzet_max', 'Omzet tot (€)', 'bedrag'], ['medewerkers', 'Medewerkers', 'number'], ['diensten', 'Diensten', 'text', 500], ['biedt', 'Biedt (te koop, samenwerking)', 'area', 1000], ['zoekt', 'Zoekt (overname, uitbreiding)', 'area', 1000], ['kantoortype', 'Soort kantoor', 'select']];
 // KVM-068: soort kantoor voor Quick Match; leeg = onbekend (nooit afgeleid).
 var WR_KANTOORTYPE_OPTIES = [['', 'Onbekend'], ['accountantskantoor', 'Accountantskantoor'], ['administratiekantoor', 'Administratiekantoor'], ['beide', 'Beide']];
 function wrProfielHtml(o) {
   var p = {}; try { p = JSON.parse(o.profiel_json || '{}') || {}; } catch (e) { p = {}; }
-  var veld = function (v) { var w = p[v[0]] === undefined || p[v[0]] === null ? '' : String(p[v[0]]); if (v[2] === 'select') return '<label>' + v[1] + ' <select name="' + v[0] + '">' + WR_KANTOORTYPE_OPTIES.map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === w ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>'; return '<label>' + v[1] + (v[2] === 'area' ? ' <textarea name="' + v[0] + '" maxlength="' + v[3] + '" rows="2">' + wrEsc(w) + '</textarea>' : ' <input name="' + v[0] + '" type="' + v[2] + '"' + (v[2] === 'number' ? ' min="0" step="' + (v[0] === 'medewerkers' ? '1' : '0.01') + '"' : ' maxlength="' + v[3] + '"') + ' value="' + wrEsc(w) + '">') + '</label>'; };
+  var veld = function (v) { var w = p[v[0]] === undefined || p[v[0]] === null ? '' : String(p[v[0]]); if (v[2] === 'select') return '<label>' + v[1] + ' <select name="' + v[0] + '">' + WR_KANTOORTYPE_OPTIES.map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === w ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label>'; return '<label>' + v[1] + (v[2] === 'area' ? ' <textarea name="' + v[0] + '" maxlength="' + v[3] + '" rows="2">' + wrEsc(w) + '</textarea>' : v[2] === 'bedrag' ? ' <input name="' + v[0] + '" ' + kvmBedragVeld() + ' value="' + wrEsc(kvmBedragTekst(w)) + '">' : ' <input name="' + v[0] + '" type="' + v[2] + '"' + (v[2] === 'number' ? ' min="0" step="' + (v[0] === 'medewerkers' ? '1' : '0.01') + '"' : ' maxlength="' + v[3] + '"') + ' value="' + wrEsc(w) + '">') + '</label>'; };
   return '<h3 class="wr-h3">Kantoorprofiel</h3><div class="wr-sub">Gebruikt voor matching. Leeg laten = onbekend; dat telt bij matching niet mee.</div>'
     + '<form class="wr-form" data-testid="profiel-form" data-id="' + wrEsc(o.id) + '" data-rev="' + Number(o.profiel_rev || 0) + '" onsubmit="return wrProfielOpslaan(event)">' + WR_PROFIEL_VELDEN.map(veld).join('') + '<button type="submit" class="btn btn-sm">Profiel opslaan</button></form>';
 }
 function wrProfielOpslaan(e) {
   e.preventDefault(); var f = e.target, knop = f.querySelector('button[type=submit]'); if (knop.disabled) return false;
   var profiel = {}, fout = '';
-  WR_PROFIEL_VELDEN.forEach(function (v) { var el = f.elements[v[0]]; if (el.validity && el.validity.badInput) fout = v[1] + ': geen geldig getal.'; var w = el.value.trim(); if (w !== '') profiel[v[0]] = v[2] === 'number' ? Number(w) : w; });
+  WR_PROFIEL_VELDEN.forEach(function (v) { var el = f.elements[v[0]]; if ((el.validity && el.validity.badInput) || (v[2] === 'bedrag' && kvmBedragFout(el))) fout = v[1] + ': geen geldig getal.'; var w = el.value.trim(); if (w !== '') profiel[v[0]] = v[2] === 'bedrag' ? kvmLeesBedrag(w) : v[2] === 'number' ? Number(w) : w; });
   if (fout) { wrMeld('fout', fout); wrTekenRelaties(); return false; }
   knop.disabled = true; var tok = G.token, id = f.getAttribute('data-id');
   wrApi('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/profiel', { rev: Number(f.getAttribute('data-rev')), profiel: profiel }).then(function (r) {
@@ -1428,16 +1428,16 @@ function wrProfielOpslaan(e) {
 }
 function wrKansWegingHtml(x) {
   return '<form class="wr-form wr-kans-weging" data-id="' + wrEsc(x.id) + '" data-rev="' + Number(x.kans_rev || 0) + '" onsubmit="return wrKansWegingOpslaan(event)"><label>Slagingskans (%) <input name="pct" type="number" min="0" max="100" step="1" style="width:5rem" aria-label="Slagingskans ' + wrEsc(x.omschrijving || x.id) + '" value="' + (x.slagingskans_pct === null || x.slagingskans_pct === undefined ? '' : x.slagingskans_pct) + '"></label>'
-    + '<label>Verwachte waarde (€) <input name="waarde" type="number" min="0" step="0.01" style="width:8rem" aria-label="Verwachte waarde ' + wrEsc(x.omschrijving || x.id) + '" value="' + (x.verwachte_waarde === null || x.verwachte_waarde === undefined ? '' : x.verwachte_waarde) + '"></label>'
+    + '<label>Verwachte waarde (€) <input name="waarde" ' + kvmBedragVeld() + ' style="width:8rem" aria-label="Verwachte waarde ' + wrEsc(x.omschrijving || x.id) + '" value="' + wrEsc(kvmBedragTekst(x.verwachte_waarde)) + '"></label>'
     + '<span class="wr-sub">gewogen ' + (x.slagingskans_pct === null || x.slagingskans_pct === undefined || x.verwachte_waarde === null || x.verwachte_waarde === undefined ? 'onbekend' : wrEsc(wrEuro(Math.round(Number(x.verwachte_waarde) * Number(x.slagingskans_pct)) / 100))) + '</span>'
     + '<button type="submit" class="btn-outline wr-klein">Opslaan</button>'
     + (x.fase === 'verloren' || x.gekoppeld_traject_ref ? '' : '<button type="button" class="btn-outline wr-klein" data-id="' + wrEsc(x.id) + '" onclick="wrKansNaarTraject(this.dataset.id)">Traject starten</button>') + '</form>';
 }
 function wrKansWegingOpslaan(e) {
   e.preventDefault(); var f = e.target, knop = f.querySelector('button[type=submit]'); if (knop.disabled) return false;
-  if ((f.elements.pct.validity && f.elements.pct.validity.badInput) || (f.elements.waarde.validity && f.elements.waarde.validity.badInput)) { wrMeld('fout', 'Vul een geldig getal in (leeg = onbekend).'); wrTekenRelaties(); return false; }
+  if ((f.elements.pct.validity && f.elements.pct.validity.badInput) || kvmBedragFout(f.elements.waarde)) { wrMeld('fout', 'Vul een geldig getal in (leeg = onbekend).'); wrTekenRelaties(); return false; }
   knop.disabled = true; var tok = G.token, orgId = WR.rel.org && WR.rel.org.organisatie && WR.rel.org.organisatie.id;
-  wrApi('POST', '/gebruikers/crm/opportunities/' + encodeURIComponent(f.getAttribute('data-id')) + '/kans', { rev: Number(f.getAttribute('data-rev')), slagingskans_pct: f.elements.pct.value === '' ? null : Number(f.elements.pct.value), verwachte_waarde: f.elements.waarde.value === '' ? null : Number(f.elements.waarde.value) }).then(function (r) {
+  wrApi('POST', '/gebruikers/crm/opportunities/' + encodeURIComponent(f.getAttribute('data-id')) + '/kans', { rev: Number(f.getAttribute('data-rev')), slagingskans_pct: f.elements.pct.value === '' ? null : Number(f.elements.pct.value), verwachte_waarde: kvmLeesBedrag(f.elements.waarde.value) }).then(function (r) {
     if (!wrZelfdeSessie(tok)) return; knop.disabled = false;
     if (r.status === 200) wrMeld('ok', 'Kansweging opgeslagen.');
     else wrMeld('fout', r.status === 409 ? 'Intussen door iemand anders gewijzigd; de actuele waarde is geladen.' : (r.json && r.json.error) || 'Niet opgeslagen.');
@@ -1777,16 +1777,16 @@ function wrKInstHtml() {
     + (ki.lijst.length ? '<ul class="wr-besl" id="wr-ki-lijst">' + ki.lijst.map(function (o, i) { return '<li>' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + ' · ' + wrEsc(wrKInstAfspraak(o)) + (o.toelichting ? ' · ' + wrEsc(o.toelichting) : '') + ' <button type="button" class="wr-link" onclick="wrKInstWeg(' + i + ')">Verwijderen</button></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen standaardhonorarium.</div>')
     + (ki.lijst.length < 10 ? '<form class="wr-form" data-testid="ki-hon-form" onsubmit="return wrKInstToevoegen(event)"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
       + '<select name="grondslag" aria-label="Grondslag succesfee"><option value="vast">Vast bedrag</option><option value="percentage">Percentage van de transactiewaarde</option></select>'
-      + '<input name="bedrag" type="number" min="0" step="any" inputmode="decimal" placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
+      + '<input name="bedrag" ' + kvmBedragVeld() + ' placeholder="Bedrag (€)" aria-label="Bedrag in euro">'
       + '<input name="percentage" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="Percentage" aria-label="Percentage">'
-      + '<input name="minimum" type="number" min="0" step="any" inputmode="decimal" placeholder="Minimum (€)" aria-label="Minimum succesfee in euro">'
+      + '<input name="minimum" ' + kvmBedragVeld() + ' placeholder="Minimum (€)" aria-label="Minimum succesfee in euro">'
       + '<input name="looptijd_maanden" type="number" min="1" max="120" step="1" placeholder="Looptijd (maanden)" aria-label="Looptijd retainer in maanden">'
       + '<input name="tail_maanden" type="number" min="0" max="60" step="1" placeholder="Tail (maanden)" aria-label="Tail-periode in maanden">'
       + '<label class="wr-check"><input name="verrekenen" type="checkbox"> verrekenen met de succesfee</label><input name="toelichting" maxlength="200" placeholder="Toelichting" aria-label="Toelichting">'
       + '<button class="btn btn-sm" type="submit">Onderdeel toevoegen</button></form>' : '')
     + '<h3 class="wr-h3">Kostencategorieën</h3><div class="wr-sub">Een uitsplitsing van je kostenbudget per boekjaar, bijvoorbeeld huisvesting of personeel. De partnercockpit rekent met het kostenbudget per maand; de categorieën worden daar niet bij opgeteld, maar ernaast gezet zodat je ziet of ze aansluiten.</div>'
     + (ki.cats.length ? '<ul class="wr-besl" id="wr-ki-cats">' + ki.cats.map(function (c, i) { return '<li>' + wrEsc(c.naam) + ' · ' + (c.budget_jaar === null ? 'budget onbekend' : wrHonEuro(c.budget_jaar) + ' per boekjaar') + ' <button type="button" class="wr-link" onclick="wrKInstCatWeg(' + i + ')">Verwijderen</button></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen kostencategorieën.</div>')
-    + (ki.cats.length < 30 ? '<form class="wr-form" data-testid="ki-cat-form" onsubmit="return wrKInstCatToevoegen(event)"><input name="naam" maxlength="60" required placeholder="Naam categorie" aria-label="Naam kostencategorie"><input name="budget_jaar" type="number" min="0" step="any" inputmode="decimal" placeholder="Budget per boekjaar (€)" aria-label="Budget per boekjaar in euro"><button class="btn btn-sm" type="submit">Categorie toevoegen</button></form>' : '')
+    + (ki.cats.length < 30 ? '<form class="wr-form" data-testid="ki-cat-form" onsubmit="return wrKInstCatToevoegen(event)"><input name="naam" maxlength="60" required placeholder="Naam categorie" aria-label="Naam kostencategorie"><input name="budget_jaar" ' + kvmBedragVeld() + ' placeholder="Budget per boekjaar (€)" aria-label="Budget per boekjaar in euro"><button class="btn btn-sm" type="submit">Categorie toevoegen</button></form>' : '')
     + (ki.vs ? '<h3 class="wr-h3">Informatiememorandum verstrekken</h3><div class="wr-sub">De standaardvoorwaarden voor je kantoor. Bij elke verstrekking kan de begeleider ervan afwijken. Een code per e-mail en het vastleggen van elke inzage staan altijd aan.</div>'
       + '<div class="wr-form" data-testid="ki-verstrek"><label>Toegang, aantal dagen <input type="number" min="1" max="90" step="1" value="' + wrEsc(ki.vs.geldig_dagen) + '" onchange="WR.kInst.vs.geldig_dagen=Number(this.value);WR.kInst.gewijzigd=true"></label>'
       + [['domein', 'alleen adressen van hetzelfde domein als de contactpersoon'], ['watermerk', 'watermerk op naam'], ['download', 'downloaden en afdrukken toestaan']].map(function (x) { return '<label class="wr-check"><input type="checkbox" name="' + x[0] + '"' + (ki.vs[x[0]] ? ' checked' : '') + ' onchange="WR.kInst.vs[this.name]=this.checked;WR.kInst.gewijzigd=true"> ' + x[1] + '</label>'; }).join('') + '</div>' : '')
@@ -1799,14 +1799,14 @@ function wrKInstAfspraak(o) {
 }
 function wrKInstToevoegen(e) {
   e.preventDefault();
-  var f = e.target.elements, soort = f.soort.value, o = { soort: soort, grondslag: soort === 'succesfee' ? f.grondslag.value : 'vast', bedrag: wrHonGetal(f.bedrag.value), percentage: wrHonGetal(f.percentage.value), minimum: wrHonGetal(f.minimum.value),
+  var f = e.target.elements, soort = f.soort.value, o = { soort: soort, grondslag: soort === 'succesfee' ? f.grondslag.value : 'vast', bedrag: wrHonBedrag(f.bedrag.value), percentage: wrHonGetal(f.percentage.value), minimum: wrHonBedrag(f.minimum.value),
     looptijd_maanden: wrHonGetal(f.looptijd_maanden.value), tail_maanden: wrHonGetal(f.tail_maanden.value), verrekenen_met_succesfee: f.verrekenen.checked && soort !== 'succesfee', toelichting: f.toelichting.value.trim() };
   WR.kInst.lijst.push(o); WR.kInst.gewijzigd = true; wrTekenKantoor();
   return false;
 }
 function wrKInstCatToevoegen(e) {
   e.preventDefault();
-  var f = e.target.elements, naam = f.naam.value.trim(), b = wrHonGetal(f.budget_jaar.value);
+  var f = e.target.elements, naam = f.naam.value.trim(), b = wrHonBedrag(f.budget_jaar.value);
   if (!naam) return false;
   if (WR.kInst.cats.some(function (c) { return c.naam.toLowerCase() === naam.toLowerCase(); })) { wrMeld('fout', 'Kostencategorie ' + naam + ' staat er al in.'); wrTekenKantoor(); return false; }
   WR.kInst.cats.push({ naam: naam, budget_jaar: b === undefined ? null : b }); WR.kInst.gewijzigd = true; wrTekenKantoor();

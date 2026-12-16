@@ -12,6 +12,7 @@
 //
 // Gebruik: node tests/group-documents-ui.mjs   (vanuit de repo-root)
 // Wordt ook aangeroepen door tests/audit-consistentie.mjs (check 30).
+import './lib-getal.mjs';
 
 import fs from 'fs';
 import path from 'path';

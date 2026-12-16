@@ -8,15 +8,11 @@
 // bepaald en na het strippen weer toegepast. Herkent: leidend minteken (incl. en-/em-dash en
 // non-breaking/fullwidth varianten die Excel/Word er stilzwijgend van maken), achterloop-minteken
 // (SAP en diverse boekhoudexports: "1.234-"), en boekhoudkundige haakjes rond het hele bedrag.
+// KVM-060 (16-12-2026): leest via de centrale bedraglezer (assets/kvm-getal.js). Daarvóór werd een bedrag met centen uit een
+// document (438000.50) honderd keer te hoog gelezen en "1,5 miljoen" als 1,5. Leeg of onleesbaar blijft 0, zoals voorheen.
 function parseGeld(s){
-  if(!s)return 0;
-  var str=String(s).trim();
-  var negatief=/^[^\d]*[-−–—‑－]\s*\d/.test(str)
-    || /\d\s*[-−–—‑－]\s*$/.test(str)
-    || /^\(.*\d.*\)$/.test(str);
-  var n=str.replace(/[^0-9,.]/g,'').replace(/\./g,'').replace(',','.');
-  var v=parseFloat(n)||0;
-  return negatief ? -v : v;
+  var n=kvmBedragUitTekst(s);
+  return n===null||!isFinite(n)?0:n;
 }
 // fmtGeld: 0/leeg/NaN → "—" (ongewijzigd). Negatieve bedragen: magnitude formatteren en het minteken
 // ervóór zetten, i.p.v. de kale "€-200000" die de bucket-grenzen (>=1000/1000000) voor een negatief

@@ -304,7 +304,7 @@ function psMandaatMatchesHtml() {
     var rijen = zicht.map(function (k) {
       var bev = PS.bevestig === 'mandaat:' + k.id;
       return '<tr class="ps-match" data-status="' + statusVan(k) + '"><td>' + wrEsc(k.naam) + ' <span class="wr-label ' + (statusVan(k) === 'afgewezen' ? 'wr-rood' : statusVan(k) === 'actief' ? 'wr-groen' : 'wr-blauw') + '">' + ST[statusVan(k)] + '</span><div class="wr-sub">' + wrEsc([k.plaats, stapTekst[k.stap] || k.stap, k.afloop ? 'afgesloten: ' + (afloopTekst[k.afloop] || k.afloop) : ''].filter(Boolean).join(' · ')) + '</div></td>'
-        + '<td><input type="number" min="0" step="1000" inputmode="numeric" aria-label="Verwachte transactiewaarde ' + wrEsc(k.naam) + '" id="ps-tw-' + wrEsc(k.id) + '" value="' + wrEsc(k.transactiewaarde === null ? '' : k.transactiewaarde) + '" placeholder="' + (k.transactiewaarde_bron === 'mandaat' ? 'van mandaat' : '') + '"></td>'
+        + '<td><input ' + kvmBedragVeld() + ' aria-label="Verwachte transactiewaarde ' + wrEsc(k.naam) + '" id="ps-tw-' + wrEsc(k.id) + '" value="' + wrEsc(kvmBedragTekst(k.transactiewaarde)) + '" placeholder="' + (k.transactiewaarde_bron === 'mandaat' ? 'van mandaat' : '') + '"></td>'
         + '<td><input type="number" min="0" max="100" step="5" inputmode="numeric" aria-label="Kans ' + wrEsc(k.naam) + '" id="ps-kans-' + wrEsc(k.id) + '" value="' + wrEsc(k.kans_pct === null ? '' : k.kans_pct) + '" style="width:4.5rem"></td>'
         + '<td class="ps-getal">' + eur(k.fee.bedrag) + (k.fee.bedrag === null && k.fee.uitleg ? '<div class="wr-sub">' + wrEsc(k.fee.uitleg) + '</div>' : '') + '</td><td class="ps-getal">' + eur(k.fee.gewogen) + '</td>'
         + '<td><button type="button" class="btn-outline wr-klein" data-id="' + wrEsc(k.id) + '" data-t="' + wrEsc(m.traject_id) + '" onclick="psMatchOpslaan(this.dataset.t,this.dataset.id)">Opslaan</button>'
@@ -433,8 +433,10 @@ function psZoekMatch(tid, kid) { var m = (PS.matches || []).filter(function (x) 
 function psMatchOpslaan(tid, kid) {
   var z = psZoekMatch(tid, kid); if (!z || !z.k || PS.bezig) return;
   var tw = (document.getElementById('ps-tw-' + kid) || {}).value, kans = (document.getElementById('ps-kans-' + kid) || {}).value;
+  var twN = kvmLeesBedrag(tw);
+  if (twN !== null && !(twN >= 0)) { psMeld('fout', kvmBedragFout(document.getElementById('ps-tw-' + kid)) || 'Dit bedrag is niet leesbaar.'); if (psActief()) psTeken(); return; }
   PS.bezig = true;
-  psApi('POST', '/mna/persoonlijk/match', { traject_id: tid, kandidaat_id: kid, transactiewaarde: tw === '' ? null : Number(tw), kans_pct: kans === '' ? null : Number(kans), rev: z.k.rev }).then(function (r) {
+  psApi('POST', '/mna/persoonlijk/match', { traject_id: tid, kandidaat_id: kid, transactiewaarde: twN, kans_pct: kans === '' ? null : Number(kans), rev: z.k.rev }).then(function (r) {
     PS.bezig = false; if (r.verouderd) return;
     if (r.status === 200) { psMeld('ok', 'Match bijgewerkt.'); return psLaadMatches().then(function () { if (psActief()) psTeken(); }); }
     psMeld('fout', r.json.error || 'Opslaan is niet gelukt.');

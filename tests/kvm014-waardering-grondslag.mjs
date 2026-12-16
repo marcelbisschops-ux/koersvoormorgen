@@ -1,6 +1,7 @@
 // KVM-014 / werkregel 59 (26-11-2026): het waarderingsscherm rekent op de genormaliseerde EBITDA uit de financiële analyse
 // (alleen goedgekeurde normalisaties); de DD-velden zijn alleen een zichtbare terugval. Echte dvBerekenWaardering (mna/03) in een
 // vm-context; de verwachte waarden worden hier onafhankelijk nagerekend (grondslag × multiple). Synthetisch, geen netwerk.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

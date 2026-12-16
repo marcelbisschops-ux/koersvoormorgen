@@ -22,15 +22,7 @@ function finEsc(v) { return v === null || v === undefined ? '' : String(v).repla
 // Review 2-12: één parser voor bedragen. Leest Nederlandse invoer (1.234,56 / 1234,56 / 47.500) én de opgeslagen
 // machinenotatie (1234.56) die als waarde in een veld terugkomt; voorheen werd elke punt gewist (1234.56 → 123456).
 // Leeg → null; ongeldig → NaN (de aanroeper weigert dan, nooit stil overslaan).
-function finLeesBedrag(v) {
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'number') return isFinite(v) ? v : NaN;
-  var t = String(v).replace(/[\s\u00a0€]/g, '');
-  if (t === '') return null;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) || /^-?\d+(,\d+)?$/.test(t)) return Number(t.replace(/\./g, '').replace(',', '.'));
-  if (/^-?\d+\.\d+$/.test(t)) return Number(t);
-  return NaN;
-}
+function finLeesBedrag(v) { return kvmLeesBedrag(v); } // KVM-060: één lezer voor het hele platform
 // Percentage, multiple of fte (geen duizendtallen): 5 / 5,5 / 5.5. Leeg → null; ongeldig → NaN (aanroeper weigert).
 function finLeesDecimaal(v) {
   if (v === null || v === undefined) return null;

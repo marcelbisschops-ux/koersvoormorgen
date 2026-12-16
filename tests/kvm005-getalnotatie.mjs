@@ -1,6 +1,7 @@
 // KVM-005 (20-11-2026): Nederlandse getalnotatie voor bedragen. Haalt de ECHTE functies uit mna/03 (fmtGeld, fmtGeldKort,
 // parseGeld, fmtMultiple) en marilyn.html (fmtGeld, fmtMultiple) en toetst ze tegen handmatig vastgestelde uitkomsten. Terugleesproef: een
 // weergegeven bedrag levert via parseGeld exact dezelfde waarde op (invoer en opslag blijven correct). Synthetisch, geen netwerk.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
