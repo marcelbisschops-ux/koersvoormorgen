@@ -316,7 +316,7 @@ function wrOhwKans(x) {
   if (v && v.closing === 'geregistreerd') return 'closing geregistreerd';
   var pct = function (p) { return p === null || p === undefined || p === '' ? 'onbekend' : Number(p) + '%'; };
   // Uitvalkans is kantoorfinancieel: zonder die rechten stuurt de backend het veld niet mee (niet zichtbaar, niet onbekend).
-  var uit = x.fee && ('uitval_pct' in x.fee) ? 'uitval ' + pct(u) : 'uitval: alleen voor de kantooreigenaar';
+  var uit = x.fee && ('uitval_pct' in x.fee) ? 'uitval ' + pct(u) : 'uitval: alleen met financieel recht';
   return wrEsc('closing ' + pct(k)) + '<div class="wr-sub">' + wrEsc(uit) + '</div>';
 }
 function wrOhwRij(x) {
@@ -704,7 +704,7 @@ function wrBedrag(v) { return v && v.bedrag !== null && v.bedrag !== undefined ?
 function wrTekenCockpit() {
   var c = WR.cockpit, h = '<div class="wr-kop"><h1 class="wr-titel">Pipeline en forecast</h1><div class="wr-sub">Financiële stand en verwachte fees per mandaat. Elke waarde toont waar hij vandaan komt; wat niet bekend is, staat er als niet beschikbaar.</div></div>';
   if (!c) { wrPagina('cockpit', h + '<div class="wr-leeg">Laden…</div>'); return; }
-  if (c.fout) { wrPagina('cockpit', h + '<div class="wr-melding ' + (c.status === 403 ? 'wr-oranje-bg' : 'wr-rood-bg') + '">' + wrEsc(c.status === 403 ? 'Pipeline en forecast is alleen beschikbaar voor de kantooreigenaar.' : c.fout) + '</div>'); return; }
+  if (c.fout) { wrPagina('cockpit', h + '<div class="wr-melding ' + (c.status === 403 ? 'wr-oranje-bg' : 'wr-rood-bg') + '">' + wrEsc(c.status === 403 ? 'Je hebt nog geen toegang tot Pipeline en forecast. De kantooreigenaar kent dit recht toe bij Kantoorbeheer, Medewerkers.' : c.fout) + '</div>'); return; }
   var pcH = wrPcHtml(), metTabs = pcH.indexOf('data-pc-tab=') >= 0;
   h += pcH + (metTabs ? wrPcO('mandaten') : '');
   var v = c.verbinding;
@@ -720,6 +720,17 @@ function wrTekenCockpit() {
   h += '<div class="wr-sub">Een koppeling met je financiële pakket is optioneel; je beheert hem onder Kantoorbeheer, <button type="button" class="wr-link" onclick="wrToon(\'koppelingen\')">Koppelingen</button>.</div>';
   if (metTabs) h += '</div>';
   wrPagina('cockpit', h);
+  wrPcAlleenLezen();
+}
+// KVM-040: wie alleen inzage heeft, ziet dezelfde cijfers maar kan niets wijzigen. De server weigert schrijven; dit scherm toont
+// daarom geen invoer die niet werkt. Boekjaar, tabbladen, details en scenario (wordt nooit opgeslagen) blijven bruikbaar.
+function wrPcAlleenLezen() {
+  if (!WR.pc || WR.pc.mag_wijzigen !== false) return;
+  var tabs = document.querySelector('[data-testid="pc-tabs"]');
+  if (tabs) tabs.insertAdjacentHTML('beforebegin', '<div class="wr-sub" data-testid="pc-alleen-inzage">Je hebt inzage in de financiële gegevens van het kantoor. Wijzigen kan een collega met dat recht.</div>');
+  document.querySelectorAll('[data-testid="pc-handmatig"],[data-testid="pc-import"]').forEach(function (x) { x.remove(); });
+  document.querySelectorAll('[onchange^="wrPcUitval"],[onchange^="wrPcOnderdeel"],#wr-pc-termijn,#wr-pc-saldo,#wr-pc-saldodatum,[data-testid="pc-liquiditeit"] .wr-form input,[data-testid="pc-liquiditeit"] .wr-form select').forEach(function (x) { x.disabled = true; });
+  document.querySelectorAll('[onclick^="wrPcInstellingen"],[onclick^="wrPcUitval"],[onclick^="wrPcOnderdeel"]').forEach(function (x) { x.remove(); });
 }
 // Het fictieve demonstratiepakket alleen op staging en lokaal, nooit in de echte (productie)omgeving (acceptatie 03-12).
 function wrAdapterToegestaan(a, worker) { var w = worker !== undefined ? worker : (typeof WORKER === 'string' ? WORKER : ''); return !a.simulatie || /staging|localhost|127\.0\.0\.1/.test(String(w)); }
@@ -1375,6 +1386,7 @@ function wrRelatieDetail(d) {
   // CRM-PLAATS-1012: plaats aanpassen in regulier relatiebeheer (met controle op een gelijktijdige wijziging).
   h += '<details class="wr-groep" data-testid="rel-plaats"><summary class="wr-groep-kop">Plaats wijzigen</summary><form class="wr-form" data-id="' + id + '" data-oud="' + wrEsc(o.plaats || '') + '" onsubmit="return wrPlaatsOpslaan(event,this)">'
     + '<label>Plaats<input name="plaats" required maxlength="80" value="' + wrEsc(o.plaats || '') + '"></label><button type="submit" class="btn">Opslaan</button></form></details>';
+  h += '<button type="button" class="btn btn-sm" data-id="'+id+'" data-n="'+wrEsc(o.naam)+'" onclick="bvOpen({organisatie_id:this.dataset.id,organisatie_naam:this.dataset.n})">+ Quick Visit · Bezoekverslag</button>';
   h += wrRelBeheerHtml(o);
   h += '<h3 class="wr-h3">Kansen</h3>' + ((d.opportunities || []).length ? (d.opportunities || []).map(function (x) { x.organisatie_naam = o.naam; return '<div class="wr-regel">' + (x.type === 'buy-side' ? 'Koopzijde' : 'Verkoopzijde') + ' · ' + wrEsc(x.omschrijving || '') + ' ' + wrFaseSelect(x) + (x.gekoppeld_traject_ref ? ' <span class="wr-label wr-groen">traject gestart</span>' : '') + wrKansWegingHtml(x) + '</div>'; }).join('') : '<div class="wr-leeg">Nog geen kansen.</div>')
     + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuweKans(event,this.dataset.id)"><label>Soort<select name="type"><option value="sell-side">Verkoopzijde</option><option value="buy-side">Koopzijde</option></select></label><label>Omschrijving<input name="omschrijving" maxlength="500"></label><button class="btn btn-sm" type="submit">Kans toevoegen</button></form>';
@@ -1436,12 +1448,13 @@ function wrNieuweNotitie(e, id) { var f = e.target; return wrRelatiePost(e, '/ge
 // A20-MED (04-12): de kantooreigenaar beheert medewerkers zelf via /mna/kantoor/medewerkers (uitnodigen, wijzigen,
 // deactiveren met overdracht, heractiveren). Modules blijven kantoorniveau en lopen via Bisschops Financing.
 var WR_CRM_TOEGANG = { beheer: 'alle relaties, ook toewijzen', team: 'alle relaties van het kantoor', eigen: 'alleen eigen relaties', geen: 'geen toegang' };
-// Rollen en rechten: beschrijft de bestaande, afgedwongen autorisatie (backend 55-werkruimte, 38-crm, 76-partnercockpit); geen instelbare rechten.
+// Rollen en rechten: beschrijft de bestaande, afgedwongen autorisatie (backend 55-werkruimte, 38-crm, 76-partnercockpit). Relaties en financiën zijn per medewerker instelbaar.
 var WR_RECHTEN = [
   ['Opdrachten en OHW-overleg', 'alle opdrachten van het kantoor', 'alleen de eigen opdrachten'],
   ['Acties toewijzen', 'aan iedere medewerker van het kantoor', 'aan zichzelf'],
-  ['Pipeline en forecast, budget en realisatie', 'ja', 'nee'],
-  ['Kans op uitval per opdracht', 'zien en invullen', 'niet zichtbaar'],
+  ['Pipeline en forecast, budget en realisatie', 'zien en wijzigen', 'volgens het financiële recht per medewerker (standaard geen)'],
+  ['Kans op uitval per opdracht', 'zien en invullen', 'volgens het financiële recht, in Pipeline en forecast'],
+  ['Koppeling met het financiële pakket', 'beheren', 'geen toegang'],
   ['Medewerkers', 'uitnodigen, wijzigen, deactiveren met overdracht', 'alleen zichzelf zien'],
   ['Relaties, leads en matching', 'volgens de toegang per medewerker hieronder', 'volgens de toegang per medewerker hieronder']
 ];
@@ -1480,13 +1493,13 @@ function wrTekenKantoor() {
     h += '<div class="wr-paneel"><b>' + wrEsc(k.kantoor.naam) + '</b> <span class="wr-sub">· je rol: ' + (eig ? 'kantooreigenaar' : 'medewerker') + '</span>'
       + '<div class="wr-balk"><button type="button" class="btn-outline wr-klein" onclick="renderHuisstijlModal()">Huisstijl</button>' + (G.isTester ? '' : '<button type="button" class="btn-outline wr-klein" onclick="renderKostenModal()">Kosten</button>') + '<button type="button" class="btn-outline wr-klein" onclick="wrToon(\'koppelingen\')">Koppelingen</button></div></div>';
     var cel = function (w, v) { return '<td class="wr-getal">' + (w ? String(v) : '<span class="wr-onbekend">onbekend</span>') + '</td>'; };
-    h += wrKbTabsHtml(eig) + wrKbO('medewerkers', eig) + '<h2 class="wr-h">Medewerkers en werkverdeling</h2><div class="wr-tabel-wrap"><table class="wr-tabel" id="wr-medewerkers"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Relaties</th><th>Opdrachten</th><th>Open acties</th><th>Te laat</th><th>Laatst ingelogd</th>' + (eig ? '<th></th>' : '') + '</tr></thead><tbody>'
+    h += wrKbTabsHtml(eig) + wrKbO('medewerkers', eig) + '<h2 class="wr-h">Medewerkers en werkverdeling</h2><div class="wr-tabel-wrap"><table class="wr-tabel" id="wr-medewerkers"><thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Status</th><th>Relaties</th><th>Financiën</th><th>Opdrachten</th><th>Open acties</th><th>Te laat</th><th>Laatst ingelogd</th>' + (eig ? '<th></th>' : '') + '</tr></thead><tbody>'
       + k.leden.map(function (l) {
         var w = wrWerkverdeling(l);
-        return '<tr data-lid="' + wrEsc(l.id) + '"><td>' + wrEsc(l.naam) + (l.ik ? ' <span class="wr-sub">(jij)</span>' : '') + '</td><td>' + wrEsc(l.email) + '</td><td>' + (l.rol === 'eigenaar' ? 'Kantooreigenaar' : 'Medewerker') + '</td><td>' + wrEsc(l.status) + '</td><td>' + wrEsc(WR_CRM_TOEGANG[l.crm_toegang] || l.crm_toegang || '') + '</td>'
+        return '<tr data-lid="' + wrEsc(l.id) + '"><td>' + wrEsc(l.naam) + (l.ik ? ' <span class="wr-sub">(jij)</span>' : '') + '</td><td>' + wrEsc(l.email) + '</td><td>' + (l.rol === 'eigenaar' ? 'Kantooreigenaar' : 'Medewerker') + '</td><td>' + wrEsc(l.status) + '</td><td>' + wrEsc(WR_CRM_TOEGANG[l.crm_toegang] || l.crm_toegang || '') + '</td>' + '<td>' + wrEsc(wrMedFinTekst(l.fin_toegang)) + '</td>'
           + cel(w, w && w.opdr) + cel(w, w && w.open) + cel(w, w && w.laat) + '<td>' + wrEsc(l.laatst_ingelogd ? wrDatum(l.laatst_ingelogd) : '—') + '</td>'
           + (eig ? '<td><button type="button" class="btn-outline wr-klein" data-id="' + wrEsc(l.id) + '" aria-expanded="' + (WR.medOpen === l.id ? 'true' : 'false') + '" onclick="WR.medOpen=WR.medOpen===this.dataset.id?null:this.dataset.id;wrTekenKantoor()">Beheren</button></td>' : '') + '</tr>'
-          + (eig && WR.medOpen === l.id ? '<tr class="wr-med-open"><td colspan="10">' + wrMedFormHtml(l.id) + '</td></tr>' : '');
+          + (eig && WR.medOpen === l.id ? '<tr class="wr-med-open"><td colspan="11">' + wrMedFormHtml(l.id) + '</td></tr>' : '');
       }).join('')
       + '</tbody></table></div>'
       + '<div class="wr-sub">Opdrachten: opdrachten op naam van de medewerker. Open acties en te laat: acties uit het OHW-overleg met de medewerker als eigenaar.' + (ovFout ? ' Het OHW-overleg kon niet worden geladen; de werkverdeling is daarom onbekend.' : !WR.overleg ? ' Werkverdeling wordt geladen…' : '') + '</div>'
@@ -1527,6 +1540,8 @@ function wrLaadMedBeheer() {
 function wrMedVan(id) { var m = WR.medBeheer; return m && !m.fout ? (m.medewerkers || []).filter(function (x) { return x.id === id; })[0] : null; }
 function wrMedOpties(lijst, gekozen) { return lijst.map(function (k) { return '<option value="' + wrEsc(k[0]) + '"' + (k[0] === gekozen ? ' selected' : '') + '>' + wrEsc(k[1]) + '</option>'; }).join(''); }
 var WR_MED_ROLLEN = [['lid', 'Medewerker'], ['eigenaar', 'Kantooreigenaar']];
+var WR_MED_FIN = [['geen', 'Geen toegang'], ['inzage', 'Inzage'], ['mutatie', 'Inzage en wijzigen']];
+function wrMedFinTekst(v) { var o = WR_MED_FIN.filter(function (x) { return x[0] === v; })[0]; return o ? o[1] : '—'; }
 var WR_MED_TOEGANG = [['team', 'Alle relaties van het kantoor'], ['beheer', 'Alle relaties, ook toewijzen'], ['eigen', 'Alleen eigen relaties'], ['geen', 'Geen toegang']];
 function wrMedBeheerHtml() {
   var m = WR.medBeheer;
@@ -1537,8 +1552,9 @@ function wrMedBeheerHtml() {
     + '<label>E-mailadres <input name="email" type="email" required maxlength="200" autocomplete="off"></label>'
     + '<label>Rol <select name="rol">' + wrMedOpties(WR_MED_ROLLEN, 'lid') + '</select></label>'
     + '<label>Relaties <select name="relatietoegang">' + wrMedOpties(WR_MED_TOEGANG, 'team') + '</select></label>'
+    + '<label>Financiën van het kantoor <select name="financien">' + wrMedOpties(WR_MED_FIN, 'geen') + '</select></label>'
     + '<button type="submit" class="btn-primary wr-klein">Uitnodiging versturen</button></form>'
-    + '<div class="wr-sub">De collega krijgt een e-mail om een wachtwoord in te stellen en werkt daarna in jullie kantoor. Met Beheren wijzig je naam, rol en toegang tot relaties, of deactiveer je een medewerker. Modules gelden voor het hele kantoor; die zet Bisschops Financing aan of uit.</div>';
+    + '<div class="wr-sub">De collega krijgt een e-mail om een wachtwoord in te stellen en werkt daarna in jullie kantoor. Met Beheren wijzig je naam, rol en toegang tot relaties en financiën, of deactiveer je een medewerker. Modules gelden voor het hele kantoor; die zet Bisschops Financing aan of uit.</div>';
 }
 function wrMedWerkTekst(w) {
   if (!w) return 'onbekend';
@@ -1555,6 +1571,7 @@ function wrMedFormHtml(id) {
       + '<label>Naam <input name="naam" required maxlength="120" value="' + wrEsc(x.naam) + '"></label>'
       + '<label>Rol <select name="rol">' + wrMedOpties(WR_MED_ROLLEN, x.rol) + '</select></label>'
       + '<label>Relaties <select name="relatietoegang">' + wrMedOpties(WR_MED_TOEGANG, x.relatietoegang) + '</select></label>'
+      + (x.rol === 'eigenaar' ? '<div class="wr-sub">Een kantooreigenaar ziet en wijzigt de financiën van het kantoor altijd.</div>' : '<label>Financiën van het kantoor <select name="financien">' + wrMedOpties(WR_MED_FIN, x.financien || 'geen') + '</select></label>')
       + '<button type="submit" class="btn-primary wr-klein">Opslaan</button></form>';
   }
   if (x.status === 'uitgenodigd') h += '<div class="wr-regel">Uitnodiging nog niet aangenomen. <button type="button" class="btn-outline wr-klein" onclick="wrMedActie(\'' + wrEsc(x.id) + '\',\'opnieuw-uitnodigen\',{},wrUitnodigingTekst)">Opnieuw uitnodigen</button></div>';
@@ -1590,7 +1607,7 @@ function wrMedNa(r, ok) {
 }
 function wrMedUitnodigen(e) {
   e.preventDefault(); if (WR.bezig) return false;
-  var f = e.target, b = { naam: f.naam.value.trim(), email: f.email.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value };
+  var f = e.target, b = { naam: f.naam.value.trim(), email: f.email.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value, financien: f.financien.value };
   WR.bezig = true; f.querySelector('button').disabled = true;
   wrApi('POST', '/mna/kantoor/medewerkers/uitnodigen', b).then(function (r) {
     wrMedNa(r, r.status === 200 ? wrUitnodigingTekst(r.json, b.email) : '');
@@ -1600,7 +1617,7 @@ function wrMedUitnodigen(e) {
 function wrMedWijzig(e, id) {
   e.preventDefault(); if (WR.bezig) return false;
   var f = e.target; WR.bezig = true; f.querySelector('button').disabled = true;
-  wrApi('POST', '/mna/kantoor/medewerkers/' + encodeURIComponent(id) + '/wijzig', { naam: f.naam.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value }).then(function (r) { wrMedNa(r, 'Medewerker bijgewerkt.'); });
+  wrApi('POST', '/mna/kantoor/medewerkers/' + encodeURIComponent(id) + '/wijzig', Object.assign({ naam: f.naam.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value }, f.financien ? { financien: f.financien.value } : {})).then(function (r) { wrMedNa(r, 'Medewerker bijgewerkt.'); });
   return false;
 }
 function wrMedDeactiveer(e, id) {

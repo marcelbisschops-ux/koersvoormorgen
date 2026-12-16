@@ -63,7 +63,7 @@ function finAntw(p) { return p.then(function (r) { return r.json().then(function
 function finHaal() { return finAntw(fetchMetTimeout(WORKER + '/mna/financieel?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)); }
 function finLaad() {
   finSync();
-  if (!S.code || !(isVerkoper() || isTussen()) || FIN.status === 'laden') return;
+  if (!S.code || !isTussen() || FIN.status === 'laden') return; // KVM-037: alleen de adviseur
   var scope = FIN.scope; FIN.status = 'laden';
   finHaal().then(function (x) {
     if (FIN.scope !== scope) return;
@@ -329,7 +329,7 @@ function finWkLaad() {
   FIN_WK.scope = k; FIN_WK.status = 'laden';
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/werkkapitaal?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
     if (FIN_WK.scope !== k) return;
-    if (x.s === 200 && x.d && x.d.werkkapitaal) { FIN_WK.status = 'ok'; FIN_WK.data = x.d.werkkapitaal; } else { FIN_WK.status = 'fout'; }
+    if (x.s === 200 && x.d && x.d.werkkapitaal) { FIN_WK.status = 'ok'; FIN_WK.data = x.d.werkkapitaal; FIN_WK.verzoeken = x.d.informatieverzoeken || []; } else { FIN_WK.status = 'fout'; }
     finHerteken();
   });
 }
@@ -398,25 +398,27 @@ function finWkTarget() {
 function finWkHtml() {
   if (!S.code) return '';
   finWkLaad();
-  var h = '<div style="font-size:12px;font-weight:600;margin-top:.9rem">Werkkapitaal: maandposities, seizoen en target</div>'
+  var pro = isTussen();
+  var h = !pro ? '<div style="font-size:12px;font-weight:600;margin-top:.6rem">Werkkapitaal per maand</div><div style="font-size:11px;color:var(--muted);line-height:1.5">Vul per maand de standen in, of plak ze uit Excel. Je adviseur gebruikt ze voor de beoordeling.</div>'
+    : '<div style="font-size:12px;font-weight:600;margin-top:.9rem">Werkkapitaal: maandposities, seizoen en target</div>'
     + '<div style="font-size:11px;color:var(--muted);line-height:1.5">Vul per maand de werkkapitaalposten in (of plak ze uit Excel). Het target werkkapitaal kies je gemotiveerd op basis van het patroon over het jaar; alleen jaareinden zijn vaak niet representatief bij seizoenswerk. Het gekozen target komt als voorstel in de equity bridge en telt pas mee na goedkeuring.</div>';
   if (FIN_WK.melding) h += '<div style="font-size:12px;padding:.4rem .6rem;margin:.4rem 0;border-radius:var(--r);border:1px solid ' + (FIN_WK.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_WK.melding.tekst) + '</div>';
-  if (FIN_WK.status !== 'ok' || !FIN_WK.data) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_WK.status === 'fout' ? 'De werkkapitaalanalyse kon niet worden geladen.' : 'Laden…') + '</div>';
+  if (FIN_WK.status !== 'ok' || !FIN_WK.data) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_WK.status === 'fout' ? (pro ? 'De werkkapitaalanalyse kon niet worden geladen.' : 'De gegevens konden niet worden geladen.') : 'Laden…') + '</div>';
   var d = FIN_WK.data, a = d.analyse || {}, dis = FIN_WK.bezig ? ' disabled' : '';
   var nwc = {}; (a.reeks || []).forEach(function (r) { nwc[r.maand] = r.nwc; });
   var maanden = FIN_WK.concept || d.maanden || [];
   h += '<div style="overflow-x:auto;margin-top:.4rem"><table id="fin-wk-tabel" style="border-collapse:collapse;font-size:11px;min-width:720px"><thead><tr><th style="text-align:left;padding:3px">Maand</th>'
-    + FIN_WK_POST.map(function (p) { return '<th style="padding:3px">' + p[1] + '</th>'; }).join('') + '<th style="padding:3px">Netto werkkapitaal</th></tr></thead><tbody>'
-    + maanden.map(function (m) { return '<tr data-maand="' + finEsc(m.maand) + '"><td style="padding:2px 3px;white-space:nowrap">' + finEsc(m.maand) + '</td>' + FIN_WK_POST.map(function (p) { var v = m[p[0]]; return '<td><input data-post="' + p[0] + '" inputmode="decimal" aria-label="' + p[1] + ' ' + finEsc(m.maand) + '" style="width:84px;font-size:11px;background:var(--panel);color:var(--sub);border:1px solid var(--border2);border-radius:4px;padding:2px 4px" value="' + finEsc(finInvoer(v)) + '"></td>'; }).join('') + '<td style="text-align:right;padding:2px 3px">' + (nwc[m.maand] !== undefined ? finGeld(nwc[m.maand]) : '') + '</td></tr>'; }).join('')
+    + FIN_WK_POST.map(function (p) { return '<th style="padding:3px">' + p[1] + '</th>'; }).join('') + (pro ? '<th style="padding:3px">Netto werkkapitaal</th>' : '') + '</tr></thead><tbody>'
+    + maanden.map(function (m) { return '<tr data-maand="' + finEsc(m.maand) + '"><td style="padding:2px 3px;white-space:nowrap">' + finEsc(m.maand) + '</td>' + FIN_WK_POST.map(function (p) { var v = m[p[0]]; return '<td><input data-post="' + p[0] + '" inputmode="decimal" aria-label="' + p[1] + ' ' + finEsc(m.maand) + '" style="width:84px;font-size:11px;background:var(--panel);color:var(--sub);border:1px solid var(--border2);border-radius:4px;padding:2px 4px" value="' + finEsc(finInvoer(v)) + '"></td>'; }).join('') + (pro ? '<td style="text-align:right;padding:2px 3px">' + (nwc[m.maand] !== undefined ? finGeld(nwc[m.maand]) : '') + '</td>' : '') + '</tr>'; }).join('')
     + '</tbody></table></div>'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:.4rem;font-size:11px"><label>Vanaf <input id="fin-wk-start" type="month" style="font-size:11px"></label><label>aantal <input id="fin-wk-aantal" type="number" min="1" max="36" value="12" style="width:52px;font-size:11px"></label><button class="btn-ghost btn-sm" style="font-size:11px" onclick="finWkVoegToe()"' + dis + '>Maanden toevoegen</button>'
     + '<button class="btn btn-sm" style="font-size:11px" onclick="finWkOpslaanMaanden()"' + dis + '>Maandposities opslaan</button></div>'
     + '<details style="margin-top:.3rem;font-size:11px"><summary>Plakken uit Excel</summary><div style="color:var(--muted)">Eén regel per maand: maand (JJJJ-MM) en daarna ' + FIN_WK_POST.map(function (p) { return p[1].toLowerCase(); }).join(', ') + ', gescheiden door tab of puntkomma.</div><textarea id="fin-wk-plak" rows="4" style="width:100%;font-size:11px"></textarea><button class="btn-ghost btn-sm" style="font-size:11px" onclick="finWkPlak()"' + dis + '>Inlezen en opslaan</button></details>';
-  h += '<div style="font-size:12px;margin-top:.5rem">' + (a.aantal_maanden ? a.aantal_maanden + ' maanden · laagste ' + finGeld(a.min) + (a.dalmaand ? ' (' + finEsc(a.dalmaand) + ')' : '') + ' · hoogste ' + finGeld(a.max) + (a.piekmaand ? ' (' + finEsc(a.piekmaand) + ')' : '') + ' · seizoensspreiding ' + finGeld(a.seizoensspreiding) + (a.seizoensspreiding_pct !== null ? ' (' + finPct(a.seizoensspreiding_pct) + ' van het gemiddelde)' : '') : 'Nog geen maandposities.') + '</div>'
+  if (pro) h += '<div style="font-size:12px;margin-top:.5rem">' + (a.aantal_maanden ? a.aantal_maanden + ' maanden · laagste ' + finGeld(a.min) + (a.dalmaand ? ' (' + finEsc(a.dalmaand) + ')' : '') + ' · hoogste ' + finGeld(a.max) + (a.piekmaand ? ' (' + finEsc(a.piekmaand) + ')' : '') + ' · seizoensspreiding ' + finGeld(a.seizoensspreiding) + (a.seizoensspreiding_pct !== null ? ' (' + finPct(a.seizoensspreiding_pct) + ' van het gemiddelde)' : '') : 'Nog geen maandposities.') + '</div>'
     + ((a.meldingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">' + a.meldingen.map(finEsc).join('<br>') + '</div>' : '')
     + '<table style="border-collapse:collapse;font-size:12px;margin-top:.3rem">' + Object.keys(d.methodes || {}).filter(function (k) { return k !== 'handmatig'; }).map(function (k) { var v = (a.methodes || {})[k]; return '<tr><td style="padding:2px 6px">' + finEsc(d.methodes[k]) + '</td><td style="text-align:right;padding:2px 6px">' + (v === null || v === undefined ? '<span style="color:var(--muted)">niet te bepalen</span>' : finGeld(v)) + '</td></tr>'; }).join('') + '</table>';
   var k = d.keuze || {};
-  h += '<div style="font-size:12px;margin-top:.4rem"><b>Target werkkapitaal:</b> ' + (d.target ? finGeld(d.target.bedrag) + ' (' + finEsc(d.target.label) + ') · ' + finEsc(d.target.motivering) : 'nog niet gekozen') + '</div>'
+  if (pro) h += '<div style="font-size:12px;margin-top:.4rem"><b>Target werkkapitaal:</b> ' + (d.target ? finGeld(d.target.bedrag) + ' (' + finEsc(d.target.label) + ') · ' + finEsc(d.target.motivering) : 'nog niet gekozen') + '</div>'
     // Herreview 2-12: een afwijking tussen het vastgelegde target en de huidige maandposities altijd tonen, nooit stil.
     + (d.target && d.target.melding ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">&#9888; ' + finEsc(d.target.melding) + (d.target.afwijking && typeof d.target.herberekend === 'number' ? ' Met de huidige maandposities komt deze methode op ' + finGeld(d.target.herberekend) + '.' : '') + '</div>' : '');
   if (isTussen()) h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;margin-top:.3rem;font-size:11px"><label>Methode <select id="fin-wk-methode" style="font-size:11px"><option value="">(geen target)</option>' + Object.keys(d.methodes || {}).map(function (m) { return '<option value="' + m + '"' + (k.methode === m ? ' selected' : '') + '>' + finEsc(d.methodes[m]) + '</option>'; }).join('') + '</select></label>'
@@ -786,11 +788,21 @@ function finMetingHtml(d) {
     + (m.ai && m.ai.analyses ? ' AI-gebruik: ' + m.ai.analyses + ' analyse(s), ' + finGetal(m.ai.input_tokens) + ' invoer- en ' + finGetal(m.ai.output_tokens) + ' uitvoertokens.' : '')
     + (m.ai && m.ai.analyses ? ' Mediane gemeten verwerkingstijd: ' + (typeof m.ai.doorlooptijd_ms_mediaan === 'number' && isFinite(m.ai.doorlooptijd_ms_mediaan) && m.ai.doorlooptijd_ms_mediaan >= 0 ? (m.ai.doorlooptijd_ms_mediaan / 1000).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + ' sec. (' + finGetal(m.ai.gemeten_analyses) + (m.ai.gemeten_analyses === 1 ? ' gemeten analyse)' : ' gemeten analyses)') : 'niet vastgelegd') + '.' : '') + '</div>';
 }
+// KVM-037: de verkoper levert brongegevens aan (maandposities, vragen over het onderhanden werk) en ziet waar de adviseur nog
+// informatie voor nodig heeft. De analyse zelf komt niet van de server en staat hier dus ook niet.
+function finAanleveringHtml() {
+  var v = FIN_WK.scope === finScope() ? (FIN_WK.verzoeken || []) : [];
+  return '<div class="panel" id="fin-aanlevering" data-testid="fin-aanlevering" style="margin-bottom:1rem"><div class="sec-hdr" style="margin:0">&#128202; Aanvullende cijfers aanleveren</div>'
+    + (v.length ? '<div style="font-size:12px;border:1px solid var(--gold);background:var(--gold-bg);border-radius:var(--r);padding:.5rem .75rem;margin:.5rem 0"><b>Je adviseur heeft nog informatie nodig</b><ul style="margin:.3rem 0 0 1.1rem">' + v.map(function (x) { return '<li>' + (x.jaar ? finEsc(x.jaar) + ': ' : '') + finEsc(x.tekst) + '</li>'; }).join('') + '</ul><div style="margin-top:.3rem;color:var(--muted)">Upload het stuk bij deze fase of geef een toelichting aan je adviseur.</div></div>' : '')
+    + finWkHtml() + '</div>';
+}
 function renderFinancieleAnalyse(faseId) {
   finSync();
   if (faseId !== 'financieel' || !(isVerkoper() || isTussen()) || !S.code) return '';
+  if (!isTussen()) return finAanleveringHtml();
   if (FIN.status === 'idle') setTimeout(finLaad, 0);
   var h = '<div class="panel" id="fin-panel" style="margin-bottom:1rem"><div class="sec-hdr" style="margin:0">&#128202; Normalisaties, prognose en kerncijfers</div>'
+    + profSchermHtml()
     + '<div style="font-size:12px;color:var(--sub);line-height:1.6;margin:.4rem 0">De genormaliseerde EBITDA is de gerapporteerde EBITDA plus of min de goedgekeurde normalisaties. Voorstellen tellen pas mee nadat de adviseur ze heeft goedgekeurd. Een prognose is een scenario en verschijnt alleen na goedkeuring in het memorandum.</div>';
   if (FIN.melding) h += '<div style="font-size:12px;padding:.5rem .75rem;margin-bottom:.5rem;border-radius:var(--r);border:1px solid ' + (FIN.melding.soort === 'ok' ? 'var(--teal);background:var(--teal-bg)' : 'var(--red);background:var(--red-bg)') + '">' + finEsc(FIN.melding.tekst) + '</div>';
   var kop = h; // kop + uitleg + melding: boven de tabbladen, altijd zichtbaar
@@ -840,7 +852,7 @@ window.finCentraleGrondslag = function () {
 // Laadt de centrale grondslag één keer per traject en tekent daarna opnieuw (geen lus: status voorkomt herhaling).
 window.finZorgCentraal = function (herteken) {
   var c = window.FIN_CENTRAAL;
-  if (!S.code || !(isVerkoper() || isTussen())) return;
+  if (!S.code || !isTussen()) return; // KVM-037
   if (c.code === S.code && (c.status === 'ok' || c.status === 'laden' || c.status === 'fout')) return;
   c.code = S.code; c.status = 'laden'; c.data = null;
   var code = S.code;

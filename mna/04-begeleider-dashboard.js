@@ -250,6 +250,8 @@ function renderApp(){
   else if(S.screen==='main'){app.innerHTML=renderMain();if(isVerkoper()||isKoper())laadPartijDocs();}
   else if(S.screen==='summary')app.innerHTML=renderSummary();
   else if(S.screen==='dataroom')app.innerHTML=renderDataroom();
+  // KVM-037: het waarderingsscherm is een intern rekenmodel, alleen voor de adviseur.
+  else if(S.screen==='waardering'&&!isTussen()){S.screen='cover';renderApp();return;}
   else if(S.screen==='waardering')app.innerHTML=renderWaardering();
   else if(S.screen==='logboek')renderLogboekScreen(app);
   else if(S.screen==='begeleider')renderBegeleiderDashboard(app);

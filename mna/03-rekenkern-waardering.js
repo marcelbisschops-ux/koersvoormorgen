@@ -1642,7 +1642,7 @@ function dvExporteerWaarderingCsv(v){
 }
 window.exporteerWaarderingCsv=function(){
   var v=dvBerekenWaardering();
-  var csv=dvExporteerWaarderingCsv(v);
+  var csv=dvExporteerWaarderingCsv(v)+'\r\n\r\n"'+PROF_AANDUIDING+'"\r\n"'+PROF_RAPPORT.replace(/\n/g,' ')+'"\r\n'; // KVM-037
   var blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   var url=URL.createObjectURL(blob);
   var a=document.createElement('a');
@@ -2019,6 +2019,7 @@ function renderWaardering(){
     +'<div style="font-family:Playfair Display,serif;font-size:1.4rem;color:var(--head);font-weight:600;margin-bottom:.25rem">Waardebepaling</div>'
     +'<div style="font-size:13px;color:var(--muted);margin-bottom:1.5rem">'+esc(t.kantoor_naam||S.code)+' &middot; '+esc(t.traject_type||'M&A')+'</div>';
 
+  html+=profSchermHtml(); // KVM-037
   // Disclaimer
   html+='<div style="background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r);padding:10px 14px;margin-bottom:1.5rem;font-size:12px;color:var(--mid);line-height:1.6">'
     +'<strong style="color:var(--gold)">&#9888; Indicatieve waardering</strong> &mdash; Deze berekening is gebaseerd op de ingevoerde due diligence data en sectorale benchmarks. Het betreft een indicatie, geen formeel taxatierapport. ' + esc(t.begeleider_bedrijf||BRAND.bedrijfKort) + ' aanvaardt geen aansprakelijkheid voor beslissingen op basis van dit overzicht.'

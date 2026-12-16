@@ -306,8 +306,13 @@ function loiIsGetekend(){return !!(S.loiGetekend||(S.traject&&S.traject.loi_gete
 // Groepsniveau-velden (df.groepsniveau) tellen mee voor ELKE entiteit op basis van S._groepData —
 // die zitten nooit in een entiteit-eigen dataBron (zie getDataForFase), dus zonder deze uitzondering
 // zou geen enkele entiteit ooit 100% kunnen halen zolang zo'n veld verplicht is.
+function kvmOmvang(bytes){
+  if(bytes==null||!Number.isFinite(Number(bytes))||Number(bytes)<0)return 'Grootte onbekend';
+  if(bytes<1024)return Number(bytes)+' bytes';
+  return (bytes<1048576?bytes/1024:bytes/1048576).toLocaleString('nl-NL',{maximumFractionDigits:1})+(bytes<1048576?' KB':' MB');
+}
 function fillPct(id,dataBron){var f=FASES.find(function(x){return x.id===id;});if(!f)return 0;var bron=dataBron||S.data;var getekend=loiIsGetekend();var req=f.dataFields.filter(function(df){return df.req&&!df.header&&(getekend||df.fase!=='2');});var done=req.filter(function(df){var b=df.groepsniveau?S._groepData:bron;return !!(b[id+'_'+df.id]||'').trim();}).length;return req.length?Math.round(done/req.length*100):100;}
-function totalFillPct(dataBron){var bron=dataBron||S.data;var getekend=loiIsGetekend();var t=0,d=0;FASES.forEach(function(f){var req=f.dataFields.filter(function(df){return df.req&&!df.header&&(getekend||df.fase!=='2');});t+=req.length;d+=req.filter(function(df){var b=df.groepsniveau?S._groepData:bron;return !!(b[f.id+'_'+df.id]||'').trim();}).length;});return t?Math.round(d/t*100):0;}
+function totalFillPct(dataBron,metAantal){var bron=dataBron||S.data;var getekend=loiIsGetekend();var t=0,d=0;FASES.forEach(function(f){var req=f.dataFields.filter(function(df){return df.req&&!df.header&&(getekend||df.fase!=='2');});t+=req.length;d+=req.filter(function(df){var b=df.groepsniveau?S._groepData:bron;return !!(b[f.id+'_'+df.id]||'').trim();}).length;});return metAantal?d+' van '+t:(t?Math.round(d/t*100):0);}
 // Uitsluitend fase-1-velden checken (los van of de LoI al getekend is) — nodig om bij het inloggen
 // te bepalen of "deel 1" af is, ook nadat fase 2 al is ontgrendeld en dus meetelt in fillPct/totalFillPct.
 function fase1Compleet(){
@@ -2951,7 +2956,7 @@ function renderDocumentSectie(faseId) {
       return '<div style="display:flex;align-items:center;gap:6px;padding:5px 8px;background:'+achtergrondDoc+';border-radius:var(--r);border:1px solid '+randKleurDoc+';flex-wrap:wrap">'
         + '<span style="font-size:13px">'+icon+'</span>'
         + '<span style="font-size:11px;color:'+(behoeftKoppelingDoc?'var(--head)':'var(--teal)')+';flex:1">'+(magDownloaden?'<a href="'+WORKER+'/mna/document/download/'+encodeURIComponent(doc.id)+'?code='+encodeURIComponent(S.code)+'" target="_blank" rel="noopener" style="color:'+(behoeftKoppelingDoc?'var(--head)':'var(--teal)')+';text-decoration:'+(behoeftKoppelingDoc?'underline':'none')+'">'+esc(doc.naam)+'</a>':esc(doc.naam))+statusBadgeDoc+(entNaamDoc?' <span style="font-size:9px;font-weight:600;color:var(--teal);background:var(--teal-bg);border-radius:8px;padding:1px 6px;margin-left:2px">'+esc(entNaamDoc)+'</span>':groepsniveauBadgeDoc)+bewijsstukBadgeDoc+((doc.versie||1)>1?' <span style="font-size:9px;font-weight:600;color:var(--muted);background:var(--panel);border-radius:8px;padding:1px 6px;margin-left:2px" title="Dit is versie '+(doc.versie||1)+' — vervangt een eerder geüpload document">v'+(doc.versie||1)+'</span>':'')+'</span>'
-        + '<span style="font-size:10px;color:var(--muted)">'+(doc.grootte/1024/1024).toFixed(1)+'MB</span>'
+        + '<span style="font-size:10px;color:var(--muted)">'+kvmOmvang(doc.grootte)+'</span>'
         + (toonKoppelenDoc?'<select id="fd-ent-'+doc.id+'" style="font-size:10px;background:var(--panel);border:1px solid var(--border2);border-radius:var(--r);padding:2px 4px"><option value="">'+(doc.entiteit_id?'— Groepsniveau (ontkoppelen) —':'— Koppel aan entiteit —')+'</option>'+(behoeftKoppelingDoc?'<option value="__GROEP__">Groepsniveau (geconsolideerd)</option>':'')+S._entiteiten.map(function(e){return '<option value="'+esc(e.id)+'"'+(e.id===geselecteerdDoc?' selected':'')+'>'+esc(e.naam)+(e.id===gokIdDoc&&!doc.entiteit_id?' (AI-suggestie)':'')+'</option>';}).join('')+'</select><button onclick="koppelDocumentAanEntiteit(\''+doc.id+'\',\'fd-ent-\')" style="background:none;border:1px solid var(--teal);color:var(--teal);border-radius:var(--r);cursor:pointer;font-size:10px;padding:1px 6px">&#128279;</button>':'')
         + ((doc.heeft_eerdere_versies||(doc.versie||1)>1)?'<button onclick="toonVersieGeschiedenis(\''+doc.id+'\')" title="Eerdere versies bekijken" style="background:none;border:1px solid var(--border2);color:var(--muted);border-radius:var(--r);cursor:pointer;font-size:10px;padding:1px 6px">&#128337; Versies</button>':'')
         + ((!isReadOnly && typeof dclMagWijzigen==='function' && dclMagWijzigen(doc,{ rol:S.rol, code:S.code, faseId:faseId, vergrendeld:isReadOnly }))?'<button onclick="wijzigDocumentClassificatie(\''+faseId+'\',\''+doc.id+'\')" title="Classificatie van dit document wijzigen (de cijfers worden niet automatisch aangepast)" style="background:none;border:1px solid var(--border2);color:var(--muted);border-radius:var(--r);cursor:pointer;font-size:10px;padding:1px 6px">Classificatie wijzigen</button>':'')
@@ -3382,7 +3387,7 @@ function renderDataroom(){
       fd.forEach(function(doc){
         var icon=doc.type&&doc.type.includes('pdf')?'&#128209;':doc.naam&&(doc.naam.endsWith('.xlsx')||doc.naam.endsWith('.xls'))?'&#128202;':'&#128196;';
         var st=doc.uploaded_at?new Date(doc.uploaded_at).toLocaleString('nl-NL',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-        var gr=(doc.grootte/1024/1024).toFixed(1)+'MB';
+        var gr=kvmOmvang(doc.grootte);
         var entNaam=entiteitNaam(doc.entiteit_id);
         var toonKoppelen=!isKoper()&&S._entiteiten&&S._entiteiten.length;
         var gokId=(toonKoppelen&&!doc.entiteit_id)?gokEntiteitId((doc.velden||{}).entiteit_naam):'';

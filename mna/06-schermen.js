@@ -71,7 +71,6 @@ function renderCover(){
       +'<div><strong>1.</strong> Klik hieronder op "Bekijk due diligence-informatie" — u komt in een overzicht met 7 onderwerpen (financieel, klanten, personeel, etc.).</div>'
       +'<div><strong>2.</strong> Klik op een tegel om de details van dat onderwerp te lezen; boven de gegevens staat steeds kort waarom dat onderdeel relevant is.</div>'
       +'<div><strong>3.</strong> Heeft u een vraag of wilt u een tegenvoorstel doen over een onderwerp? Gebruik het Q&amp;A-blok onderaan dat onderwerp.</div>'
-      +'<div><strong>4.</strong> Zodra de adviseur de waardering deelt, vindt u die via de knop "Waardering".</div>'
       +'</div>'
       +'<div style="margin:1rem 0;padding:.75rem 1rem;background:var(--card);border:1px solid var(--border);border-radius:var(--r);font-size:11px;color:var(--muted);line-height:1.7">&#128274; <strong>Beveiliging &amp; AVG:</strong> <strong>'+esc(t.begeleider_naam||'Uw adviseur')+'</strong> is de verwerkingsverantwoordelijke voor de gegevens in dit traject conform de AVG — voor vragen kunt u contact opnemen via <a href=\"mailto:'+esc(begeleiderWeergaveEmail(t.begeleider_email))+'\" style=\"color:var(--teal)\">'+esc(begeleiderWeergaveEmail(t.begeleider_email))+'</a>.'
       +'<div style="margin-top:.5rem;font-size:10px;color:#b8b6ac">Verwerkt via het '+BRAND.platformEcht+'-platform, techniek verzorgd door '+BRAND.kort+' — zie de <a href=\"privacy.html\" style=\"color:#b8b6ac\">verwerkersinformatie</a>.</div></div>'
@@ -95,7 +94,7 @@ function renderCover(){
       +' <button class="btn btn-sm" id="gesprek-btn-cover" style="background:var(--teal-dim)">&#128172; Gesprek vastleggen</button>'
       +' <button class="btn btn-sm" id="ai-analyse-btn-cover" style="background:#6b7c93">&#9881; AI-analyse</button>'
     :'<button class="btn btn-sm" id="to-main-btn">Bekijk data &#8594;</button>'
-    +(t.koper_vrijgegeven?'<button class="btn btn-sm" id="to-waardering-btn" style="background:var(--gold)">&#9654; Waardering</button>':''))
+    )
     +'</div></div>'
     +(vergrendeld?'<div style="background:var(--red-bg);border:1px solid var(--red);border-radius:var(--r);padding:10px 14px;margin-bottom:1rem;font-size:13px;color:var(--red)">&#128274; <strong>Dit traject is vergrendeld op '+(t.vergrendeld_op?new Date(t.vergrendeld_op).toLocaleString('nl-NL'):'onbekend')+'.</strong> Verdere wijzigingen zijn niet meer mogelijk.</div>':'')
     +((isVerkoper()||isKoper())?'<div id="jr-portaal" class="jr-plek" style="margin-bottom:1rem"></div>':'') // #97 M&A Journey
@@ -147,7 +146,6 @@ function renderCover(){
     +(isVerkoper()?'<button class="btn" id="to-main-btn2" style="width:100%;margin-top:1rem">'+(totalFillPct()>0?'Verder met invullen':'Start met invullen')+' &#8594;</button>':'')
     +(isKoper()?'<button class="btn" id="to-main-btn2" style="width:100%;margin-top:1rem">Bekijk due diligence-informatie &#8594;</button>':'')
     +(isKoper()?'<button class="btn-outline" id="to-dataroom-btn2" style="width:100%;margin-top:.5rem">&#128196; Alle documenten bekijken</button>':'')
-    +(isKoper()&&t.koper_vrijgegeven?'<button class="btn-outline" id="to-waardering-btn2" style="width:100%;margin-top:.5rem">&#9654; Waardering</button>':'')
     // Koper-bod (11 sep 2026, Marcel: "kan de koper zelf een bod uitbrengen?" — "ja dat wil ik",
     // met de expliciete randvoorwaarde "alleen als de adviseur aan de kant van de verkoper staat").
     // Bij een buy-side/dual-mandate traject (opdrachtgever_rol != 'verkoper') is de koper-rol al de
@@ -487,7 +485,7 @@ function faseHeeftOpenstaandeFase2Velden(faseId){
 
 function renderMain(){
   var f=FASES[S.fase];
-  var tp=(isVerkoper()||isKoper())?totalFillPct():Math.round(FASES.reduce(function(a,fase){return a+pct(fase.id);},0)/FASES.length);
+  var tp=totalFillPct();
   var vergrendeld=S.traject&&S.traject.status==='vergrendeld';
   // Bevinding 12 sep 2026 (Marcel, expliciet: "NEE, MOET VERKOPER DOEN"): fase Financieel is voor
   // de begeleider read-only — de server (worker/11-mna-tekenen-beheer.js, /mna/save) weigert die
@@ -498,7 +496,7 @@ function renderMain(){
 
   var ov='<div class="fase-grid">';
   FASES.forEach(function(fase,i){
-    var p=(isVerkoper()||isKoper())?fillPct(fase.id):pct(fase.id);
+    var p=fillPct(fase.id);
     var toontFase2Badge=loiGetekend&&(isVerkoper()||isKoper()||isTussen())&&faseHeeftOpenstaandeFase2Velden(fase.id);
     ov+='<div class="fase-card'+(S.fase===i?' active':'')+'" data-fi="'+i+'">'
       +(toontFase2Badge?'<div style="position:absolute;top:6px;right:6px;font-size:9px;font-weight:700;background:var(--info);color:#fff;padding:2px 7px;border-radius:10px;letter-spacing:.03em" title="Nieuwe vragen beschikbaar na ondertekening LoI">POST-LOI</div>':'')
@@ -870,7 +868,8 @@ function renderMain(){
       +'<span id="pd-chevron" style="font-size:12px;color:var(--muted)">&#9650;</span>'
       +'</div><div id="pd-body" style="display:block;padding:0 1rem 1rem"><div id="partij-docs-sectie">Laden...</div></div></div>'):'')
     +'<div style="font-family:Playfair Display,serif;font-size:1.4rem;color:var(--head);font-weight:600;margin-bottom:.25rem">'+esc(trajNaamWeergave)+'</div>'
-    +'<div style="font-size:13px;color:var(--muted);margin-bottom:1rem">Verplichte velden ingevuld: <span style="font-family:IBM Plex Mono,monospace;font-weight:600;color:'+(tp===100?'var(--teal)':tp>50?'var(--gold)':'var(--red)')+'">'+tp+'%</span><span style="font-size:11px;color:var(--muted);margin-left:6px">(alle 7 fases)</span></div>'
+    +'<div style="font-size:13px;color:var(--muted);margin-bottom:1rem">Verplichte velden ingevuld: <span style="font-family:IBM Plex Mono,monospace;font-weight:600;color:'+(tp===100?'var(--teal)':tp>50?'var(--gold)':'var(--red)')+'">'+tp+'%</span><span style="font-size:11px;color:var(--muted);margin-left:6px">('+totalFillPct(null,true)+' verplicht · '+FASES.length+' fasen)</span></div>'
+    +'<div style="font-size:12px;color:var(--muted);margin-bottom:10px">'+(isTussen()?'Controlelijst '+esc(f.title)+': '+pct(f.id)+'% afgevinkt. ':'')+'Ingevuld is geen controle of goedkeuring.</div>'
     +'<div class="prog-bar"><div class="prog-fill" style="width:'+tp+'%;background:'+(tp===100?'var(--teal)':tp>50?'var(--gold)':'var(--red)')+'"></div></div>'
     +ov
     +'<div style="font-family:Playfair Display,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.2rem">'+f.num+'. '+f.title+'</div>'
@@ -1116,7 +1115,7 @@ function renderSummary(){
       +'<button class="btn" id="naar-financieel-btn" style="margin-top:.875rem;font-size:12px;padding:8px 16px;background:var(--red)">&#128270; Naar fase Financieel &#8594;</button>'
       +'</div>'
     :'')
-    +(heeftWaarschuwing&&(isVerkoper()||isTussen())?
+    +(heeftWaarschuwing&&isTussen()?
       '<div style="background:var(--gold-bg);border:2px solid var(--gold);border-radius:var(--r2);padding:1.25rem;margin-top:1.5rem">'
       +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:.75rem">'
       +'<span style="font-size:1.5rem">&#9888;</span>'
@@ -1548,7 +1547,6 @@ function bindAll(){
   var toMain=ge('to-main-btn');if(toMain)toMain.onclick=function(){S.screen='main';var fId=FASES[S.fase]&&FASES[S.fase].id;if(fId&&!DOCS[fId])loadDocsForFase(fId);if(fId==='financieel'&&BANKMUTATIES===null)laadBankmutaties();if(fId==='financieel'&&BANKMUTATIES_ANALYSE===null)laadRedFlagAnalyse();renderApp();};
   var toMain2=ge('to-main-btn2');if(toMain2)toMain2.onclick=function(){S.screen='main';var fId=FASES[S.fase]&&FASES[S.fase].id;if(fId&&!DOCS[fId])loadDocsForFase(fId);if(fId==='financieel'&&BANKMUTATIES===null)laadBankmutaties();if(fId==='financieel'&&BANKMUTATIES_ANALYSE===null)laadRedFlagAnalyse();renderApp();};
   var toWrd=ge('to-waardering-btn');if(toWrd)toWrd.onclick=function(){S.screen='waardering';renderApp();};
-  var toWrd2=ge('to-waardering-btn2');if(toWrd2)toWrd2.onclick=function(){S.screen='waardering';renderApp();};
   var toDataroom2=ge('to-dataroom-btn2');if(toDataroom2)toDataroom2.onclick=function(){S.screen='dataroom';loadDataroom();};
   var toLb=ge('logboek-btn');if(toLb)toLb.onclick=function(){S.screen='logboek';renderApp();};
   // Laad en toon huidige fase op cover
@@ -1648,7 +1646,17 @@ function bindAll(){
         +'</div></div>';
 
       var leesBtn=ge('composer-'+type+'-lees-btn');
-      if(leesBtn)leesBtn.onclick=function(){
+      var sessie=S,codeBijOpen=S.code;
+      if(leesBtn && !ge('composer-'+type+'-afdruk') && dd && (dd.componenten?.length || (dd.legacy_tekst&&!dd.legacy_tekst.startsWith('[EIGEN PDF GEÜPLOAD:')))){
+        var afdruk=document.createElement('button');
+        afdruk.className='btn-ghost';afdruk.id='composer-'+type+'-afdruk';
+        afdruk.textContent='Download / Print';
+        afdruk.title='Leeskopie met watermerk. Kies Opslaan als PDF in Chrome.';
+        afdruk.onclick=function(){leesBtn.onclick(null,true)};
+        leesBtn.after(afdruk);
+      }
+      if(leesBtn)leesBtn.onclick=function(event,afdrukken){
+        if(!leesBtn.isConnected||S!==sessie||S.code!==codeBijOpen)return;
         // Bugfix 19 sep 2026: toonde voorheen alleen title+text en negeerde data_values volledig —
         // ingevulde structurele velden (naam, KvK, adres, bedrag e.d.) waren daardoor onzichtbaar.
         var tekst=((dd&&dd.componenten)||[]).map(function(c){
@@ -1670,6 +1678,20 @@ function bindAll(){
         if((type==='bem'||type==='excl')&&dd){
           if((dd.legacy_tekst||'').indexOf('[EIGEN PDF GEÜPLOAD:')===0){ eigenPdfBem=true; }
           else { tekst=dd.legacy_tekst||''; }
+        }
+        if(afdrukken===true){
+          if(!tekst.trim()||eigenPdfBem)return;
+          var vast=tekst,staat=doc.status;
+          fetchMetTimeout(WORKER+'/mna/tos/documenten/'+encodeURIComponent(codeBijOpen)+'?code='+encodeURIComponent(codeBijOpen),{},12000)
+            .then(function(r){if(!r.ok)throw Error();return r.json()}).then(function(l){
+             var act=(l.documenten||[]).find(function(x){return (x.profiel||'').split('@')[0]===profielPrefix});
+             if(!act||act.id!==doc.id||act.status!==staat||act.version!==doc.version)throw Error();
+             return fetchMetTimeout(WORKER+'/mna/tos/document/'+encodeURIComponent(doc.id)+'?code='+encodeURIComponent(codeBijOpen),{},12000)
+            }).then(function(r){if(!r.ok)throw Error();return r.json()}).then(function(v){
+             if(S!==sessie||S.code!==codeBijOpen||!leesBtn.isConnected||JSON.stringify(v.componenten)!==JSON.stringify(dd.componenten)||v.legacy_tekst!==dd.legacy_tekst)throw Error();
+             printDoc(vast,titel+' · Leeskopie ('+staat+')',type);
+            }).catch(function(){toast('Document niet meer actueel of toegankelijk. Open het opnieuw.','err')});
+          return;
         }
         var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1.5rem';
         var box=document.createElement('div');box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','composer-'+type+'-lees-titel');box.style.cssText='background:var(--panel);border-radius:10px;padding:2rem;max-width:700px;width:100%;max-height:90vh;overflow-y:auto';
@@ -1851,6 +1873,12 @@ function bindAll(){
   if(koperBodSectie)renderKoperBodSectie(koperBodSectie);
 
   var ndaLees=ge('nda-lees-btn');
+  if(ndaLees&&S.ndaTekst&&!eigenUploadTekst(S.ndaTekst)&&!ge('nda-kopie')){
+    var kort=document.createElement('button');kort.className='btn-ghost';kort.textContent='Download / Print';kort.id='nda-kopie';
+    var sessieNda=S;
+    kort.onclick=function(){if(ndaLees.isConnected&&S===sessieNda&&S.ndaTekst)printDoc(S.ndaTekst,'Non-Disclosure Agreement','nda')};
+    ndaLees.after(kort);
+  }
   if(ndaLees)ndaLees.onclick=function(){
     var ov=document.createElement('div');
     ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1.5rem';

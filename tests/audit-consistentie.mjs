@@ -2033,7 +2033,7 @@ log('39. #91 fase B normalisaties/prognose: paneel (mna/16), dealvoorstel-keuze,
     const els = {};
     const ctx = vm.createContext({ S: { code: 'SYNV', rol: 'koper', fase: 0, _bgKey: 'x' }, FASES: [{ id: 'financieel', dataFields: [] }], WORKER: 'https://w.test',
       isVerkoper: () => ctx.S.rol === 'verkoper', isTussen: () => ctx.S.rol === 'tussenpersoon', setTimeout: (f) => f(),
-      fetchMetTimeout: () => { fetches++; return new Promise(() => {}); }, renderApp: () => {}, ge: (id) => els[id] || null, window: {}, document: { querySelectorAll: () => [] } });
+      fetchMetTimeout: () => { fetches++; return new Promise(() => {}); }, profSchermHtml: () => '', renderApp: () => {}, ge: (id) => els[id] || null, window: {}, document: { querySelectorAll: () => [] } });
     vm.runInContext(src16, ctx);
     if (ctx.renderFinancieleAnalyse('financieel') !== '' || fetches) fouten.push('koper ziet paneel');
     ctx.S.rol = 'tussenpersoon'; ctx.renderFinancieleAnalyse('financieel');
@@ -2049,9 +2049,9 @@ log('39. #91 fase B normalisaties/prognose: paneel (mna/16), dealvoorstel-keuze,
     if (!/finBeoordeel\(this\)/.test(h) || !/Prognose goedkeuren/.test(h)) fouten.push('begeleider mist beoordelen of goedkeuren');
     ctx.S.rol = 'verkoper'; ctx.FIN.scope = ctx.finScope();
     const hv = ctx.renderFinancieleAnalyse('financieel');
-    if (/finBeoordeel|Prognose goedkeuren|Voorstellen van KVM/.test(hv) || !/Normalisatie voorstellen/.test(hv)) fouten.push('verkoper: verkeerde rechten in de UI');
+    if (/id="fin-panel"|finBeoordeel|Prognose goedkeuren|Voorstellen van KVM|Normalisatie voorstellen|104\.000|Target werkkapitaal/.test(hv) || !/Aanvullende cijfers aanleveren/.test(hv)) fouten.push('verkoper: verkeerde rechten in de UI');
   } catch (e) { fouten.push('check kon niet worden uitgevoerd: ' + String((e && e.message) || e)); }
-  if (fouten.length) fouten.forEach((f) => warn('#91 fase B: ' + f)); else ok('#91 fase B: paneel met aansluiting, KPI en prognoselabel, escaping, rolrechten (verkoper alleen voorstellen), dealvoorstel-keuze, laadvolgorde, alleen fetchMetTimeout');
+  if (fouten.length) fouten.forEach((f) => warn('#91 fase B: ' + f)); else ok('#91 fase B: paneel met aansluiting, KPI en prognoselabel, escaping, rolrechten (verkoper alleen aanleveren, KVM-037), dealvoorstel-keuze, laadvolgorde, alleen fetchMetTimeout');
 }
 
 log('40. #91 fase C klantenanalyse: paneel (mna/17), escaping, rollen en laadvolgorde');

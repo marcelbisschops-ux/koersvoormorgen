@@ -8,7 +8,7 @@ function ckReset() { CK = { data: null, actie: false, bezig: false, melding: nul
 function ckSnelHtml() {
   var k = function (id, label, onclick, primair) { return '<button type="button" class="' + (primair ? 'btn' : 'btn-outline') + ' ck-snel-knop" data-testid="ck-' + id + '" onclick="' + onclick + '">' + label + '</button>'; };
   return '<div class="ck-snel" role="group" aria-label="Snelle acties">'
-    + k('gesprek', '+ Gesprek vastleggen', 'ckGesprek()', true)
+    + k('gesprek', '+ Quick Visit · Gesprek vastleggen', 'ckGesprek()', true)
     + k('match', '+ Match maken', "wrToon('p-matches')")
     + k('traject', '+ Nieuw traject', 'nieuwTraject()')
     + k('actie', '+ Actie vastleggen', 'ckActieToggle()')
@@ -305,7 +305,7 @@ function gsTeken() {
   var l = GS.lijst, inhoud;
   if (!l) inhoud = '<div class="wr-leeg">Laden…</div>';
   else if (l.fout) inhoud = '<div class="wr-melding wr-rood-bg">' + wrEsc(l.fout) + '</div>';
-  else if (!l.length) inhoud = '<div class="wr-leeg">' + (GS.q || GS.type || GS.relatie ? 'Geen gesprekken met deze zoekopdracht of filters.' : 'Nog geen gesprekken vastgelegd. Begin met + Gesprek vastleggen.') + '</div>';
+  else if (!l.length) inhoud = '<div class="wr-leeg">' + (GS.q || GS.type || GS.relatie ? 'Geen gesprekken met deze zoekopdracht of filters.' : 'Nog geen gesprekken vastgelegd. Begin met + Quick Visit · Gesprek vastleggen.') + '</div>';
   else inhoud = '<div class="wr-tabel-wrap gs-lijst"><table class="wr-tabel"><thead><tr><th>Datum</th><th>Relatie</th><th>Type</th><th>Resultaat</th><th class="ps-getal">Acties</th></tr></thead><tbody>'
     + l.map(function (x) { return '<tr class="ck-klik' + (GS.open === x.id ? ' gs-actief' : '') + '" data-id="' + wrEsc(x.id) + '" onclick="gsOpen(this.dataset.id)"><td>' + wrEsc(wrDatum(x.gesprek_op)) + '</td><td>' + wrEsc(x.organisatie_naam || 'Zonder relatie') + (x.kort ? '<div class="wr-sub gs-kort">' + wrEsc(x.kort) + '</div>' : '') + '</td><td>' + wrEsc(x.gesprek_type || '') + '</td><td>' + wrEsc(x.resultaat || '') + '</td><td class="ps-getal">' + (x.vervolgacties || '') + '</td></tr>'; }).join('')
     + '</tbody></table></div>';
@@ -315,7 +315,7 @@ function gsTeken() {
     + '<select aria-label="Relatie" onchange="gsFilter(\'relatie\',this.value)">' + opt([['', 'Met en zonder relatie'], ['met', 'Met relatie'], ['zonder', 'Zonder relatie']], GS.relatie) + '</select></div>';
   var focus = document.activeElement && document.activeElement.type === 'search' ? document.activeElement.selectionStart : null;
   wrPagina('gesprekken', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Gesprekken</h1><div class="wr-sub">Al je bezoekverslagen, telefoon- en onlinegesprekken, intern overleg en notities. Ook zonder relatie.</div></div>'
-    + '<div class="ck-snel"><button type="button" class="btn ck-snel-knop" onclick="ckGesprek()">+ Gesprek vastleggen</button></div></div>'
+    + '<div class="ck-snel"><button type="button" class="btn ck-snel-knop" onclick="ckGesprek()">+ Quick Visit · Gesprek vastleggen</button></div></div>'
     + balk + '<div class="gs-split">' + inhoud + '<aside class="wr-paneel gs-detail" aria-label="Gesprek">' + gsDetailHtml() + '</aside></div>');
   if (focus !== null) { var z = document.querySelector('.wr-balk input[type=search]'); if (z) { z.focus(); try { z.setSelectionRange(focus, focus); } catch (e) {} } }
 }

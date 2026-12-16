@@ -426,7 +426,7 @@ test('kantoor: collega ziet alleen zichzelf', async ({ page, context, baseURL })
   await expect(page.locator('#wr-medewerkers')).not.toContainText('partner@voorbeeld.invalid');
   await expect(page.locator('body')).not.toContainText('Een medewerker toevoegen of verwijderen, of de toegang tot relaties wijzigen?');
   await nav(page, 'Pipeline en forecast');
-  await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
+  await expect(page.locator('.wr-melding')).toContainText('De kantooreigenaar kent dit recht toe');
 });
 
 // ── Review 03-12 (CONDITIONAL PASS): regressietests F-1 t/m F-4 ──
@@ -661,7 +661,7 @@ test('review 03-12: kantoorlid zonder financiële rechten ziet bij uitval "allee
   await nav(page, 'OHW-overleg');
   await page.locator('[data-ohw-tab=financieel]').click();
   const rij = page.locator('tr.wr-ohw-rij', { hasText: 'Synth Lid BV' });
-  await expect(rij).toContainText('uitval: alleen voor de kantooreigenaar');
+  await expect(rij).toContainText('uitval: alleen met financieel recht');
   await expect(rij).not.toContainText('uitval onbekend');
 });
 
@@ -881,12 +881,12 @@ test('stap 5 kantoorbeheer: werkverdeling op id, rechten, relatietoegang en kopp
   await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('.wr-titel').first()).toHaveText('Kantoorbeheer');
   const rij = (id) => page.locator('#wr-medewerkers tr[data-lid="' + id + '"] td');
-  await expect(rij('u2').nth(5)).toHaveText('2');
   await expect(rij('u2').nth(6)).toHaveText('2');
-  await expect(rij('u2').nth(7)).toHaveText('1');
-  await expect(rij('u1').nth(5)).toHaveText('1');
+  await expect(rij('u2').nth(7)).toHaveText('2');
+  await expect(rij('u2').nth(8)).toHaveText('1');
   await expect(rij('u1').nth(6)).toHaveText('1');
-  await expect(rij('u1').nth(7)).toHaveText('0');
+  await expect(rij('u1').nth(7)).toHaveText('1');
+  await expect(rij('u1').nth(8)).toHaveText('0');
   await expect(rij('u1').nth(4)).toHaveText('alle relaties van het kantoor');
   await expect(rij('u2').nth(4)).toHaveText('alleen eigen relaties');
   await expect(page.locator('body')).toContainText('Rollen en rechten');
@@ -905,17 +905,20 @@ test('A20-MED kantoorbeheer: eigenaar nodigt uit, wijzigt rol en relatietoegang,
   await nieuw.locator('input[name=naam]').fill('Synth Nieuwe Collega');
   await nieuw.locator('input[name=email]').fill('nieuw@voorbeeld.invalid');
   await nieuw.locator('select[name=relatietoegang]').selectOption('beheer');
+  await expect(nieuw.locator('select[name=financien]')).toHaveValue('geen'); // KVM-040: standaard geen financiële toegang
+  await nieuw.locator('select[name=financien]').selectOption('inzage');
   await nieuw.locator('button[type=submit]').click();
   await expect(page.locator('#wr-melding-plek')).toContainText('Uitnodiging verstuurd aan nieuw@voorbeeld.invalid.');
-  expect(be.st.posts.find((p) => p[0] === 'med-uitnodigen')[1]).toEqual({ naam: 'Synth Nieuwe Collega', email: 'nieuw@voorbeeld.invalid', rol: 'lid', relatietoegang: 'beheer' });
+  expect(be.st.posts.find((p) => p[0] === 'med-uitnodigen')[1]).toEqual({ naam: 'Synth Nieuwe Collega', email: 'nieuw@voorbeeld.invalid', rol: 'lid', relatietoegang: 'beheer', financien: 'inzage' });
   // Wijzigen via Beheren.
   await page.locator('#wr-medewerkers tr[data-lid="u2"] button', { hasText: 'Beheren' }).click();
   const beheer = page.locator('.wr-med-beheer[data-id="u2"]');
   await beheer.locator('select[name=rol]').selectOption('eigenaar');
+  await beheer.locator('select[name=financien]').selectOption('mutatie');
   await beheer.locator('select[name=relatietoegang]').selectOption('team');
   await beheer.locator('button', { hasText: 'Opslaan' }).click();
   await expect(page.locator('#wr-melding-plek')).toContainText('Medewerker bijgewerkt.');
-  expect(be.st.posts.find((p) => p[0] === 'med-wijzig')).toEqual(['med-wijzig', 'u2', { naam: 'Synth Collega', rol: 'eigenaar', relatietoegang: 'team' }]);
+  expect(be.st.posts.find((p) => p[0] === 'med-wijzig')).toEqual(['med-wijzig', 'u2', { naam: 'Synth Collega', rol: 'eigenaar', relatietoegang: 'team', financien: 'mutatie' }]);
   // Deactiveren: overzicht van het werk, ontvanger verplicht, bevestiging verplicht.
   if (!(await page.locator('.wr-med-beheer[data-id="u2"]').count())) await page.locator('#wr-medewerkers tr[data-lid="u2"] button', { hasText: 'Beheren' }).click();
   await expect(beheer).toContainText('2 lopende opdrachten, 1 koopmandaat, 3 relaties, 1 kans, 2 open acties');
@@ -955,7 +958,7 @@ test('stap 5 kantoorbeheer: overleg niet te laden geeft onbekend, nooit 0', asyn
   await start(page, context, baseURL);
   await page.route('**/mna/werkruimte/overleg*', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Werkruimte tijdelijk niet beschikbaar.' }) }));
   await nav(page, 'Medewerkers, rechten en modules');
-  await expect(page.locator('#wr-medewerkers tr[data-lid="u1"] td').nth(5)).toHaveText('onbekend');
+  await expect(page.locator('#wr-medewerkers tr[data-lid="u1"] td').nth(6)).toHaveText('onbekend');
   await expect(page.locator('body')).toContainText('de werkverdeling is daarom onbekend');
 });
 

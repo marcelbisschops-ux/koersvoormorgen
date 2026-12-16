@@ -136,10 +136,27 @@ test('telefoonbreedte: geen horizontaal scrollen; transactievergelijking pas gel
 
 test('verkoper: geen equity-bridge-analyse in beeld en geen verzoek ernaar', async ({ page, context, baseURL }) => {
   const net = await naarFinancieel(page, context, baseURL, { rol: 'verkoper' });
-  await expect(page.locator('#fin-panel')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#fin-aanlevering')).toBeVisible({ timeout: 20000 });
   await page.waitForTimeout(500);
+  await expect(page.locator('#fin-panel')).toHaveCount(0); // KVM-037
+  await expect(page.locator('#fin-aanlevering')).not.toContainText('Target');
+  expect(net.verzoeken.some((v) => v.pad === '/mna/financieel')).toBe(false);
   await expect(page.locator('#fin-ea')).toHaveCount(0);
   for (const t of ['onderhandeling', 'waardering', 'structuur']) await expect(page.locator('.fin-tab[data-fintab="' + t + '"]')).toHaveCount(0); // alleen begeleider (equity-samenvatting zag de verkoper al vóór de tabbladen)
   expect(net.verzoeken.some((v) => v.pad.startsWith('/mna/financieel/equityanalyse'))).toBe(false);
   expect(net.extern).toEqual([]);
+});
+
+// KVM-037 §14: de gebruiksverklaring staat op het scherm en automatisch op elke afdruk of PDF, ook via het browsermenu.
+test('adviseur: gebruiksverklaring op het scherm en volledig op de afdruk', async ({ page, context, baseURL }) => {
+  await naarFinancieel(page, context, baseURL, { rol: 'tussenpersoon' });
+  await expect(page.locator('#fin-panel')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#fin-panel [data-testid=prof-scherm]')).toContainText('Professioneel hulpmiddel voor adviseurs');
+  await expect(page.locator('[data-testid=prof-print]')).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('[data-testid=prof-print]')).toBeVisible();
+  await expect(page.locator('[data-testid=prof-print]')).toContainText('geen zelfstandig financieel, fiscaal, juridisch of waarderingsadvies');
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  await expect(page.locator('[data-testid=prof-print]')).toHaveCount(0);
 });

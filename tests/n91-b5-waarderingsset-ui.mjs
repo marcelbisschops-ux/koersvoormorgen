@@ -15,7 +15,7 @@ const posts = [];
 const els = {};
 const el = (id, v) => (els[id] = { value: v, attrs: {}, setAttribute(k, x) { this.attrs[k] = String(x); }, getAttribute(k) { return this.attrs[k]; } });
 const ctx = vm.createContext({ S: { code: 'SYNV', rol: 'koper', fase: 0, _bgKey: 'x' }, FASES: [{ id: 'financieel', dataFields: [] }], WORKER: 'https://w.test',
-  isVerkoper: () => ctx.S.rol === 'verkoper', isTussen: () => ctx.S.rol === 'tussenpersoon', setTimeout: () => {},
+  isVerkoper: () => ctx.S.rol === 'verkoper', isTussen: () => ctx.S.rol === 'tussenpersoon', setTimeout: () => {}, profSchermHtml: () => '<div>verklaring</div>',
   fetchMetTimeout: (url, opts) => { posts.push({ url, body: opts && opts.body ? JSON.parse(opts.body) : null }); return new Promise(() => {}); },
   renderApp: () => {}, ge: (id) => els[id] || null, window: {}, document: { querySelectorAll: () => [], getElementById: (id) => els[id] || null } });
 vm.runInContext(src16, ctx);

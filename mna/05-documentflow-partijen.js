@@ -125,6 +125,23 @@ if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('beforeprint', bereidAfdrukVeldenVoor);
   window.addEventListener('afterprint', ruimAfdrukVeldenOp);
 }
+// KVM-037 (besluit Marcel 14-12-2026, §14): vaste gebruiksverklaring bij interne financiële analyses. Op het scherm één regel; op
+// papier en in de PDF de volledige tekst, automatisch en niet uit te zetten, ook bij afdrukken via de browser. Alleen op
+// schermen met analyses; transactiedocumenten (eigen printvenster) krijgen deze verklaring niet.
+var PROF_AANDUIDING = 'Professioneel gebruik – beoordeling door adviseur vereist.';
+var PROF_SCHERM = 'Professioneel hulpmiddel voor adviseurs en consultants. De adviseur is verantwoordelijk voor de beoordeling en toepassing van de uitkomsten.';
+var PROF_RAPPORT = 'Deze rapportage is opgesteld met Koers voor Morgen als hulpmiddel ter ondersteuning van de professionele werkzaamheden van de adviseur of consultant. De berekeningen en analyses zijn primair bestemd voor intern professioneel gebruik en vormen op zichzelf geen zelfstandig financieel, fiscaal, juridisch of waarderingsadvies van Koers voor Morgen.\nDe adviseur is verantwoordelijk voor de beoordeling van de gebruikte gegevens, aannames, berekeningen en conclusies. Externe verstrekking vindt uitsluitend plaats onder verantwoordelijkheid van de adviseur, na inhoudelijke beoordeling.';
+function profSchermHtml() { return '<div class="kvm-prof" data-testid="prof-scherm" style="font-size:11px;color:var(--muted);line-height:1.5;margin:.3rem 0 .6rem">' + esc(PROF_SCHERM) + '</div>'; }
+function profPrintNodig() { return typeof isTussen === 'function' && isTussen() && (S.screen === 'waardering' || S.screen === 'begeleider' || !!document.getElementById('fin-panel')); }
+function profPrintZet() {
+  profPrintWeg();
+  var app = document.getElementById('app'); if (!app || !profPrintNodig()) return;
+  var d = document.createElement('div'); d.className = 'kvm-prof-print'; d.setAttribute('data-testid', 'prof-print');
+  d.innerHTML = '<b>' + esc(PROF_AANDUIDING) + '</b><p>' + PROF_RAPPORT.split('\n').map(esc).join('</p><p>') + '</p>';
+  var doel = app.querySelector('.wrap') || app; doel.insertBefore(d, doel.firstChild);
+}
+function profPrintWeg() { document.querySelectorAll('.kvm-prof-print').forEach(function (x) { x.remove(); }); }
+if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('beforeprint', profPrintZet); window.addEventListener('afterprint', profPrintWeg); }
 function printSchermMetAkkoord(titel, docType) {
   toonRelianceAkkoord(titel, docType, function () { window.print(); });
 }
@@ -682,7 +699,7 @@ async function laadPartijDocs() {
       dataroomDocs.forEach(function(d) {
         var dt = d.uploaded_at ? new Date(d.uploaded_at).toLocaleDateString('nl-NL',{day:'2-digit',month:'short',year:'numeric'}) : '';
         var icon = d.bestand_naam&&d.bestand_naam.endsWith('.pdf') ? '📄' : d.bestand_naam&&(d.bestand_naam.endsWith('.xlsx')||d.bestand_naam.endsWith('.xls')||d.bestand_naam.endsWith('.csv')) ? '📊' : '📃';
-        var gr = d.bestand_grootte ? (d.bestand_grootte/1024/1024).toFixed(1)+'MB' : '';
+        var gr = d.bestand_grootte ? kvmOmvang(d.bestand_grootte) : '';
         html += '<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r);padding:.6rem .875rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
           + '<span style="font-size:14px">'+icon+'</span>'
           + '<span style="font-size:12px;color:var(--sub);flex:1">'+(function(naam){

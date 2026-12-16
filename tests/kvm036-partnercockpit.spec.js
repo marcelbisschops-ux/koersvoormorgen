@@ -45,9 +45,9 @@ function backend(opts = {}) {
     if (r.pad === '/adviseur/koopmandaten') return { json: { ok: true, koopmandaten: [] } };
     if (r.pad === '/mna/werkruimte/overleg') return { json: { ok: true, mandaten: [], acties: [], overleggen: [] } };
     if (r.pad === '/mna/werkruimte/mijn-acties') return { json: { ok: true, acties: [] } };
-    if (r.pad === '/mna/werkruimte/cockpit') return rol === 'eigenaar' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen de kantooreigenaar beheert de financiële gegevens.' } };
+    if (r.pad === '/mna/werkruimte/cockpit') return rol !== 'lid' ? { json: { ok: true, mandaten: [], verbinding: null } } : { status: 403, json: { error: 'Alleen de kantooreigenaar beheert de financiële gegevens.' } };
     if (r.pad === '/mna/koppeling') return rol === 'eigenaar' ? { json: { ok: true, verbinding: null, adapters: [{ id: 'fictief', label: 'Fictief pakket', simulatie: true }], debiteuren: [], mandaten: [] } } : { status: 403, json: { error: 'x' } };
-    if (r.pad === '/mna/partnercockpit' && r.method === 'GET') { st.gets.push(r.query); return rol === 'eigenaar' ? { json: cockpit(r.query) } : { status: 403, json: { error: 'De financiële partnercockpit is alleen beschikbaar voor de kantooreigenaar.' } }; }
+    if (r.pad === '/mna/partnercockpit' && r.method === 'GET') { st.gets.push(r.query); return rol !== 'lid' ? { json: { ...cockpit(r.query), mag_wijzigen: rol !== 'inzage' } } : { status: 403, json: { error: 'De financiële partnercockpit is alleen beschikbaar voor de kantooreigenaar.' } }; }
     if (r.pad === '/mna/partnercockpit/historie') return { json: { ok: true, historie: [{ veld: 'kans_pct', van: '50', naar: '60', door: 'Synth Partner', op: Date.now() }] } };
     if (r.pad.startsWith('/mna/partnercockpit/') && r.method === 'POST') {
       st.posts.push([r.pad, b]);
@@ -248,7 +248,7 @@ test('partnercockpit: budget en realisatie handmatig invullen per maand', async 
 
 test('partnercockpit: collega (geen eigenaar) ziet geen partnercockpit', async ({ page, context, baseURL }) => {
   const { fouten } = await start(page, context, baseURL, { rol: 'lid' });
-  await expect(page.locator('.wr-melding')).toContainText('alleen beschikbaar voor de kantooreigenaar');
+  await expect(page.locator('.wr-melding')).toContainText('De kantooreigenaar kent dit recht toe');
   await expect(page.locator('[data-testid=pc-kerncijfers]')).toHaveCount(0);
   await expect(page.locator('[data-testid=pc-import]')).toHaveCount(0);
   expect(fouten).toEqual([]);
@@ -288,5 +288,18 @@ test('boekjaar: kalenderjaar toont geen extra boekjaarregel', async ({ page, con
   const { fouten } = await start(page, context, baseURL);
   await expect(page.locator('[data-testid=pc-kerncijfers]')).toBeVisible();
   await expect(page.locator('[data-testid=pc-boekjaar]')).toHaveCount(0);
+  expect(fouten).toEqual([]);
+});
+
+// KVM-040 (16-12-2026): medewerker met alleen inzage ziet de cijfers, maar geen enkele mogelijkheid om iets te wijzigen.
+test('partnercockpit: medewerker met inzage ziet de cijfers en kan niets wijzigen', async ({ page, context, baseURL }) => {
+  const { fouten, be } = await start(page, context, baseURL, { rol: 'inzage' });
+  await expect(page.locator('[data-testid=pc-kerncijfers]')).toBeVisible();
+  await expect(page.locator('[data-testid=pc-alleen-inzage]')).toContainText('inzage');
+  for (const k of ['pc-handmatig', 'pc-import']) await expect(page.locator('[data-testid=' + k + ']')).toHaveCount(0);
+  await expect(page.locator('#wr-pc-termijn')).toBeDisabled();
+  await expect(page.locator('[onclick^="wrPcInstellingen"]')).toHaveCount(0);
+  expect(await page.locator('[onchange^="wrPcUitval"]:not([disabled])').count()).toBe(0);
+  if (be) expect(be.st.posts).toEqual([]);
   expect(fouten).toEqual([]);
 });
