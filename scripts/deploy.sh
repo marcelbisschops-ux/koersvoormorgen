@@ -115,6 +115,22 @@ warm_op() { # $1 = worker-basis-URL; geeft 1 terug als de worker na opwarmen nie
   echo "Opwarmen $1: eerste aanvraag $eerste, tweede ${tweede% *} ${tweede#* }s"
   [ "${tweede% *}" = "200" ] && awk -v t="${tweede#* }" 'BEGIN{exit !(t+0 < 10)}'
 }
+# 16-12-2026 (stagingproef KVM-040): warm_op raakte direct na een deploy nog de oude versie, waarna korte aanvragen de lange
+# migratie steeds afbraken en het schema op de oude versie bleef staan. Daarom telt alleen het schemastempel in de database
+# (kv_store.schema_version, alleen lezen) als bewijs dat de migratie klaar is; tot die tijd rustig opnieuw opwarmen.
+schema_gereed() { # $1 = worker-basis-URL, $2 = databasenaam, $3.. = extra wrangler-argumenten; werkmap = backend
+  local url="$1" db="$2" eis stand poging; shift 2
+  eis=$(sed -n 's/^const SCHEMA_VERSION = \([0-9][0-9]*\);.*/\1/p' cloudflare-worker.js)
+  [ -n "$eis" ] || { echo "🔴 SCHEMA_VERSION niet gevonden in cloudflare-worker.js."; return 1; }
+  for poging in 1 2 3 4 5 6; do
+    stand=$(npx wrangler d1 execute "$db" "$@" --remote --json --command "SELECT waarde FROM kv_store WHERE sleutel='schema_version'" 2>/dev/null | sed -n 's/.*"waarde": *"\([0-9][0-9]*\)".*/\1/p' | head -1)
+    if [ -n "$stand" ] && [ "$stand" -ge "$eis" ]; then echo "🟢 Databaseschema op versie $stand (vereist $eis)."; return 0; fi
+    echo "Databaseschema op ${stand:-onbekend}, vereist $eis; opwarmen (poging $poging, kan enkele minuten duren)."
+    sleep 20
+    curl -s -o /dev/null -m 400 "$url/mna/versie" || true
+  done
+  echo "🔴 Databaseschema niet aantoonbaar op versie $eis."; return 1
+}
 
 deploy_backend_staging() {
   echo ""
@@ -126,6 +142,7 @@ deploy_backend_staging() {
   echo "Staging live: https://kantoorinzicht-staging.marcel-bisschops.workers.dev/health"
   warm_op "https://kantoorinzicht-staging.marcel-bisschops.workers.dev" \
     || echo "🟠 Staging reageert na opwarmen nog niet snel (N-220); de regressietest kan daardoor op een time-out falen."
+  schema_gereed "https://kantoorinzicht-staging.marcel-bisschops.workers.dev" kantoorinzicht-staging --env=staging || exit 1
   echo "Test daar de gewijzigde route(s) vóór je verdergaat."
 }
 
@@ -223,6 +240,7 @@ deploy_backend_prod() {
   curl -s "$PROD_WORKER_URL/health" || echo "(health-check mislukt — controleer handmatig)"
   echo ""
   warm_op "$PROD_WORKER_URL" || echo "🟠 Productie reageert na opwarmen nog niet snel (N-220); controleer handmatig vóór gebruikers."
+  schema_gereed "$PROD_WORKER_URL" kantoorinzicht || { echo "🔴 STOP: databaseschema van productie niet bijgewerkt. Onderzoek of zet de vorige Version ID terug."; exit 1; }
   controleer_productieherkomst --expect-worker-commit "$HERKOMST_COMMIT"
   if [ "${KVM_SKIP_PREDEPLOY:-}" != "1" ]; then
     bash ./predeploy.sh --rapporteer-productie
