@@ -1524,7 +1524,8 @@ function renderMnaTab(el){
 
         +'</div></td>'
         +'<td class="mono" style="font-size:11px">'+formatDate(t.created_at)+(beh.laatste_activiteit?'<div style="color:var(--muted);font-size:10px" title="Laatste activiteit">Laatst: '+formatDate(beh.laatste_activiteit)+'</div>':'')+'</td>'
-        +'<td style="white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap">'
+        +(behRef?'<td><button class="btn-ghost btn-beheer-ext" data-ref="'+esc(behRef)+'" style="font-size:11px;padding:4px 10px;color:var(--red);border-color:var(--red);white-space:nowrap" title="'+esc(beh.uitleg||'')+'">Beheer en verwijderen</button><div style="font-size:10px;color:var(--muted);margin-top:4px;max-width:200px;line-height:1.4">'+esc(beh.mag?'Verwijderen kan. ':'')+esc(beh.uitleg||'')+'</div><span title="Afgeschermd — traject van externe adviseur" style="font-size:10px;color:var(--muted)">&#128274; Wis data, export en inhoud afgeschermd</span></td></tr>'
+        :'<td style="white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap">'
         +(t.inhoud_afgeschermd
           ?'<span class="btn-ghost" style="font-size:11px;padding:3px 10px;opacity:.5;cursor:not-allowed" title="Afgeschermd — traject van externe adviseur">&#128231; Begeleider</span>'
           :'<button class="btn btn-uitnodigen" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" data-tcode="'+esc(t.tussen_code||'')+'" style="font-size:11px;padding:3px 10px;background:var(--info)">&#128231; Begeleider</button>')
@@ -1545,14 +1546,14 @@ function renderMnaTab(el){
           ?afgSlot(verg?'&#128275; Ontgrendel':'&#128274; Vergrendel')
             +afgSlot('&#129529; Wis data')
             +afgSlot('&#128279; Koppel')
-            +(behRef?'<button class="btn-ghost btn-beheer-ext" data-ref="'+esc(behRef)+'" style="font-size:11px;padding:3px 10px;color:var(--red);border-color:var(--red)" title="'+esc(beh.uitleg||'')+'">Beheer en verwijderen</button>':afgSlot('&#128465;'))
+            +afgSlot('&#128465;')
           :(verg
             ?'<button class="btn-ghost btn-ontv" data-id="'+esc(t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--teal)">&#128275; Ontgrendel</button>'
             :'<button class="btn-ghost btn-verg" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--gold)">&#128274; Vergrendel</button>')
           +'<button class="btn-ghost btn-wis-data" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--red);border-color:var(--red)" title="Data wissen (traject blijft)">&#129529; Wis data</button>'
           +'<button class="btn-ghost btn-koppel-geb" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px" title="Koppel dit traject aan een adviseursaccount, zodat die het via adv.html ziet">&#128279; Koppel</button>'
           +'<button class="btn-red btn-del-mna" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:13px;padding:3px 8px;color:var(--red)" title="Traject permanent verwijderen">&#128465;</button>')
-        +'</td></tr>';
+        +'</td></tr>');
     });
     html+='</tbody></table>';
   }
@@ -2916,9 +2917,9 @@ async function toonExternBeheer(ref,knop){
     +'<div id="xb-stand" style="border:1px solid '+(d.mag?'var(--teal-dark)':'var(--gold)')+';background:'+(d.mag?'var(--teal-bg)':'var(--gold-bg)')+';border-radius:6px;padding:.6rem .8rem;font-size:12px;color:var(--sub);margin-bottom:1rem"><strong>'+(d.mag?'Verwijderen kan.':'Verwijderen kan nu niet.')+'</strong> '+esc(d.uitleg)+(d.tot?' De termijn loopt tot '+formatDate(d.tot)+'.':'')+(d.akkoord?' Gegeven door '+esc(d.akkoord.naam)+' op '+formatDate(d.akkoord.gegeven_op)+'.':'')+'</div>'
     +'<div style="display:flex;gap:1.25rem;flex-wrap:wrap;margin-bottom:1rem">'+lijst('Wordt definitief verwijderd',d.gevolgen.weg)+lijst('Wordt losgekoppeld, blijft bestaan',d.gevolgen.losgekoppeld)+lijst('Blijft ongewijzigd',d.gevolgen.blijft)+'</div>';
   if(d.mag)html+='<div style="font-size:12px;color:var(--mid);margin-bottom:.75rem">Verwijderen is definitief. Alleen een korte archiefregel blijft bewaard. Bestanden worden daarna opgeruimd.</div>'
-    +'<label for="xb-reden" style="font-size:12px;display:block;margin-bottom:3px">Reden</label><select id="xb-reden" style="margin-bottom:.75rem"><option value="">Kies een reden</option>'+Object.keys(d.redenen).map(function(k){return '<option value="'+esc(k)+'">'+esc(d.redenen[k])+'</option>';}).join('')+'</select>'
+    +'<label for="xb-reden" style="font-size:12px;display:block;margin-bottom:3px">Reden</label><select id="xb-reden" style="width:100%;font-size:13px;padding:8px 10px;margin-bottom:.75rem"><option value="">Kies een reden</option>'+Object.keys(d.redenen).map(function(k){return '<option value="'+esc(k)+'">'+esc(d.redenen[k])+'</option>';}).join('')+'</select>'
     +(d.bewaarcheck?'<label style="display:flex;gap:8px;font-size:12px;margin-bottom:.75rem;cursor:pointer"><input type="checkbox" id="xb-bewaar" style="width:15px;height:15px;flex-shrink:0"> Ik heb gecontroleerd dat er geen wettelijke of contractuele bewaarplicht meer op dit dossier rust.</label>':'')
-    +'<label for="xb-naam" style="font-size:12px;display:block;margin-bottom:3px">Typ de klantnaam ter bevestiging: <strong>'+esc(d.klant)+'</strong></label><input type="text" id="xb-naam" autocomplete="off" style="margin-bottom:.75rem">'
+    +'<label for="xb-naam" style="font-size:12px;display:block;margin-bottom:3px">Typ de klantnaam ter bevestiging: <strong>'+esc(d.klant)+'</strong></label><input type="text" id="xb-naam" autocomplete="off" style="width:100%;font-size:13px;padding:8px 10px;margin-bottom:.75rem">'
     +'<div id="xb-fout" role="alert" style="font-size:12px;color:var(--red);min-height:1.2em"></div>';
   html+='<div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn-ghost" id="xb-sluit">'+(d.mag?'Annuleren':'Sluiten')+'</button>'+(d.mag?'<button class="btn-red" id="xb-weg" disabled>Definitief verwijderen</button>':'')+'</div>';
   mo.innerHTML=html;ov.appendChild(mo);document.body.appendChild(ov);

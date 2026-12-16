@@ -381,7 +381,7 @@ test('4. Marilyn: wisTrajectData wist exact de gekozen data, niets meer en niets
     expect(JSON.stringify(externLijstRij).includes(extern.code), 'lijst-API: externe trajectcode niet in de rij').toBe(false);
     expect(JSON.stringify(externLijstRij).includes(externMarker), 'lijst-API: externe DD-waarde niet in de rij').toBe(false);
     const externTr = page.locator('table:has(#cb-all-mna) > tbody > tr').nth(externIdx[0]);
-    await expect(externTr, 'externe rij toont het slot-label').toContainText('Extern traject (afgeschermd)');
+    await expect(externTr, 'externe rij is herkenbaar als traject van een andere adviseur').toContainText('Andere adviseur'); // ACCEPT-007: klantnaam zichtbaar voor platformbeheer (besluit Marcel 16-12-2026)
     await expect(externTr.locator('.btn-wis-data'), 'externe rij: geen .btn-wis-data').toHaveCount(0);
     await expect(externTr.locator('span[title^="Afgeschermd"]', { hasText: 'Wis data' }), 'externe rij: wisactie alleen als slot').toHaveCount(1);
     await expect(page.locator('.btn-wis-data[data-id="' + extern.code + '"]'), 'nergens een wisknop voor de externe code').toHaveCount(0);
