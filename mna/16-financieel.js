@@ -53,11 +53,44 @@ function finVerzoek(o) { o.gen = (o.gen || 0) + 1; return { k: finScope(), s: S.
 function finActueel(o, t) { return o.gen === t.g && o.scope === t.k && finScope() === t.k && (S._bgKey || '') === t.s; }
 // Verouderd antwoord: alleen de bezig-vlag van dít verzoek vrijgeven, en alleen als er geen nieuwer verzoek loopt en de scope gelijk is.
 function finVerworpen(o, t) { if (o.gen === t.g && o.scope === t.k && finScope() === t.k) { o.bezig = false; finHerteken(); } }
-function finHerteken() {
+// Getypte maar nog niet opgeslagen invoer in de werkkapitaal- en transactievormtabellen blijft bij opnieuw tekenen staan
+// (knoppentest 16-12-2026: één ongeldig bedrag, of opslaan van een ander onderdeel, wiste alle overige invoer). Alleen velden die
+// de gebruiker heeft gewijzigd; `vers` noemt de onderdelen waarvan de servergegevens leidend zijn (zojuist opgeslagen of conflict).
+function finInvoerDeel(e) {
+  if (e.closest && e.closest('#fin-wk-tabel')) return FIN_WK.getekend === finScope() ? 'maanden' : '';
+  if (e.closest && e.closest('#fin-tv-tabel')) return FIN_TV.getekend === finScope() ? 'tv' : '';
+  if (!/^fin-wk-/.test(e.id || '') || FIN_WK.getekend !== finScope()) return '';
+  return /^fin-wk-(st|w)-/.test(e.id) ? 'ohw' : /^fin-wk-(methode|handmatig|motivering)$/.test(e.id) ? 'target' : e.id === 'fin-wk-plak' ? 'plak' : 'rest';
+}
+function finInvoerSleutel(e) {
+  if (e.id) return '#' + e.id;
+  var tr = e.closest('tr'); return (tr.getAttribute('data-maand') || tr.getAttribute('data-post')) + '|' + (e.getAttribute('data-post') || e.getAttribute('data-v'));
+}
+function finInvoerVelden() {
+  return typeof document !== 'undefined' && document.querySelectorAll ? Array.prototype.slice.call(document.querySelectorAll('#fin-wk-tabel input, #fin-tv-tabel input, input[id^="fin-wk-"], select[id^="fin-wk-"], textarea[id^="fin-wk-"]') || []) : [];
+}
+function finInvoerOnthoud(vers) {
+  var uit = {};
+  finInvoerVelden().forEach(function (e) {
+    var deel = finInvoerDeel(e); if (!deel || (vers || []).indexOf(deel) >= 0) return;
+    if (e.type === 'checkbox') { if (e.checked !== e.defaultChecked) uit[finInvoerSleutel(e)] = e.checked; return; }
+    var oud = e.defaultValue;
+    if (e.tagName === 'SELECT') { oud = e.options.length ? e.options[0].value : ''; for (var i = 0; i < e.options.length; i++) if (e.options[i].defaultSelected) oud = e.options[i].value; }
+    if (e.value !== oud) uit[finInvoerSleutel(e)] = e.value;
+  });
+  return uit;
+}
+function finInvoerHerstel(b) {
+  if (!Object.keys(b).length) return;
+  finInvoerVelden().forEach(function (e) { var k = finInvoerSleutel(e); if (!finInvoerDeel(e) || !Object.prototype.hasOwnProperty.call(b, k)) return; if (e.type === 'checkbox') e.checked = b[k]; else e.value = b[k]; });
+}
+function finHerteken(vers) {
+  var invoer = finInvoerOnthoud(vers);
   var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null, bewaard = [];
   if (f && f.dataFields) f.dataFields.forEach(function (df) { var el = ge('df_' + df.id); if (el && typeof el.value === 'string') bewaard.push([df.id, veldInvoer(el)]); });
   renderApp();
   bewaard.forEach(function (b) { var el = ge('df_' + b[0]); if (el && el.value !== b[1]) el.value = b[1]; });
+  finInvoerHerstel(invoer);
 }
 function finAntw(p) { return p.then(function (r) { return r.json().then(function (d) { return { s: r.status, d: d }; }, function () { return { s: r.status, d: null }; }); }, function () { return { s: 0, d: null }; }); }
 function finHaal() { return finAntw(fetchMetTimeout(WORKER + '/mna/financieel?code=' + encodeURIComponent(S.code), { method: 'GET', headers: finHeaders() }, 30000)); }
@@ -341,9 +374,10 @@ function finWkBewaar(body, ok) {
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/werkkapitaal', { method: 'POST', headers: finHeaders(), body: JSON.stringify(body) }, 30000)).then(function (x) {
     if (!finActueel(FIN_WK, t)) return finVerworpen(FIN_WK, t);
     FIN_WK.bezig = false;
-    if (x.s === 200 && x.d && x.d.werkkapitaal) { FIN_WK.data = x.d.werkkapitaal; FIN_WK.concept = null; FIN_WK.melding = { soort: 'ok', tekst: ok }; finCentraalVervallen(); }
-    else { FIN_WK.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.werkkapitaal) FIN_WK.data = x.d.werkkapitaal; }
-    finHerteken();
+    var vers = [];
+    if (x.s === 200 && x.d && x.d.werkkapitaal) { vers = body.maanden !== undefined ? ['maanden', 'plak'] : body.ohw !== undefined ? ['ohw'] : ['target']; FIN_WK.data = x.d.werkkapitaal; if (body.maanden !== undefined) FIN_WK.concept = null; FIN_WK.melding = { soort: 'ok', tekst: ok }; finCentraalVervallen(); }
+    else { FIN_WK.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.werkkapitaal) { FIN_WK.data = x.d.werkkapitaal; FIN_WK.concept = null; vers = ['maanden', 'plak', 'ohw', 'target']; FIN_WK.melding.tekst = 'Iemand anders heeft dit intussen gewijzigd. De actuele gegevens staan nu in het scherm; voer je wijziging opnieuw in.'; } }
+    finHerteken(vers);
   });
 }
 function finWkLeesMaanden() {
@@ -374,10 +408,15 @@ function finWkPlak() {
   t.split(/\r?\n/).forEach(function (regel, i) {
     var c = regel.split(/\t|;/).map(function (x) { return x.trim(); }); if (!c[0]) return;
     if (!/^\d{4}-\d{2}$/.test(c[0])) { if (i > 0 || !/maand/i.test(c[0])) fout = fout || 'Regel ' + (i + 1) + ': begin met de maand als JJJJ-MM.'; return; }
-    var r = { maand: c[0] }; FIN_WK_POST.forEach(function (p, k) { var v = finLeesBedrag(c[k + 1]); if (v !== null && isNaN(v)) { fout = fout || 'Regel ' + (i + 1) + ': ongeldig bedrag bij ' + p[1] + '.'; v = null; } r[p[0]] = v; }); uit.push(r);
+    var r = { maand: c[0] }; FIN_WK_POST.forEach(function (p, k) { var v = finLeesBedrag(c[k + 1]); if (v !== null && isNaN(v)) { fout = fout || 'Regel ' + (i + 1) + ': ongeldig bedrag bij ' + p[1] + '.'; v = null; } r[p[0]] = v; });
+    if (uit.some(function (x) { return x.maand === r.maand; })) fout = fout || 'Regel ' + (i + 1) + ': maand ' + r.maand + ' staat er dubbel in.';
+    uit.push(r);
   });
   if (fout || !uit.length) { FIN_WK.melding = { soort: 'fout', tekst: fout || 'Niets herkend om te plakken.' }; finHerteken(); return; }
-  finWkBewaar({ maanden: uit }, uit.length + ' maanden ingelezen en opgeslagen.');
+  // Samenvoegen met de maanden in het scherm: geplakte maanden vervangen dezelfde maand, de overige blijven staan (plakken wiste eerder alles).
+  var bestaand = finWkLeesMaanden(); if (bestaand.ongeldig.length) { finWkOngeldig(bestaand.ongeldig); return; }
+  var rest = bestaand.filter(function (b) { return !uit.some(function (u) { return u.maand === b.maand; }); }), bij = uit.filter(function (u) { return (FIN_WK.data.maanden || []).some(function (m) { return m.maand === u.maand; }); }).length;
+  finWkBewaar({ maanden: rest.concat(uit).sort(function (a, b) { return a.maand < b.maand ? -1 : 1; }) }, uit.length + (uit.length === 1 ? ' maand' : ' maanden') + ' ingelezen en opgeslagen (' + (uit.length - bij) + ' nieuw, ' + bij + ' bijgewerkt).');
 }
 function finWkOhwOpslaan() {
   var o = {}, ongeldig = [];
@@ -404,6 +443,7 @@ function finWkHtml() {
     + '<div style="font-size:11px;color:var(--muted);line-height:1.5">Vul per maand de werkkapitaalposten in (of plak ze uit Excel). Het target werkkapitaal kies je gemotiveerd op basis van het patroon over het jaar; alleen jaareinden zijn vaak niet representatief bij seizoenswerk. Het gekozen target komt als voorstel in de equity bridge en telt pas mee na goedkeuring.</div>';
   if (FIN_WK.melding) h += '<div style="font-size:12px;padding:.4rem .6rem;margin:.4rem 0;border-radius:var(--r);border:1px solid ' + (FIN_WK.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_WK.melding.tekst) + '</div>';
   if (FIN_WK.status !== 'ok' || !FIN_WK.data) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_WK.status === 'fout' ? (pro ? 'De werkkapitaalanalyse kon niet worden geladen.' : 'De gegevens konden niet worden geladen.') : 'Laden…') + '</div>';
+  FIN_WK.getekend = finScope();
   var d = FIN_WK.data, a = d.analyse || {}, dis = FIN_WK.bezig ? ' disabled' : '';
   var nwc = {}; (a.reeks || []).forEach(function (r) { nwc[r.maand] = r.nwc; });
   var maanden = FIN_WK.concept || d.maanden || [];
@@ -690,9 +730,10 @@ window.finTvBewaar = function () {
   finAntw(fetchMetTimeout(WORKER + '/mna/financieel/transactievorm', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: S.code, rev: FIN_TV.data.rev, posten: posten }) }, 30000)).then(function (x) {
     if (!finActueel(FIN_TV, t)) return finVerworpen(FIN_TV, t);
     FIN_TV.bezig = false;
-    if (x.s === 200 && x.d && x.d.transactievorm) { FIN_TV.data = x.d.transactievorm; FIN_TV.melding = { soort: 'ok', tekst: 'Balansposten opgeslagen.' }; }
-    else { FIN_TV.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.transactievorm) FIN_TV.data = x.d.transactievorm; }
-    finHerteken();
+    var vers = [];
+    if (x.s === 200 && x.d && x.d.transactievorm) { vers = ['tv']; FIN_TV.data = x.d.transactievorm; FIN_TV.melding = { soort: 'ok', tekst: 'Balansposten opgeslagen.' }; }
+    else { FIN_TV.melding = { soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets gewijzigd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) }; if (x.s === 409 && x.d && x.d.transactievorm) { FIN_TV.data = x.d.transactievorm; vers = ['tv']; FIN_TV.melding.tekst = 'Iemand anders heeft dit intussen gewijzigd. De actuele gegevens staan nu in het scherm; voer je wijziging opnieuw in.'; } }
+    finHerteken(vers);
   });
 };
 function finTvHtml() {
@@ -702,6 +743,7 @@ function finTvHtml() {
   finTvLaad();
   if (FIN_TV.melding) h += '<div style="font-size:12px;padding:.4rem .6rem;margin:.4rem 0;border-radius:var(--r);border:1px solid ' + (FIN_TV.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_TV.melding.tekst) + '</div>';
   if (FIN_TV.status !== 'ok' || !FIN_TV.data) return h + '<div style="font-size:12px;color:var(--muted)">' + (FIN_TV.status === 'fout' ? 'De vergelijking kon niet worden geladen.' : 'Laden…') + '</div></div>';
+  FIN_TV.getekend = finScope();
   var d = FIN_TV.data, v = d.vergelijking || {}, ap = v.activa_passiva || {}, dis = FIN_TV.bezig ? ' disabled' : '', regels = {};
   (v.regels || []).forEach(function (r) { regels[r.id] = r; });
   h += '<div style="font-size:11px;color:var(--muted);line-height:1.5">Vul per balanspost de boekwaarde in (en eventueel de reële waarde) en kies of de post bij een activa/passivatransactie overgaat naar de koper. Leeg = niet ingevuld.</div>'

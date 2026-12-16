@@ -65,5 +65,12 @@ velden['fin-wk-start'] = { value: '2026-01' }; velden['fin-wk-aantal'] = { value
 ctx.finWkVoegToe();
 const mnd = (ctx.FIN_WK.concept || []).map((x) => x.maand);
 ok(mnd.join() === '2026-01,2026-02,2026-03' && ctx.FIN_WK.concept[0].debiteuren === 1000, 'maanden toevoegen: geen dubbele maanden, bestaande waarden blijven', mnd);
+// Knoppentest 16-12: plakken voegt samen met de maanden in het scherm (wiste eerder alle andere maanden) en weigert dubbele maanden.
+verstuurd.length = 0; ctx.FIN_WK.data.maanden = [{ maand: '2026-01' }, { maand: '2026-02' }];
+velden['fin-wk-plak'] = { value: 'maand;voorraad;ohw;debiteuren\n2026-03;;;3.000\n2026-02;;;2.500' }; ctx.finWkPlak();
+const gepl = (verstuurd[0] || {}).maanden || [];
+ok(gepl.map((x) => x.maand + ':' + x.debiteuren).join() === '2026-01:1000,2026-02:2500,2026-03:3000', 'plakken: overige maanden blijven, zelfde maand bijgewerkt, nieuwe toegevoegd', gepl);
+velden['fin-wk-plak'] = { value: '2026-04;;;1\n2026-04;;;2' }; ctx.finWkPlak();
+ok(verstuurd.length === 1 && /staat er dubbel in/.test(ctx.FIN_WK.melding.tekst), 'plakken: dubbele maand geweigerd, niets verstuurd', ctx.FIN_WK.melding);
 console.log(fout ? '✗ ' + fout + ' van ' + n + ' gefaald' : 'ACCEPT-017 bedragparsing: ' + n + '/' + n + ' geslaagd');
 process.exit(fout ? 1 : 0);
