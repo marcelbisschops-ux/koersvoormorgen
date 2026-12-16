@@ -206,6 +206,29 @@ test('resultaat: matrixlabel bij het punt klopt en geen accountancynorm bij mkb'
   }
 });
 
+test('accountancynormen: nergens buiten accountancy, binnen accountancy alleen indicatief', async ({ page }) => {
+  for (const sector of SECTOREN) {
+    const log = await open(page);
+    const scherm = await page.evaluate(async (sector) => {
+      setScanSector(sector); ST._sectorGekozen = true; ST.answers = {};
+      SECTIONS.forEach((s) => s.questions.forEach((q) => { ST.answers[q.id] = 2; }));
+      ST.profile = { ...ST.profile, naam: 'x', kantoorType: 'test', fte: '10', omzet: '900000', ebitda: '8', recurring: '30', ambitie: 'Verkoop', software: 'Excel' };
+      ST.scores = calcScores(); ST.scenarios = rankScenarios(ST.scores); ST.openScenario = 'pe-ready-maken'; ST.screen = 'results'; render(); await generateAI();
+      return document.getElementById('app').innerText;
+    }, sector);
+    const prompt = log.verkeer.filter((v) => v.pad === '/ai').pop().body.messages[0].content;
+    if (sector === 'accountancy') {
+      expect(prompt).toContain('8% ligt onder de indicatieve referentie van 20-30%'); expect(scherm).toContain('indicatieve referentie 20-30%'); expect(prompt).not.toContain('feitelijke norm');
+      expect(prompt).not.toMatch(/PE-kopers willen|onder benchmark/);
+    } else {
+      for (const [waar, tekst] of [['AI-opdracht', prompt], ['scherm', scherm]]) expect(tekst, sector + ' ' + waar).not.toMatch(/20-30%|17-22%|25-35%|70%|PE-norm|PE-kopers|Lage EBITDA|Lage vaste omzet|RODE VLAG|accountingsoftware|Churn <5%|referentie/i);
+      const vragen = await page.evaluate(() => SECTIONS.flatMap((s) => s.questions.map((q) => q.q)));
+      for (const q of vragen) expect(prompt, sector).toContain('- ' + q + ' Antwoord: ');
+    }
+    expect(log.fouten).toEqual([]); await page.unrouteAll(); page.removeAllListeners();
+  }
+});
+
 for (const [naam, breedte, hoogte] of [['desktop', 1440, 900], ['mobiel', 390, 844]]) {
   test(`geen zijwaartse scroll en bruikbare knoppen op ${naam}`, async ({ page }) => {
     await page.setViewportSize({ width: breedte, height: hoogte });
