@@ -7099,7 +7099,7 @@ function akkoordlinkBeheer(el){
 // de server bepaalt of het van toepassing is. Geven en intrekken worden vastgelegd in het dossierlogboek van de beheerder.
 async function koppelVerwijderAkkoord(){
   var knop=document.getElementById('bg-verwijderakkoord'); if(!knop)return;
-  var code=S.code,staat=S,url=WORKER+'/mna/traject/verwijderakkoord/'+encodeURIComponent(code);
+  var code=S.code,staat=S,url=WORKER+'/mna/verwijderakkoord/'+encodeURIComponent(code);
   function haal(opts){return fetchMetTimeout(url,Object.assign({headers:{'x-tussen-key':code,'Content-Type':'application/json'}},opts||{}),20000).then(function(r){return r.json();}).catch(function(){return null;});}
   function zelfde(){return S===staat&&S.code===code&&knop.isConnected;}
   function toon(d){knop.hidden=!d.van_toepassing;knop.dataset.akkoord=d.akkoord?'1':'';knop.textContent=d.akkoord?'Akkoord voor verwijdering intrekken':'Verwijdering toestaan';knop.title=d.akkoord?'De beheerder mag dit dossier verwijderen tot '+new Date(d.verloopt_op).toLocaleDateString('nl-NL'):'Geef de beheerder van het platform toestemming om dit dossier te verwijderen';}
