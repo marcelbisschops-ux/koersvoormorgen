@@ -203,7 +203,10 @@ test('C: werkverdeling in kantoorbeheer en medewerker uitnodigen op een testadre
   await page.evaluate(() => wrToon('kantoor'));
   await expect(page.locator('.wr-titel').first()).toHaveText('Kantoorbeheer', { timeout: 15000 });
   const eigen = page.locator('#wr-medewerkers tr[data-lid="' + S.gid + '"] td');
-  await expect(eigen.nth(5)).toHaveText('1'); // één lopende opdracht op naam van de eigenaar (telling op id)
+  await expect(page.locator('#wr-medewerkers thead')).toBeVisible({ timeout: 15000 });
+  const kolom = (await page.locator('#wr-medewerkers thead th').allInnerTexts()).findIndex((x) => /^opdrachten$/i.test(x.trim()));
+  expect(kolom, 'kolom Opdrachten aanwezig').toBeGreaterThan(0);
+  await expect(eigen.nth(kolom)).toHaveText('1'); // één lopende opdracht op naam van de eigenaar (telling op id)
   RAPPORT.werkverdeling = (await page.locator('#wr-medewerkers').innerText()).slice(0, 600);
   const nieuw = page.locator('form.wr-med-nieuw');
   await nieuw.locator('input[name=naam]').fill('Synth Collega Fin');
