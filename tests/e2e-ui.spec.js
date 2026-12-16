@@ -454,10 +454,9 @@ test.describe('Rol Click-Through: documentcontent-race (regressie 12 sep 2026)',
     await naarJourneyBijUi2(page);
     const ndaBtn = page.locator('#bg-nda-composer-actie');
     const loiBtn = page.locator('#bg-loi-composer-actie');
-    await toonKaart(page, 'bg-nda-composer-actie');
-    await expect(ndaBtn).toBeVisible({ timeout: 15000 });
-    await toonKaart(page, 'bg-loi-composer-actie');
-    await expect(loiBtn).toBeVisible({ timeout: 15000 });
+    // De tweede laadronde kan een net geopende fase weer inklappen; open hem dan opnieuw, zoals een gebruiker.
+    await expect(async () => { await toonKaart(page, 'bg-nda-composer-actie'); await expect(ndaBtn).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 20000 });
+    await expect(async () => { await toonKaart(page, 'bg-loi-composer-actie'); await expect(loiBtn).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 20000 });
     // Het dashboard tekent zich kort na het inloggen nog één keer opnieuw (tweede laadronde); een composer die vóór die
     // ronde opent wordt daarbij gewist. Een gebruiker klikt na het laden: wacht dus tot het netwerk rustig is (N-170).
     await page.waitForLoadState('networkidle');

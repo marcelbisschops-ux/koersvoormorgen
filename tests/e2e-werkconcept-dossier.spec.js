@@ -33,8 +33,6 @@ test('werkconcept blijft bij het eigen dossier: opslaan en versturen geweigerd n
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 30000 });
   await page.waitForTimeout(1200);
-  // Kennisname bij genereren (acceptatie 11-12-2026) is apart bewezen in e2e-62; hier gaat het om de werkconcepten.
-  await page.evaluate(() => { S._kennisnameGeneratie = 'Synth (begeleider)'; });
   await page.locator('button:visible, a:visible').filter({ hasText: /^Journey$/ }).first().click();
   await page.waitForTimeout(800);
   await page.locator('[data-jr-fase="9"]:visible').first().click();
@@ -80,12 +78,15 @@ async function naarFase9(page) {
   await page.locator('#l-btn').click();
   await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 30000 });
   await page.waitForTimeout(1200);
-  // Kennisname bij genereren (acceptatie 11-12-2026) is apart bewezen in e2e-62; hier gaat het om de werkconcepten.
-  await page.evaluate(() => { S._kennisnameGeneratie = 'Synth (begeleider)'; });
   await page.locator('button:visible, a:visible').filter({ hasText: /^Journey$/ }).first().click();
   await page.waitForTimeout(800);
   await page.locator('[data-jr-fase="9"]:visible').first().click();
   await page.waitForTimeout(600);
+}
+// Kennisname bij de eerste generatie in de sessie (inhoud apart bewezen in e2e-62): bevestigen zoals een gebruiker.
+async function kennisname(page) {
+  const k = page.locator('#kennisname-ok');
+  if (await k.waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false)) await k.click();
 }
 async function doorgaan(page) {
   const d = page.getByRole('button', { name: /Toch doorgaan|Doorgaan/ });
@@ -105,6 +106,7 @@ test('bieding: generatie-antwoord van dossier A na wissel naar B wordt niet geto
   await page.locator('#bd-ebitda').fill('400000');
   await page.locator('#bd-mult-laag').fill('4');
   await page.locator('#bd-ok').click();
+  await kennisname(page);
   await expect.poll(() => aanroepen, { timeout: 15000 }).toBe(1);
   await page.evaluate(() => { S._bgKey = 'SYNTH-ANDER-DOSSIER'; S.code = 'SYNTH-ANDER-DOSSIER'; S.traject = Object.assign({}, S.traject, { id: 'SYNTH-ANDER-DOSSIER' }); });
   laat();
@@ -130,6 +132,7 @@ test('dealvoorstel: generatie-antwoord van dossier A na wissel naar B wordt niet
   await page.waitForTimeout(500);
   await page.evaluate(() => document.querySelectorAll('[id="dv-ebitda-motivatie"]').forEach((e) => { e.value = 'Synthetische motivering voor de test'; e.dispatchEvent(new Event('input', { bubbles: true })); }));
   await page.locator('#dv-ok').click();
+  await kennisname(page);
   const gestart = await expect.poll(() => aanroepen, { timeout: 20000 }).toBe(1).then(() => true).catch(() => false);
   test.skip(!gestart, 'dealvoorstelgeneratie start niet zonder aanvullende invoer in dit kale dossier; bron gelijk aan het biedingpad');
   await page.evaluate(() => { S._bgKey = 'SYNTH-ANDER-DOSSIER'; S.code = 'SYNTH-ANDER-DOSSIER'; S.traject = Object.assign({}, S.traject, { id: 'SYNTH-ANDER-DOSSIER' }); });
@@ -153,6 +156,7 @@ test('dealvoorstel: foutantwoord na wissel naar B laat de gegevens van B ongemoe
   await page.waitForTimeout(1500);
   await page.evaluate(() => document.querySelectorAll('[id="dv-ebitda-motivatie"]').forEach((e) => { e.value = 'Synthetische motivering voor de test'; e.dispatchEvent(new Event('input', { bubbles: true })); }));
   await page.locator('#dv-ok').click();
+  await kennisname(page);
   await expect.poll(() => aanroepen, { timeout: 20000 }).toBe(1);
   await page.evaluate(() => { S._bgKey = 'SYNTH-ANDER-DOSSIER'; S.code = 'SYNTH-ANDER-DOSSIER'; S.traject = Object.assign({}, S.traject, { id: 'SYNTH-ANDER-DOSSIER' }); S.data = { __dossier: 'B' }; });
   laat();
