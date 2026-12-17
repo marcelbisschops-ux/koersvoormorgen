@@ -28,6 +28,9 @@
 .kd-info h2{font:600 14px Inter,system-ui,sans-serif;margin:0 0 6px}
 .kd-info p{margin:0 0 8px}
 .kd-stop{background:transparent;color:#a33;border:1px solid #a33;font:600 13px Inter,system-ui,sans-serif;padding:8px 12px;border-radius:8px;cursor:pointer}
+.kd-doc{width:100%;height:78vh;border:1px solid rgba(0,0,0,.15);border-radius:8px;background:#fff;margin-top:14px}
+.kd-wrap.kd-breed{max-width:1100px}
+@media print{.kd-doc{display:none}}
 button:focus-visible,input:focus-visible{outline:2px solid #c49a4a;outline-offset:2px}
 </style>
 </head>
@@ -59,10 +62,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #c49a4a;outline-offse
   }
   // Art. 14 AVG: informatie bij indirect verkregen gegevens, en afmelden (bezwaar) zonder account.
   function info(d) {
-    var wie = d.adviseur ? esc(d.adviseur) : 'de adviseur die je deze uitnodiging stuurde';
+    var wie = d.adviseur ? esc(d.adviseur) : 'de adviseur die je deze uitnodiging stuurde', Wie = wie.charAt(0).toUpperCase() + wie.slice(1);
     return '<section class="kd-info" aria-labelledby="kd-info-t"><h2 id="kd-info-t">Waarom je dit ontvangt en wat er met je gegevens gebeurt</h2>'
-      + '<p>' + wie + ' begeleidt een overnametraject en heeft jouw organisatie geselecteerd als mogelijk geïnteresseerde partij. ' + wie + ' is verantwoordelijk voor deze benadering; Koers voor Morgen (Bisschops Financing B.V.) levert het platform waarmee de uitnodiging wordt verstuurd.</p>'
-      + '<p>Vastgelegd zijn de naam en vestigingsplaats van je organisatie, je naam en zakelijke e-mailadres, de verzending en het openen van deze link en je reactie. Bij een geheimhoudingsovereenkomst ook naam, functie en e-mailadres van de ondertekenaar. Deze gegevens komen van ' + wie + ', uit eigen relatiegegevens of openbare zakelijke bronnen.</p>'
+      + '<p>' + Wie + ' begeleidt een overnametraject en heeft jouw organisatie geselecteerd als mogelijk geïnteresseerde partij. ' + Wie + ' is verantwoordelijk voor deze benadering; Koers voor Morgen (Bisschops Financing B.V.) levert het platform waarmee de uitnodiging wordt verstuurd.</p>'
+      + '<p>Vastgelegd zijn de naam en vestigingsplaats van je organisatie, je naam en zakelijke e-mailadres, de verzending en het openen van deze link en je reactie. Bij een geheimhoudingsovereenkomst ook naam, functie en e-mailadres van de ondertekenaar. Deze gegevens komen van ' + wie + ', uit eigen relatiegegevens of openbare zakelijke bronnen.' + (d.soort === 'im' ? ' Bij dit document wordt ook vastgelegd wanneer je een code aanvraagt en wanneer je het document bekijkt of downloadt.' : '') + '</p>'
       + '<p>Doel is je informeren over deze mogelijke overnamekans en het vervolg afhandelen. Dat gebeurt op basis van het gerechtvaardigd belang om geschikte partijen voor een overname te benaderen. De gegevens worden bewaard zolang het traject loopt en uiterlijk veertien dagen na afsluiting verwijderd, tenzij voor dat traject een langere termijn van ten hoogste een jaar is afgesproken.</p>'
       + '<p>Je kunt ' + wie + ' vragen om inzage, correctie of verwijdering van je gegevens. Lees meer in de <a href="/privacy.html" target="_blank" rel="noopener">privacyverklaring</a>.</p>'
       + (stop ? '<div class="kd-melding kd-ok" role="status">Je bent afgemeld. Je wordt voor deze kans niet meer benaderd en je contactgegevens zijn verwijderd.</div>'
@@ -83,9 +86,34 @@ button:focus-visible,input:focus-visible{outline:2px solid #c49a4a;outline-offse
       });
     });
   }
+  // KVM-045: informatiememorandum. Eerst een code naar het geregistreerde adres, dan inzage; de sessie staat alleen in het geheugen.
+  var sessie = null, imStap = 'start', docUrl = null;
+  function imMeld(soort, tekst) { var m = document.getElementById('kd-m'); if (m) { m.className = tekst ? 'kd-melding ' + (soort === 'fout' ? 'kd-fout' : 'kd-ok') : ''; m.textContent = tekst || ''; } }
+  function imDocument(pdf, knop) {
+    knop.disabled = true; imMeld('ok', pdf ? 'De pdf wordt gemaakt…' : 'Het document wordt geopend…');
+    fetch(WORKER + '/mna/kandidaat/uitnodiging/' + (pdf ? 'pdf' : 'document'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, s: sessie }), cache: 'no-store', referrerPolicy: 'no-referrer' }).then(function (r) {
+      if (r.status !== 200) return r.json().catch(function () { return {}; }).then(function (j) { knop.disabled = false; if (j.code === 'SESSIE') { sessie = null; imStap = 'start'; teken(laatste); } imMeld('fout', j.error || 'Dat lukte niet. Probeer het opnieuw.'); });
+      if (pdf) return r.blob().then(function (b) { knop.disabled = false; imMeld('ok', ''); if (docUrl) URL.revokeObjectURL(docUrl); docUrl = URL.createObjectURL(b); var a = document.createElement('a'); a.href = docUrl; a.download = 'informatiememorandum.pdf'; document.body.appendChild(a); a.click(); a.remove(); });
+      return r.text().then(function (html) { knop.hidden = true; imMeld('ok', ''); el.parentNode.classList.add('kd-breed'); var f = document.createElement('iframe'); f.className = 'kd-doc'; f.title = 'Informatiememorandum'; f.setAttribute('sandbox', ''); f.srcdoc = html; document.getElementById('kd-docplek').appendChild(f); });
+    }).catch(function () { knop.disabled = false; imMeld('fout', 'Geen verbinding. Probeer het later opnieuw.'); });
+  }
+  function tekenIm(d) {
+    var h = '<h1>Vertrouwelijk document</h1>';
+    if (imStap === 'start') h += '<p>' + esc(d.adviseur || 'Je adviseur') + ' stelt een document voor je beschikbaar. Om te controleren dat jij het bent, sturen we een toegangscode naar ' + esc(d.email_gemaskeerd) + '.</p><div class="kd-knoppen"><button type="button" class="kd-ja" id="im-code">Code aanvragen</button></div>';
+    else if (imStap === 'code') h += '<p>We hebben een code van zes cijfers gestuurd naar ' + esc(d.email_gemaskeerd) + '. De code is vijftien minuten geldig.</p><form class="kd-form" id="im-form"><label>Toegangscode<input name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]{6,7}"></label><div class="kd-knoppen"><button type="submit" class="kd-ja">Verder</button><button type="button" class="kd-nee" id="im-code">Nieuwe code aanvragen</button></div></form>';
+    else h += '<p>De geheimhoudingsovereenkomst is van toepassing. Elke inzage wordt vastgelegd' + (d.watermerk ? ' en het document draagt je naam als watermerk' : '') + '.</p><div class="kd-knoppen"><button type="button" class="kd-ja" id="im-open">Document bekijken</button>' + (d.download ? '<button type="button" class="kd-nee" id="im-pdf">Downloaden als pdf</button>' : '') + '</div><div id="kd-docplek"></div>';
+    el.innerHTML = h + '<div id="kd-m" role="status"></div>' + geldig(d) + info(d);
+    stopKoppel();
+    var c = document.getElementById('im-code'), f = document.getElementById('im-form'), o = document.getElementById('im-open'), p = document.getElementById('im-pdf');
+    if (c) c.addEventListener('click', function () { c.disabled = true; api('POST', '/mna/kandidaat/uitnodiging/code', { t: t }).then(function (r) { c.disabled = false; if (r.s !== 200) { imMeld('fout', r.j.error); return; } imStap = 'code'; tekenIm(d); imMeld('ok', 'De code is verstuurd.'); document.querySelector('#im-form input').focus(); }); });
+    if (f) f.addEventListener('submit', function (e) { e.preventDefault(); var b = f.querySelector('button[type=submit]'); b.disabled = true; api('POST', '/mna/kandidaat/uitnodiging/verifieer', { t: t, toegangscode: f.elements.code.value }).then(function (r) { b.disabled = false; if (r.s !== 200) { imMeld('fout', r.j.error); return; } sessie = r.j.sessie; imStap = 'open'; tekenIm(d); }); });
+    if (o) o.addEventListener('click', function () { imDocument(false, o); });
+    if (p) p.addEventListener('click', function () { imDocument(true, p); });
+  }
   function teken(d) {
     laatste = d;
     if (stop) { el.innerHTML = '<h1>Afgemeld</h1>' + info(d); return; }
+    if (d.soort === 'im') { tekenIm(d); return; }
     var h = '';
     var bedankt = { interesse: 'Dank je. Je adviseur neemt contact met je op over de vervolgstap.', geen_interesse: 'Dank je voor je reactie. We nemen je niet verder mee voor deze kans.', nda_gegevens: 'Dank je. De geheimhoudingsovereenkomst wordt naar de opgegeven ondertekenaar gestuurd.' };
     if (d.soort === 'teaser') {

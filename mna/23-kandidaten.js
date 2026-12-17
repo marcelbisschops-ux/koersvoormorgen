@@ -9,7 +9,7 @@ var KD_STAP = { longlist: ['Longlist', 'kd-grijs'], teaser: ['Teaser verstuurd',
 var KD_AFLOOP = { afgewezen_kandidaat: 'Geen interesse', uitgesloten: 'Uitgesloten', geen_reactie: 'Geen reactie', niet_doorgaan: 'Niet doorgaan (besluit opdrachtgever)', bezwaar: 'Bezwaar: niet meer benaderen' };
 // Per stap de gebeurtenissen die de backend toestaat (zelfde tabel als OVERGANGEN in worker/58).
 var KD_VOLGENDE = { longlist: [['teaser_verstuurd', 'Teaser verstuurd']], teaser: [['interesse', 'Interesse'], ['geen_interesse', 'Geen interesse'], ['geen_reactie', 'Geen reactie']],
-  reactie: [['nda_verstuurd', 'NDA verstuurd'], ['nda_getekend', 'NDA getekend'], ['geen_interesse', 'Geen interesse']], nda: [['nda_getekend', 'NDA getekend'], ['im_gedeeld', 'IM gedeeld'], ['geen_interesse', 'Geen interesse']],
+  reactie: [['nda_verstuurd', 'NDA verstuurd'], ['nda_getekend', 'NDA getekend'], ['geen_interesse', 'Geen interesse']], nda: [['nda_getekend', 'NDA getekend'], ['im_gedeeld', 'IM buiten KVM gedeeld'], ['geen_interesse', 'Geen interesse']],
   akkoord: [['gesprek', 'Gesprek gevoerd']], gesprek: [['bod', 'Bod ontvangen']], bod: [['loi', 'LOI getekend']] };
 var KD_BULK = [['shortlist', 'Op de shortlist zetten'], ['uitsluiten', 'Uitsluiten'], ['herstellen', 'Weer actief zetten'], ['vervolg', 'Vervolgactie aanmaken'], ['teaser', 'Teaser versturen'], ['nda', 'NDA-uitnodiging versturen'], ['herinnering', 'Herinnering versturen']];
 var KD_CRIT = [['werkgebied', 'Werkgebied'], ['dienstverlening', 'Dienstverlening'], ['omvang', 'Omvang'], ['software', 'Software'], ['cultuur', 'Cultuur'], ['financiering', 'Financiering']];
@@ -62,9 +62,10 @@ function kdBegeleiderHtml() {
   var sl = ks.filter(function (k) { return ['shortlist', 'akkoord', 'gesprek', 'bod', 'loi'].indexOf(k.stap) >= 0; });
   h += '<div class="kd-sub">' + ks.length + ' op de longlist, ' + actief.length + ' actief, ' + sl.length + ' op de shortlist' + (d.voorgelegd ? ' · shortlist ligt bij de opdrachtgever sinds ' + kdEsc(kdDatum(d.voorgelegd_op)) : '') + '</div></div>';
   h += '<div class="kd-tabs" role="tablist"><button type="button" role="tab" class="kd-tab' + (KD.tab === 'longlist' ? ' kd-actief' : '') + '" data-kd-tab="longlist" aria-selected="' + (KD.tab === 'longlist') + '">Longlist</button>'
-    + '<button type="button" role="tab" class="kd-tab' + (KD.tab === 'shortlist' ? ' kd-actief' : '') + '" data-kd-tab="shortlist" aria-selected="' + (KD.tab === 'shortlist') + '">Shortlist</button></div></div>';
+    + '<button type="button" role="tab" class="kd-tab' + (KD.tab === 'shortlist' ? ' kd-actief' : '') + '" data-kd-tab="shortlist" aria-selected="' + (KD.tab === 'shortlist') + '">Shortlist</button>'
+    + '<button type="button" role="tab" class="kd-tab' + (KD.tab === 'verstrekkingen' ? ' kd-actief' : '') + '" data-kd-tab="verstrekkingen" aria-selected="' + (KD.tab === 'verstrekkingen') + '">Verstrekkingen</button></div></div>';
   if (KD.melding) h += '<div class="kd-melding ' + (KD.melding.soort === 'fout' ? 'kd-rood-bg' : 'kd-groen-bg') + '" role="status">' + kdEsc(KD.melding.tekst) + '</div>';
-  h += KD.tab === 'shortlist' ? kdShortlistHtml(d, sl) : kdLonglistHtml(d, ks);
+  h += KD.tab === 'verstrekkingen' ? kvHtml() : KD.tab === 'shortlist' ? kdShortlistHtml(d, sl) : kdLonglistHtml(d, ks);
   return h + '</div>';
 }
 function kdLonglistHtml(d, ks) {
@@ -85,7 +86,8 @@ function kdLonglistHtml(d, ks) {
     h += '<tr class="' + (k.afloop ? 'kd-af' : '') + '"><td><input type="checkbox" data-kd-sel="' + kdEsc(k.id) + '"' + (KD.sel[k.id] ? ' checked' : '') + ' aria-label="Selecteer ' + kdEsc(k.naam) + '"></td>'
       + '<td><button type="button" class="kd-naam" data-kd-open="' + kdEsc(k.id) + '" aria-expanded="' + !!KD.open[k.id] + '">' + kdEsc(k.naam) + '</button><div class="kd-sub">' + kdEsc([k.plaats, k.omvang].filter(Boolean).join(' · ')) + '</div></td>'
       + '<td>' + kdScore(k) + '</td><td>' + kdStatus(k) + (k.besluit ? '<div class="kd-sub">besluit ' + kdEsc(kdDatum(k.besluit.op)) + '</div>' : '') + '</td>'
-      + '<td><div class="kd-acties">' + wacht + acties.map(function (g) { return '<button type="button" class="btn-ghost btn-sm" data-kd-reg="' + g[0] + '" data-kd-id="' + kdEsc(k.id) + '">' + kdEsc(g[1]) + '</button>'; }).join('') + '</div></td></tr>';
+      + '<td><div class="kd-acties">' + wacht + acties.map(function (g) { return '<button type="button" class="btn-ghost btn-sm" data-kd-reg="' + g[0] + '" data-kd-id="' + kdEsc(k.id) + '">' + kdEsc(g[1]) + '</button>'; }).join('')
+      + (!k.afloop && k.nda_getekend_op && d.extern_actief ? '<button type="button" class="btn-ghost btn-sm" data-kv="nieuw" data-kd-id="' + kdEsc(k.id) + '">IM verstrekken</button>' : '') + '</div></td></tr>';
     if (KD.ndaKies === k.id) h += '<tr class="kd-detail"><td></td><td colspan="4">' + kdNdaKiesHtml(k) + '</td></tr>';
     if (KD.open[k.id]) h += '<tr class="kd-detail"><td></td><td colspan="4">' + kdDetailHtml(k) + '</td></tr>';
   });
@@ -101,7 +103,7 @@ function kdDetailHtml(k) {
     + '<button type="button" class="btn-ghost btn-sm" data-kd-advies="' + kdEsc(k.id) + '">Advies opslaan</button>';
   var U = { verzonden: 'verzonden', mislukt: 'mislukt (niet verzonden, opnieuw mogelijk)', bezig: 'bezig met verzenden', onzeker: 'uitkomst onzeker (mogelijk bezorgd; niet automatisch opnieuw)' }, R = { interesse: 'interesse', geen_interesse: 'geen interesse', nda_gegevens: 'ondertekenaar doorgegeven', bezwaar: 'bezwaar: niet meer benaderen, contactgegevens verwijderd' };
   if (k.uitnodigingen && k.uitnodigingen.length) h += '<div class="kd-sub" style="margin-top:.6rem">Verstuurd via beveiligde link</div><ul class="kd-hist">' + k.uitnodigingen.map(function (u) {
-    return '<li><b>' + (u.soort === 'nda' ? 'NDA-uitnodiging' : 'Teaser') + '</b> ' + kdEsc(U[u.status] || u.status) + (u.verzonden_op ? ' ' + kdEsc(kdDatum(u.verzonden_op)) : '') + (u.herinneringen ? ' · ' + u.herinneringen + ' herinnering(en)' : '')
+    return '<li><b>' + (u.soort === 'im' ? 'Informatiememorandum' : u.soort === 'nda' ? 'NDA-uitnodiging' : 'Teaser') + '</b> ' + kdEsc(U[u.status] || u.status) + (u.verzonden_op ? ' ' + kdEsc(kdDatum(u.verzonden_op)) : '') + (u.herinneringen ? ' · ' + u.herinneringen + ' herinnering(en)' : '')
       + (u.geopend_op ? ' · geopend' : ' · nog niet geopend') + (u.reactie ? ' · reactie: ' + kdEsc(R[u.reactie] || u.reactie) : '') + (u.verlopen ? ' · verlopen' : '') + (u.fout ? ' · ' + kdEsc(u.fout) : '')
       + (u.ondertekenaar ? '<div class="kd-sub">Ondertekenaar: ' + kdEsc(u.ondertekenaar.naam) + ', ' + kdEsc(u.ondertekenaar.functie) + ', ' + kdEsc(u.ondertekenaar.email) + '</div>' : '') + '</li>';
   }).join('') + '</ul>';
@@ -222,8 +224,9 @@ function kdNdaKiesHtml(k) {
 function kdKlik(e) {
   var t = e.target.closest('button,input[type=checkbox]');
   if (!t || KD.bezig) return;
+  if (kvKlik(t)) return; // KVM-045: tabblad Verstrekkingen (mna/29)
   var a;
-  if ((a = t.getAttribute('data-kd-tab'))) { KD.tab = a; KD.melding = null; kdTeken(); return; }
+  if ((a = t.getAttribute('data-kd-tab'))) { KD.tab = a; KD.melding = null; kdTeken(); if (a === 'verstrekkingen' && KV.data) kvLaad(); return; }
   if (t.id === 'kd-extern-ok') { var kn = document.querySelector('#kd-paneel [data-kd-doe="uitvoeren"]'); if (kn) kn.disabled = !t.checked || kn.getAttribute('data-n') === '0'; return; }
   if ((a = t.getAttribute('data-kd-sel'))) { KD.sel[a] = t.checked; KD.bulk = null; kdTeken(); return; }
   if ((a = t.getAttribute('data-kd-open'))) { KD.open[a] = !KD.open[a]; if (KD.open[a] && !KD.hist[a]) kdLaadHistorie(a); kdTeken(); return; }
@@ -318,6 +321,7 @@ function kdKlik(e) {
   }
 }
 function kdSubmit(e) {
+  if (kvSubmit(e)) return;
   if (!e.target || e.target.id !== 'kd-nieuw-form') return;
   e.preventDefault();
   if (KD.bezig) return;

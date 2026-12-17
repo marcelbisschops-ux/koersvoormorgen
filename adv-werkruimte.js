@@ -1651,7 +1651,7 @@ function wrLaadKInst() {
     if (VIEW === 'wr-kantoor') wrTekenKantoor();
   });
 }
-function wrKInstState(c) { return { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), cats: (c.kosten_categorieen || []).map(function (x) { return { naam: x.naam, budget_jaar: x.budget_jaar }; }), gewijzigd: false }; }
+function wrKInstState(c) { return { rev: c.rev, start: c.boekjaar_start_maand || 1, lijst: (c.standaard_honorarium || []).slice(), cats: (c.kosten_categorieen || []).map(function (x) { return { naam: x.naam, budget_jaar: x.budget_jaar }; }), vs: c.verstrekking ? Object.assign({}, c.verstrekking) : null, gewijzigd: false }; }
 function wrKInstHtml() {
   var ki = WR.kInst, h = '<h2 class="wr-h">Kantoorinstellingen</h2><div data-testid="kantoorinstellingen">';
   if (!ki) return h + '<div class="wr-sub">Laden…</div></div>';
@@ -1673,6 +1673,9 @@ function wrKInstHtml() {
     + '<h3 class="wr-h3">Kostencategorieën</h3><div class="wr-sub">Een uitsplitsing van je kostenbudget per boekjaar, bijvoorbeeld huisvesting of personeel. De partnercockpit rekent met het kostenbudget per maand; de categorieën worden daar niet bij opgeteld, maar ernaast gezet zodat je ziet of ze aansluiten.</div>'
     + (ki.cats.length ? '<ul class="wr-besl" id="wr-ki-cats">' + ki.cats.map(function (c, i) { return '<li>' + wrEsc(c.naam) + ' · ' + (c.budget_jaar === null ? 'budget onbekend' : wrHonEuro(c.budget_jaar) + ' per boekjaar') + ' <button type="button" class="wr-link" onclick="wrKInstCatWeg(' + i + ')">Verwijderen</button></li>'; }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen kostencategorieën.</div>')
     + (ki.cats.length < 30 ? '<form class="wr-form" data-testid="ki-cat-form" onsubmit="return wrKInstCatToevoegen(event)"><input name="naam" maxlength="60" required placeholder="Naam categorie" aria-label="Naam kostencategorie"><input name="budget_jaar" type="number" min="0" step="any" inputmode="decimal" placeholder="Budget per boekjaar (€)" aria-label="Budget per boekjaar in euro"><button class="btn btn-sm" type="submit">Categorie toevoegen</button></form>' : '')
+    + (ki.vs ? '<h3 class="wr-h3">Informatiememorandum verstrekken</h3><div class="wr-sub">De standaardvoorwaarden voor je kantoor. Bij elke verstrekking kan de begeleider ervan afwijken. Een code per e-mail en het vastleggen van elke inzage staan altijd aan.</div>'
+      + '<div class="wr-form" data-testid="ki-verstrek"><label>Toegang, aantal dagen <input type="number" min="1" max="90" step="1" value="' + wrEsc(ki.vs.geldig_dagen) + '" onchange="WR.kInst.vs.geldig_dagen=Number(this.value);WR.kInst.gewijzigd=true"></label>'
+      + [['domein', 'alleen adressen van hetzelfde domein als de contactpersoon'], ['watermerk', 'watermerk op naam'], ['download', 'downloaden en afdrukken toestaan']].map(function (x) { return '<label class="wr-check"><input type="checkbox" name="' + x[0] + '"' + (ki.vs[x[0]] ? ' checked' : '') + ' onchange="WR.kInst.vs[this.name]=this.checked;WR.kInst.gewijzigd=true"> ' + x[1] + '</label>'; }).join('') + '</div>' : '')
     + '<div class="wr-balk"><button type="button" class="btn btn-sm" data-testid="ki-opslaan" onclick="wrKInstOpslaan(this)">Kantoorinstellingen opslaan</button>' + (ki.gewijzigd ? ' <span class="wr-sub">Niet opgeslagen wijzigingen.</span>' : '') + '</div>';
   return h + '</div>';
 }
@@ -1700,7 +1703,7 @@ function wrKInstWeg(i) { WR.kInst.lijst.splice(i, 1); WR.kInst.gewijzigd = true;
 function wrKInstOpslaan(el) {
   if (WR.bezig) return; WR.bezig = true; el.disabled = true;
   var ki = WR.kInst;
-  wrApi('POST', '/mna/partnercockpit/instellingen', { rev: ki.rev, boekjaar_start_maand: ki.start, standaard_honorarium: ki.lijst, kosten_categorieen: ki.cats }).then(function (r) {
+  wrApi('POST', '/mna/partnercockpit/instellingen', Object.assign({ rev: ki.rev, boekjaar_start_maand: ki.start, standaard_honorarium: ki.lijst, kosten_categorieen: ki.cats }, ki.vs ? { verstrekking: ki.vs } : {})).then(function (r) {
     WR.bezig = false;
     if (r.status === 200 && r.json && r.json.cfg) { var c = r.json.cfg; WR.kInst = wrKInstState(c); wrMeld('ok', 'Kantoorinstellingen opgeslagen.'); wrTekenKantoor(); return; }
     if (r.status === 409 && r.json && r.json.actueel) { WR.kInst = wrKInstState(r.json.actueel); wrMeld('fout', 'Intussen door iemand anders gewijzigd. Je ziet nu de actuele instellingen; voer je wijziging zo nodig opnieuw in.'); wrTekenKantoor(); return; }

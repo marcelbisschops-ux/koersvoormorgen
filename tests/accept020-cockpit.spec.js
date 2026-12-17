@@ -115,7 +115,7 @@ function backend(opts = {}) {
       st.posts.push(['instellingen', b]);
       if (b.rev !== st.cfg.rev) return { status: 409, json: { error: 'Intussen door iemand anders gewijzigd.', code: 'VERSIE_CONFLICT', actueel: st.cfg } };
       if ((b.standaard_honorarium || []).filter((x) => x.soort === 'succesfee').length > 1) return { status: 400, json: { error: 'Standaardhonorarium: hooguit één succesfee.' } };
-      st.cfg = Object.assign({}, st.cfg, { rev: st.cfg.rev + 1, boekjaar_start_maand: b.boekjaar_start_maand, standaard_honorarium: b.standaard_honorarium }, Object.hasOwn(b, 'kosten_categorieen') ? { kosten_categorieen: b.kosten_categorieen } : {});
+      st.cfg = Object.assign({}, st.cfg, { rev: st.cfg.rev + 1, boekjaar_start_maand: b.boekjaar_start_maand, standaard_honorarium: b.standaard_honorarium }, Object.hasOwn(b, 'kosten_categorieen') ? { kosten_categorieen: b.kosten_categorieen } : {}, Object.hasOwn(b, 'verstrekking') ? { verstrekking: b.verstrekking } : {});
       return { json: { ok: true, cfg: st.cfg } };
     }
     if (r.pad === '/mna/honorarium/standaard') return { json: { ok: true, onderdelen: (st.cfg && st.cfg.standaard_honorarium) || o.standaard || [] } };
@@ -1009,6 +1009,22 @@ test('kantoorinstellingen: eigenaar legt boekjaar en standaardhonorarium vast, a
   await expect(ki.locator('#wr-ki-lijst li')).toHaveCount(2);
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
+});
+test('KVM-045 kantoorinstellingen: standaardvoorwaarden voor het verstrekken van een informatiememorandum', async ({ page, context, baseURL }) => {
+  const { be, net } = await start(page, context, baseURL, { crm: false });
+  be.st.cfg = { rev: 0, boekjaar_start_maand: 1, standaard_honorarium: [], verstrekking: { geldig_dagen: 30, domein: true, watermerk: true, download: false } };
+  await nav(page, 'Medewerkers, rechten en modules');
+  await page.getByRole('tab', { name: 'Kantoorinstellingen' }).click();
+  const v = page.locator('[data-testid=ki-verstrek]');
+  await expect(v.locator('input[name=download]')).not.toBeChecked();
+  await v.locator('input[type=number]').fill('14');
+  await v.locator('input[name=download]').check();
+  await page.locator('[data-testid=ki-opslaan]').click();
+  await expect(page.locator('#wr-melding-plek')).toContainText('Kantoorinstellingen opgeslagen.');
+  const p = be.st.posts.filter((x) => x[0] === 'instellingen');
+  expect(p[0][1].verstrekking).toEqual({ geldig_dagen: 14, domein: true, watermerk: true, download: true });
+  await expect(v.locator('input[type=number]')).toHaveValue('14');
+  expect(net.fouten).toEqual([]);
 });
 test('kantoorinstellingen: kostencategorieën toevoegen en verwijderen, dubbele naam geweigerd, alleen instellingvelden mee', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL, { crm: false });

@@ -331,8 +331,11 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--s
 .kd-leeg{font-size:12.5px;color:var(--muted);padding:.75rem 0}
 .kd-form,.kd-bulkpaneel,.kd-nda-kies{border:1px solid var(--border);border-radius:var(--r2);padding:.75rem;background:var(--panel);margin:.4rem 0}
 .kd-form-rij{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:.4rem 0}
-.kd-form label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mid)}
-.kd-form input,.kd-besluiten input,.kd textarea{font:13px 'IBM Plex Sans',sans-serif;padding:.35rem .5rem;border:1px solid var(--border2);border-radius:var(--r);background:var(--panel);color:var(--sub);width:100%;box-sizing:border-box}
+.kd-form label.kd-vink,.kd-vink{display:flex;flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--sub)}
+.kd-form label.kd-vink input{width:auto}
+.kd-vinken{display:flex;flex-wrap:wrap;gap:6px 18px;margin:.4rem 0}
+.kd-form label:not(.kd-vink){display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mid)}
+.kd-form input,.kd-form select,.kd-besluiten input,.kd textarea{font:13px 'IBM Plex Sans',sans-serif;padding:.35rem .5rem;border:1px solid var(--border2);border-radius:var(--r);background:var(--panel);color:var(--sub);width:100%;box-sizing:border-box}
 .kd-plan,.kd-hist,.kd-besluiten{list-style:none;margin:.3rem 0;padding:0;display:grid;gap:6px;font-size:12.5px}
 .kd-besluiten li{border:1px solid var(--border);border-radius:var(--r);padding:.6rem;background:var(--card);display:grid;gap:4px}
 .kd-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}
@@ -380,6 +383,7 @@ body{font-family:'IBM Plex Sans',sans-serif;background:var(--void);color:var(--s
 <script src="mna/21-im-bijlage.js"></script>
 <script src="mna/22-journey.js"></script>
 <script src="mna/23-kandidaten.js"></script>
+<script src="mna/29-verstrekking.js"></script>
 <script src="mna/24-mandaattabs.js"></script>
 <script src="mna/25-journey-cfg.js"></script>
 <script src="mna/26-design2.js"></script>
