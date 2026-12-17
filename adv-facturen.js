@@ -16,6 +16,8 @@ function fcIdem(k) { return FC.idem[k] || (FC.idem[k] = wrIdem()); }
 function fcV(form, n) { var e = form.elements[n]; return e ? String(e.value || '').trim() : ''; }
 function fcBedrag(v) { return Number(String(v).replace(/\s/g, '').replace(',', '.')); }
 
+// Na een fout blijft wat je typte staan: alleen de melding bovenaan verandert (zoals bij de leads).
+function fcFout(tekst) { wrMeld('fout', tekst); var m = ge('wr-melding-plek'); if (!m) return fcTeken(); m.innerHTML = '<div class="wr-melding wr-rood-bg">' + wrEsc(tekst) + '</div>'; if (m.scrollIntoView) m.scrollIntoView({ block: 'nearest' }); }
 function fcToon() { FC.open = FC.f = FC.edit = FC.actie = null; VIEW = 'wr-facturen'; fcTeken(); fcLaad(); }
 function fcLaad() {
   var tok = G.token;
@@ -127,7 +129,7 @@ function fcBewaar(ev) {
     FC.bezig = false; if (!wrZelfdeSessie(tok)) return;
     if (r.status === 200 && r.json && r.json.factuur) { FC.edit = null; FC.idem.concept = null; FC.f = r.json.factuur; FC.open = FC.f.id; wrMeld('ok', 'Concept opgeslagen.'); fcTeken(); fcLaad(); return; }
     if (r.json && r.json.code === 'CONCEPT_BESTAAT') FC.idem.concept = null;
-    wrMeld('fout', (r.json && r.json.error) || 'Opslaan lukte niet. Er is niets gewijzigd.'); fcTeken();
+    fcTeken(); fcFout((r.json && r.json.error) || 'Opslaan lukte niet. Er is niets gewijzigd.');
   });
   return false;
 }
@@ -190,7 +192,7 @@ function fcPost(actie, b, ev) {
     FC.bezig = false; if (!wrZelfdeSessie(tok) || FC.open !== f.id) return;
     if (r.status === 200 && r.json && r.json.verwijderd) { wrMeld('ok', 'Concept verwijderd.'); fcTerug(); return; }
     if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = null; FC.idem = {}; wrMeld('ok', { indienen: 'Ingediend ter controle.', terugsturen: 'Teruggestuurd naar de maker.', definitief: 'Factuur ' + (FC.f.nummer || '') + ' is definitief. Download de pdf en verstuur die zelf.', crediteer: 'Creditnota gemaakt.', betaling: 'Vastgelegd.' }[actie] || 'Opgeslagen.'); }
-    else wrMeld('fout', (r.json && r.json.error) || 'Dat lukte niet. Er is niets gewijzigd.');
+    else { fcFout((r.json && r.json.error) || 'Dat lukte niet. Er is niets gewijzigd.'); return; }
     fcTeken();
   });
   return false;
@@ -211,7 +213,7 @@ function fcPdf(btn) {
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = naam; document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     });
-  }).catch(function (e) { if (wrZelfdeSessie(tok)) { wrMeld('fout', (e && e.message) || 'De pdf kon niet worden gemaakt.'); fcTeken(); } })
+  }).catch(function (e) { if (wrZelfdeSessie(tok)) fcFout((e && e.message) || 'De pdf kon niet worden gemaakt.'); })
     .then(function () { btn.disabled = false; btn.textContent = oud; });
 }
 
@@ -240,7 +242,7 @@ function fcInstBewaar(ev) {
   FC.bezig = true; var tok = G.token;
   wrApi('POST', '/mna/opdrachtfactuur/instelling', b).then(function (r) {
     FC.bezig = false; if (!wrZelfdeSessie(tok)) return;
-    if (r.status === 200) { wrMeld('ok', 'Factuurinstellingen opgeslagen.'); fcLaad(); } else { wrMeld('fout', (r.json && r.json.error) || 'Opslaan lukte niet. Er is niets gewijzigd.'); fcTeken(); }
+    if (r.status === 200) { wrMeld('ok', 'Factuurinstellingen opgeslagen.'); fcLaad(); } else fcFout((r.json && r.json.error) || 'Opslaan lukte niet. Er is niets gewijzigd.');
   });
   return false;
 }
