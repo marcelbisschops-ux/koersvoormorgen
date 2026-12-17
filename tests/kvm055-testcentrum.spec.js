@@ -102,7 +102,7 @@ test('tester: opdracht, voortgang, hulp, melding met afbeelding, hertest; beheer
   await stap('in_beoordeling'); await stap('in_behandeling'); await m.selectOption('#tcb-st', 'opgelost'); await m.locator('[data-a=opslaan]').click(); await expect(tb).toContainText('Beschrijf kort');
   await stap('opgelost', 'Dubbele relatie voorkomen'); await stap('gereed_hertest');
   await m.screenshot({ path: info.outputPath('beheer-bevinding.png'), fullPage: true });
-  await m.locator('[data-a=terug]').click(); await m.locator('[data-kies]').check(); await m.locator('[data-a=export]').click(); await expect(m.locator('#tcb-export')).toContainText('MASTER-requirement: KVM-010');
+  await m.locator('[data-a=terug]').click(); await m.locator('[data-kies]').check(); await m.locator('[data-a=export]').click(); await expect(m.locator('#tcb-export')).toContainText('MASTER-requirement: P1-REL-1');
   await m.locator('[data-tester]').first().click(); await expect(tb).toContainText('Synthetische notitie'); await m.close();
 
   // Hertest door de tester, daarna pas geslaagd.
