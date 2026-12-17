@@ -150,6 +150,7 @@ function backend(opts = {}) {
     if (actW && r.method === 'POST') { st.posts.push(['actie', actW[1], b]); return { json: { ok: true } }; }
     if (r.pad === '/mna/partnercockpit/opdracht' && r.method === 'POST') { st.posts.push(['uitval', b]); return { json: { ok: true } }; }
     if (r.pad.startsWith('/mna/werkruimte/')) return { json: { ok: true } };
+    if (r.pad === '/gebruikers/crm/leads') return { json: { ok: true, ik: 'u1', vandaag: '2099-01-01', leads: [], bellers: [], consultants: [], mag_toewijzen: rol === 'eigenaar', lijsten: { status: { nieuw: 'Nieuw' }, klasse: {} } } };
     if (r.pad.startsWith('/gebruikers/crm/')) return { json: { ok: true, items: [], taken: [] } };
     if (r.pad === '/adviseur/create' && r.method === 'POST') { let fb = b; try { fb = JSON.parse(new URLSearchParams(r.body || '').get('data') || '{}'); } catch (e) {} st.posts.push(['create', fb]); return { json: { ok: true, code: 'SYNTNIEU', koper_code: 'KSYNTNIE', tussen_code: 'TSYNTNIE', uitnodigingen: {} } }; }
     return null;

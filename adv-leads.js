@@ -24,7 +24,8 @@ function ldLaad() {
   var tok = G.token;
   return wrApi('GET', '/gebruikers/crm/leads').then(function (r) {
     if (!wrZelfdeSessie(tok)) return;
-    if (r.status === 200) { LD.data = r.json; LD.fout = null; } else LD.fout = r.json.error || 'Leads konden niet worden geladen.';
+    // Onvolledig antwoord: nette melding in plaats van een vastgelopen scherm.
+    if (r.status === 200 && r.json && Array.isArray(r.json.leads) && r.json.lijsten) { LD.data = r.json; LD.fout = null; } else { LD.data = null; LD.fout = (r.json && r.json.error) || 'Leads konden niet worden geladen.'; }
     if (ldOpScherm() && !LD.open) ldTeken();
   });
 }
