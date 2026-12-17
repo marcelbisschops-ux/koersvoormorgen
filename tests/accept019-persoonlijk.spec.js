@@ -379,6 +379,17 @@ test('KVM-068 Quick Match: soort kantoor (onbekend telt mee), broncoördinaten, 
   await expect(rij).toContainText('100.000');
   await expect(page.locator('[data-testid=ps-qm-totaal]')).toContainText('40.000');
   expect(be.st.posts.filter((x) => x[0] === 'qm-wijzig')[0][1]).toEqual({ rev: 1, status: 'interesse', ondernemingswaarde: 2000000, fee_pct: 5, slagingskans_pct: 40 });
+  // Gelijktijdige wijziging (409): eigen invoer blijft staan, overige velden tonen de actuele versie; opnieuw opslaan lukt.
+  be.st.qm[0].rev = 7; be.st.qm[0].slagingskans_pct = 60;
+  await rij.locator('input[aria-label=Ondernemingswaarde]').fill('2500000');
+  await rij.locator('button', { hasText: 'Opslaan' }).click();
+  await expect(page.locator('body')).toContainText('De match is intussen gewijzigd. Wat jij hebt aangepast staat er nog');
+  await expect(rij.locator('input[aria-label=Ondernemingswaarde]')).toHaveValue('2500000');
+  await expect(rij.locator('input[aria-label=Kans]')).toHaveValue('60');
+  await rij.locator('button', { hasText: 'Opslaan' }).click();
+  await expect(page.locator('body')).toContainText('Match bijgewerkt.');
+  expect(be.st.qm[0]).toMatchObject({ ondernemingswaarde: 2500000, slagingskans_pct: 60, rev: 8 });
+  await expect(rij.locator('input[aria-label=Ondernemingswaarde]')).toHaveValue('2500000');
   // Vanuit de match: koper op de longlist van een verkoopmandaat (bestaande route) en verwijderen met bevestiging.
   await rij.locator('select[aria-label=Verkoopmandaat]').selectOption('MASYN019');
   await rij.locator('button', { hasText: 'Koppelen' }).click();

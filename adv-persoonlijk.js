@@ -380,8 +380,10 @@ function psQmOpslaan(id) {
   PS.bezig = true;
   psApi('POST', '/gebruikers/crm/matches/' + encodeURIComponent(id), { rev: m.rev, status: w('st'), ondernemingswaarde: getal(w('ev')), fee_pct: getal(w('fee')), slagingskans_pct: getal(w('kans')) }).then(function (r) {
     PS.bezig = false; if (r.verouderd) return;
-    if (r.status === 200 || r.status === 409) delete PS.qmConcept[id]; // bij een gelijktijdige wijziging: actuele waarden tonen
-    psMeld(r.status === 200 ? 'ok' : 'fout', r.status === 200 ? 'Match bijgewerkt.' : (r.json && r.json.error) || 'Opslaan is niet gelukt.');
+    // R-K068-FE (Codex): alleen na geslaagd opslaan het concept wissen. Bij een gelijktijdige wijziging (409) of een andere fout
+    // blijft wat je zelf hebt aangepast staan; de overige velden tonen de actuele versie, zodat je controleert en opnieuw opslaat.
+    if (r.status === 200) delete PS.qmConcept[id];
+    psMeld(r.status === 200 ? 'ok' : 'fout', r.status === 200 ? 'Match bijgewerkt.' : r.status === 409 ? 'De match is intussen gewijzigd. Wat jij hebt aangepast staat er nog; de overige velden zijn bijgewerkt. Controleer en sla opnieuw op.' : (r.json && r.json.error) || 'Opslaan is niet gelukt. Je invoer staat er nog.');
     psLaadQm().then(function () { if (psActief()) psTeken(); });
   });
 }
