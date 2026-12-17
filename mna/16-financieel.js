@@ -867,10 +867,11 @@ function renderFinancieleAnalyse(faseId) {
   if (!delen.some(function (x) { return x[0] === FIN.tab; })) FIN.tab = 'analyse';
   var balk = '<div class="fin-tabs" role="tablist" style="display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin:.6rem 0 .4rem">'
     + delen.map(function (x) { var aan = x[0] === FIN.tab; return '<button type="button" role="tab" class="fin-tab" data-fintab="' + x[0] + '" aria-selected="' + aan + '" onclick="finKiesTab(\'' + x[0] + '\')" style="font-size:12px;padding:6px 10px;border:none;border-bottom:2px solid ' + (aan ? 'var(--teal)' : 'transparent') + ';background:none;color:' + (aan ? 'var(--head)' : 'var(--sub)') + ';font-weight:' + (aan ? '600' : '400') + ';cursor:pointer">' + x[1] + '</button>'; }).join('') + '</div>';
-  return kop + balk + delen.map(function (x) { return '<div class="fin-tabblad" role="tabpanel" data-fintab="' + x[0] + '"' + (x[0] === FIN.tab ? '' : ' style="display:none"') + '>' + x[2] + '</div>'; }).join('') + '</div>';
+  return kop + balk + delen.map(function (x) { return '<div class="fin-tabblad" role="tabpanel" data-fintab="' + x[0] + '"' + (x[0] === FIN.tab ? '' : ' style="display:none"') + '>' + finAbHtml(x[0]) + x[2] + '</div>'; }).join('') + '</div>';
 }
 function finKiesTab(t) {
   FIN.tab = t;
+  if (typeof finAbOpnieuw === 'function') finAbOpnieuw(t); // KVM-037: altijd de actuele stand van het zichtbare tabblad
   var p = document.getElementById('fin-panel'); if (!p) return;
   p.querySelectorAll('.fin-tab').forEach(function (b) { var aan = b.getAttribute('data-fintab') === t; b.setAttribute('aria-selected', String(aan)); b.style.borderBottomColor = aan ? 'var(--teal)' : 'transparent'; b.style.color = aan ? 'var(--head)' : 'var(--sub)'; b.style.fontWeight = aan ? '600' : '400'; });
   p.querySelectorAll('.fin-tabblad').forEach(function (d) { d.style.display = d.getAttribute('data-fintab') === t ? '' : 'none'; });
@@ -882,7 +883,7 @@ function finNaarSchermHtml(label) { return isTussen() ? '<div style="margin-top:
 window.FIN_CENTRAAL = { code: null, status: 'idle', data: null };
 // KVM-014 (keten-browsertest 27-11): na elke gelukte wijziging van normalisaties, equity bridge, prognose, waarderingsset of
 // kolommenbalans is de centrale grondslag verouderd; het waarderingsscherm laadt hem dan opnieuw in plaats van de oude te tonen.
-function finCentraalVervallen() { if (window.FIN_CENTRAAL) { window.FIN_CENTRAAL.code = null; window.FIN_CENTRAAL.status = 'idle'; window.FIN_CENTRAAL.data = null; } finEaVervallen(); if (FIN_TV.status === 'ok') FIN_TV.status = 'idle'; }
+function finCentraalVervallen() { if (typeof finAbVervallen === 'function') finAbVervallen(); if (window.FIN_CENTRAAL) { window.FIN_CENTRAAL.code = null; window.FIN_CENTRAAL.status = 'idle'; window.FIN_CENTRAAL.data = null; } finEaVervallen(); if (FIN_TV.status === 'ok') FIN_TV.status = 'idle'; }
 window.finCentraalVervallen = finCentraalVervallen;
 window.finCentraleGrondslag = function () {
   var c = window.FIN_CENTRAAL;
@@ -1004,3 +1005,90 @@ window.finWsNeemOver = function (el) {
   var zet = function (id, v) { var e = document.getElementById(id); if (e) { e.value = v; e.setAttribute('data-bron', 'waarderingsset-v' + el.getAttribute('data-v')); e.setAttribute('data-bron-waarde', v); } };
   zet('dv-ebitda-bewezen', el.getAttribute('data-g')); zet('dv-mult-basis', el.getAttribute('data-m')); zet('dv-txkosten', el.getAttribute('data-tk'));
 };
+
+// ── KVM-037 criterium 10 (GO Marcel 17-12-2026): beoordelingsstappen per financiële analyse (alleen adviseur) ─────────────────────────
+// concept → intern beoordeeld → vrijgegeven. De server (worker/84) bepaalt versie en status uit een vingerafdruk van de
+// inhoud; elke inhoudelijke wijziging maakt de analyse weer concept met een nieuwe versie. Vrijgeven geeft koper of verkoper
+// nooit toegang: het betekent alleen geschikt voor professioneel gebruik en voor verstrekking door de adviseur buiten KVM.
+var FIN_AB = { code: null, stand: {}, laden: {}, bezig: false, melding: null };
+var FIN_AB_LABEL = { concept: 'Concept', intern_beoordeeld: 'Intern beoordeeld', vrijgegeven: 'Vrijgegeven voor professioneel gebruik' };
+function finAbSync() { if (FIN_AB.code !== S.code) { FIN_AB.code = S.code; FIN_AB.stand = {}; FIN_AB.laden = {}; FIN_AB.melding = null; } }
+function finAbVervallen() { FIN_AB.stand = {}; }
+function finAbLaad(analyse) {
+  finAbSync();
+  if (!S.code || !isTussen() || FIN_AB.laden[analyse]) return;
+  var code = S.code; FIN_AB.laden[analyse] = true;
+  finAntw(fetchMetTimeout(WORKER + '/mna/analyse/beoordeling?code=' + encodeURIComponent(code) + '&analyse=' + encodeURIComponent(analyse), { method: 'GET', headers: finHeaders() }, 30000)).then(function (x) {
+    if (FIN_AB.code !== code) return;
+    FIN_AB.laden[analyse] = false;
+    FIN_AB.stand[analyse] = x.s === 200 && x.d && x.d.ok && x.d.analyses && x.d.analyses[0] ? x.d.analyses[0] : { fout: true };
+    finAbTeken(analyse);
+  });
+}
+function finAbDatum(ms) { try { return new Date(ms).toLocaleString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+function finAbBinnen(analyse) {
+  var st = FIN_AB.stand[analyse];
+  if (!st) return '<span style="color:var(--muted)">Beoordelingsstatus laden…</span>';
+  if (st.fout) return '<span style="color:var(--red)">De beoordelingsstatus kon niet worden geladen.</span> <button type="button" class="btn-ghost btn-sm" style="font-size:11px" onclick="finAbOpnieuw(\'' + analyse + '\')">Opnieuw</button>';
+  var kleur = st.status === 'vrijgegeven' ? 'var(--teal)' : (st.status === 'intern_beoordeeld' ? 'var(--gold)' : 'var(--muted)');
+  var dis = FIN_AB.bezig ? ' disabled' : '';
+  var h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span data-testid="fin-ab-status" data-status="' + st.status + '" style="font-weight:600;color:' + kleur + '">' + finEsc(FIN_AB_LABEL[st.status] || st.status) + '</span><span style="color:var(--muted)">versie ' + finEsc(st.versie) + '</span>';
+  if (st.beoordeeld) h += '<span style="color:var(--sub)">· beoordeeld door ' + finEsc(st.beoordeeld.door) + ' op ' + finEsc(finAbDatum(st.beoordeeld.op)) + '</span>';
+  if (st.vrijgegeven) h += '<span style="color:var(--sub)">· vrijgegeven door ' + finEsc(st.vrijgegeven.door) + ' op ' + finEsc(finAbDatum(st.vrijgegeven.op)) + '</span>';
+  h += '</div>';
+  if (st.opnieuw_beoordelen) h += '<div data-testid="fin-ab-opnieuw" style="color:var(--gold);margin-top:3px">De analyse is gewijzigd na de vorige beoordeling. Beoordeel deze versie opnieuw.</div>';
+  if (st.status !== 'vrijgegeven') {
+    h += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:5px"><input type="text" id="fin-ab-opm-' + analyse + '" maxlength="1000" aria-label="Opmerking bij de beoordeling" style="font-size:11px;flex:1;min-width:160px;padding:4px 6px">'
+      + (st.status === 'concept'
+        ? '<button type="button" class="btn-ghost btn-sm" data-testid="fin-ab-beoordeel" style="font-size:11px" onclick="finAbActie(\'' + analyse + '\',\'intern_beoordeeld\')"' + dis + '>Markeer als intern beoordeeld</button>'
+        : '<button type="button" class="btn-ghost btn-sm" data-testid="fin-ab-vrijgeven" style="font-size:11px" onclick="finAbActie(\'' + analyse + '\',\'vrijgegeven\')"' + dis + '>Vrijgeven voor professioneel gebruik</button>')
+      + '</div><div style="color:var(--muted);margin-top:2px">Opmerking (optioneel) wordt bij de beoordeling vastgelegd.</div>';
+  }
+  if (FIN_AB.melding && FIN_AB.melding.analyse === analyse) h += '<div style="margin-top:4px;color:' + (FIN_AB.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_AB.melding.tekst) + '</div>';
+  h += '<div style="color:var(--muted);margin-top:4px">Vrijgeven betekent: geschikt voor professioneel gebruik en voor verstrekking door jou, buiten KVM. Koper en verkoper krijgen geen toegang.</div>';
+  if (st.historie && st.historie.length) h += '<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--sub)">Historie (' + st.historie.length + ')</summary><ul style="margin:.3rem 0 0 1.1rem">'
+    + st.historie.map(function (r) { return '<li>Versie ' + finEsc(r.versie) + ': ' + finEsc(FIN_AB_LABEL[r.status] || r.status) + ' door ' + finEsc(r.door) + ' op ' + finEsc(finAbDatum(r.op)) + (r.opmerking ? ' · ' + finEsc(r.opmerking) : '') + '</li>'; }).join('') + '</ul></details>';
+  return h;
+}
+function finAbHtml(analyse) {
+  if (!isTussen() || !S.code) return '';
+  finAbSync();
+  if (!FIN_AB.stand[analyse]) setTimeout(function () { finAbLaad(analyse); }, 0);
+  return '<div class="kvm-ab" id="fin-ab-' + analyse + '" data-testid="fin-ab" data-analyse="' + analyse + '" style="font-size:11px;border:1px solid var(--border);border-radius:var(--r);padding:6px 10px;margin:.3rem 0 .6rem">' + finAbBinnen(analyse) + '</div>';
+}
+function finAbTeken(analyse) { var el = document.getElementById('fin-ab-' + analyse); if (el) el.innerHTML = finAbBinnen(analyse); }
+function finAbOpnieuw(analyse) { delete FIN_AB.stand[analyse]; finAbTeken(analyse); finAbLaad(analyse); }
+function finAbActie(analyse, actie) {
+  var st = FIN_AB.stand[analyse];
+  if (FIN_AB.bezig || !st || !st.hash) return;
+  var opmEl = document.getElementById('fin-ab-opm-' + analyse), code = S.code;
+  FIN_AB.bezig = true; FIN_AB.melding = null; finAbTeken(analyse);
+  finAntw(fetchMetTimeout(WORKER + '/mna/analyse/beoordeel', { method: 'POST', headers: finHeaders(), body: JSON.stringify({ code: code, analyse: analyse, actie: actie, hash: st.hash, opmerking: opmEl ? opmEl.value : '' }) }, 30000)).then(function (x) {
+    FIN_AB.bezig = false;
+    if (FIN_AB.code !== code) return;
+    if (x.s === 200 && x.d && x.d.ok && x.d.stand) { FIN_AB.stand[analyse] = x.d.stand; FIN_AB.melding = { analyse: analyse, soort: 'ok', tekst: actie === 'vrijgegeven' ? 'Vrijgegeven voor professioneel gebruik.' : 'Vastgelegd als intern beoordeeld.' }; }
+    else {
+      if (x.d && x.d.stand) FIN_AB.stand[analyse] = x.d.stand;
+      FIN_AB.melding = { analyse: analyse, soort: 'fout', tekst: x.s === 0 ? 'Geen verbinding met de server; er is niets vastgelegd.' : ((x.d && x.d.error) || ('Niet gelukt (HTTP ' + x.s + ').')) };
+    }
+    finAbTeken(analyse);
+  });
+}
+// Welke analyse staat op het scherm (voor de status op de afdruk): het actieve tabblad van het financiële paneel, anders het
+// waarderingsscherm. Geen analyse in beeld → null.
+function finAbHuidige() {
+  if (document.getElementById('fin-panel')) return FIN.tab || 'analyse';
+  if (S.screen === 'waardering') return 'waardering';
+  return null;
+}
+// Statusregel voor afdruk, PDF en CSV. Een concept staat herkenbaar als concept op papier.
+function finAbPrintRegel(analyse) {
+  var st = analyse && FIN_AB.code === S.code ? FIN_AB.stand[analyse] : null;
+  if (!st || st.fout) return 'Status: onbekend (niet beoordeeld vastgesteld). Behandel als concept.';
+  var r = 'Status: ' + (st.status === 'concept' ? 'CONCEPT' : FIN_AB_LABEL[st.status]) + ' · ' + (FIN_AB_LABEL_ANALYSE[analyse] || analyse) + ' · versie ' + st.versie;
+  if (st.beoordeeld) r += ' · beoordeeld door ' + st.beoordeeld.door + ' op ' + finAbDatum(st.beoordeeld.op);
+  if (st.vrijgegeven) r += ' · vrijgegeven door ' + st.vrijgegeven.door + ' op ' + finAbDatum(st.vrijgegeven.op);
+  return r;
+}
+var FIN_AB_LABEL_ANALYSE = { analyse: 'Analyse en normalisatie', prognose: 'Forecast en scenario', werkkapitaal: 'Werkkapitaal en OHW', equity: 'Equity Bridge', onderhandeling: 'Onderhandeling equity bridge', waardering: 'Waardering', structuur: 'Transactie- en betalingsstructuur' };
+window.finAbHtml = finAbHtml; window.finAbHuidige = finAbHuidige; window.finAbPrintRegel = finAbPrintRegel; window.finAbVervallen = finAbVervallen;

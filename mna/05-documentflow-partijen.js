@@ -137,10 +137,17 @@ function profPrintZet() {
   profPrintWeg();
   var app = document.getElementById('app'); if (!app || !profPrintNodig()) return;
   var d = document.createElement('div'); d.className = 'kvm-prof-print'; d.setAttribute('data-testid', 'prof-print');
-  d.innerHTML = '<b>' + esc(PROF_AANDUIDING) + '</b><p>' + PROF_RAPPORT.split('\n').map(esc).join('</p><p>') + '</p>';
+  // KVM-037 criterium 10: status en versie van de analyse op papier (een concept herkenbaar als concept), en het vaste
+  // kenmerk in de documenttitel: de browser schrijft die in de PDF, zodat de server een teruggeüploade afdruk herkent.
+  var an = typeof finAbHuidige === 'function' ? finAbHuidige() : null;
+  var regel = an && typeof finAbPrintRegel === 'function' ? finAbPrintRegel(an) : '';
+  d.innerHTML = '<b>' + esc(PROF_AANDUIDING) + '</b>' + (regel ? '<p data-testid="prof-print-status"><b>' + esc(regel) + '</b></p>' : '') + '<p>' + PROF_RAPPORT.split('\n').map(esc).join('</p><p>') + '</p>';
   var doel = app.querySelector('.wrap') || app; doel.insertBefore(d, doel.firstChild);
+  if (profTitelOud === null) { profTitelOud = document.title; document.title = 'KVM-INTERNE-ANALYSE – ' + (document.title || 'Koers voor Morgen'); }
+  if (an && typeof secAuditLog === 'function') secAuditLog('analyse_afdruk', { analyse: an, status_regel: regel });
 }
-function profPrintWeg() { document.querySelectorAll('.kvm-prof-print').forEach(function (x) { x.remove(); }); }
+var profTitelOud = null;
+function profPrintWeg() { document.querySelectorAll('.kvm-prof-print').forEach(function (x) { x.remove(); }); if (profTitelOud !== null) { document.title = profTitelOud; profTitelOud = null; } }
 if (typeof window !== 'undefined' && window.addEventListener) { window.addEventListener('beforeprint', profPrintZet); window.addEventListener('afterprint', profPrintWeg); }
 function printSchermMetAkkoord(titel, docType) {
   toonRelianceAkkoord(titel, docType, function () { window.print(); });
