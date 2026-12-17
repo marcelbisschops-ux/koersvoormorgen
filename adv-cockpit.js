@@ -246,7 +246,9 @@ function ckTekenActies() {
   wrPagina('macties', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Mijn acties en agenda</h1><div class="wr-sub">Open acties op jouw naam, acties die je aan een collega hebt toegewezen en acties die collega’s met het kantoor delen, de vroegste deadline eerst. Klik op een eigen actie om hem te wijzigen, te koppelen, toe te wijzen, te delen of af te ronden.</div></div><div class="ck-snel">'
     + '<button type="button" class="btn ck-snel-knop" data-testid="ck-eigen-actie" onclick="ckaNieuwToggle()">+ Eigen actie</button>'
     + '<button type="button" class="btn-outline ck-snel-knop" onclick="wrToon(\'dashboard\');setTimeout(ckActieToggle,0)">+ Actie bij traject</button>'
-    + '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" onchange="ckaAfgerondToggle()"' + (CKA.afgerond ? ' checked' : '') + '> Toon afgeronde</label></div></div>' + meld + nieuw + inhoud);
+    + '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" onchange="ckaAfgerondToggle()"' + (CKA.afgerond ? ' checked' : '') + '> Toon afgeronde</label>'
+    + '<button type="button" class="btn-outline ck-snel-knop" data-testid="cka-print" onclick="window.print()">Actielijst printen</button></div></div>' + meld + nieuw + inhoud
+    + '<style>@media print{.hdr,.wr-nav,.ck-snel-knop,.wr-melding,form,button,input{display:none!important}.wr-main{margin:0!important;padding:0!important}table{font-size:10pt}}</style>');
 }
 function ckLaadActies() {
   var tok = G.token;

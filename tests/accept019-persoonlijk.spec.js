@@ -45,6 +45,25 @@ function backend() {
     if (r.pad === '/mna/persoonlijk/match') { st.posts.push(['match', b]); st.match = { transactiewaarde: b.transactiewaarde, kans_pct: b.kans_pct, rev: st.match.rev + 1 }; return { json: { ok: true, verwachting: st.match } }; }
     if (r.pad === '/mna/kandidaten/toevoegen' && r.method === 'POST') { st.posts.push(['kandidaat', b, r.headers['x-tussen-key']]); return { json: { ok: true, nieuw: st.posts.filter((x) => x[0] === 'kandidaat').length === 1, kandidaat: { id: 'kd1', naam: b.naam } } }; }
     if (r.pad === '/mna/werkruimte/fee') { st.posts.push(['fee', b]); return { json: { ok: true } }; }
+    // KVM-068: bewaarde matches (Quick Match), eenvoudige synthetische nabootsing van worker/83.
+    if (r.pad === '/gebruikers/crm/matches' && r.method === 'GET') return { json: { ok: true, matches: st.qm || [] } };
+    if (r.pad === '/gebruikers/crm/matches' && r.method === 'POST') {
+      st.posts.push(['qm', b]); st.qm = st.qm || [];
+      const naam = (id) => ((st.kaart || []).concat(st.orgs).filter((o) => o.id === id)[0] || {}).naam || id;
+      const best = st.qm.filter((m) => m.koper_org_id === b.koper_org_id && m.verkoper_org_id === b.verkoper_org_id)[0];
+      if (best) return { json: { ok: true, nieuw: false, match: best } };
+      const m = { id: 'mtc-' + (st.qm.length + 1), koper_org_id: b.koper_org_id, koper_naam: naam(b.koper_org_id), verkoper_org_id: b.verkoper_org_id, verkoper_naam: naam(b.verkoper_org_id), status: 'potentieel', ondernemingswaarde: null, fee_pct: null, startfee: null, startfee_verrekenbaar: 0, startfee_ontvangen: 0, slagingskans_pct: null, notitie: '', bron: 'kvm', rev: 1, financien: { succesfee: null, potentieel: null, verwacht: null } };
+      st.qm.push(m); return { json: { ok: true, nieuw: true, match: m } };
+    }
+    if (/^\/gebruikers\/crm\/matches\/[^/]+\/verwijderen$/.test(r.pad)) { st.posts.push(['qm-weg', r.pad]); st.qm = (st.qm || []).filter((m) => '/gebruikers/crm/matches/' + m.id + '/verwijderen' !== r.pad); return { json: { ok: true } }; }
+    if (/^\/gebruikers\/crm\/matches\/[^/]+$/.test(r.pad) && r.method === 'POST') {
+      st.posts.push(['qm-wijzig', b]); const m = (st.qm || []).filter((x) => '/gebruikers/crm/matches/' + x.id === r.pad)[0];
+      if (!m || m.rev !== b.rev) return { status: 409, json: { error: 'De match is intussen gewijzigd. Vernieuw en probeer opnieuw.' } };
+      Object.assign(m, { status: b.status, ondernemingswaarde: b.ondernemingswaarde, fee_pct: b.fee_pct, slagingskans_pct: b.slagingskans_pct, rev: m.rev + 1 });
+      const ev = m.ondernemingswaarde, pct = m.fee_pct, kans = m.slagingskans_pct;
+      m.financien = ev === null || pct === null ? { succesfee: null, potentieel: null, verwacht: null } : { succesfee: ev * pct / 100, potentieel: ev * pct / 100, verwacht: kans === null ? null : ev * pct / 100 * kans / 100 };
+      return { json: { ok: true, match: m } };
+    }
     if (r.pad === '/gebruikers/crm/organisaties' && r.method === 'GET') return { json: st.orgs };
     if (r.pad === '/gebruikers/crm/kaart') return { json: { ok: true, relaties: st.kaart || st.orgs.map((o) => ({ id: o.id, naam: o.naam, plaats: o.plaats, rol: { koop: false, verkoop: false }, vestigingen: [] })) } };
     if (r.pad === '/gebruikers/crm/bezoek/context') return { json: { ok: true, gebruiker: { id: 'u1', naam: 'Synth Adviseur', kantoor_id: 'k1' }, lijsten: { gesprek_type: ['Kennismaking', 'Intake'], perspectief: ['Potentiële verkoper'], resultaat: ['Positief'], vervolgactie: ['Terugbellen'] }, crm_eigenaren: [{ id: 'u1', naam: 'Synth Adviseur' }], eigenaren: [{ id: 'u1', naam: 'Synth Adviseur' }], trajecten: [], concepten: [], kans_fasen: ['nieuw'], transcriptie: { beschikbaar: false }, ai: false } };
@@ -290,18 +309,102 @@ test('landkaart: vestigingen op adres, filter op kans, adres zonder kaartpunt me
   expect(net.fouten).toEqual([]);
   expect(net.extern).toEqual([]);
 });
+test('KVM-068 Quick Match: soort kantoor (onbekend telt mee), broncoördinaten, overeenkomst, match vastleggen, status en zoekprofiel', async ({ page, context, baseURL }) => {
+  const be = kaartBackend();
+  be.st.kaart[0].profiel.kantoortype = 'accountantskantoor';
+  be.st.kaart[1].profiel.kantoortype = 'administratiekantoor';
+  be.st.kaart[3].profiel.kantoortype = 'beide';
+  // o3 heeft geen soort kantoor (onbekend) en krijgt coördinaten uit de eigen cockpit (plaatsniveau).
+  be.st.kaart[2].vestigingen = [{ id: 'v-bron', omschrijving: '', plaats: 'Zwolle', geo_status: 'bron', geo_weergave: 'Coördinaten uit eigen cockpit', lat: 52.51, lon: 6.09 }];
+  const net = await kaartStart(page, context, baseURL, be);
+  const lijst = page.locator('[data-testid=ps-kaart-lijst] tbody tr');
+  await expect(lijst).toHaveCount(4);
+  await expect(lijst.filter({ hasText: 'Fictief Zonder Adres' })).toContainText('plaats');
+  await expect(page.locator('[data-testid=ps-niet-op-kaart]')).not.toContainText('Fictief Zonder Adres');
+  // Accountantskantoor: accountants + beide + onbekend; administratiekantoor valt af.
+  await page.locator('select[aria-label="Soort kantoor"]').selectOption('accountantskantoor');
+  await expect(lijst).toHaveCount(3);
+  await expect(page.locator('[data-testid=ps-kaart-lijst]')).not.toContainText('Fictief Koper BV');
+  await expect(lijst.filter({ hasText: 'Fictief Zonder Adres' })).toContainText('onbekend: soort kantoor');
+  await expect(page.locator('[data-testid=ps-kaart-onbekend]')).toContainText('1 met onbekende soort kantoor');
+  // Alleen geografie, en type met geografie gecombineerd: Venlo 100 km (Venlo en Maastricht), type accountants → alleen Venlo.
+  await page.locator('[data-testid=ps-kaart-ganaar]').fill('Venlo'); await page.locator('[data-testid=ps-kaart-ganaar]').press('Enter');
+  await page.locator('select[aria-label="Straal"]').selectOption('100');
+  await expect(lijst).toHaveCount(1);
+  // Zwolle (soort onbekend) valt buiten de straal en telt dus ook niet mee in de melding over onbekende gegevens.
+  await expect(page.locator('[data-testid=ps-kaart-onbekend]')).toHaveCount(0);
+  await page.locator('select[aria-label="Soort kantoor"]').selectOption('alle');
+  await expect(lijst).toHaveCount(2);
+  // Sorteren op overeenkomst: wie aantoonbaar past staat boven wie onbekend is.
+  await page.locator('button', { hasText: 'Filters wissen' }).click();
+  await page.locator('select[aria-label="Soort kantoor"]').selectOption('accountantskantoor');
+  await page.locator('select[aria-label="Sorteren"]').selectOption('overeenkomst');
+  await expect(lijst.last()).toContainText('Fictief Zonder Adres');
+  await expect(lijst.first()).toContainText('1 van 1');
+  // Zoekprofiel bewaren, filters wissen, profiel weer kiezen.
+  await page.locator('[data-testid=ps-zp-naam]').fill('Accountants overeenkomst');
+  await page.locator('[data-testid=ps-zp-bewaar]').click();
+  await expect(page.locator('body')).toContainText('Zoekprofiel "Accountants overeenkomst" bewaard');
+  await page.locator('button', { hasText: 'Filters wissen' }).click();
+  await expect(lijst).toHaveCount(4);
+  await page.locator('[data-testid=ps-zp-kies]').selectOption('Accountants overeenkomst');
+  await expect(lijst).toHaveCount(3);
+  await expect(page.locator('select[aria-label="Sorteren"]')).toHaveValue('overeenkomst');
+  await expect(page.locator('[data-testid=ps-kaart-print]')).toBeVisible();
+  // Match vastleggen vanuit het kaartpunt, zonder mandaat: Venlo is verkoper, Fictief Koper BV koper.
+  await page.locator('button', { hasText: 'Filters wissen' }).click();
+  await page.locator('[data-testid=ps-kaart-lijst] button', { hasText: 'Fictief Venlo BV' }).click();
+  await page.locator('[data-testid=ps-qm-nieuw] select[name=ander]').selectOption('o2');
+  await page.locator('[data-testid=ps-qm-nieuw] button[type=submit]').click();
+  await expect(page.locator('body')).toContainText('Potentiële match vastgelegd: Fictief Koper BV en Fictief Venlo BV');
+  const qm = be.st.posts.filter((x) => x[0] === 'qm');
+  expect(qm.length).toBe(1);
+  expect(qm[0][1]).toEqual({ koper_org_id: 'o2', verkoper_org_id: 'o4' });
+  await page.locator('[data-testid=ps-qm-nieuw] select[name=ander]').selectOption('o2');
+  await page.locator('[data-testid=ps-qm-nieuw] button[type=submit]').click();
+  await expect(page.locator('body')).toContainText('stond al in je bewaarde matches (Potentiële match)');
+  // Matching: status en bedragen, fee berekend door de server; potentieel is nog geen interesse.
+  await tab(page, 'Matching');
+  const rij = page.locator('[data-testid=ps-qm-rij]');
+  await expect(rij).toHaveCount(1);
+  await expect(rij).toContainText('Fictief Koper BV');
+  await expect(rij.locator('select[aria-label=Status]')).toHaveValue('potentieel');
+  await expect(page.locator('body')).toContainText('Een potentiële match is nog geen geïnteresseerde partij');
+  await rij.locator('select[aria-label=Status]').selectOption('interesse');
+  await rij.locator('input[aria-label=Ondernemingswaarde]').fill('2000000');
+  await rij.locator('input[aria-label=Fee]').fill('5');
+  await rij.locator('input[aria-label=Kans]').fill('40');
+  await rij.locator('button', { hasText: 'Opslaan' }).click();
+  await expect(page.locator('body')).toContainText('Match bijgewerkt.');
+  await expect(rij).toContainText('100.000');
+  await expect(page.locator('[data-testid=ps-qm-totaal]')).toContainText('40.000');
+  expect(be.st.posts.filter((x) => x[0] === 'qm-wijzig')[0][1]).toEqual({ rev: 1, status: 'interesse', ondernemingswaarde: 2000000, fee_pct: 5, slagingskans_pct: 40 });
+  // Vanuit de match: koper op de longlist van een verkoopmandaat (bestaande route) en verwijderen met bevestiging.
+  await rij.locator('select[aria-label=Verkoopmandaat]').selectOption('MASYN019');
+  await rij.locator('button', { hasText: 'Koppelen' }).click();
+  await expect(page.locator('body')).toContainText('Fictief Koper BV staat op de longlist van Synth Verkoop BV');
+  expect(be.st.posts.filter((x) => x[0] === 'kandidaat')[0][1]).toMatchObject({ naam: 'Fictief Koper BV', idem: 'kaart-o2' });
+  await page.locator('[data-testid=ps-qm-rij] button', { hasText: 'Verwijderen' }).click();
+  await page.locator('[data-testid=ps-qm-rij] button', { hasText: 'Definitief verwijderen' }).click();
+  await expect(page.locator('[data-testid=ps-qm-leeg]')).toBeVisible();
+  expect(net.fouten).toEqual([]);
+  expect(net.extern).toEqual([]);
+});
 test('landkaart: commerciële filters, ga naar gebied, straal, clustering en acties vanuit het kaartpunt', async ({ page, context, baseURL }) => {
   const be = kaartBackend();
   be.st.kaart.push({ id: 'o5', naam: 'Fictief Amersfoort BV', plaats: 'Amersfoort', rol: { verkoop: false, koop: true }, profiel: { omzet_min: 1200000, omzet_max: 1300000, medewerkers: 12, diensten: 'Accountancy', sector: 'accountancy', verkoopprofiel: false, koopprofiel: true }, vestigingen: [] });
   const net = await kaartStart(page, context, baseURL, be);
   const lijst = page.locator('[data-testid=ps-kaart-lijst] tbody tr');
   await expect(lijst).toHaveCount(5);
-  // Omzet en medewerkers: ontbrekend gegeven valt buiten het filter en wordt benoemd (niets geraden).
+  // Omzet en medewerkers (KVM-068, opdracht Marcel 17-12-2026): een ontbrekend gegeven sluit niet uit, maar staat als onbekend
+  // bij de relatie (niets geraden).
   await page.locator('[data-testid=ps-kf-omzetMin]').fill('1000000'); await page.locator('[data-testid=ps-kf-omzetMin]').press('Enter');
-  await expect(lijst).toHaveCount(3);
-  await expect(page.locator('[data-testid=ps-kaart-onbekend]')).toContainText('1 zonder omzetgegevens');
+  await expect(lijst).toHaveCount(4);
+  await expect(page.locator('[data-testid=ps-kaart-onbekend]')).toContainText('1 met onbekende omzet');
+  await expect(lijst.filter({ hasText: 'Fictief Zonder Adres' })).toContainText('onbekend: omzet');
   await page.locator('[data-testid=ps-kf-mwMax]').fill('30'); await page.locator('[data-testid=ps-kf-mwMax]').press('Enter');
-  await expect(lijst).toHaveCount(2);
+  await expect(lijst).toHaveCount(3);
+  await expect(lijst.filter({ hasText: 'Fictief Zonder Adres' })).toContainText('onbekend: omzet, medewerkers');
   await expect(page.locator('[data-testid=ps-kaart-lijst]')).not.toContainText('Fictief Koper BV');
   await page.locator('button', { hasText: 'Filters wissen' }).click();
   await expect(lijst).toHaveCount(5);

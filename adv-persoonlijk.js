@@ -6,7 +6,7 @@
 // Landkaart (besluit 04-12-2026 punt 2): achtergrondkaart van PDOK; vestigingen op adres (omgezet op de server via
 // PDOK); een relatie zonder gevonden adres bij benadering op haar plaats (meegeleverde plaatsentabel). Een plaats die niet
 // in de tabel staat wordt niet geraden maar apart vermeld. Afhankelijk van adv-werkruimte.js (wrApi, wrEsc, wrPagina, wrDatum, wrEuro, wrIdem).
-function psBeginStaat() { return { tab: 'notities', notities: null, script: null, opbrengst: null, opbrengstVan: '', matches: null, orgs: null, kaart: null, kaartFilter: 'alle', kandidatenOpKaart: false, kf: null, kaartView: null, kaartSel: null, kaartAutoFit: false, kaartFitBox: null, bewerk: null, bevestig: null, melding: null, bezig: false }; }
+function psBeginStaat() { return { tab: 'notities', notities: null, script: null, opbrengst: null, opbrengstVan: '', matches: null, orgs: null, kaart: null, kaartFilter: 'alle', kandidatenOpKaart: false, qm: null, qmFilter: 'alle', qmNieuw: null, qmConcept: {}, kf: null, kaartView: null, kaartSel: null, kaartAutoFit: false, kaartFitBox: null, bewerk: null, bevestig: null, melding: null, bezig: false }; }
 var PS = psBeginStaat();
 function psReset() { PS = psBeginStaat(); }
 var PS_PRIO = { hoog: ['Hoog', 'wr-rood'], normaal: ['Normaal', 'wr-blauw'], laag: ['Laag', 'wr-grijs'] };
@@ -41,9 +41,10 @@ function psLaad() {
   } else if (t === 'opbrengst') {
     psApi('GET', '/mna/persoonlijk/opbrengst' + (PS.opbrengstVan ? '?gebruiker_id=' + encodeURIComponent(PS.opbrengstVan) : '')).then(function (r) { if (r.verouderd) return; PS.opbrengst = r.status === 200 ? r.json : { fout: r.json.error || 'Opbrengst kon niet worden geladen.' }; if (psActief() && PS.tab === 'opbrengst') psTeken(); });
   } else if (t === 'matches') {
-    psLaadMatches().then(function () { if (psActief() && PS.tab === 'matches') psTeken(); });
+    // Beide lijsten samen laden en één keer tekenen: twee losse hertekeningen konden invoer tijdens het typen wissen.
+    Promise.all([psLaadMatches(), psLaadQm()]).then(function () { if (psActief() && PS.tab === 'matches') psTeken(); });
   } else if (t === 'kaart') {
-    psLaadKaart().then(function () { if (psActief()) psTeken(); });
+    Promise.all([psLaadKaart(), PS.qm ? null : psLaadQm()]).then(function () { if (psActief()) psTeken(); });
     if (PS.kandidatenOpKaart && !PS.matches) psLaadMatches().then(function () { if (psActief()) psTeken(); });
   }
 }
@@ -52,6 +53,10 @@ function psLaadOrgs() {
 }
 function psLaadScript() {
   return psApi('GET', '/mna/persoonlijk/script').then(function (r) { if (r.verouderd) return; PS.script = r.status === 200 ? { vragen: r.json.vragen, rev: r.json.rev } : { fout: r.json.error || 'Gespreksscript kon niet worden geladen.', vragen: [], rev: 0 }; });
+}
+// KVM-068: bewaarde matches tussen twee relaties (Quick Match), privé per adviseur. Eén bron: /gebruikers/crm/matches.
+function psLaadQm() {
+  return psApi('GET', '/gebruikers/crm/matches').then(function (r) { if (r.verouderd) return; PS.qm = r.status === 200 && Array.isArray(r.json.matches) ? r.json.matches : { fout: (r.json && r.json.error) || 'Bewaarde matches konden niet worden geladen.' }; });
 }
 function psLaadMatches() {
   return psApi('GET', '/mna/persoonlijk/matches').then(function (r) { if (r.verouderd) return; PS.matches = r.status === 200 ? r.json.mandaten : { fout: r.json.error || 'Matches konden niet worden geladen.' }; });
@@ -68,7 +73,7 @@ function psTeken() {
   if (PS.tab === 'kaart') psKaartStart();
 }
 function psCss() {
-  return '<style>.ps-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 1rem}.ps-tab{border:1px solid var(--border2);background:var(--panel);border-radius:999px;padding:.35rem .8rem;font:600 12.5px \'IBM Plex Sans\',sans-serif;color:var(--mid);cursor:pointer}'
+  return '<style>@media print{.hdr,.wr-nav,.ps-kf,.ps-map-knoppen,.ps-acties,.ps-kaartje,.kd-tabs,.wr-melding,button,select,input[type=search]{display:none!important}.wr-main{margin:0!important;padding:0!important}.ps-kaart-grid{display:block!important}.ps-map{break-inside:avoid;page-break-inside:avoid}table{font-size:10pt}}.ps-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 1rem}.ps-tab{border:1px solid var(--border2);background:var(--panel);border-radius:999px;padding:.35rem .8rem;font:600 12.5px \'IBM Plex Sans\',sans-serif;color:var(--mid);cursor:pointer}'
     + '.ps-tab-actief{border-color:var(--teal);color:var(--head);background:var(--teal-light)}.ps-kaart-svg{width:100%;max-width:520px;height:auto;display:block;background:var(--panel);border:1px solid var(--border);border-radius:var(--r2)}'
     + '.ps-notitie{background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:.7rem .9rem}.ps-notitie p{margin:.3rem 0;font-size:13px;white-space:pre-wrap;color:var(--sub);overflow-wrap:anywhere}'
     + '.ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}.ps-grid label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mid)}.ps-breed{grid-column:1/-1}'
@@ -271,7 +276,8 @@ function psOpbrengstHtml() {
 }
 
 // ═══ 5. Fee en kans per match ═══
-function psMatchesHtml() {
+function psMatchesHtml() { return psQmHtml() + '<h3 class="wr-h3">Kandidaten bij je mandaten</h3>' + psMandaatMatchesHtml(); }
+function psMandaatMatchesHtml() {
   var l = PS.matches;
   if (!l) return '<div class="wr-leeg">Laden…</div>';
   if (l.fout) return '<div class="wr-melding wr-rood-bg">' + wrEsc(l.fout) + '</div>';
@@ -311,6 +317,109 @@ function psMatchesHtml() {
   }).join('');
   return h + (blokken || '<div class="wr-leeg">Geen matches met deze status.</div>');
 }
+// ═══ KVM-068 Quick Match: bewaarde matches tussen twee relaties, zonder mandaat ═══
+// Statussen: een potentiële match is nadrukkelijk nog geen geïnteresseerde partij; 'interesse' alleen als die bevestigd is.
+var PS_QM_STATUS = [['potentieel', 'Potentiële match'], ['interesse', 'Bevestigde interesse'], ['gekwalificeerd', 'Gekwalificeerde kandidaat'], ['longlist', 'Op longlist'], ['shortlist', 'Op shortlist'], ['afgewezen', 'Afgewezen']];
+function psQmStatusTekst(st) { var x = PS_QM_STATUS.filter(function (s) { return s[0] === st; })[0]; return x ? x[1] : st; }
+function psQmKaartForm(x) {
+  var ander = (Array.isArray(PS.kaart) ? PS.kaart : []).filter(function (r) { return r.id !== x.id; }).sort(function (a, b) { return String(a.naam).localeCompare(String(b.naam), 'nl'); });
+  if (!ander.length) return '';
+  return '<form class="ps-acties" data-testid="ps-qm-nieuw" data-id="' + wrEsc(x.id) + '" onsubmit="return psQmNieuw(event,this)"><label>Match vastleggen: ' + wrEsc(x.naam) + ' is <select name="rol" aria-label="Rol van deze relatie"><option value="verkoper">verkoper</option><option value="koper">koper</option></select></label>'
+    + '<label>met <select name="ander" required aria-label="Andere relatie"><option value="">Kies een relatie</option>' + ander.map(function (r) { return '<option value="' + wrEsc(r.id) + '">' + wrEsc(r.naam + (r.plaats ? ' (' + r.plaats + ')' : '')) + '</option>'; }).join('') + '</select></label>'
+    + '<button type="submit" class="btn-outline wr-klein">Potentiële match vastleggen</button></form>';
+}
+function psQmNieuw(e, form) {
+  e.preventDefault(); if (PS.bezig) return false;
+  var ik = form.dataset.id, ander = form.ander.value, verkoper = form.rol.value === 'verkoper';
+  if (!ander) return false;
+  PS.bezig = true;
+  psApi('POST', '/gebruikers/crm/matches', { koper_org_id: verkoper ? ander : ik, verkoper_org_id: verkoper ? ik : ander }).then(function (r) {
+    PS.bezig = false; if (r.verouderd) return;
+    if (r.status === 200) { psMeld('ok', r.json.nieuw === false ? 'Deze match stond al in je bewaarde matches (' + psQmStatusTekst(r.json.match.status) + ').' : 'Potentiële match vastgelegd: ' + r.json.match.koper_naam + ' en ' + r.json.match.verkoper_naam + '. Je vindt hem onder Matching.'); PS.qm = null; return psLaadQm().then(function () { if (psActief()) psTeken(); }); }
+    psMeld('fout', (r.json && r.json.error) || 'Vastleggen is niet gelukt.'); if (psActief()) psTeken();
+  });
+  return false;
+}
+function psQmHtml() {
+  var l = PS.qm;
+  var h = '<h3 class="wr-h3">Bewaarde matches (Quick Match)</h3><div class="wr-sub">Matches tussen twee relaties, ook zonder koop- of verkoopmandaat. Alleen jij ziet ze. Een potentiële match is nog geen geïnteresseerde partij. Leg een match vast vanuit de landkaart.</div>';
+  if (!l) return h + '<div class="wr-leeg">Laden…</div>';
+  if (l.fout) return h + '<div class="wr-melding wr-rood-bg">' + wrEsc(l.fout) + '</div>';
+  if (!l.length) return h + '<div class="wr-leeg" data-testid="ps-qm-leeg">Nog geen bewaarde matches.</div>';
+  var fs = PS.qmFilter || 'alle', zicht = l.filter(function (m) { return fs === 'alle' || m.status === fs; });
+  var eur = function (v) { return v === null || v === undefined ? '<span class="wr-sub">onbekend</span>' : wrEuro(v); };
+  var tot = { pot: 0, verw: 0 }; zicht.forEach(function (m) { if (m.status === 'afgewezen') return; tot.pot += m.financien.potentieel || 0; tot.verw += m.financien.verwacht || 0; });
+  h += '<div class="kd-tabs" role="tablist" aria-label="Status van de bewaarde matches">' + [['alle', 'Alle']].concat(PS_QM_STATUS).map(function (t) { var n = t[0] === 'alle' ? l.length : l.filter(function (m) { return m.status === t[0]; }).length; return '<button type="button" role="tab" class="kd-tab' + (t[0] === fs ? ' kd-actief' : '') + '" aria-selected="' + (t[0] === fs) + '" data-s="' + t[0] + '" onclick="PS.qmFilter=this.dataset.s;psTeken()">' + t[1] + ' (' + n + ')</button>'; }).join('') + '</div>';
+  h += '<div class="wr-regel" data-testid="ps-qm-totaal">Potentiële fee: <b>' + wrEuro(tot.pot) + '</b> · verwacht (gewogen met kans): <b>' + wrEuro(tot.verw) + '</b> <span class="wr-sub">Indicatief; afgewezen matches tellen niet mee. Onbekende waarde of kans telt als 0.</span> <button type="button" class="btn-outline wr-klein" onclick="window.print()">Printen</button></div>';
+  var mandaten = (G.trajecten || []).filter(function (t) { return t.status !== 'afgesloten' && t.opdrachtgever_rol !== 'koper' && p1cEigenTrajectCode(G.trajecten, t.id); });
+  h += '<div class="wr-tabel-wrap"><table class="wr-tabel" data-testid="ps-qm-lijst"><thead><tr><th>Koper</th><th>Verkoper</th><th>Status</th><th>Ondernemingswaarde (€)</th><th>Fee (%)</th><th>Kans (%)</th><th class="ps-getal">Potentieel</th><th class="ps-getal">Verwacht</th><th></th></tr></thead><tbody>'
+    + zicht.map(function (m) {
+      var id = wrEsc(m.id), bev = PS.bevestig === 'qm:' + m.id, c = (PS.qmConcept || {})[m.id] || {};
+      var wv = function (k, v) { return c[k] !== undefined ? c[k] : (v === null || v === undefined ? '' : v); }, bw = ' oninput="psQmConcept(this)" onchange="psQmConcept(this)" data-mid="' + id + '"';
+      return '<tr data-testid="ps-qm-rij" data-id="' + id + '"><td><button type="button" class="wr-link" data-id="' + wrEsc(m.koper_org_id) + '" onclick="wrToon(\'mijnrel\');wrOpenRelatie(this.dataset.id)">' + wrEsc(m.koper_naam) + '</button></td>'
+        + '<td><button type="button" class="wr-link" data-id="' + wrEsc(m.verkoper_org_id) + '" onclick="wrToon(\'mijnrel\');wrOpenRelatie(this.dataset.id)">' + wrEsc(m.verkoper_naam) + '</button>' + (m.notitie ? '<div class="wr-sub">' + wrEsc(m.notitie) + '</div>' : '') + '</td>'
+        + '<td><select id="ps-qm-st-' + id + '" data-k="st" aria-label="Status"' + bw + '>' + PS_QM_STATUS.map(function (s) { return '<option value="' + s[0] + '"' + (s[0] === wv('st', m.status) ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></td>'
+        + '<td><input type="number" min="0" step="1000" id="ps-qm-ev-' + id + '" data-k="ev" aria-label="Ondernemingswaarde"' + bw + ' value="' + wrEsc(wv('ev', m.ondernemingswaarde)) + '" style="width:8rem"></td>'
+        + '<td><input type="number" min="0" max="100" step="0.1" id="ps-qm-fee-' + id + '" data-k="fee" aria-label="Fee"' + bw + ' value="' + wrEsc(wv('fee', m.fee_pct)) + '" style="width:4.5rem"></td>'
+        + '<td><input type="number" min="0" max="100" step="5" id="ps-qm-kans-' + id + '" data-k="kans" aria-label="Kans"' + bw + ' value="' + wrEsc(wv('kans', m.slagingskans_pct)) + '" style="width:4.5rem"></td>'
+        + '<td class="ps-getal">' + eur(m.financien.potentieel) + '</td><td class="ps-getal">' + eur(m.financien.verwacht) + '</td>'
+        + '<td class="ps-qm-acties"><button type="button" class="btn-outline wr-klein" data-id="' + id + '" onclick="psQmOpslaan(this.dataset.id)">Opslaan</button>'
+        + '<button type="button" class="btn-outline wr-klein" data-n="' + wrEsc(m.koper_naam + ' en ' + m.verkoper_naam) + '" onclick="psMatchActie(\'\',this.dataset.n)">+ Actie</button>'
+        + (mandaten.length ? '<form class="ps-acties" data-id="' + wrEsc(m.koper_org_id) + '" data-n="' + wrEsc(m.koper_naam) + '" onsubmit="return psQmNaarTraject(event,this)"><select name="traject" required aria-label="Verkoopmandaat"><option value="">Koper op longlist van…</option>' + mandaten.map(function (t) { return '<option value="' + wrEsc(t.id) + '">' + wrEsc(t.kantoor_naam || t.id) + '</option>'; }).join('') + '</select><button type="submit" class="btn-outline wr-klein">Koppelen</button></form>' : '')
+        + (bev ? '<button type="button" class="btn btn-sm" data-id="' + id + '" onclick="psQmVerwijder(this.dataset.id)">Definitief verwijderen</button><button type="button" class="btn-outline wr-klein" onclick="PS.bevestig=null;psTeken()">Annuleren</button>'
+          : '<button type="button" class="btn-outline wr-klein" data-id="' + id + '" onclick="PS.bevestig=\'qm:\'+this.dataset.id;psTeken()">Verwijderen</button>') + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  return h;
+}
+function psQmConcept(el) { var id = el.dataset.mid; PS.qmConcept = PS.qmConcept || {}; (PS.qmConcept[id] = PS.qmConcept[id] || {})[el.dataset.k] = el.value; }
+function psQmZoek(id) { return (Array.isArray(PS.qm) ? PS.qm : []).filter(function (m) { return m.id === id; })[0]; }
+function psQmOpslaan(id) {
+  var m = psQmZoek(id); if (!m || PS.bezig) return;
+  var w = function (k) { var el = document.getElementById('ps-qm-' + k + '-' + id); return el ? el.value : ''; };
+  var getal = function (v) { return v === '' ? null : Number(v); };
+  PS.bezig = true;
+  psApi('POST', '/gebruikers/crm/matches/' + encodeURIComponent(id), { rev: m.rev, status: w('st'), ondernemingswaarde: getal(w('ev')), fee_pct: getal(w('fee')), slagingskans_pct: getal(w('kans')) }).then(function (r) {
+    PS.bezig = false; if (r.verouderd) return;
+    if (r.status === 200 || r.status === 409) delete PS.qmConcept[id]; // bij een gelijktijdige wijziging: actuele waarden tonen
+    psMeld(r.status === 200 ? 'ok' : 'fout', r.status === 200 ? 'Match bijgewerkt.' : (r.json && r.json.error) || 'Opslaan is niet gelukt.');
+    psLaadQm().then(function () { if (psActief()) psTeken(); });
+  });
+}
+function psQmVerwijder(id) {
+  if (PS.bezig) return; PS.bezig = true; PS.bevestig = null;
+  psApi('POST', '/gebruikers/crm/matches/' + encodeURIComponent(id) + '/verwijderen', {}).then(function (r) {
+    PS.bezig = false; if (r.verouderd) return;
+    psMeld(r.status === 200 ? 'ok' : 'fout', r.status === 200 ? 'Match verwijderd. De relaties zelf blijven bestaan.' : (r.json && r.json.error) || 'Verwijderen is niet gelukt.');
+    psLaadQm().then(function () { if (psActief()) psTeken(); });
+  });
+}
+// Koper aan een traject koppelen: via de bestaande longlistroute van het kaartpunt (geen tweede schrijfpad).
+function psQmNaarTraject(e, form) {
+  e.preventDefault();
+  var x = (Array.isArray(PS.kaart) ? PS.kaart : []).filter(function (r) { return r.id === form.dataset.id; })[0];
+  if (!x && !form.dataset.herlaad) { form.dataset.herlaad = '1'; psLaadKaart().then(function () { psQmNaarTraject(e, form); }); return false; }
+  if (!x) { psMeld('fout', 'Deze relatie is niet (meer) beschikbaar.'); psTeken(); return false; }
+  return psKaartMatch(e, form);
+}
+// Zoekprofielen (KVM-068): de filters van de landkaart onder een eigen naam bewaren, alleen in deze browser.
+function psZpVak() { var e = String(G.email || ''), h = 5381; for (var i = 0; i < e.length; i++) h = ((h * 33) ^ e.charCodeAt(i)) >>> 0; return 'kvm-zoekprofielen-' + h.toString(36); }
+function psZpLees() { try { var x = JSON.parse(window.localStorage.getItem(psZpVak()) || '{}'); return x && typeof x === 'object' && !Array.isArray(x) ? x : {}; } catch (e) { return {}; } }
+function psZpHtml() {
+  var z = psZpLees(), namen = Object.keys(z).sort();
+  return '<div class="ps-kf ps-zp" role="group" aria-label="Zoekprofielen"><label>Zoekprofiel <select data-testid="ps-zp-kies" aria-label="Zoekprofiel kiezen" onchange="psZpKies(this.value)"><option value="">Kies een bewaard profiel</option>' + namen.map(function (n) { return '<option value="' + wrEsc(n) + '"' + (n === PS.zpGekozen ? ' selected' : '') + '>' + wrEsc(n) + '</option>'; }).join('') + '</select></label>'
+    + '<label>Huidige filters bewaren als <input type="text" maxlength="60" data-testid="ps-zp-naam" aria-label="Naam van het zoekprofiel"></label><button type="button" class="btn-outline wr-klein" data-testid="ps-zp-bewaar" onclick="psZpBewaar()">Bewaren</button>'
+    + (namen.length ? '<button type="button" class="btn-outline wr-klein" onclick="psZpWis()">Gekozen profiel verwijderen</button>' : '') + '</div>';
+}
+function psZpBewaar() {
+  var el = document.querySelector('[data-testid=ps-zp-naam]'), naam = el ? el.value.trim() : '';
+  if (!naam) { psMeld('fout', 'Geef het zoekprofiel een naam.'); psTeken(); return; }
+  var f = psKf(), z = psZpLees();
+  z[naam] = { kans: f.kans, profiel: f.profiel, omzetMin: f.omzetMin, omzetMax: f.omzetMax, mwMin: f.mwMin, mwMax: f.mwMax, dienst: f.dienst, zoek: f.zoek, straal: f.straal, centrum: f.centrum, type: f.type, sort: f.sort };
+  try { window.localStorage.setItem(psZpVak(), JSON.stringify(z)); psMeld('ok', 'Zoekprofiel "' + naam + '" bewaard in deze browser.'); } catch (e) { psMeld('fout', 'Bewaren is in deze browser niet mogelijk.'); }
+  PS.zpGekozen = naam; psTeken();
+}
+function psZpKies(naam) { var z = psZpLees()[naam]; if (!z) return; PS.kf = null; var f = psKf(); Object.keys(z).forEach(function (k) { f[k] = z[k]; }); PS.zpGekozen = naam; psKaartNaFilter(); }
+function psZpWis() { var z = psZpLees(); if (!PS.zpGekozen || !z[PS.zpGekozen]) { psMeld('fout', 'Kies eerst het profiel dat je wilt verwijderen.'); psTeken(); return; } delete z[PS.zpGekozen]; try { window.localStorage.setItem(psZpVak(), JSON.stringify(z)); } catch (e) { /* niets */ } psMeld('ok', 'Zoekprofiel verwijderd.'); PS.zpGekozen = null; psTeken(); }
 // + Actie bij een match: het bestaande actieformulier op Vandaag, vooraf ingevuld (geen tweede schrijfpad).
 function psMatchActie(tid, naam) {
   if (typeof CK === 'undefined') return;
@@ -394,7 +503,7 @@ function psProj(lat, lon, z) { var w = PS_TS * Math.pow(2, z), r = lat * Math.PI
 function psUnproj(x, y, z) { var w = PS_TS * Math.pow(2, z), n = Math.PI - 2 * Math.PI * y / w; return { lat: 180 / Math.PI * Math.atan(Math.sinh(n)), lon: x / w * 360 - 180 }; }
 function psAfstandKm(a, b) { var r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r, h = Math.sin(dl / 2) * Math.sin(dl / 2) + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) * Math.sin(dn / 2); return 12742 * Math.asin(Math.min(1, Math.sqrt(h))); }
 function psKf() {
-  if (!PS.kf) PS.kf = { kans: PS.kaartFilter || 'alle', profiel: 'alle', omzetMin: '', omzetMax: '', mwMin: '', mwMax: '', dienst: '', zoek: PS.kaartZoek || '', straal: '', centrum: null };
+  if (!PS.kf) PS.kf = { kans: PS.kaartFilter || 'alle', profiel: 'alle', omzetMin: '', omzetMax: '', mwMin: '', mwMax: '', dienst: '', zoek: PS.kaartZoek || '', straal: '', centrum: null, type: 'alle', sort: 'afstand' };
   return PS.kf;
 }
 function psLaadKaart() {
@@ -413,43 +522,60 @@ function psGebieden() {
   return uit;
 }
 var PS_GEBIEDEN = null;
-// Filter en punten: één bron voor kaart én lijst. Ontbrekende gegevens tellen nooit als passend (niets verzonnen).
+// Filter en punten: één bron voor kaart én lijst. KVM-068 (opdracht Marcel 17-12-2026): een onbekend kenmerk sluit een
+// relatie niet uit, maar wordt per relatie als onbekend getoond; er wordt niets afgeleid of verzonnen. Overeenkomst = het
+// aantal actieve criteria waarop de relatie aantoonbaar past.
+var PS_KANTOORTYPE = { accountantskantoor: 'Accountantskantoor', administratiekantoor: 'Administratiekantoor', beide: 'Accountants- en administratiekantoor' };
 function psKaartData() {
   var f = psKf(), o = Array.isArray(PS.kaart) ? PS.kaart : [];
   var num = function (v) { return v === '' || v === null || v === undefined || !isFinite(Number(v)) ? null : Number(v); };
   var oMin = num(f.omzetMin), oMax = num(f.omzetMax), mMin = num(f.mwMin), mMax = num(f.mwMax), dienst = String(f.dienst || '').trim().toLowerCase();
-  var zk = String(f.zoek || '').trim().toLowerCase(), zkN = zk ? psPlaatsNorm(zk) : '', straal = num(f.straal);
-  var buiten = { omzet: 0, omvang: 0, locatie: 0 };
+  var zk = String(f.zoek || '').trim().toLowerCase(), zkN = zk ? psPlaatsNorm(zk) : '', straal = num(f.straal), type = PS_KANTOORTYPE[f.type] ? f.type : 'alle';
+  var onbekendTel = { omzet: 0, omvang: 0, locatie: 0, type: 0 };
   var rel = [], punten = [], zonder = [], nietOpKaart = [], locatie = {};
   o.forEach(function (x) {
-    var p = x.profiel || {}, rol = x.rol || {};
+    var p = x.profiel || {}, rol = x.rol || {}, onb = [], crit = 0, past = 0;
     if (f.kans === 'verkoop' && !rol.verkoop) return;
     if (f.kans === 'koop' && !rol.koop) return;
     if (f.profiel === 'koop' && !p.koopprofiel) return;
     if (f.profiel === 'verkoop' && !p.verkoopprofiel) return;
+    if (type !== 'alle') {
+      crit++;
+      if (!p.kantoortype) onb.push('soort kantoor');
+      else if (type === 'beide' ? p.kantoortype !== 'beide' : (p.kantoortype !== type && p.kantoortype !== 'beide')) return;
+      else past++;
+    }
     if (oMin !== null || oMax !== null) {
+      crit++;
       var lo = p.omzet_min !== null && p.omzet_min !== undefined ? p.omzet_min : p.omzet_max, hi = p.omzet_max !== null && p.omzet_max !== undefined ? p.omzet_max : p.omzet_min;
-      if (lo === null || lo === undefined) { buiten.omzet++; return; }
-      if ((oMin !== null && hi < oMin) || (oMax !== null && lo > oMax)) return;
+      if (lo === null || lo === undefined) onb.push('omzet');
+      else if ((oMin !== null && hi < oMin) || (oMax !== null && lo > oMax)) return;
+      else past++;
     }
     if (mMin !== null || mMax !== null) {
-      if (p.medewerkers === null || p.medewerkers === undefined) { buiten.omvang++; return; }
-      if ((mMin !== null && p.medewerkers < mMin) || (mMax !== null && p.medewerkers > mMax)) return;
+      crit++;
+      if (p.medewerkers === null || p.medewerkers === undefined) onb.push('medewerkers');
+      else if ((mMin !== null && p.medewerkers < mMin) || (mMax !== null && p.medewerkers > mMax)) return;
+      else past++;
     }
-    if (dienst && [p.diensten, p.sector].join(' ').toLowerCase().indexOf(dienst) < 0) return;
+    if (dienst) { crit++; if ([p.diensten, p.sector].join(' ').toLowerCase().indexOf(dienst) < 0) return; past++; }
     if (zk && ![x.naam, x.plaats].concat((x.vestigingen || []).map(function (v) { return v.plaats; })).some(function (t) { return String(t || '').toLowerCase().indexOf(zk) >= 0 || (t && psPlaatsNorm(t) === zkN); })) return;
     var exact = (x.vestigingen || []).filter(function (v) { return v.geo_status === 'gevonden' && v.lat !== null && v.lon !== null; });
     var pts = exact.map(function (v) { return { lat: v.lat, lon: v.lon, exact: true, sub: (v.omschrijving || '') + (v.geo_weergave ? ' · ' + v.geo_weergave : '') }; });
+    // Coördinaten uit de eigen cockpit (geo_status 'bron'): plaatsniveau, dus als punt bij benadering.
+    if (!pts.length) pts = (x.vestigingen || []).filter(function (v) { return v.geo_status === 'bron' && v.lat !== null && v.lon !== null; }).map(function (v) { return { lat: v.lat, lon: v.lon, exact: false, sub: (v.omschrijving ? v.omschrijving + ' · ' : '') + 'plaats bij benadering' }; });
     if (!pts.length) { var g = psPlaats(x.plaats) || (x.vestigingen || []).map(function (v) { return psPlaats(v.plaats); }).filter(Boolean)[0] || null; if (g) pts = [{ lat: g.lat, lon: g.lon, exact: false, sub: 'plaats bij benadering' }]; }
     var afst = null;
     if (straal !== null && f.centrum) {
-      if (!pts.length) { buiten.locatie++; return; }
-      afst = Math.min.apply(null, pts.map(function (q) { return psAfstandKm(f.centrum, q); }));
-      if (afst > straal) return;
+      crit++;
+      if (!pts.length) onb.push('locatie');
+      else { afst = Math.min.apply(null, pts.map(function (q) { return psAfstandKm(f.centrum, q); })); if (afst > straal) return; past++; }
     }
-    rel.push(x); x._afstand = afst;
+    // Pas tellen als de relatie in de selectie blijft (anders zou de melding relaties buiten het filter meetellen).
+    onb.forEach(function (k) { onbekendTel[{ 'soort kantoor': 'type', omzet: 'omzet', medewerkers: 'omvang', locatie: 'locatie' }[k]]++; });
+    rel.push(x); x._afstand = afst; x._onbekend = onb; x._crit = crit; x._past = past;
     locatie[x.id] = pts.length ? (pts[0].exact ? 'adres' : 'benaderd') : '';
-    (x.vestigingen || []).filter(function (v) { return v.geo_status !== 'gevonden'; }).forEach(function (v) { nietOpKaart.push({ naam: x.naam, v: v }); });
+    (x.vestigingen || []).filter(function (v) { return v.geo_status !== 'gevonden' && v.geo_status !== 'bron'; }).forEach(function (v) { nietOpKaart.push({ naam: x.naam, v: v }); });
     if (!pts.length) zonder.push(x);
     pts.forEach(function (q) { punten.push({ soort: q.exact ? 'exact' : 'benaderd', id: x.id, naam: x.naam, plaats: x.plaats || '', lat: q.lat, lon: q.lon, sub: q.sub, rol: rol, type: rol.koop && rol.verkoop ? 'beide' : rol.koop ? 'koper' : rol.verkoop ? 'verkoper' : 'geen' }); });
   });
@@ -461,7 +587,7 @@ function psKaartData() {
       punten.push({ soort: 'kandidaat', id: k.id, traject: m.traject_id, mandaat: m.naam || '', naam: k.naam, plaats: k.plaats || '', lat: g.lat, lon: g.lon, sub: 'potentiële match voor ' + (m.naam || 'mandaat'), type: 'match' });
     });
   });
-  return { rel: rel, punten: punten, zonder: zonder, nietOpKaart: nietOpKaart, locatie: locatie, buiten: buiten };
+  return { rel: rel, punten: punten, zonder: zonder, nietOpKaart: nietOpKaart, locatie: locatie, onbekend: onbekendTel };
 }
 function psKaartHtml() {
   var o = PS.kaart;
@@ -475,19 +601,23 @@ function psKaartHtml() {
     + '<label>Ga naar <input list="ps-gebieden" data-testid="ps-kaart-ganaar" placeholder="" aria-label="Ga naar provincie, regio, gemeente of plaats" onchange="psGaNaar(this.value)"></label><datalist id="ps-gebieden">' + Object.keys(gb).sort().map(function (k) { return '<option value="' + wrEsc(k) + '">'; }).join('') + '</datalist>'
     + sel('straal', 'Straal', [['', 'Geen'], ['10', '10 km'], ['25', '25 km'], ['50', '50 km'], ['100', '100 km']], f.straal)
     + '<label>Zoek op naam of plaats <input type="search" data-testid="ps-kaart-zoek" value="' + wrEsc(f.zoek || '') + '" onchange="psKf().zoek=this.value;psKaartNaFilter()"></label>'
+    + sel('type', 'Soort kantoor', [['alle', 'Alle soorten'], ['accountantskantoor', 'Accountantskantoor'], ['administratiekantoor', 'Administratiekantoor'], ['beide', 'Beide']], f.type || 'alle')
     + sel('kans', 'Kans', [['alle', 'Alle relaties'], ['verkoop', 'Verkoop'], ['koop', 'Koop']], f.kans)
     + sel('profiel', 'Profiel', [['alle', 'Alle'], ['verkoop', 'Met verkoopprofiel'], ['koop', 'Met koopprofiel']], f.profiel)
     + inp('omzetMin', 'Omzet vanaf (€)', f.omzetMin) + inp('omzetMax', 'Omzet tot (€)', f.omzetMax)
     + inp('mwMin', 'Medewerkers vanaf', f.mwMin) + inp('mwMax', 'Medewerkers tot', f.mwMax)
     + inp('dienst', 'Dienstverlening', f.dienst, 'search')
     + '<label class="ps-kf-vink"><input type="checkbox"' + (PS.kandidatenOpKaart ? ' checked' : '') + ' onchange="PS.kandidatenOpKaart=this.checked;psLaad();psTeken()"> Potentiële matches tonen</label>'
-    + '<button type="button" class="btn-outline wr-klein" onclick="psKfWis()">Filters wissen</button></div>';
+    + sel('sort', 'Sorteren', [['afstand', 'Op afstand'], ['overeenkomst', 'Op overeenkomst'], ['naam', 'Op naam']], f.sort || 'afstand')
+    + '<button type="button" class="btn-outline wr-klein" onclick="psKfWis()">Filters wissen</button>'
+    + '<button type="button" class="btn-outline wr-klein" data-testid="ps-kaart-print" onclick="window.print()">Printen</button></div>' + psZpHtml();
   if (f.straal && f.centrum) h += '<div class="wr-sub" data-testid="ps-kaart-straal">Straal ' + wrEsc(f.straal) + ' km rond ' + wrEsc(f.centrum.naam || 'het kaartmidden') + '.</div>';
   var bt = [];
-  if (d.buiten.omzet) bt.push(d.buiten.omzet + ' zonder omzetgegevens');
-  if (d.buiten.omvang) bt.push(d.buiten.omvang + ' zonder aantal medewerkers');
-  if (d.buiten.locatie) bt.push(d.buiten.locatie + ' zonder locatie');
-  if (bt.length) h += '<div class="wr-sub" data-testid="ps-kaart-onbekend">Buiten dit filter omdat het gegeven ontbreekt: ' + bt.join(', ') + '. Vul het profiel van de relatie aan om ze mee te nemen.</div>';
+  if (d.onbekend.type) bt.push(d.onbekend.type + ' met onbekende soort kantoor');
+  if (d.onbekend.omzet) bt.push(d.onbekend.omzet + ' met onbekende omzet');
+  if (d.onbekend.omvang) bt.push(d.onbekend.omvang + ' met onbekend aantal medewerkers');
+  if (d.onbekend.locatie) bt.push(d.onbekend.locatie + ' met onbekende locatie');
+  if (bt.length) h += '<div class="wr-sub" data-testid="ps-kaart-onbekend">Wel getoond, gegeven onbekend: ' + bt.join(', ') + '. Een onbekend gegeven sluit niemand uit; vul het profiel aan voor een scherpere selectie.</div>';
   h += '<div class="ps-kaart-grid"><div class="ps-kaart-links"><div class="ps-map" id="ps-map" data-testid="ps-kaart" tabindex="0" role="application" aria-label="Kaart van je relaties. Gebruik plus en min om te zoomen en de pijltjestoetsen om te verschuiven.">'
     + '<div class="ps-map-laag" id="ps-map-laag"><div id="ps-map-tegels"></div><svg class="ps-map-over" id="ps-map-over"></svg><div id="ps-map-punten"></div></div>'
     + '<div class="ps-map-knoppen"><button type="button" aria-label="Inzoomen" data-testid="ps-kaart-in" onclick="psZoom(1)">+</button><button type="button" aria-label="Uitzoomen" data-testid="ps-kaart-uit" onclick="psZoom(-1)">−</button><button type="button" aria-label="Zoom naar de resultaten" title="Zoom naar de resultaten" data-testid="ps-kaart-fit" onclick="psKaartFit()">⤢</button></div>'
@@ -498,9 +628,16 @@ function psKaartHtml() {
   if (!d.rel.length) h += '<div class="wr-leeg">Geen relaties in deze selectie.</div>';
   else {
     var soort = function (r) { return r && r.koop && r.verkoop ? 'Koop en verkoop' : r && r.koop ? 'Koop' : r && r.verkoop ? 'Verkoop' : 'Geen kans'; };
-    var srt = d.rel.slice().sort(function (a, b) { return (a._afstand !== null && b._afstand !== null ? a._afstand - b._afstand : 0) || String(a.plaats || '').localeCompare(String(b.plaats || ''), 'nl') || String(a.naam).localeCompare(String(b.naam), 'nl'); });
-    h += '<div class="wr-tabel-wrap ps-kaart-lijstwrap"><table class="wr-tabel" data-testid="ps-kaart-lijst"><thead><tr><th>Relatie</th><th>Plaats</th><th>Kans</th>' + (f.straal && f.centrum ? '<th>Afstand</th>' : '') + '<th>Locatie</th></tr></thead><tbody>'
-      + srt.map(function (x) { return '<tr' + (PS.kaartSel && PS.kaartSel.id === x.id ? ' class="ps-rij-sel"' : '') + '><td><button type="button" class="wr-link" data-id="' + wrEsc(x.id) + '" onclick="psKaartKies(\'rel\',this.dataset.id,true)">' + wrEsc(x.naam) + '</button></td><td>' + wrEsc(x.plaats || '') + '</td><td>' + soort(x.rol) + '</td>' + (f.straal && f.centrum ? '<td class="ps-getal">' + (x._afstand !== null ? Math.round(x._afstand) + ' km' : '') + '</td>' : '') + '<td>' + (d.locatie[x.id] === 'adres' ? 'adres' : d.locatie[x.id] === 'benaderd' ? 'plaats' : 'nee') + '</td></tr>'; }).join('')
+    var opAfst = function (a, b) { return a._afstand !== null && b._afstand !== null ? a._afstand - b._afstand : (a._afstand === null) - (b._afstand === null); };
+    var opNaam = function (a, b) { return String(a.naam).localeCompare(String(b.naam), 'nl'); };
+    var srt = d.rel.slice().sort(function (a, b) {
+      if (f.sort === 'naam') return opNaam(a, b);
+      if (f.sort === 'overeenkomst') return (b._past - a._past) || (a._onbekend.length - b._onbekend.length) || opAfst(a, b) || opNaam(a, b);
+      return opAfst(a, b) || String(a.plaats || '').localeCompare(String(b.plaats || ''), 'nl') || opNaam(a, b);
+    });
+    var typeKort = { accountantskantoor: 'Accountants', administratiekantoor: 'Administratie', beide: 'Beide' };
+    h += '<div class="wr-tabel-wrap ps-kaart-lijstwrap"><table class="wr-tabel" data-testid="ps-kaart-lijst"><thead><tr><th>Relatie</th><th>Plaats</th><th>Kans</th>' + (f.straal && f.centrum ? '<th>Afstand</th>' : '') + '<th>Past</th></tr></thead><tbody>'
+      + srt.map(function (x) { return '<tr' + (PS.kaartSel && PS.kaartSel.id === x.id ? ' class="ps-rij-sel"' : '') + '><td><button type="button" class="wr-link" data-id="' + wrEsc(x.id) + '" onclick="psKaartKies(\'rel\',this.dataset.id,true)">' + wrEsc(x.naam) + '</button><div class="wr-sub">' + ((x.profiel || {}).kantoortype ? typeKort[x.profiel.kantoortype] : 'soort onbekend') + '</div></td><td>' + wrEsc(x.plaats || '') + '<div class="wr-sub">op kaart: ' + (d.locatie[x.id] === 'adres' ? 'adres' : d.locatie[x.id] === 'benaderd' ? 'plaats' : 'nee') + '</div></td><td>' + soort(x.rol) + '</td>' + (f.straal && f.centrum ? '<td class="ps-getal">' + (x._afstand !== null ? Math.round(x._afstand) + ' km' : '<span class="wr-sub">onbekend</span>') + '</td>' : '') + '<td>' + (x._crit ? x._past + ' van ' + x._crit : '') + (x._onbekend.length ? '<div class="wr-sub" data-testid="ps-kaart-rij-onbekend">onbekend: ' + wrEsc(x._onbekend.join(', ')) + '</div>' : '') + '</td></tr>'; }).join('')
       + '</tbody></table></div>';
   }
   if (d.nietOpKaart.length) h += '<details data-testid="ps-niet-op-kaart"><summary class="wr-h3">Adres niet op de kaart (' + d.nietOpKaart.length + ')</summary>' + d.nietOpKaart.map(function (x) { return '<div class="wr-regel">' + wrEsc(x.naam) + (x.v.omschrijving ? ' · ' + wrEsc(x.v.omschrijving) : '') + '<div class="wr-sub">' + wrEsc(PS_GEO_STATUS[x.v.geo_status] || x.v.geo_status || '') + '</div></div>'; }).join('') + '</details>';
@@ -528,6 +665,7 @@ function psKaartKaartje(d) {
     + '<div class="ps-acties"><button type="button" class="btn wr-klein" data-testid="ps-kaart-open" data-id="' + wrEsc(x.id) + '" onclick="wrToon(\'mijnrel\');wrOpenRelatie(this.dataset.id)">Relatie openen</button>'
     + '<button type="button" class="btn-outline wr-klein" data-testid="ps-kaart-gesprek" data-id="' + wrEsc(x.id) + '" data-n="' + wrEsc(x.naam) + '" onclick="bvOpen({organisatie_id:this.dataset.id,organisatie_naam:this.dataset.n})">Gesprek vastleggen</button>'
     + '<button type="button" class="btn-outline wr-klein" data-testid="ps-kaart-actie" data-n="' + wrEsc(x.naam) + '" onclick="psMatchActie(\'\',this.dataset.n)">+ Actie</button></div>'
+    + psQmKaartForm(x)
     + (mandaten.length ? '<form class="ps-acties" data-testid="ps-kaart-match" data-id="' + wrEsc(x.id) + '" onsubmit="return psKaartMatch(event,this)"><label>Match maken met mandaat <select name="traject" required><option value="">Kies een verkoopmandaat</option>' + mandaten.map(function (t) { return '<option value="' + wrEsc(t.id) + '">' + wrEsc(t.kantoor_naam || t.id) + '</option>'; }).join('') + '</select></label><button type="submit" class="btn-outline wr-klein">Op longlist zetten</button></form>' : '<div class="wr-sub">Match maken: je hebt geen lopend verkoopmandaat.</div>')
     + '</div>';
 }
