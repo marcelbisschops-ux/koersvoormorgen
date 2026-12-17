@@ -207,7 +207,7 @@ test('kantoorcockpit: schakelaar Kantoor | Mijn werkruimte en alle onderdelen be
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Kantoor');
   await expect(page.locator('.wr-titel').first()).toHaveText('Kantoordashboard');
   expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Commercie', 'Operatie', 'Financiën', 'Kantoorbeheer']);
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Dashboard', 'Leads en cold calling', 'Relaties en matching', 'Trajecten', 'OHW-overleg', 'Pipeline en forecast', 'Medewerkers, rechten en modules', 'Koppelingen', 'Kennisbank']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Dashboard', 'Leads en cold calling', 'Relaties en matching', 'Trajecten', 'OHW-overleg', 'Pipeline en forecast', 'Facturen', 'Medewerkers, rechten en modules', 'Koppelingen', 'Kennisbank']);
   await expect(page.locator('.wr-nav-knop', { hasText: 'Kennisbank' })).toHaveCount(1);
   for (const [k, titel] of [['OHW-overleg', 'OHW-overleg'], ['Leads en cold calling', 'Leads en cold calling'], ['Relaties en matching', 'Relaties en matching'], ['Trajecten', 'Trajecten'], ['Medewerkers, rechten en modules', 'Kantoorbeheer'], ['Koppelingen', 'Koppelingen'], ['Kennisbank', 'Kennisbank']]) {
     await nav(page, k);

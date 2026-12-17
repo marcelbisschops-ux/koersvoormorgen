@@ -6,7 +6,7 @@
 function wrBeginStaat() { return { modus: 'mijn', navDicht: {}, kfase: null, kdash: null, overleg: null, mijn: null, cockpit: null, koppeling: null, koppelingFout: null, kennis: null, pc: null, pcScen: {}, pcJaar: null, pcOpen: {}, pcHist: {}, pcImp: null, open: {}, filter: { eigenaar: '', persoon: '', fase: null, status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
 var WR = wrBeginStaat();
 // ACCEPT-020 review F-1: bij uitloggen alle gecachte werkruimtegegevens wissen (geen gegevens van de vorige gebruiker).
-function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); if (typeof ckReset === 'function') ckReset(); if (typeof ldReset === 'function') ldReset(); }
+function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); if (typeof ckReset === 'function') ckReset(); if (typeof ldReset === 'function') ldReset(); if (typeof fcReset === 'function') fcReset(); }
 var WR_STATUS = { groen: ['Op koers', 'wr-groen'], geel: ['Aandacht', 'wr-oranje'], rood: ['Blokkade', 'wr-rood'] };
 var WR_SOORT = { actie: 'Actie', blokkade: 'Blokkade', info: 'Ontbrekende informatie' };
 var WR_KSOORT = { werkinstructie: 'Werkinstructie', template: 'Model of template', clausule: 'Clausule', vraag: 'Vraag aan collega’s', lessons: 'Lessons learned', dd_inzicht: 'DD-inzicht', onderhandeling: 'Onderhandeling', notitie: 'Notitie', besluit: 'Besluit' };
@@ -42,7 +42,7 @@ function wrStatusLabel(s) { var x = WR_STATUS[s] || [s, 'wr-grijs']; return '<sp
 // met uitklapbare groepen. Alleen schermen die echt bestaan staan in het menu; er zijn geen lege knoppen.
 var WR_MENU = {
   kantoor: [[null, [['kdash', 'Dashboard']]], ['Commercie', [['leads', 'Leads en cold calling'], ['relaties', 'Relaties en matching']]], ['Operatie', [['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg']]],
-    ['Financiën', [['cockpit', 'Pipeline en forecast']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
+    ['Financiën', [['cockpit', 'Pipeline en forecast'], ['facturen', 'Facturen']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
   // ACCEPT-019 (adv-persoonlijk.js): persoonlijke onderdelen als eigen menu-items (p-<tab>).
   // ACCEPT-UX-0412 (04-12-2026): persoonlijke navigatie vanuit het dagelijkse werk; notities, script en landkaart ondersteunend,
   // kennisbank alleen in de kantoorwerkruimte.
@@ -89,6 +89,7 @@ function wrToon(v) {
   // UX-11: een melding hoort bij het scherm waarop hij ontstond en verdwijnt bij navigatie (ook in Mijn werkruimte en de cockpit).
   WR.melding = null; if (typeof PS !== 'undefined' && PS) PS.melding = null; if (typeof CK !== 'undefined' && CK) { CK.melding = null; CK.actie = false; CK.voorinvul = null; }
   if (v === 'leads' || v === 'mijnleads') { ldToon(v === 'mijnleads'); return; }
+  if (v === 'facturen') { fcToon(); return; } // P1-BILL-1, adv-facturen.js
   if (v === 'dashboard') { renderDashboard('vandaag'); return; }
   if (v === 'trajecten') { renderDashboard('trajecten'); return; }
   if (v === 'mtrajecten') { renderDashboard('mtrajecten'); return; }
@@ -461,6 +462,8 @@ function wrHonTeken(tid, r) {
         + '<td><button type="button" class="wr-link" onclick="wrHonPost(null,\'' + t + '\',\'/mna/honorarium/onderdeel\',{id:\'' + wrEsc(o.id) + '\',rev:' + o.rev + ',verwijder:true})">Verwijderen</button></td></tr>';
     }).join('') + '<tr><td colspan="2"><strong>Totaal</strong>' + (b.totaal.onvolledig ? '<div class="wr-sub">Niet alle onderdelen zijn te berekenen.</div>' : '') + '</td><td><strong>' + wrEsc(wrHonEuro(b.totaal.verschuldigd)) + '</strong></td><td>' + wrEsc(wrHonEuro(b.totaal.gefactureerd)) + '</td><td>' + wrEsc(wrHonEuro(b.totaal.ontvangen)) + '</td><td><strong>' + wrEsc(wrHonEuro(b.totaal.nog_te_factureren)) + '</strong></td><td><strong>' + wrEsc(wrHonEuro(b.totaal.nog_te_ontvangen)) + '</strong></td><td><strong>' + wrEsc(wrHonEuro(b.totaal.openstaand)) + '</strong></td><td></td></tr></tbody></table></div>'
     : '<div class="wr-leeg">Nog geen vergoedingsonderdelen.</div>';
+  // P1-BILL-1: factuur maken vanuit de opdracht (adv-facturen.js); de server bepaalt wat te factureren is en wie mag.
+  if (b.totaal.nog_te_factureren > 0) h += '<div><button type="button" class="btn btn-sm" data-testid="hon-factuur" onclick="fcNieuw(\'' + t + '\')">Factuur maken (' + wrEsc(wrHonEuro(b.totaal.nog_te_factureren)) + ' te factureren)</button></div>';
   h += '<div id="wr-hon-std-' + t + '"><button type="button" class="wr-link" data-testid="hon-standaard" onclick="wrHonStandaard(\'' + t + '\')">Standaardhonorarium van je kantoor overnemen</button></div>';
   h += '<form class="wr-form" onsubmit="return wrHonOnderdeel(event,\'' + t + '\')"><select name="soort" aria-label="Soort vergoeding">' + Object.keys(WR_HON_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_HON_SOORT[k] + '</option>'; }).join('') + '</select>'
     + '<select name="grondslag" aria-label="Grondslag succesfee"><option value="vast">Vast bedrag</option><option value="percentage">Percentage van de transactiewaarde</option></select>'
@@ -481,7 +484,8 @@ function wrHonTeken(tid, r) {
   h += '<h4 class="wr-h3">Facturen en betalingen</h4>' + (d.boekingen.length ? '<ul class="wr-besl">' + d.boekingen.map(function (k) {
     var o = d.onderdelen.filter(function (x) { return x.id === k.onderdeel_id; })[0];
     return '<li>' + wrEsc(wrDatum(k.datum)) + ' · ' + ({ factuur: 'Factuur', creditnota: 'Creditnota', betaling: 'Betaling', voorschot: 'Voorschot', terugbetaling: 'Terugbetaling' }[k.soort] || k.soort) + ' ' + wrEsc(wrHonEuro(k.bedrag)) + ' · ' + wrEsc(o ? WR_HON_SOORT[o.soort] : 'onderdeel') + (k.referentie ? ' · ' + wrEsc(k.referentie) : '')
-      + ' <button type="button" class="wr-link" onclick="wrHonPost(null,\'' + t + '\',\'/mna/honorarium/boeking\',{verwijder_id:\'' + wrEsc(k.id) + '\'})">Verwijderen</button></li>';
+      // P1-BILL-1: een boeking uit een KVM-factuur hoort bij dat document; corrigeren gaat via Facturen.
+      + (k.uit_factuur ? ' <span class="wr-sub">uit Facturen</span></li>' : ' <button type="button" class="wr-link" onclick="wrHonPost(null,\'' + t + '\',\'/mna/honorarium/boeking\',{verwijder_id:\'' + wrEsc(k.id) + '\'})">Verwijderen</button></li>');
   }).join('') + '</ul>' : '<div class="wr-leeg">Nog geen facturen of betalingen.</div>')
     + (d.onderdelen.length ? '<form class="wr-form" onsubmit="return wrHonBoeking(event,\'' + t + '\')"><select name="onderdeel_id" aria-label="Vergoedingsonderdeel">' + d.onderdelen.map(function (o) { return '<option value="' + wrEsc(o.id) + '">' + wrEsc(WR_HON_SOORT[o.soort] || o.soort) + '</option>'; }).join('') + '</select>'
       + '<select name="soort" aria-label="Factuur of betaling"><option value="factuur">Factuur</option><option value="creditnota">Creditnota</option><option value="betaling">Betaling (van een factuur)</option><option value="voorschot">Voorschot (vooruitbetaling)</option><option value="terugbetaling">Terugbetaling</option></select><input name="datum" type="date" required aria-label="Datum">'
