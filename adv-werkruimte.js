@@ -6,7 +6,7 @@
 function wrBeginStaat() { return { modus: 'mijn', navDicht: {}, kfase: null, kdash: null, overleg: null, mijn: null, cockpit: null, koppeling: null, koppelingFout: null, kennis: null, pc: null, pcScen: {}, pcJaar: null, pcOpen: {}, pcHist: {}, pcImp: null, open: {}, filter: { eigenaar: '', persoon: '', fase: null, status: '', type: '', zoek: '', sort: 'status', van: '', tot: '' }, kfilter: { q: '', soort: '', type: '' }, melding: null, bezig: false, afronding: null, delen: null, nieuwKennis: false }; }
 var WR = wrBeginStaat();
 // ACCEPT-020 review F-1: bij uitloggen alle gecachte werkruimtegegevens wissen (geen gegevens van de vorige gebruiker).
-function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); if (typeof ckReset === 'function') ckReset(); }
+function wrReset() { WR = wrBeginStaat(); if (typeof psReset === 'function') psReset(); if (typeof ckReset === 'function') ckReset(); if (typeof ldReset === 'function') ldReset(); }
 var WR_STATUS = { groen: ['Op koers', 'wr-groen'], geel: ['Aandacht', 'wr-oranje'], rood: ['Blokkade', 'wr-rood'] };
 var WR_SOORT = { actie: 'Actie', blokkade: 'Blokkade', info: 'Ontbrekende informatie' };
 var WR_KSOORT = { werkinstructie: 'Werkinstructie', template: 'Model of template', clausule: 'Clausule', vraag: 'Vraag aan collega’s', lessons: 'Lessons learned', dd_inzicht: 'DD-inzicht', onderhandeling: 'Onderhandeling', notitie: 'Notitie', besluit: 'Besluit' };
@@ -41,15 +41,15 @@ function wrStatusLabel(s) { var x = WR_STATUS[s] || [s, 'wr-grijs']; return '<sp
 // Herinrichting 03-12-2026 (ontwerpvoorstel, GO Marcel): twee werkruimtes op één account (Kantoor | Mijn werkruimte)
 // met uitklapbare groepen. Alleen schermen die echt bestaan staan in het menu; er zijn geen lege knoppen.
 var WR_MENU = {
-  kantoor: [[null, [['kdash', 'Dashboard']]], ['Commercie', [['relaties', 'Relaties, leads en matching']]], ['Operatie', [['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg']]],
+  kantoor: [[null, [['kdash', 'Dashboard']]], ['Commercie', [['leads', 'Leads en cold calling'], ['relaties', 'Relaties en matching']]], ['Operatie', [['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg']]],
     ['Financiën', [['cockpit', 'Pipeline en forecast']]], ['Kantoorbeheer', [['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']]]],
   // ACCEPT-019 (adv-persoonlijk.js): persoonlijke onderdelen als eigen menu-items (p-<tab>).
   // ACCEPT-UX-0412 (04-12-2026): persoonlijke navigatie vanuit het dagelijkse werk; notities, script en landkaart ondersteunend,
   // kennisbank alleen in de kantoorwerkruimte.
-  mijn: [[null, [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst']]],
+  mijn: [[null, [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnleads', 'Mijn leads'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst']]],
     ['Hulpmiddelen', [['p-kaart', 'Landkaart'], ['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']]]]
 };
-function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnrel' || actief === 'gesprekken' || actief === 'mtrajecten' || actief === 'macties' || /^p-/.test(actief) ? 'mijn' : 'kantoor'; }
+function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnrel' || actief === 'mijnleads' || actief === 'gesprekken' || actief === 'mtrajecten' || actief === 'macties' || /^p-/.test(actief) ? 'mijn' : 'kantoor'; }
 function wrNav(actief) {
   var modus = WR.modus = wrModusVan(actief);
   var knop = function (i) { return '<button type="button" class="wr-nav-knop' + (i[0] === actief ? ' wr-nav-actief' : '') + '"' + (i[0] === actief ? ' aria-current="page"' : '') + ' onclick="wrToon(\'' + i[0] + '\')">' + i[1] + '</button>'; };
@@ -57,12 +57,13 @@ function wrNav(actief) {
   var logo = typeof advLogoUrl === 'function' ? advLogoUrl() : '';
   var h = '<div class="wr-schil"><aside class="wr-nav" aria-label="Hoofdnavigatie">'
     + (logo ? '<div class="kvm-kantoorlogo kvm-kantoorlogo--wr"><img src="' + logo.replace(/&/g, '&amp;') + '" alt="Logo ' + esc((G.branding && G.branding.brand_naam) || G.bedrijf || '') + '"></div>' : '')
-    + '<div class="wr-wissel" role="group" aria-label="Werkruimte">'
+    + '<div class="wr-wissel" role="group" aria-label="Werkruimte"' + (G.alleenLeads ? ' style="display:none"' : '') + '>'
     + '<button type="button" class="wr-wissel-knop' + (modus === 'kantoor' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'kantoor') + '" onclick="wrToon(\'kdash\')">Kantoor</button>'
     + '<button type="button" class="wr-wissel-knop' + (modus === 'mijn' ? ' wr-wissel-aan' : '') + '" aria-pressed="' + (modus === 'mijn') + '" onclick="wrToon(\'dashboard\')">Mijn werkruimte</button></div>';
   // KVM-055: het testcentrum staat alleen in het menu als er een testprogramma is toegewezen.
   if (typeof KVM_TC !== 'undefined') h += KVM_TC.menuHtml(actief === 'testcentrum');
-  WR_MENU[modus].forEach(function (g) {
+  // KVM-041: wie alleen leads mag doen, ziet alleen dat onderdeel (de backend weigert al het andere).
+  (G.alleenLeads ? [[null, [['mijnleads', 'Mijn leads']]]] : WR_MENU[modus]).forEach(function (g) {
     if (!g[0]) { h += g[1].map(knop).join(''); return; }
     // Op een smal scherm zijn de groepen standaard ingeklapt (behalve die van het actieve scherm); wat je zelf open- of
     // dichtklapt blijft zo staan.
@@ -80,13 +81,14 @@ function wrHdr() {
     + '<button class="btn-outline" onclick="renderAdvHandleiding()">&#128214; Handleiding</button>'
     + '<a class="btn-outline" href="/platform/beveiliging-en-gegevens" target="_blank" rel="noopener" style="text-decoration:none">&#128274; Beveiliging &amp; continuïteit</a>'
     + (typeof legMijDitUitAdv === 'function' ? '<button class="btn-outline" data-leg-uit="dashboard" onclick="legMijDitUitAdv(\'traject\')" title="Uitleg bij dit scherm in de handleiding">&#10067; Leg mij dit uit</button>' : '')
-    + (typeof renderHuisstijlModal === 'function' ? '<button class="btn-outline" onclick="renderHuisstijlModal()">&#127912; Huisstijl</button>' : '')
-    + (!G.isTester && typeof renderKostenModal === 'function' ? '<button class="btn-outline" onclick="renderKostenModal()">&#128176; Kosten</button>' : '')
+    + (!G.alleenLeads && typeof renderHuisstijlModal === 'function' ? '<button class="btn-outline" onclick="renderHuisstijlModal()">&#127912; Huisstijl</button>' : '')
+    + (!G.isTester && !G.alleenLeads && typeof renderKostenModal === 'function' ? '<button class="btn-outline" onclick="renderKostenModal()">&#128176; Kosten</button>' : '')
     + '<button class="btn-outline" onclick="doLogout()">Uitloggen</button></div></div>';
 }
 function wrToon(v) {
   // UX-11: een melding hoort bij het scherm waarop hij ontstond en verdwijnt bij navigatie (ook in Mijn werkruimte en de cockpit).
   WR.melding = null; if (typeof PS !== 'undefined' && PS) PS.melding = null; if (typeof CK !== 'undefined' && CK) { CK.melding = null; CK.actie = false; CK.voorinvul = null; }
+  if (v === 'leads' || v === 'mijnleads') { ldToon(v === 'mijnleads'); return; }
   if (v === 'dashboard') { renderDashboard('vandaag'); return; }
   if (v === 'trajecten') { renderDashboard('trajecten'); return; }
   if (v === 'mtrajecten') { renderDashboard('mtrajecten'); return; }
@@ -1132,7 +1134,7 @@ function wrKennisDelen(e, id) {
 }
 
 
-// ── ACCEPT-020: Relaties, leads en matching ──
+// ── ACCEPT-020: Relaties en matching ──
 // Bestaande relatielaag (worker/38, P1-REL-1): organisaties, contactpersonen, kansen (leads) en activiteiten. De toegang
 // (module crm per kantoor, crm_toegang per account) bepaalt de backend; dit scherm toont en roept aan. Zoekopdrachten
 // (koopmandaten) zijn het bestaande blok uit adv.html (zoekopdrachtenBlok/toonZoekopdrachten), in een eigen container die
@@ -1153,7 +1155,7 @@ function wrTekenRelaties() {
     return;
   }
   var mijn = WR.rel && WR.rel.modus === 'mijn';
-  wrPagina(mijn ? 'mijnrel' : 'relaties', '<div class="wr-kop"><h1 class="wr-titel">' + (mijn ? 'Mijn relaties' : 'Relaties, leads en matching') + '</h1><div class="wr-sub">' + (mijn ? 'Relaties waarvoor jij verantwoordelijk bent, uit het centrale relatiebestand van het kantoor. Een relatie die je hier toevoegt, staat ook in de kantoorcockpit.' : 'Alle relaties van het kantoor, met kansen en de zoekopdrachten van kopers. Een nieuwe kans start als lead.') + '</div></div>'
+  wrPagina(mijn ? 'mijnrel' : 'relaties', '<div class="wr-kop"><h1 class="wr-titel">' + (mijn ? 'Mijn relaties' : 'Relaties en matching') + '</h1><div class="wr-sub">' + (mijn ? 'Relaties waarvoor jij verantwoordelijk bent, uit het centrale relatiebestand van het kantoor. Een relatie die je hier toevoegt, staat ook in de kantoorcockpit.' : 'Alle relaties van het kantoor, met kansen en de zoekopdrachten van kopers. Een nieuwe kans start als lead.') + '</div></div>'
     + '<div id="wr-rel-inhoud">' + wrRelatiesInhoud() + '</div>'
     + '<h2 class="wr-h">Matching: zoekopdrachten van kopers</h2><div id="wr-rel-km">' + (typeof zoekopdrachtenBlok === 'function' ? zoekopdrachtenBlok() : '') + '</div>');
   if (typeof toonZoekopdrachten === 'function') toonZoekopdrachten();
@@ -1458,7 +1460,7 @@ var WR_RECHTEN = [
   ['Kans op uitval per opdracht', 'zien en invullen', 'volgens het financiële recht, in Pipeline en forecast'],
   ['Koppeling met het financiële pakket', 'beheren', 'geen toegang'],
   ['Medewerkers', 'uitnodigen, wijzigen, deactiveren met overdracht', 'alleen zichzelf zien'],
-  ['Relaties, leads en matching', 'volgens de toegang per medewerker hieronder', 'volgens de toegang per medewerker hieronder']
+  ['Relaties en matching', 'volgens de toegang per medewerker hieronder', 'volgens de toegang per medewerker hieronder']
 ];
 // Werkverdeling per medewerker uit het OHW-overleg: opdrachten op naam (verantwoordelijke_id) en open acties (eigenaar_id).
 // Telt op id, nooit op naam; ontbreekt het overleg, dan staat er onbekend.
@@ -1544,7 +1546,7 @@ function wrMedOpties(lijst, gekozen) { return lijst.map(function (k) { return '<
 var WR_MED_ROLLEN = [['lid', 'Medewerker'], ['eigenaar', 'Kantooreigenaar']];
 var WR_MED_FIN = [['geen', 'Geen toegang'], ['inzage', 'Inzage'], ['mutatie', 'Inzage en wijzigen']];
 function wrMedFinTekst(v) { var o = WR_MED_FIN.filter(function (x) { return x[0] === v; })[0]; return o ? o[1] : '—'; }
-var WR_MED_TOEGANG = [['team', 'Alle relaties van het kantoor'], ['beheer', 'Alle relaties, ook toewijzen'], ['eigen', 'Alleen eigen relaties'], ['geen', 'Geen toegang']];
+var WR_MED_TOEGANG = [['team', 'Alle relaties van het kantoor'], ['beheer', 'Alle relaties, ook toewijzen'], ['eigen', 'Alleen eigen relaties'], ['leads', 'Alleen toegewezen leads (beller)'], ['geen', 'Geen toegang']];
 function wrMedBeheerHtml() {
   var m = WR.medBeheer;
   if (!m) return '<div class="wr-sub">Medewerkersbeheer wordt geladen…</div>';
@@ -1556,11 +1558,11 @@ function wrMedBeheerHtml() {
     + '<label>Relaties <select name="relatietoegang">' + wrMedOpties(WR_MED_TOEGANG, 'team') + '</select></label>'
     + '<label>Financiën van het kantoor <select name="financien">' + wrMedOpties(WR_MED_FIN, 'geen') + '</select></label>'
     + '<button type="submit" class="btn-primary wr-klein">Uitnodiging versturen</button></form>'
-    + '<div class="wr-sub">De collega krijgt een e-mail om een wachtwoord in te stellen en werkt daarna in jullie kantoor. Met Beheren wijzig je naam, rol en toegang tot relaties en financiën, of deactiveer je een medewerker. Modules gelden voor het hele kantoor; die zet Bisschops Financing aan of uit.</div>';
+    + '<div class="wr-sub">De collega krijgt een e-mail om een wachtwoord in te stellen en werkt daarna in jullie kantoor. Met Beheren wijzig je naam, rol en toegang tot relaties en financiën, of deactiveer je een medewerker. Een beller met Alleen toegewezen leads ziet geen relaties, trajecten of cijfers van het kantoor. Modules gelden voor het hele kantoor; die zet Bisschops Financing aan of uit.</div>';
 }
 function wrMedWerkTekst(w) {
   if (!w) return 'onbekend';
-  var d = [['opdrachten', 'lopende opdracht', 'lopende opdrachten'], ['koopmandaten', 'koopmandaat', 'koopmandaten'], ['relaties', 'relatie', 'relaties'], ['kansen', 'kans', 'kansen'], ['acties', 'open actie', 'open acties']]
+  var d = [['opdrachten', 'lopende opdracht', 'lopende opdrachten'], ['koopmandaten', 'koopmandaat', 'koopmandaten'], ['relaties', 'relatie', 'relaties'], ['kansen', 'kans', 'kansen'], ['leads', 'lead', 'leads'], ['acties', 'open actie', 'open acties']]
     .filter(function (k) { return w[k[0]]; }).map(function (k) { return w[k[0]] + ' ' + (w[k[0]] === 1 ? k[1] : k[2]); });
   return d.length ? d.join(', ') : 'geen lopend werk';
 }
@@ -1583,7 +1585,7 @@ function wrMedFormHtml(id) {
     h += '<div class="wr-sub">Je kunt jezelf niet deactiveren. Laat dit een andere kantooreigenaar doen.</div>';
   } else {
     var anderen = (m.medewerkers || []).filter(function (y) { return y.id !== x.id && y.status === 'actief'; });
-    var werk = x.werk, heeftWerk = werk && (werk.opdrachten + werk.koopmandaten + werk.relaties + werk.kansen + werk.acties) > 0;
+    var werk = x.werk, heeftWerk = werk && (werk.opdrachten + werk.koopmandaten + werk.relaties + werk.kansen + (werk.leads || 0) + werk.acties) > 0;
     h += '<form class="wr-form" onsubmit="return wrMedDeactiveer(event,\'' + wrEsc(x.id) + '\')"><b>Deactiveren</b>'
       + '<div class="wr-sub">Onder deze medewerker: ' + wrEsc(wrMedWerkTekst(werk)) + '. ' + (heeftWerk ? 'Dit gaat in één keer over naar de collega die je kiest. Afgesloten opdrachten en de historie blijven ongewijzigd.' : 'Er hoeft niets te worden overgedragen.') + '</div>'
       + (heeftWerk ? '<label>Overdragen aan <select name="naar" required><option value="">Kies een collega</option>' + anderen.map(function (y) { return '<option value="' + wrEsc(y.id) + '">' + wrEsc(y.naam) + '</option>'; }).join('') + '</select></label>' : '')

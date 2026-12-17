@@ -11,6 +11,7 @@ vrijgavetest; die blijft op staging.
    `--local` is verplicht: de database staat dan in `<map>`. Laat `--remote` altijd weg.
 3. Draai de test, bijvoorbeeld:
    `KVM_LOKAAL=http://localhost:8790 KVM_LOKAAL_ADMIN=<sleutel> KVM_LOKAAL_D1=<map> KVM_BE_DIR=<backendmap> node tests/kvm045-keten-lokaal.mjs`
+   (leadstraject: `node tests/kvm041-keten-lokaal.mjs`, zelfde instellingen; maximaal twee keer per vijf minuten door de inloglimiet)
 
 Een lege database mist enkele kolommen die bestaande omgevingen bij eerste gebruik hebben gekregen; de test vult ze aan.
 Herstart de server na een wijziging in de backend, zodat zeker de nieuwe versie draait. Elke sessie gebruikt een eigen poort en map.

@@ -199,16 +199,16 @@ const nav = async (page, tekst) => {
 test('kantoorcockpit: schakelaar Kantoor | Mijn werkruimte en alle onderdelen bereikbaar vanuit de groepen', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL);
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Mijn werkruimte');
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Gesprekken', 'Relaties', 'Matching', 'Mijn trajecten', 'Mijn acties en agenda', 'Mijn opbrengst', 'Landkaart', 'Notities (privé)', 'Gespreksscript']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Vandaag', 'Gesprekken', 'Mijn leads', 'Relaties', 'Matching', 'Mijn trajecten', 'Mijn acties en agenda', 'Mijn opbrengst', 'Landkaart', 'Notities (privé)', 'Gespreksscript']);
   expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Hulpmiddelen']);
   await expect(page.locator('body')).toContainText('Synth Overname BV');
   await page.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click();
   await expect(page.locator('.wr-wissel-aan')).toHaveText('Kantoor');
   await expect(page.locator('.wr-titel').first()).toHaveText('Kantoordashboard');
   expect(await page.locator('.wr-groep-kop').allTextContents()).toEqual(['Commercie', 'Operatie', 'Financiën', 'Kantoorbeheer']);
-  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Dashboard', 'Relaties, leads en matching', 'Trajecten', 'OHW-overleg', 'Pipeline en forecast', 'Medewerkers, rechten en modules', 'Koppelingen', 'Kennisbank']);
+  expect(await page.locator('.wr-nav-knop').allTextContents()).toEqual(['Dashboard', 'Leads en cold calling', 'Relaties en matching', 'Trajecten', 'OHW-overleg', 'Pipeline en forecast', 'Medewerkers, rechten en modules', 'Koppelingen', 'Kennisbank']);
   await expect(page.locator('.wr-nav-knop', { hasText: 'Kennisbank' })).toHaveCount(1);
-  for (const [k, titel] of [['OHW-overleg', 'OHW-overleg'], ['Relaties, leads en matching', 'Relaties, leads en matching'], ['Trajecten', 'Trajecten'], ['Medewerkers, rechten en modules', 'Kantoorbeheer'], ['Koppelingen', 'Koppelingen'], ['Kennisbank', 'Kennisbank']]) {
+  for (const [k, titel] of [['OHW-overleg', 'OHW-overleg'], ['Leads en cold calling', 'Leads en cold calling'], ['Relaties en matching', 'Relaties en matching'], ['Trajecten', 'Trajecten'], ['Medewerkers, rechten en modules', 'Kantoorbeheer'], ['Koppelingen', 'Koppelingen'], ['Kennisbank', 'Kennisbank']]) {
     await nav(page, k);
     await expect(page.locator('.wr-titel').first()).toContainText(titel);
     await expect(page.locator('.wr-nav-actief')).toHaveText(k);
@@ -315,7 +315,7 @@ test('koppelingen (acceptatie 11-12): werkt zonder cockpit en zonder koppeling; 
 
 test('relaties, leads en matching: lijst, filter, kans toevoegen, fase wijzigen, naam-suggestie, zoekopdrachten', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL);
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('body')).toContainText('1 nieuwe lead');
   await expect(page.locator('.wr-tabel').first()).toContainText('Verkoop praktijk');
   await expect(page.locator('#km-lijst')).toHaveCount(1);
@@ -353,7 +353,7 @@ test('relatiebeheer: verantwoordelijke toewijzen, archiveren en terugvinden, Mij
   const { be, net } = await start(page, context, baseURL);
   be.st.orgs[0].verantwoordelijke_id = 'u2'; be.st.orgs[0].verantwoordelijke_naam = 'Synth Collega';
   be.st.orgs.push({ id: 'org2', naam: 'Fictief Zonder Eigenaar BV', plaats: 'Venlo', niet_toegewezen: 1 });
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('.wr-balk')).toContainText('1 niet toegewezen');
   await page.locator('[data-rel-tab=relaties]').click();
   const rij = page.locator('.wr-tabel tr', { hasText: 'Fictief Zonder Eigenaar BV' });
@@ -391,7 +391,7 @@ test('relatiebeheer: verantwoordelijke toewijzen, archiveren en terugvinden, Mij
 
 test('relatiebeheer: een medewerker ziet de verantwoordelijke maar kan niet toewijzen', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL, { rol: 'lid' });
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await page.locator('.wr-link', { hasText: 'Fictief Accountants BV' }).first().click();
   await expect(page.locator('form[onsubmit*="wrWijsRelatieToe"]')).toHaveCount(0);
   await expect(page.locator('.wr-paneel').first()).toContainText('Relatieverantwoordelijke:');
@@ -400,7 +400,7 @@ test('relatiebeheer: een medewerker ziet de verantwoordelijke maar kan niet toew
 
 test('relatiemodule uit: duidelijke melding, zoekopdrachten blijven bereikbaar, geen fout', async ({ page, context, baseURL }) => {
   const { net } = await start(page, context, baseURL, { crm: false });
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('.wr-melding')).toContainText('De relatiemodule staat niet aan');
   await expect(page.locator('#km-lijst')).toHaveCount(1);
   expect(net.fouten).toEqual([]);
@@ -434,7 +434,7 @@ test('F-1: na uitloggen ziet een volgende gebruiker geen gegevens van de vorige 
   const { be } = await start(page, context, baseURL);
   await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('body')).toContainText('collega@voorbeeld.invalid');
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('body')).toContainText('Verkoop praktijk');
   be.zetRol('lid');
   await page.evaluate(() => doLogout());
@@ -446,7 +446,7 @@ test('F-1: na uitloggen ziet een volgende gebruiker geen gegevens van de vorige 
   await nav(page, 'Medewerkers, rechten en modules');
   await expect(page.locator('body')).not.toContainText('partner@voorbeeld.invalid');
   await expect(page.locator('body')).toContainText('Laden');
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('#wr-rel-inhoud')).toContainText('Laden');
   await expect(page.locator('#wr-rel-inhoud')).not.toContainText('Verkoop praktijk');
   for (const k of Object.keys(VERTRAGING)) delete VERTRAGING[k];
@@ -454,7 +454,7 @@ test('F-1: na uitloggen ziet een volgende gebruiker geen gegevens van de vorige 
 
 test('F-2: een traag antwoord kaapt de navigatie niet', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
   VERTRAGING['/gebruikers/crm/organisaties/org1'] = 1200;
   await page.locator('#wr-rel-inhoud button.wr-link', { hasText: 'Fictief Accountants BV' }).first().click();
@@ -466,7 +466,7 @@ test('F-2: een traag antwoord kaapt de navigatie niet', async ({ page, context, 
 
 test('F-3: wat je in een nieuwe zoekopdracht typt blijft staan bij hertekenen', async ({ page, context, baseURL }) => {
   await start(page, context, baseURL);
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
   await page.locator('#km-open-form').click();
   await expect(page.locator('#km-form')).toBeVisible();
@@ -479,7 +479,7 @@ test('F-3: wat je in een nieuwe zoekopdracht typt blijft staan bij hertekenen', 
 
 test('F-4: dubbelklikken op Relatie toevoegen stuurt één aanvraag', async ({ page, context, baseURL }) => {
   const { be } = await start(page, context, baseURL);
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('#wr-rel-inhoud')).toContainText('Verkoop praktijk');
   VERTRAGING['/gebruikers/crm/organisaties/resolve'] = 600;
   await page.locator('[data-rel-tab=relaties]').click();
@@ -804,7 +804,7 @@ test('_schermafdruk OHW', async ({ page, context, baseURL }) => {
 test('stap 4 commercie: kansweging met gewogen pipeline, profiel, matching met past/past niet/onbekend, traject vooraf ingevuld', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL);
   be.st.contacten = [{ id: 'c1', naam: 'Synth Contact', email: 'contact@voorbeeld.invalid' }];
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await expect(page.locator('[data-testid=kans-totaal]')).toContainText('onbekend');
   await page.getByRole('button', { name: 'Fictief Accountants BV' }).first().click();
   await page.getByLabel('Slagingskans Verkoop praktijk').fill('40');
@@ -847,7 +847,7 @@ test('stap 4 commercie: kansweging met gewogen pipeline, profiel, matching met p
 test('kans naar traject: het formulier stuurt relatie en kans mee, Niet koppelen haalt de koppeling weg', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL);
   be.st.contacten = [{ id: 'c1', naam: 'Synth Contact', email: 'contact@voorbeeld.invalid' }];
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await page.getByRole('button', { name: 'Fictief Accountants BV' }).first().click();
   await page.getByRole('button', { name: 'Traject starten' }).click();
   await expect(page.locator('[data-testid=n-kans]')).toContainText('Fictief Accountants BV');
@@ -1170,7 +1170,7 @@ test('standaardhonorarium overnemen zonder sjabloon: uitleg waar je het vastlegt
 // Besluit Marcel 04-12-2026 punt 2: vestigingen bij een relatie, voor de landkaart via PDOK.
 test('vestigingen: toevoegen, status bij twijfel, opnieuw zoeken en verwijderen', async ({ page, context, baseURL }) => {
   const { be, net } = await start(page, context, baseURL);
-  await nav(page, 'Relaties, leads en matching');
+  await nav(page, 'Relaties en matching');
   await page.getByRole('button', { name: 'Fictief Accountants BV' }).first().click();
   const f = page.locator('[data-testid=vestiging-form]');
   await expect(page.locator('body')).toContainText('Nog geen vestigingen.');

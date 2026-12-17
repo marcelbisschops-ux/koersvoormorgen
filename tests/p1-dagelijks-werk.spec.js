@@ -14,8 +14,8 @@ const ADMIN = leesAdminKey();
 if (!/kantoorinzicht-staging\.marcel-bisschops\.workers\.dev$/.test(new URL(WORKER).host)) throw new Error('Alleen tegen staging.');
 const WW = 'P1Dagelijks!' + Date.now();
 const MENU = {
-  kantoor: [['kdash', 'Dashboard'], ['relaties', 'Relaties, leads en matching'], ['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg'], ['cockpit', 'Pipeline en forecast'], ['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']],
-  mijn: [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst'], ['p-kaart', 'Landkaart'], ['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']],
+  kantoor: [['kdash', 'Dashboard'], ['leads', 'Leads en cold calling'], ['relaties', 'Relaties en matching'], ['trajecten', 'Trajecten'], ['overleg', 'OHW-overleg'], ['cockpit', 'Pipeline en forecast'], ['kantoor', 'Medewerkers, rechten en modules'], ['koppelingen', 'Koppelingen'], ['kennis', 'Kennisbank']],
+  mijn: [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnleads', 'Mijn leads'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst'], ['p-kaart', 'Landkaart'], ['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']],
 };
 const S = { email: null, gid: null, ok: false };
 const RAPPORT = { gestart: new Date().toISOString(), schermen: [] };
