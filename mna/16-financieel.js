@@ -1051,7 +1051,9 @@ function finAbBinnen(analyse) {
       + '</div><div style="color:var(--muted);margin-top:2px">Opmerking (optioneel) wordt bij de beoordeling vastgelegd.</div>';
   }
   if (FIN_AB.melding && FIN_AB.melding.analyse === analyse) h += '<div style="margin-top:4px;color:' + (FIN_AB.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_AB.melding.tekst) + '</div>';
-  if (st.beoordeeld && st.vrijgegeven && st.beoordeeld.door === st.vrijgegeven.door) h += '<div data-testid="fin-ab-zelfde" style="color:var(--sub);margin-top:3px">Beoordeeld en vrijgegeven door dezelfde persoon.</div>';
+  // Of beoordelaar en vrijgever dezelfde persoon zijn, bepaalt de server op intern gebruikers-ID (nooit op naam).
+  if (st.vrijgegeven && st.zelfde_persoon === true) h += '<div data-testid="fin-ab-zelfde" style="color:var(--sub);margin-top:3px">Beoordeeld en vrijgegeven door dezelfde persoon.</div>';
+  else if (st.vrijgegeven && st.zelfde_persoon === null) h += '<div data-testid="fin-ab-zelfde-onbekend" style="color:var(--sub);margin-top:3px">Niet vast te stellen of beoordeling en vrijgave door dezelfde persoon zijn gedaan (ingelogd met de dossiercode).</div>';
   h += '<div style="color:var(--muted);margin-top:4px">Vrijgeven betekent: geschikt voor professioneel gebruik en voor verstrekking door jou, buiten KVM. Koper en verkoper krijgen geen toegang.</div>';
   if (st.historie && st.historie.length) h += '<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--sub)">Historie (' + st.historie.length + ')</summary><ul style="margin:.3rem 0 0 1.1rem">'
     + st.historie.map(function (r) { return '<li>Versie ' + finEsc(r.versie) + ': ' + finEsc(FIN_AB_LABEL[r.status] || r.status) + ' door ' + finEsc(r.door) + ' op ' + finEsc(finAbDatum(r.op)) + (r.opmerking ? ' · ' + finEsc(r.opmerking) : '') + '</li>'; }).join('') + '</ul></details>';

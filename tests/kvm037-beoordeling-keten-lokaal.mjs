@@ -63,7 +63,7 @@ try {
   await p.waitForFunction(() => { const s = document.querySelector('#fin-ab-analyse [data-testid=fin-ab-status]'); return s && s.getAttribute('data-status') === 'vrijgegeven'; });
   ck('na klikken: vrijgegeven voor professioneel gebruik', /Vrijgegeven voor professioneel gebruik[\s\S]*vrijgegeven door Synth Begeleider/.test(await bar.innerText()), await bar.innerText());
   const rijen = sql(`SELECT versie, status, door_naam, opmerking FROM mna_analyse_beoordeling WHERE traject_id='${V}' AND analyse='analyse' ORDER BY created_at`);
-  ck('drie stappen zichtbaar: opstellen, beoordelen, vrijgeven (alle afgerond)', /1 Opstellen ✓[\s\S]*2 Beoordelen ✓[\s\S]*3 Vrijgeven ✓/.test(await bar.locator('[data-testid=fin-ab-stappen]').innerText()) && await bar.locator('[data-testid=fin-ab-zelfde]').isVisible());
+  ck('drie stappen zichtbaar, en bij inloggen met dossiercode geen "dezelfde persoon" maar "niet vast te stellen"', /1 Opstellen ✓[\s\S]*2 Beoordelen ✓[\s\S]*3 Vrijgeven ✓/.test(await bar.locator('[data-testid=fin-ab-stappen]').innerText()) && await bar.locator('[data-testid=fin-ab-zelfde-onbekend]').isVisible() && !(await bar.locator('[data-testid=fin-ab-zelfde]').count()));
   ck('database: twee regels, versie 1, opmerking vastgelegd', rijen.length === 2 && rijen[0].status === 'intern_beoordeeld' && rijen[1].status === 'vrijgegeven' && rijen.every((r) => r.versie === 1) && rijen[0].opmerking === 'Bronnen en normalisaties gecontroleerd', JSON.stringify(rijen));
   ck('audittrail: beide stappen', sql(`SELECT COUNT(*) n FROM mna_audit WHERE code='${V}' AND actie IN ('analyse_intern_beoordeeld','analyse_vrijgegeven')`)[0].n === 2);
   await foto(p, '2-vrijgegeven');
