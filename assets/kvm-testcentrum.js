@@ -53,7 +53,7 @@
     var tok = advToken();
     if (tok === TC.sessieVoor) return;
     TC.sessieVoor = tok;
-    if (!tok) { bewaar(null); TC.data = null; TC.open = false; TC.hulp = []; TC.vuil = {}; TC.concept = null; TC.beeld = null; TC.test = null; teken(); return; }
+    if (!tok) { bewaar(null); TC.data = null; TC.open = false; TC.hulp = []; TC.vuil = {}; TC.concept = null; TC.beeld = null, TC.beeldOk = false; TC.test = null; teken(); return; }
     openSessie().then(function (ok) { if (ok) laad().then(menu); });
   }
 
@@ -143,7 +143,7 @@
   function antwoord(vraag) {
     var v = norm(vraag), t = test(TC.test), r = t ? resultaat(t.id) : null, hier = scherm();
     if (/(keur|markeer|zet|maak).*(goed|geslaagd|af\b|akkoord)|namens mij/.test(v) && !/hoe/.test(v)) return { tekst: 'Dat kan ik niet voor je doen. Alleen jij beoordeelt of een test geslaagd is.', bron: 'Vaste regel' };
-    if (/(meld|bevinding|bug|fout door|doorgeven)/.test(v)) return { tekst: 'Klik op Meld een bevinding, rechtsonder op ieder scherm. Vul in waar het over gaat en wat er gebeurde. Scherm, versie en test worden automatisch toegevoegd. Een schermafbeelding helpt, maar zorg dat er geen wachtwoord of code op staat.', bron: 'Uitleg testcentrum' };
+    if (/(meld|bevinding|bug|fout door|doorgeven)/.test(v)) return { tekst: 'Klik op Meld een bevinding, rechtsonder op ieder scherm. Vul in waar het over gaat en wat er gebeurde. Scherm, versie en test worden automatisch toegevoegd. Een schermafbeelding helpt. Zorg dat er geen wachtwoord, code of klantgegeven op staat en vink dat aan.', bron: 'Uitleg testcentrum' };
     if (/(verwacht|uitkomst|resultaat|hoort er uit)/.test(v) && t) return { tekst: t.verwacht, bron: 'Test ' + t.id + ', verwacht resultaat' };
     if (/(normaal|hoort dit|klopt dit|is dit goed|bedoeling)/.test(v)) {
       var l = TC.aanvragen.concat(TC.fouten).slice(-1)[0];
@@ -211,11 +211,11 @@
       + '<label class="tc-veld" for="tc-toel">Wat deed je en wat gebeurde er?<textarea id="tc-toel" data-c="toelichting" rows="4" maxlength="4000" required>' + esc(c.toelichting) + '</textarea></label>'
       + '<label class="tc-veld" for="tc-verw">Wat had je verwacht? (mag leeg blijven)<textarea id="tc-verw" data-c="verwacht" rows="2" maxlength="2000">' + esc(c.verwacht) + '</textarea></label>'
       + '<div class="tc-veld">Schermafbeelding (mag leeg blijven)<div class="tc-snel">' + (w.navigator.mediaDevices && w.navigator.mediaDevices.getDisplayMedia ? '<button type="button" class="tc-knop" data-tc="foto">Maak schermafbeelding</button>' : '') + '<label class="tc-knop">Kies bestand<input type="file" id="tc-best" accept="image/png,image/jpeg" hidden></label></div><span class="tc-klein">Plakken kan ook. Controleer of er geen wachtwoord, code of echte klantnaam op staat.</span>'
-      + (TC.beeld ? '<img class="tc-beeld" alt="Voorbeeld van je schermafbeelding" src="' + TC.beeld + '"><button type="button" class="tc-knop" data-tc="weg">Afbeelding verwijderen</button>' : '') + '</div>'
+      + (TC.beeld ? '<img class="tc-beeld" alt="Voorbeeld van je schermafbeelding" src="' + TC.beeld + '"><button type="button" class="tc-knop" data-tc="weg">Afbeelding verwijderen</button><label class="tc-vink"><input type="checkbox" id="tc-beeld-ok"' + (TC.beeldOk ? ' checked' : '') + '> Ik heb gecontroleerd dat er geen wachtwoord, toegangscode of klantgegeven op de afbeelding staat.</label>' : '') + '</div>'
       + '<button type="submit" class="tc-knop tc-vol tc-ja"' + (TC.bezig ? ' disabled' : '') + '>' + (TC.bezig ? 'Versturen…' : 'Bevinding versturen') + '</button></form>';
   }
   // Opnieuw tekenen als JPEG van maximaal 1800 pixels: klein genoeg en zonder verborgen bestandsgegevens.
-  function naarBeeld(bron, b, h) { var s = Math.min(1, 1800 / Math.max(b, h)), c = d.createElement('canvas'); c.width = Math.round(b * s); c.height = Math.round(h * s); c.getContext('2d').drawImage(bron, 0, 0, c.width, c.height); TC.beeld = c.toDataURL('image/jpeg', 0.82); TC.melding = null; teken(); }
+  function naarBeeld(bron, b, h) { var s = Math.min(1, 1800 / Math.max(b, h)), c = d.createElement('canvas'); c.width = Math.round(b * s); c.height = Math.round(h * s); c.getContext('2d').drawImage(bron, 0, 0, c.width, c.height); TC.beeld = c.toDataURL('image/jpeg', 0.82); TC.beeldOk = false; TC.melding = null; teken(); }
   function leesBestand(f) {
     if (!f) return; if (!/^image\/(png|jpeg)$/.test(f.type)) { TC.melding = { soort: 'fout', tekst: 'Kies een PNG- of JPG-afbeelding.' }; teken(); return; }
     var u = URL.createObjectURL(f), i = new Image(); i.onload = function () { naarBeeld(i, i.naturalWidth, i.naturalHeight); URL.revokeObjectURL(u); }; i.onerror = function () { URL.revokeObjectURL(u); TC.melding = { soort: 'fout', tekst: 'Deze afbeelding kan niet worden gelezen.' }; teken(); }; i.src = u;
@@ -233,7 +233,7 @@
     var a = b.getAttribute('data-tc'), t = test(TC.test);
     if (a === 'test' || a === 'hulp' || a === 'meld') { if (TC.open && TC.tab === a) TC.open = false; else { TC.open = true; TC.tab = a; TC.melding = null; if (a === 'meld' && TC.concept && !TC.concept.titel && !TC.concept.toelichting) TC.concept = null; } teken(); var v = d.getElementById(a === 'hulp' ? 'tc-vraag' : 'tc-soort'); if (v) v.focus(); }
     else if (a === 'sluit') { TC.open = false; teken(); }
-    else if (a === 'weg') { TC.beeld = null; teken(); }
+    else if (a === 'weg') { TC.beeld = null, TC.beeldOk = false; teken(); }
     else if (a === 'foto') foto();
     else if (a === 'ga' && t) { wrToon(t.scherm.plek === 'adv' ? t.scherm.scherm : 'trajecten'); teken(); }
     else if (b.hasAttribute('data-vraag')) vraag(b.getAttribute('data-vraag'));
@@ -250,6 +250,7 @@
   function wijzig(e) {
     var x = e.target, t = test(TC.test);
     if (x.id === 'tc-best') { leesBestand(x.files && x.files[0]); return; }
+    if (x.id === 'tc-beeld-ok') { TC.beeldOk = x.checked; return; }
     if (x.hasAttribute('data-stap') && t) { var n = Number(x.getAttribute('data-stap')), s = resultaat(t.id).stappen.filter(function (i) { return i !== n; }); if (x.checked) s.push(n); resultaat(t.id).stappen = s; zet(t.id, { stappen: s }); }
     if (x.hasAttribute('data-c')) concept()[x.getAttribute('data-c')] = x.value;
   }
@@ -263,13 +264,15 @@
   function verstuur(e) {
     e.preventDefault(); var f = e.target.getAttribute('data-form');
     if (f === 'hulp') { vraag(d.getElementById('tc-vraag').value); return; }
-    if (TC.bezig) return; var c = concept(), t = test(TC.test); TC.bezig = true; TC.melding = null; teken();
+    if (TC.bezig) return;
+    if (TC.beeld && !TC.beeldOk) { TC.melding = { soort: 'fout', tekst: 'Vink aan dat er geen wachtwoord, toegangscode of klantgegeven op de schermafbeelding staat, of verwijder de afbeelding.' }; teken(); return; }
+    var c = concept(), t = test(TC.test); TC.bezig = true; TC.melding = null; teken();
     kaal(w.location.pathname, { method: 'HEAD', cache: 'no-store' }).then(function (r) { return (r.headers.get('etag') || '').replace(/[^\w]/g, '').slice(0, 12); }).catch(function () { return ''; }).then(function (versie) {
-      return roep('POST', '/bevinding', { idem: c.idem, soort: c.soort, titel: c.titel, toelichting: c.toelichting, verwacht: c.verwacht, scherm: c.scherm, functionaliteit: t ? t.casus : '', rol: c.rol, test_id: t ? t.id : null, beeld: TC.beeld || undefined,
+      return roep('POST', '/bevinding', { idem: c.idem, soort: c.soort, titel: c.titel, toelichting: c.toelichting, verwacht: c.verwacht, scherm: c.scherm, functionaliteit: t ? t.casus : '', rol: c.rol, test_id: t ? t.id : null, beeld: TC.beeld || undefined, beeld_gecontroleerd: TC.beeld ? TC.beeldOk === true : undefined,
         technisch: { pagina: w.location.pathname, scherm_versie: w.location.hostname + (versie ? ' ' + versie : ''), browser: w.navigator.userAgent, venster: w.innerWidth + 'x' + w.innerHeight, fouten: TC.fouten, mislukte_aanvragen: TC.aanvragen } });
     }).then(function (r) {
       TC.bezig = false;
-      if (r.status === 200) { TC.concept = null; TC.beeld = null; TC.tab = t ? 'test' : 'hulp'; TC.melding = { soort: 'ok', tekst: 'Bedankt. Je melding is bewaard als ' + r.json.bevinding.nummer + '.' }; laad(); }
+      if (r.status === 200) { TC.concept = null; TC.beeld = null, TC.beeldOk = false; TC.tab = t ? 'test' : 'hulp'; TC.melding = { soort: 'ok', tekst: 'Bedankt. Je melding is bewaard als ' + r.json.bevinding.nummer + '.' }; laad(); }
       else { TC.melding = { soort: 'fout', tekst: r.json.error || 'Versturen is niet gelukt. Je tekst staat er nog.' }; teken(); }
     });
   }

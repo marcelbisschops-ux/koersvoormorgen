@@ -78,6 +78,8 @@ test('tester: opdracht, voortgang, hulp, melding met afbeelding, hertest; beheer
   await page.locator('.tc-balk [data-tc=meld]').click();
   await page.selectOption('#tc-soort', 'functioneel'); await page.fill('#tc-titel', 'Relatie <img src=x onerror=alert(1)> dubbel'); await page.fill('#tc-toel', 'Bij code E9GZ8RHX staat de relatie dubbel');
   await page.setInputFiles('#tc-best', { name: 'scherm.png', mimeType: 'image/png', buffer: await page.screenshot() }); await expect(page.locator('.tc-beeld')).toBeVisible();
+  await page.locator('.tc-paneel button[type=submit]').click(); await expect(page.locator('.tc-melding')).toContainText('geen wachtwoord, toegangscode of klantgegeven');
+  await page.locator('#tc-beeld-ok').check();
   await page.screenshot({ path: info.outputPath('melden.png') });
   await page.locator('.tc-paneel button[type=submit]').dblclick(); await expect(page.locator('.tc-melding')).toContainText('B-0001');
   const b = o.db.prepare('SELECT * FROM test_bevinding').all(); expect(b).toHaveLength(1);
