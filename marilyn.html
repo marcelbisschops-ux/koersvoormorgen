@@ -5750,8 +5750,12 @@ async function laadIsms() {
     + '<div class="field" style="margin-top:.6rem"><label for="isms-afwijking">Afwijking (verplicht bij FAIL) of reden (verplicht bij SKIP)</label><textarea id="isms-afwijking" rows="2" style="width:100%"></textarea></div>'
     + '<div id="isms-melding" style="font-size:12px;margin-top:.5rem"></div>'
     + '<button class="btn" id="isms-opslaan" style="margin-top:.6rem">Uitvoering vastleggen</button></div></div>';
+  // Na het laden kan het vak inmiddels vervangen zijn (snel van tabblad gewisseld): dan niets meer koppelen.
+  if (!box.isConnected) return;
   box.innerHTML = h;
-  document.getElementById('isms-opslaan').onclick = async function () {
+  var ismsKnop = box.querySelector('#isms-opslaan');
+  if (!ismsKnop) return;
+  ismsKnop.onclick = async function () {
     var btn = this, m = document.getElementById('isms-melding');
     var datum = document.getElementById('isms-datum').value;
     var body = { controle_id: document.getElementById('isms-controle').value, resultaat: document.getElementById('isms-resultaat').value, bewijs: document.getElementById('isms-bewijs').value.trim(), afwijking: document.getElementById('isms-afwijking').value.trim() };
