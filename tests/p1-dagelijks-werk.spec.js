@@ -234,6 +234,9 @@ test('fase 2b: traject starten, document, OHW-actie, verwachting en honorarium; 
   await fee.getByRole('button', { name: 'Verwachting opslaan' }).click();
   await page.waitForLoadState('networkidle');
   await det.getByRole('button', { name: /Honoraria tonen/ }).first().click();
+  // Wachten tot het honorariumblok klaar is met laden: anders kan een late hertekening de keuze in het formulier wissen
+  // (gezien 17-12 in de push-suite; los herhaald groen).
+  await page.waitForLoadState('networkidle');
   const hon = page.locator('#wr-hon-' + tid);
   const hf = hon.locator('form', { has: page.getByRole('button', { name: 'Onderdeel toevoegen' }) });
   await hf.locator('[name=soort]').selectOption('succesfee');
