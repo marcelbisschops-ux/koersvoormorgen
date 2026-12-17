@@ -1032,7 +1032,13 @@ function finAbBinnen(analyse) {
   if (st.fout) return '<span style="color:var(--red)">De beoordelingsstatus kon niet worden geladen.</span> <button type="button" class="btn-ghost btn-sm" style="font-size:11px" onclick="finAbOpnieuw(\'' + analyse + '\')">Opnieuw</button>';
   var kleur = st.status === 'vrijgegeven' ? 'var(--teal)' : (st.status === 'intern_beoordeeld' ? 'var(--gold)' : 'var(--muted)');
   var dis = FIN_AB.bezig ? ' disabled' : '';
-  var h = '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span data-testid="fin-ab-status" data-status="' + st.status + '" style="font-weight:600;color:' + kleur + '">' + finEsc(FIN_AB_LABEL[st.status] || st.status) + '</span><span style="color:var(--muted)">versie ' + finEsc(st.versie) + '</span>';
+  // Drie gescheiden stappen (Marcel 17-12): opstellen (concept), beoordelen, vrijgeven. Huidige stap gemarkeerd.
+  var stapNr = st.status === 'vrijgegeven' ? 3 : (st.status === 'intern_beoordeeld' ? 2 : 1);
+  var stappen = '<div data-testid="fin-ab-stappen" style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px">' + [['1', 'Opstellen'], ['2', 'Beoordelen'], ['3', 'Vrijgeven']].map(function (x, i) {
+    var klaar = i + 1 < stapNr || stapNr === 3, nu = i + 1 === stapNr && stapNr !== 3;
+    return '<span' + (nu ? ' aria-current="step"' : '') + ' style="padding:1px 7px;border-radius:9px;border:1px solid ' + (klaar ? 'var(--teal)' : (nu ? 'var(--gold)' : 'var(--border)')) + ';color:' + (klaar ? 'var(--teal)' : (nu ? 'var(--gold)' : 'var(--muted)')) + '">' + x[0] + ' ' + x[1] + (klaar ? ' ✓' : '') + '</span>';
+  }).join('') + '</div>';
+  var h = stappen + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span data-testid="fin-ab-status" data-status="' + st.status + '" style="font-weight:600;color:' + kleur + '">' + finEsc(FIN_AB_LABEL[st.status] || st.status) + '</span><span style="color:var(--muted)">versie ' + finEsc(st.versie) + '</span>';
   if (st.beoordeeld) h += '<span style="color:var(--sub)">· beoordeeld door ' + finEsc(st.beoordeeld.door) + ' op ' + finEsc(finAbDatum(st.beoordeeld.op)) + '</span>';
   if (st.vrijgegeven) h += '<span style="color:var(--sub)">· vrijgegeven door ' + finEsc(st.vrijgegeven.door) + ' op ' + finEsc(finAbDatum(st.vrijgegeven.op)) + '</span>';
   h += '</div>';
@@ -1045,6 +1051,7 @@ function finAbBinnen(analyse) {
       + '</div><div style="color:var(--muted);margin-top:2px">Opmerking (optioneel) wordt bij de beoordeling vastgelegd.</div>';
   }
   if (FIN_AB.melding && FIN_AB.melding.analyse === analyse) h += '<div style="margin-top:4px;color:' + (FIN_AB.melding.soort === 'ok' ? 'var(--teal)' : 'var(--red)') + '">' + finEsc(FIN_AB.melding.tekst) + '</div>';
+  if (st.beoordeeld && st.vrijgegeven && st.beoordeeld.door === st.vrijgegeven.door) h += '<div data-testid="fin-ab-zelfde" style="color:var(--sub);margin-top:3px">Beoordeeld en vrijgegeven door dezelfde persoon.</div>';
   h += '<div style="color:var(--muted);margin-top:4px">Vrijgeven betekent: geschikt voor professioneel gebruik en voor verstrekking door jou, buiten KVM. Koper en verkoper krijgen geen toegang.</div>';
   if (st.historie && st.historie.length) h += '<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--sub)">Historie (' + st.historie.length + ')</summary><ul style="margin:.3rem 0 0 1.1rem">'
     + st.historie.map(function (r) { return '<li>Versie ' + finEsc(r.versie) + ': ' + finEsc(FIN_AB_LABEL[r.status] || r.status) + ' door ' + finEsc(r.door) + ' op ' + finEsc(finAbDatum(r.op)) + (r.opmerking ? ' · ' + finEsc(r.opmerking) : '') + '</li>'; }).join('') + '</ul></details>';
@@ -1085,7 +1092,7 @@ function finAbHuidige() {
 function finAbPrintRegel(analyse) {
   var st = analyse && FIN_AB.code === S.code ? FIN_AB.stand[analyse] : null;
   if (!st || st.fout) return 'Status: onbekend (niet beoordeeld vastgesteld). Behandel als concept.';
-  var r = 'Status: ' + (st.status === 'concept' ? 'CONCEPT' : FIN_AB_LABEL[st.status]) + ' · ' + (FIN_AB_LABEL_ANALYSE[analyse] || analyse) + ' · versie ' + st.versie;
+  var r = 'Status van de actuele analyse: ' + (st.status === 'concept' ? 'CONCEPT (nog niet beoordeeld)' : FIN_AB_LABEL[st.status]) + ' · ' + (FIN_AB_LABEL_ANALYSE[analyse] || analyse) + ' · versie ' + st.versie;
   if (st.beoordeeld) r += ' · beoordeeld door ' + st.beoordeeld.door + ' op ' + finAbDatum(st.beoordeeld.op);
   if (st.vrijgegeven) r += ' · vrijgegeven door ' + st.vrijgegeven.door + ' op ' + finAbDatum(st.vrijgegeven.op);
   return r;

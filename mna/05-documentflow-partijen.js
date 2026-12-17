@@ -140,7 +140,8 @@ function profPrintZet() {
   // KVM-037 criterium 10: status en versie van de analyse op papier (een concept herkenbaar als concept), en het vaste
   // kenmerk in de documenttitel: de browser schrijft die in de PDF, zodat de server een teruggeüploade afdruk herkent.
   var an = typeof finAbHuidige === 'function' ? finAbHuidige() : null;
-  var regel = an && typeof finAbPrintRegel === 'function' ? finAbPrintRegel(an) : '';
+  // Geen bepaalde analyse in beeld (bijv. het dashboard): nooit als vrijgegeven presenteren.
+  var regel = an && typeof finAbPrintRegel === 'function' ? finAbPrintRegel(an) : 'Status: geen vrijgegeven analyse vastgesteld voor deze pagina. Behandel de inhoud als concept.';
   d.innerHTML = '<b>' + esc(PROF_AANDUIDING) + '</b>' + (regel ? '<p data-testid="prof-print-status"><b>' + esc(regel) + '</b></p>' : '') + '<p>' + PROF_RAPPORT.split('\n').map(esc).join('</p><p>') + '</p>';
   var doel = app.querySelector('.wrap') || app; doel.insertBefore(d, doel.firstChild);
   if (profTitelOud === null) { profTitelOud = document.title; document.title = 'KVM-INTERNE-ANALYSE – ' + (document.title || 'Koers voor Morgen'); }

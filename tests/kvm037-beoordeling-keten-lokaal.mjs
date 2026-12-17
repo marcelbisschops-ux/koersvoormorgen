@@ -63,6 +63,7 @@ try {
   await p.waitForFunction(() => { const s = document.querySelector('#fin-ab-analyse [data-testid=fin-ab-status]'); return s && s.getAttribute('data-status') === 'vrijgegeven'; });
   ck('na klikken: vrijgegeven voor professioneel gebruik', /Vrijgegeven voor professioneel gebruik[\s\S]*vrijgegeven door Synth Begeleider/.test(await bar.innerText()), await bar.innerText());
   const rijen = sql(`SELECT versie, status, door_naam, opmerking FROM mna_analyse_beoordeling WHERE traject_id='${V}' AND analyse='analyse' ORDER BY created_at`);
+  ck('drie stappen zichtbaar: opstellen, beoordelen, vrijgeven (alle afgerond)', /1 Opstellen ✓[\s\S]*2 Beoordelen ✓[\s\S]*3 Vrijgeven ✓/.test(await bar.locator('[data-testid=fin-ab-stappen]').innerText()) && await bar.locator('[data-testid=fin-ab-zelfde]').isVisible());
   ck('database: twee regels, versie 1, opmerking vastgelegd', rijen.length === 2 && rijen[0].status === 'intern_beoordeeld' && rijen[1].status === 'vrijgegeven' && rijen.every((r) => r.versie === 1) && rijen[0].opmerking === 'Bronnen en normalisaties gecontroleerd', JSON.stringify(rijen));
   ck('audittrail: beide stappen', sql(`SELECT COUNT(*) n FROM mna_audit WHERE code='${V}' AND actie IN ('analyse_intern_beoordeeld','analyse_vrijgegeven')`)[0].n === 2);
   await foto(p, '2-vrijgegeven');
@@ -71,7 +72,7 @@ try {
   const titel0 = await p.title();
   await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   const st = await p.locator('[data-testid=prof-print-status]').innerText();
-  ck('afdruk: status, analyse en versie op papier', /Vrijgegeven voor professioneel gebruik · Analyse en normalisatie · versie 1 · beoordeeld door Synth Begeleider/.test(st), st);
+  ck('afdruk: status, analyse en versie op papier', /Status van de actuele analyse: Vrijgegeven voor professioneel gebruik · Analyse en normalisatie · versie 1 · beoordeeld door Synth Begeleider/.test(st), st);
   ck('afdruk: kenmerk in de documenttitel', (await p.title()).startsWith('KVM-INTERNE-ANALYSE'), await p.title());
   await p.emulateMedia({ media: 'print' });
   ck('afdruk: statusbalk met knoppen staat niet op papier', !(await p.locator('#fin-ab-analyse').isVisible()));
@@ -90,9 +91,12 @@ try {
   ck('upload via base64 → geweigerd', b64.status === 422 && b64.json.fout === 'INTERNE_ANALYSE', b64.status + ' ' + JSON.stringify(b64.json));
   const eigen = await api('POST', '/mna/document/eigen/versturen', { headers: BH, body: { code: T, bestand_base64: Buffer.from(pdf).toString('base64'), bestand_naam: 'analyse.pdf', to: 'v' + ts + '@lokaal.invalid' } });
   ck('als eigen document naar koper/verkoper → geweigerd', eigen.status === 422 && eigen.json.code === 'INTERNE_ANALYSE', eigen.status + ' ' + JSON.stringify(eigen.json));
+  const fde = new FormData(); fde.append('file', new Blob(['%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R/Encrypt 2 0 R>>\n%%EOF\n'], { type: 'application/pdf' }), 'beveiligd.pdf');
+  const upe = await fetch(L + '/mna/document/upload?code=' + V + '&fase_id=juridisch', { method: 'POST', body: fde, headers: BH }); const upeJ = await upe.json().catch(() => ({}));
+  ck('niet te controleren bestand (versleutelde PDF) → geweigerd met eigen melding', upe.status === 422 && upeJ.fout === 'NIET_CONTROLEERBAAR', upe.status + ' ' + JSON.stringify(upeJ));
   const tk = []; for (const [code, doc] of [[T, 'nda'], [VK, 'nda'], [T, 'bem'], [VK, 'bem']]) { const r = await api('POST', '/mna/teken', { body: { code, document: doc, naam: 'Synth Tekenaar', eigen_pdf_base64: Buffer.from(pdf).toString('base64'), eigen_pdf_naam: 'getekend.pdf', eigen_pdf_mime: 'application/pdf' } }); tk.push(doc + ':' + r.status + ':' + (r.json.code || r.json.fout || String(r.json.error || '').slice(0, 60))); }
   ck('ondertekening: afdruk als bewijsstuk → geweigerd (waar tekenen mag)', tk.some((x) => /:422:INTERNE_ANALYSE/.test(x)) && !tk.some((x) => /:200:/.test(x)), tk.join(' | '));
-  const dr = sql(`SELECT COALESCE(r2_key,'') r2 FROM mna_documenten WHERE traject_id='${V}'`); ck('geen bestand opgeslagen; drie weigeringen zichtbaar geregistreerd', dr.length === 3 && dr.every((x) => x.r2 === ''), JSON.stringify(dr));
+  const dr = sql(`SELECT COALESCE(r2_key,'') r2 FROM mna_documenten WHERE traject_id='${V}'`); ck('geen bestand opgeslagen; vier weigeringen zichtbaar geregistreerd', dr.length === 4 && dr.every((x) => x.r2 === ''), JSON.stringify(dr));
   const gewoon = new FormData(); gewoon.append('file', new Blob(['Rekening;Omschrijving;Debet;Credit\n8000;Omzet;;500000\n'], { type: 'text/csv' }), 'gewone-cijfers.csv');
   const g2 = await fetch(L + '/mna/document/upload?code=' + V + '&fase_id=juridisch&alleen_bewijsstuk=true', { method: 'POST', body: gewoon, headers: BH });
   ck('een gewoon bestand wordt niet geweigerd', g2.status === 200, String(g2.status) + ' ' + (await g2.text()).slice(0, 200));
@@ -104,8 +108,11 @@ try {
   await p.waitForFunction(() => { const s = document.querySelector('#fin-ab-analyse [data-testid=fin-ab-status]'); return s && s.getAttribute('data-status') === 'concept'; });
   ck('na wijziging: concept, versie 2, melding opnieuw beoordelen', /versie 2/.test(await p.locator('#fin-ab-analyse').innerText()) && await p.locator('#fin-ab-analyse [data-testid=fin-ab-opnieuw]').isVisible());
   await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  ck('afdruk van de gewijzigde versie: herkenbaar als CONCEPT', /Status: CONCEPT · Analyse en normalisatie · versie 2/.test(await p.locator('[data-testid=prof-print-status]').innerText()));
+  ck('afdruk van de gewijzigde versie: herkenbaar als CONCEPT', /CONCEPT \(nog niet beoordeeld\) · Analyse en normalisatie · versie 2/.test(await p.locator('[data-testid=prof-print-status]').innerText()));
   await p.evaluate(() => window.dispatchEvent(new Event('afterprint'))); await foto(p, '3-opnieuw-concept');
+  await p.evaluate(() => { S.screen = 'begeleider'; renderApp(); }); await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  ck('dashboard afdrukken: geen status = behandel als concept', /Behandel de inhoud als concept/.test(await p.locator('[data-testid=prof-print-status]').innerText().catch(() => '')));
+  await p.evaluate(() => window.dispatchEvent(new Event('afterprint')));
 
   // ── Waarderingsscherm ──
   await p.evaluate(() => { S.screen = 'waardering'; renderApp(); });
