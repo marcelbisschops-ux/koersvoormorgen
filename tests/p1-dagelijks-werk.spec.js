@@ -38,6 +38,7 @@ test.beforeAll(async () => {
   if (!S.ok) console.log('setup: mfa ' + m.ok + ', kantoor ' + !!k + ', crm ' + crm.status);
 });
 test.afterAll(async () => {
+  test.setTimeout(600000); // volledige opruiming duurt langer dan de standaard 30 s (17-12-2026)
   fs.mkdirSync('tests/rapporten', { recursive: true });
   fs.writeFileSync('tests/rapporten/p1-dagelijks-werk-' + Date.now() + '.json', JSON.stringify(RAPPORT, null, 2));
   // Alleen staging (spec weigert productie): KVM_P1_GEEN_OPRUIM=1 laat alles staan en schrijft de startsleutels weg, om de

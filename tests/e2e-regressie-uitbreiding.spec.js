@@ -262,10 +262,20 @@ test('3. Marilyn: M&A-traject volledige CRUD-keten (nieuw → bewerk → vergren
     await page.waitForTimeout(800);
     const verwijderBtn = page.locator('.btn-del-mna[data-id="' + trajectCode + '"]');
     await expect(verwijderBtn, 'verwijder-knop zichtbaar').toBeVisible({ timeout: 10000 });
-    page.once('dialog', (d) => d.accept());
-    const deleteResp = page.waitForResponse((r) => r.url().includes('/admin/delete/mna/'), { timeout: 15000 });
-    await verwijderBtn.click();
-    const dr = await deleteResp;
+    const verwijderKlik = async () => {
+      page.once('dialog', (d) => d.accept());
+      const deleteResp = page.waitForResponse((r) => r.url().includes('/admin/delete/mna/'), { timeout: 15000 });
+      await verwijderBtn.click();
+      return deleteResp;
+    };
+    let dr = await verwijderKlik();
+    // De beheerlimiet (60 verzoeken per 5 minuten) kan door eerdere tests in dezelfde suite vol zijn (17-12-2026).
+    // Alleen bij precies die melding de aangegeven tijd wachten en één keer opnieuw klikken; elke andere fout blijft rood.
+    if (dr.status() === 429 && /Te veel admin-verzoeken/.test(await dr.text())) {
+      test.setTimeout(480000);
+      await page.waitForTimeout(301000);
+      dr = await verwijderKlik();
+    }
     expect(dr.ok(), 'verwijder-aanroep via de knop slaagde').toBe(true);
     trajectCode = null; // al opgeruimd via de knop zelf
   } finally {

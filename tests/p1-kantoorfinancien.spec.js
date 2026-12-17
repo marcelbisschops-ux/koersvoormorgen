@@ -42,6 +42,10 @@ test.afterAll(async () => {
   fs.mkdirSync('tests/rapporten', { recursive: true });
   fs.writeFileSync('tests/rapporten/p1-kantoorfinancien-' + Date.now() + '.json', JSON.stringify(RAPPORT, null, 2));
   if (!S.gid) return;
+  test.setTimeout(600000);
+  // Test C nodigt een testcollega uit in hetzelfde synthetische kantoor. Die eerst verwijderen, anders weigert de volledige
+  // opruiming terecht (kantoor heeft nog een andere gebruiker) en blijft er testdata staan (17-12-2026).
+  for (const c of d1("SELECT id FROM bf_gebruikers WHERE email LIKE 'collega-%@synth-p1.invalid' AND kantoor_id=(SELECT kantoor_id FROM bf_gebruikers WHERE id='" + String(S.gid).replace(/'/g, "''") + "')")) await verwijderTestGebruiker(c.id, ADMIN);
   try {
     const uit = execFileSync('node', ['tests/synth-opruimen.mjs', '--db', 'kantoorinzicht-staging', '--gid', String(S.gid)], { encoding: 'utf8', env: { ...process.env, KVM_ADMIN_KEY: ADMIN }, timeout: 600000 });
     console.log('opruimen: ' + uit.trim().split('\n').pop());
