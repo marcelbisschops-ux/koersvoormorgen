@@ -90,6 +90,8 @@ try {
   ck('upload via base64 → geweigerd', b64.status === 422 && b64.json.fout === 'INTERNE_ANALYSE', b64.status + ' ' + JSON.stringify(b64.json));
   const eigen = await api('POST', '/mna/document/eigen/versturen', { headers: BH, body: { code: T, bestand_base64: Buffer.from(pdf).toString('base64'), bestand_naam: 'analyse.pdf', to: 'v' + ts + '@lokaal.invalid' } });
   ck('als eigen document naar koper/verkoper → geweigerd', eigen.status === 422 && eigen.json.code === 'INTERNE_ANALYSE', eigen.status + ' ' + JSON.stringify(eigen.json));
+  const tk = []; for (const [code, doc] of [[T, 'nda'], [VK, 'nda'], [T, 'bem'], [VK, 'bem']]) { const r = await api('POST', '/mna/teken', { body: { code, document: doc, naam: 'Synth Tekenaar', eigen_pdf_base64: Buffer.from(pdf).toString('base64'), eigen_pdf_naam: 'getekend.pdf', eigen_pdf_mime: 'application/pdf' } }); tk.push(doc + ':' + r.status + ':' + (r.json.code || r.json.fout || String(r.json.error || '').slice(0, 60))); }
+  ck('ondertekening: afdruk als bewijsstuk → geweigerd (waar tekenen mag)', tk.some((x) => /:422:INTERNE_ANALYSE/.test(x)) && !tk.some((x) => /:200:/.test(x)), tk.join(' | '));
   const dr = sql(`SELECT COALESCE(r2_key,'') r2 FROM mna_documenten WHERE traject_id='${V}'`); ck('geen bestand opgeslagen; drie weigeringen zichtbaar geregistreerd', dr.length === 3 && dr.every((x) => x.r2 === ''), JSON.stringify(dr));
   const gewoon = new FormData(); gewoon.append('file', new Blob(['Rekening;Omschrijving;Debet;Credit\n8000;Omzet;;500000\n'], { type: 'text/csv' }), 'gewone-cijfers.csv');
   const g2 = await fetch(L + '/mna/document/upload?code=' + V + '&fase_id=juridisch&alleen_bewijsstuk=true', { method: 'POST', body: gewoon, headers: BH });
