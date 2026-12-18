@@ -34,15 +34,20 @@ try {
       try { await generateAI(); } catch (e) { return 'fout: ' + e.message; }
       const c = document.createElement('div'); document.body.appendChild(c);
       await genereerKantoorAI({ name: NAAM, overall: 64, ebitda: 12, recurring: 40, revenue: 2100000, fte: 14, ambitie: 'verkoop', specialisme: 'installatie', scores: {}, top_scenario: '' }, c);
-      return c.innerText;
+      const tekst = c.innerText;
+      ST.profile = { ...ST.profile, naam: 'AB', omzet: '1000000', specialisme: 'installatie', software: 'eigen pakket', context: 'AB wil groeien met van alles' };
+      ST.aiText = null; await generateAI();
+      return tekst;
     }, { NAAM, CTX });
-    const alles = verstuurd.join('\n');
+    const alles = verstuurd.slice(0, 2).join('\n'), kort = JSON.parse(verstuurd[2] || '{}').messages?.[0]?.content || '';
     const tag = vp.width + 'px: ';
-    ck(tag + 'twee AI-aanvragen onderschept (rapport + deelnemer)', verstuurd.length === 2, verstuurd.length + ' / ' + r);
+    ck(tag + 'drie AI-aanvragen onderschept (rapport, deelnemer, rapport korte naam)', verstuurd.length === 3, verstuurd.length + ' / ' + r);
     ck(tag + 'bedrijfsnaam niet verstuurd (ook niet zonder rechtsvorm, ook niet in vrije tekst)', !/Synth Klimaattechniek/i.test(alles), alles.match(/.{0,40}Synth Klimaattechniek.{0,40}/i));
     ck(tag + 'e-mail, telefoon, domein en postcode niet verstuurd', !/eigenaar@|06-12345678|synth-klimaat\.nl|5611 AB/.test(alles), alles.match(/.{0,30}(eigenaar@|06-1234|5611).{0,30}/));
     ck(tag + 'zakelijke inhoud wel verstuurd (omzet, FTE, context zonder identificatie)', /2100000|2\.100\.000/.test(alles) && /14/.test(alles) && /Opvolging/.test(alles));
     ck(tag + 'antwoord toont de echte naam weer (lokaal teruggezet)', r.includes(NAAM) && !r.includes('Deelnemer A'), r);
+    ck(tag + 'korte naam "AB" niet verstuurd, ook niet in de context', !/(^|[^A-Za-z])AB([^A-Za-z]|$)/.test(kort), kort.match(/.{0,30}AB.{0,30}/));
+    ck(tag + 'cijfers en gewone woorden onbeschadigd (1000000, "van alles")', /1000000|1\.000\.000/.test(kort) && /van alles/.test(kort));
     await page.close();
   }
   ck('geen scriptfouten op de pagina', errors.length === 0, errors.join(' | '));
