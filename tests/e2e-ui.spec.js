@@ -497,7 +497,7 @@ test.describe('Login — foutpad', () => {
 test.describe('Login en rollen (eigen testtraject)', () => {
   test.skip(!ADMIN, 'Geen admin-key (ADMIN_KEY / --key=) — rollen-test overgeslagen');
 
-  let email, gid, verkoperCode, vTrajectId, tussenCode;
+  let email, gid, verkoperCode, vTrajectId, tussenCode, koperCode;
 
   test.beforeAll(async () => {
     email = 'e2e-ui-rollen-' + Date.now() + '@bisschopsfinancing.test';
@@ -509,8 +509,8 @@ test.describe('Login en rollen (eigen testtraject)', () => {
     await api('POST', '/gebruikers/verkoop/' + gid, { adminKey: ADMIN, body: { traject_limiet: 1, modules: { traject: true, contracten: true } } });
     const c = await api('POST', '/adviseur/create', { body: { email, wachtwoord: WW, traject: { kantoor_naam: 'E2E Rollen Kantoor BV', traject_type: 'Verkoop' } } });
     vTrajectId = c.json.code; verkoperCode = c.json.verkoper_inlogcode || c.json.code; // N-120 batch F: werkende verkoper-inlogcode
-    tussenCode = c.json.tussen_code;
-    await accepteerPlatformvoorwaarden({ verkoper: verkoperCode, tussenpersoon: tussenCode });
+    tussenCode = c.json.tussen_code; koperCode = c.json.koper_code;
+    await accepteerPlatformvoorwaarden({ verkoper: verkoperCode, tussenpersoon: tussenCode, koper: koperCode });
     // Verwerkersovereenkomst vooraf tekenen, anders blokkeert de VOK-popup het dashboard.
     await api('POST', '/mna/vok/teken', { body: { code: tussenCode, naam: 'E2E Test', versie: VOK_VERSIE, email } });
   });
@@ -546,26 +546,37 @@ test.describe('Login en rollen (eigen testtraject)', () => {
   // live server, niet alleen een codelezing. Getest wordt zowel de serverafdwinging (de enige
   // echte autoriteit) als de UI-weergave (fields read-only, upload-knop weg) — en, minstens zo
   // belangrijk, dat de blokkade NIET te breed is: verkoper en andere fases blijven werken.
-  test('begeleider kan fase Financieel niet opslaan; verkoper en andere fases wel', async () => {
+  test('B-FIN: begeleider slaat fase Financieel op (herkomst: ingevoerd door adviseur); koper blijft geweigerd', async () => {
+    // Besluit Marcel 18-12-2026 (B-FIN) vervangt het besluit van 12 sep 2026: de adviseur voert financiële brongegevens
+    // zelf in. De koper mag dat nog steeds niet (P1-94/N-85); die negatieve kant blijft hier onverkort getest.
     const dataJson = { omzet3: { value: '999999', label: 'Omzet jaar 3' } };
-    // 1. Begeleider op fase Financieel → geweigerd
+    // 1. Begeleider op fase Financieel → toegestaan, en de herkomst zegt "ingevoerd door adviseur"
     const r1 = await api('POST', '/mna/save', { headers: { 'x-tussen-key': tussenCode }, body: { code: tussenCode, fase_id: 'financieel', data_json: dataJson, checklist_json: {} } });
-    expect(r1.status).toBe(403);
-    expect(r1.json && r1.json.error).toMatch(/verkoper/i);
-    // 2. Begeleider op een ANDERE fase → gewoon toegestaan (geen te brede blokkade)
+    expect(r1.status).toBe(200);
+    expect(r1.json && r1.json.error).toBeFalsy();
+    const h = await api('GET', '/mna/financieel/herkomst/' + encodeURIComponent(tussenCode), { headers: { 'x-tussen-key': tussenCode } });
+    expect(h.status).toBe(200);
+    const v = (h.json.velden || []).find((x) => x.veld_label === 'Omzet jaar 3');
+    expect(v && v.status).toBe('ingevoerd_door_adviseur');
+    // 2. Begeleider op een ANDERE fase → gewoon toegestaan
     const r2 = await api('POST', '/mna/save', { headers: { 'x-tussen-key': tussenCode }, body: { code: tussenCode, fase_id: 'strategisch', data_json: { niche: { value: 'E2E-testniche', label: 'Niche' } }, checklist_json: {} } });
     expect(r2.status).toBe(200);
-    expect(r2.json && r2.json.error).toBeFalsy();
-    // 3. Verkoper op fase Financieel → gewoon toegestaan (geen regressie)
-    const r3 = await api('POST', '/mna/save', { body: { code: verkoperCode, fase_id: 'financieel', data_json: dataJson, checklist_json: {} } });
+    // 3. Verkoper op fase Financieel → toegestaan (geen regressie); herkomst wordt "aangeleverd"
+    const r3 = await api('POST', '/mna/save', { body: { code: verkoperCode, fase_id: 'financieel', data_json: { omzet3: { value: '888888', label: 'Omzet jaar 3' } }, checklist_json: {} } });
     expect(r3.status).toBe(200);
-    expect(r3.json && r3.json.error).toBeFalsy();
-    // 4. Bankmutaties-upload door begeleider → geweigerd (zelfde blokkade, apart endpoint)
+    const h2 = await api('GET', '/mna/financieel/herkomst/' + encodeURIComponent(tussenCode), { headers: { 'x-tussen-key': tussenCode } });
+    expect(((h2.json.velden || []).find((x) => x.veld_label === 'Omzet jaar 3') || {}).status).toBe('aangeleverd');
+    // 4. Koper op fase Financieel en bankmutaties → geweigerd
+    expect(koperCode).toBeTruthy();
+    const r4 = await api('POST', '/mna/save', { body: { code: koperCode, fase_id: 'financieel', data_json: dataJson, checklist_json: {} } });
+    expect(r4.status).toBe(403);
     const fd = new FormData();
-    fd.append('code', tussenCode);
+    fd.append('code', koperCode);
     fd.append('file', new Blob(['datum,bedrag,omschrijving\n2026-01-01,100,test'], { type: 'text/csv' }), 'test.csv');
-    const r4resp = await fetch(WORKER + '/mna/bankmutaties/upload', { method: 'POST', body: fd });
-    expect(r4resp.status).toBe(403);
+    const r5 = await fetch(WORKER + '/mna/bankmutaties/upload', { method: 'POST', body: fd });
+    expect(r5.status).toBe(403);
+    // 5. Herkomst is niet opvraagbaar met de koper- of verkopercode
+    expect((await api('GET', '/mna/financieel/herkomst/' + encodeURIComponent(koperCode))).status).toBeGreaterThanOrEqual(401);
   });
 
   test('UI: fase Financieel toont invulvelden en upload-knop voor begeleider (B-FIN) en verkoper', async ({ page }) => {
