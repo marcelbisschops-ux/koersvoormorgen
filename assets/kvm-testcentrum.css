@@ -24,3 +24,4 @@
 @media print{#tc-dok{display:none!important}}
 /* Ruimte onderaan, zodat de vaste knoppen geen inhoud of knoppen afdekken. */
 body:has(#tc-dok){padding-bottom:72px}
+.tc-ai{border-left:3px solid var(--accent,#2a6f97)}

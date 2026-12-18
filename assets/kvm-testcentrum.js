@@ -2,7 +2,7 @@
    KVM-055 (GO Marcel 16-12-2026): testcentrum voor testers, in de adviseursomgeving (adv.html) en in het dossier (mna.html).
    Verschijnt alleen bij een toegewezen testprogramma. Drie onderdelen: testcockpit (pagina in de werkruimte), een paneel met de
    actuele test, hulp en 'Meld een bevinding' op ieder scherm, en de hulpbot.
-   De hulpbot gebruikt GEEN AI-dienst: hij antwoordt uitsluitend met de testopdracht, de handleiding van de eigen rol en vaste
+   De hulpbot antwoordt eerst ZONDER AI-dienst, uitsluitend met de testopdracht, de handleiding van de eigen rol en vaste
    uitleg, noemt de bron en zegt het als hij iets niet weet. Hij kan geen resultaat wijzigen of goedkeuren.
    Regels, rechten en het verwijderen van codes uit meldingen staan op de server (worker/79); dit bestand toont en roept aan. */
 (function (w) {
@@ -220,9 +220,34 @@
       + (b.oplossing ? '<p class="tc-klein">Opgelost: ' + esc(b.oplossing) + '</p>' : '')
       + (b.status === 'gereed_hertest' ? '<label class="tc-veld" for="tc-h-' + esc(b.id) + '">Toelichting bij je hertest<textarea id="tc-h-' + esc(b.id) + '" rows="2" maxlength="2000"></textarea></label><div class="tc-oordeel"><button type="button" class="tc-knop tc-ja" data-hertest="' + esc(b.id) + '" data-goed="1">Hertest geslaagd</button><button type="button" class="tc-knop tc-nee" data-hertest="' + esc(b.id) + '">Nog niet goed</button></div>' : '') + '</div>';
   }
+  // KVM-064: AI-hulp op verzoek van de tester (kost API-geld, daarom alleen na een klik). De vaste hulp blijft voorgaan.
+  function aiHtml(x, i) {
+    if (x.ai) return '<div class="tc-antw tc-ai"><b>AI-hulp</b> <span class="tc-klein">(kan fouten bevatten; de handleiding en jouw eigen oordeel gaan voor)</span><br>' + esc(x.ai) + '</div>';
+    if (x.aiFout) return '<div class="tc-antw"><span class="tc-klein">' + esc(x.aiFout) + '</span></div>';
+    if (x.aiBezig) return '<div class="tc-antw"><span class="tc-klein">De AI-hulp denkt na…</span></div>';
+    if (/kan ik niet voor je doen/.test(x.a.tekst)) return '';
+    return '<div class="tc-snel"><button type="button" class="tc-knop" data-ai="' + i + '">Nog niet duidelijk? Vraag het de AI-hulp</button></div>';
+  }
+  function schermTekst() {
+    var bron = d.querySelector('.wr-inhoud') || d.getElementById('app') || d.querySelector('main') || d.body, kopie = bron.cloneNode(true);
+    [].forEach.call(kopie.querySelectorAll('script,style,input,textarea,select,#tc-dok'), function (n) { n.remove(); });
+    return (kopie.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 2500);
+  }
+  function aiVraag(i) {
+    var x = TC.hulp[i]; if (!x || x.aiBezig || x.ai) return;
+    var t = test(TC.test), hier = scherm(), bronnen = [];
+    [zoek(x.vraag, hier), zoek(hier)].forEach(function (z) { if (z && !bronnen.some(function (b) { return b.titel === z.titel; })) bronnen.push({ titel: z.titel, tekst: z.tekst }); });
+    x.aiBezig = true; x.aiFout = ''; teken();
+    roep('POST', '/hulp-ai', { vraag: x.vraag, scherm: hier, rol: rol(), test_id: t ? t.id : null, bronnen: bronnen, schermtekst: schermTekst() }).then(function (r) {
+      x.aiBezig = false;
+      if (r.status === 200 && r.json && r.json.antwoord) x.ai = r.json.antwoord;
+      else x.aiFout = (r.json && r.json.error) || 'De AI-hulp is nu niet beschikbaar. Gebruik de gewone hulp of Meld een bevinding.';
+      teken();
+    });
+  }
   function hulpHtml(t) {
     var snel = ['Wat moet ik hier doen?'].concat(t ? ['Wat is het verwachte resultaat?'] : []).concat(['Is dit normaal gedrag?', 'Hoe meld ik een bevinding?']);
-    return '<p class="tc-klein">Ik zoek in je testopdracht en in de handleiding. Weet ik iets niet, dan zeg ik dat.</p><div class="tc-gesprek" aria-live="polite">' + TC.hulp.map(function (x) { return '<div class="tc-vraag">' + esc(x.vraag) + '</div><div class="tc-antw">' + (x.a.onzeker ? '<b>Dit weet ik niet zeker.</b> ' : '') + esc(x.a.tekst) + '<span class="tc-klein">Bron: ' + esc(x.a.bron) + '</span></div>'; }).join('') + '</div>'
+    return '<p class="tc-klein">Ik zoek in je testopdracht en in de handleiding. Weet ik iets niet, dan zeg ik dat.</p><div class="tc-gesprek" aria-live="polite">' + TC.hulp.map(function (x, i) { return '<div class="tc-vraag">' + esc(x.vraag) + '</div><div class="tc-antw">' + (x.a.onzeker ? '<b>Dit weet ik niet zeker.</b> ' : '') + esc(x.a.tekst) + '<span class="tc-klein">Bron: ' + esc(x.a.bron) + '</span></div>' + aiHtml(x, i); }).join('') + '</div>'
       + '<div class="tc-snel">' + snel.map(function (s) { return '<button type="button" class="tc-knop" data-vraag="' + esc(s) + '">' + esc(s) + '</button>'; }).join('') + '</div>'
       + '<form data-form="hulp"><label class="tc-veld" for="tc-vraag">Stel je vraag<input id="tc-vraag" maxlength="300" autocomplete="off"></label><button type="submit" class="tc-knop tc-vol">Vraag</button></form>';
   }
@@ -264,6 +289,7 @@
     else if (a === 'foto') foto();
     else if (a === 'ga' && t) { wrToon(t.scherm.plek === 'adv' ? t.scherm.scherm : 'trajecten'); teken(); }
     else if (b.hasAttribute('data-vraag')) vraag(b.getAttribute('data-vraag'));
+    else if (b.hasAttribute('data-ai')) aiVraag(Number(b.getAttribute('data-ai')));
     else if (b.hasAttribute('data-oordeel') && t) { clearTimeout(TC.klok); zet(t.id, { status: b.getAttribute('data-oordeel') }); }
     else if (b.hasAttribute('data-hertest')) hertest(b.getAttribute('data-hertest'), b.hasAttribute('data-goed'));
   }
