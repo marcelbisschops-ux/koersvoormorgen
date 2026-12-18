@@ -1002,11 +1002,16 @@ export async function draaiDocumentProcessingUiChecks(root = process.cwd()) {
   });
 
   await probeer('invoer: rol- en vergrendelpoorten', async () => {
-    for (const [naam, extra] of [['koper', { rol: 'koper' }], ['begeleider in Financieel', { rol: 'tussenpersoon' }], ['vergrendeld', { traject: { status: 'vergrendeld' } }]]) {
+    for (const [naam, extra] of [['koper', { rol: 'koper' }], ['vergrendeld', { traject: { status: 'vergrendeld' } }]]) {
       const t = laadAutosave(root); t.ctx.S = maakAutosaveS(extra);
       t.renderApp(); t.typ('omzet', '234567');
       check(t.ctx.S.data.financieel_omzet === undefined, naam + ': invoer wordt niet in het datamodel gezet (zelfde poort als saveCurrent)');
     }
+    // B-FIN (besluit Marcel 18-12-2026): de adviseur voert financiële brongegevens zelf in.
+    const tb = laadAutosave(root); tb.ctx.S = maakAutosaveS({ rol: 'tussenpersoon' });
+    tb.renderApp(); tb.typ('omzet', '234567');
+    check(tb.ctx.S.data.financieel_omzet !== undefined, 'begeleider in Financieel (B-FIN): invoer wordt in het datamodel gezet');
+    check(tb.timer(1200) && tb.timer(800) && tb.log.req.length === 1 && tb.log.req[0].body.data_json.omzet.value === '234567', 'begeleider in Financieel (B-FIN): opslaan verstuurt de invoer');
   });
 
   // Fasenotitie (15 okt 2026): zelfde renderverlies als de veldinvoer hierboven, nu voor notitie_<fase>.
@@ -1034,7 +1039,10 @@ export async function draaiDocumentProcessingUiChecks(root = process.cwd()) {
   });
 
   await probeer('notitie: rol- en vergrendelpoorten', async () => {
-    for (const [naam, extra] of [['koper', { rol: 'koper' }], ['begeleider in Financieel', { rol: 'tussenpersoon' }], ['vergrendeld', { traject: { status: 'vergrendeld' } }]]) {
+    { const tb = laadAutosave(root); tb.ctx.S = maakAutosaveS({ rol: 'tussenpersoon', notities: { financieel: 'OUD' } });
+      tb.renderApp(); tb.typNotitie('NIEUW');
+      check(tb.ctx.S.notities.financieel === 'NIEUW', 'begeleider in Financieel (B-FIN): notitie wel direct in S.notities'); }
+    for (const [naam, extra] of [['koper', { rol: 'koper' }], ['vergrendeld', { traject: { status: 'vergrendeld' } }]]) {
       const t = laadAutosave(root); t.ctx.S = maakAutosaveS({ ...extra, notities: { financieel: 'OUD' } });
       t.renderApp(); t.typNotitie('NIEUW');
       check(t.ctx.S.notities.financieel === 'OUD', naam + ': notitie wordt niet in S.notities gezet (zelfde poort als userEdit/saveCurrent)');

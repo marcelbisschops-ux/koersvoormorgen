@@ -734,7 +734,7 @@ export async function draaiGroupConsolidationUiChecks(root = process.cwd()) {
     check(t.ctx.S._gbBevestigd === undefined && t.log.paneel === 0, 'opslag van een andere fase raakt het groepsbeeld niet');
     const b = laadOpslag(root, { rol: 'tussenpersoon', code: 'TSYN0001', entiteit: null }); b.toon();
     b.invoer('df_omzet3', '1'); b.ctx.saveCurrent(); b.timersAf();
-    check(b.log.req.length === 0 && stand(b.html()) === 'GELADEN', 'begeleider: Financieel blijft read-only, geen opslag, laadstand');
+    check(b.log.req.length === 1 && b.log.req[0].body.fase_id === 'financieel', 'begeleider (B-FIN): Financieel opslaan verstuurt één verzoek');
     const u = laadOpslag(root);
     u.ctx.saveEntiteitData('ENT_A', ['financieel']);
     let fout = null;
