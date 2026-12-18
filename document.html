@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<script src="./assets/kvm-omgeving.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document openen · Koers voor Morgen</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="./assets/kvm.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav__in">
+    <a class="nav__brand" href="./">Koers voor <b>Morgen</b></a>
+  </div>
+</header>
+
+<main>
+  <section class="section s-dark" style="min-height:80vh; display:flex; align-items:center">
+    <div class="wrap wrap--text">
+      <div id="app" style="max-width:32rem" aria-live="polite">
+        <p class="eyebrow">Document</p>
+        <h1 style="margin-bottom:1rem">Even geduld</h1>
+        <p class="hero__sub">Link controleren&hellip;</p>
+      </div>
+    </div>
+  </section>
+
+  <style>
+    #doc-err{color:#e8a598; font-size:var(--fs-sm); margin:.25rem 0 1rem; display:none; line-height:1.5}
+    #doc-info{background:var(--s-dark-2); border:1px solid var(--hair-d); border-left:2px solid var(--koerslijn);
+      border-radius:var(--r-md); padding:1rem 1.25rem; margin:1.25rem 0 1.5rem; font-size:var(--fs-sm); white-space:pre-line}
+    #app .hint{font-size:var(--fs-xs); color:var(--muted-d); margin-top:.35rem}
+    #app input.code{font-size:1.4rem; letter-spacing:.35rem; max-width:12rem}
+  </style>
+
+  <script>
+  (function(){
+    // KVM-072: een vertrouwelijk dossierstuk openen via een persoonlijke link en een losse toegangscode.
+    // Het token staat alleen in de adresbalk; we halen het daar direct weg en houden het alleen in het geheugen.
+    var WORKER = KVM_OMGEVING.worker;
+    var app = document.getElementById('app');
+    var token = new URLSearchParams(location.search).get('t') || '';
+    if (location.search) history.replaceState(null, '', location.pathname);
+    var info = null, sessie = null, bestandsnaam = null, bericht = null;
+
+    function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function datum(ms){ try { return new Date(Number(ms)).toLocaleDateString('nl-NL', { day:'numeric', month:'long', year:'numeric' }); } catch(e){ return ''; } }
+    function fout(t){ var e = document.getElementById('doc-err'); if (e){ e.textContent = t; e.style.display = 'block'; } }
+    function geenFout(){ var e = document.getElementById('doc-err'); if (e) e.style.display = 'none'; }
+    function scherm(titel, tekst){
+      app.innerHTML = '<p class="eyebrow">Document</p><h1 style="margin-bottom:1rem">' + esc(titel) + '</h1><p class="hero__sub">' + esc(tekst) + '</p>';
+    }
+    async function api(pad, body){
+      var r = await fetch(WORKER + pad, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) } : {});
+      var j = null; try { j = await r.json(); } catch(e) {}
+      return { status: r.status, json: j || {} };
+    }
+
+    function codeScherm(aangevraagd){
+      app.innerHTML = '<p class="eyebrow">Document</p>'
+        + '<h1 style="margin-bottom:1rem">' + esc(info.document) + '</h1>'
+        + '<p class="hero__sub">Dit document is persoonlijk voor ' + esc(info.email_gemaskeerd) + '. Om het te openen vraag je een toegangscode aan; die sturen we naar dat adres.</p>'
+        + '<p class="hint">De link is geldig tot en met ' + esc(datum(info.geldig_tot)) + '.</p>'
+        + '<div id="doc-err" role="alert"></div>'
+        + (aangevraagd
+          ? '<div class="field"><label for="doc-code">Toegangscode</label><input class="code" id="doc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><div class="hint">Je ontvangt de code per e-mail. Hij is ' + esc(aangevraagd) + ' minuten geldig.</div></div>'
+            + '<div class="btn-row"><button class="btn btn-primary" id="doc-ok" type="button">Document openen</button> <button class="btn" id="doc-nieuw" type="button">Nieuwe code</button></div>'
+          : '<div class="btn-row"><button class="btn btn-primary" id="doc-vraag" type="button">Stuur mij een code</button></div>');
+      var v = document.getElementById('doc-vraag'), n = document.getElementById('doc-nieuw'), o = document.getElementById('doc-ok'), c = document.getElementById('doc-code');
+      if (v) v.addEventListener('click', vraagCode);
+      if (n) n.addEventListener('click', vraagCode);
+      if (o) o.addEventListener('click', controleer);
+      if (c){ c.focus(); c.addEventListener('keydown', function(e){ if (e.key === 'Enter') controleer(); }); }
+    }
+
+    async function vraagCode(){
+      var b = document.getElementById('doc-vraag') || document.getElementById('doc-nieuw'); if (b) b.disabled = true;
+      geenFout();
+      try {
+        var r = await api('/mna/doclink/code', { t: token });
+        if (r.status === 404) return scherm('Link niet geldig', r.json.error || 'Deze link is niet (meer) geldig. Vraag je adviseur om een nieuwe link.');
+        if (!r.json.ok){ if (b) b.disabled = false; return fout(r.json.error || 'De code kon niet worden verstuurd.'); }
+        codeScherm(r.json.minuten || 10);
+      } catch(e){ if (b) b.disabled = false; fout('Verbindingsfout. Probeer het opnieuw.'); }
+    }
+
+    async function controleer(){
+      var c = document.getElementById('doc-code'), o = document.getElementById('doc-ok');
+      var code = (c && c.value || '').replace(/\s/g, '');
+      geenFout();
+      if (!/^\d{6}$/.test(code)) return fout('Vul de code van zes cijfers in.');
+      o.disabled = true;
+      try {
+        var r = await api('/mna/doclink/verifieer', { t: token, toegangscode: code });
+        if (r.status === 404) return scherm('Link niet geldig', r.json.error || 'Deze link is niet (meer) geldig.');
+        if (!r.json.ok){ o.disabled = false; return fout(r.json.error || 'Deze code klopt niet.'); }
+        sessie = r.json.sessie; bestandsnaam = r.json.bestandsnaam; bericht = r.json.bericht;
+        openScherm();
+      } catch(e){ o.disabled = false; fout('Verbindingsfout. Probeer het opnieuw.'); }
+    }
+
+    function openScherm(){
+      app.innerHTML = '<p class="eyebrow">Document</p>'
+        + '<h1 style="margin-bottom:1rem">' + esc(info.document) + '</h1>'
+        + (bericht ? '<div id="doc-info">' + esc(bericht) + '</div>' : '')
+        + '<p class="hero__sub">Je toegang is bevestigd. Download het document hieronder. Iedere keer dat je het document opent, wordt dat vastgelegd.</p>'
+        + '<div id="doc-err" role="alert"></div>'
+        + '<div class="btn-row"><button class="btn btn-primary" id="doc-dl" type="button">Download ' + esc(bestandsnaam || 'document') + '</button></div>';
+      document.getElementById('doc-dl').addEventListener('click', download);
+    }
+
+    async function download(){
+      var b = document.getElementById('doc-dl'); b.disabled = true; geenFout();
+      try {
+        var r = await fetch(WORKER + '/mna/doclink/document', { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ t: token, s: sessie }) });
+        if (!r.ok){
+          var j = {}; try { j = await r.json(); } catch(e) {}
+          b.disabled = false;
+          if (j.code === 'SESSIE'){ sessie = null; return codeScherm(0) || fout(j.error); }
+          return fout(j.error || 'Het document kon niet worden geopend.');
+        }
+        var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = bestandsnaam || 'document'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 30000);
+        b.disabled = false;
+      } catch(e){ b.disabled = false; fout('Verbindingsfout. Probeer het opnieuw.'); }
+    }
+
+    async function init(){
+      if (!/^[0-9a-f]{64}$/.test(token)) return scherm('Link niet geldig', 'Deze link is onvolledig. Open de link opnieuw vanuit je e-mail, of vraag je adviseur om een nieuwe link.');
+      try {
+        var r = await api('/mna/doclink?t=' + encodeURIComponent(token));
+        if (r.status === 429) return scherm('Even wachten', r.json.error || 'Te veel verzoeken. Probeer het over een minuut opnieuw.');
+        if (!r.json.ok) return scherm(r.status === 403 ? 'Niet beschikbaar' : 'Link niet geldig', r.json.error || 'Deze link is niet (meer) geldig. Vraag je adviseur om een nieuwe link.');
+        info = r.json; codeScherm(0);
+      } catch(e){ scherm('Geen verbinding', 'Het platform is op dit moment niet bereikbaar. Probeer het later opnieuw.'); }
+    }
+    init();
+  })();
+  </script>
+
+</main>
+
+<footer class="foot">
+  <div class="foot__grid">
+    <div class="foot__brand"><b>Koers voor Morgen</b>Van complexiteit naar koers, van besluit naar beweging.</div>
+    <div><h4>Platform</h4><ul>
+      <li><a href="./platform/">Overzicht</a></li>
+      <li><a href="./platform/dataroom-en-fases.html">Dataroom &amp; fases</a></li>
+      <li><a href="./platform/ai-signalen.html">AI-signalen</a></li>
+      <li><a href="./platform/beveiliging-en-gegevens.html">Beveiliging &amp; gegevens</a></li>
+      <li><a href="./platform/voor-adviseurs.html">Voor adviseurs</a></li>
+      <li><a href="./platform/matching.html">Matching <span style="color:var(--muted-d)">(b&#232;ta)</span></a></li>
+    </ul></div>
+    <div><h4>M&amp;A Expertise</h4><ul>
+      <li><a href="./m-en-a-expertise/">Overzicht</a></li>
+      <li><a href="./m-en-a-expertise/complexe-transacties.html">Complexe transacties</a></li>
+      <li><a href="./m-en-a-expertise/due-diligence-begeleiding.html">Due diligence</a></li>
+      <li><a href="./m-en-a-expertise/integratie-en-pmi.html">Integratie &amp; PMI</a></li>
+      <li><a href="./m-en-a-expertise/regie.html">Regie</a></li>
+    </ul></div>
+    <div><h4>Meer</h4><ul>
+      <li><a href="./bedrijfsscan.html">Bedrijfsscan</a></li>
+      <li><a href="./cases/">Cases</a></li>
+      <li><a href="./inzichten/">Inzichten</a></li>
+      <li><a href="./contact.html">Contact</a></li>
+      <li><a href="./inloggen.html">Inloggen</a></li>
+    </ul></div>
+  </div>
+  <div class="foot__legal">
+    <span>&copy; 2026 Bisschops Financing B.V.</span>
+    <a href="./privacy.html">Privacyverklaring</a>
+    <a href="./voorwaarden.html">Voorwaarden</a>
+    <a href="https://www.linkedin.com/in/marcelbisschops">LinkedIn</a>
+    <a href="mailto:marcel@bisschopsfinancing.nl">marcel@bisschopsfinancing.nl</a>
+    <a href="tel:+31638689888">+31 6 38 68 98 88</a>
+  </div>
+</footer>
+
+<script src="./assets/kvm.js"></script>
+</body>
+</html>
