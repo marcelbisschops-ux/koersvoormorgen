@@ -59,11 +59,26 @@ try {
   doc('loi', 'goedgekeurd');
   r = await teken(T, 'loi');
   ck('goedgekeurd document: gewone registratie, geen uitzonderingsvlag', r.s === 200 && r.j.buiten_platform_poort === undefined, JSON.stringify(r));
-  // Exclusiviteit zonder enig document in het platform (helemaal op papier)
+  // Exclusiviteit zonder enig document in het platform: geen uitzondering (alleen een definitief of verstuurd document), ook niet met bewijs
   r = await teken(T, 'excl');
-  ck('exclusiviteit volledig op papier zonder bewijs: geweigerd met aanwijzing', r.s === 409 && /toe als bewijs/.test(r.j.error || ''), JSON.stringify(r));
+  ck('exclusiviteit zonder document in het platform, zonder bewijs: geweigerd', r.s === 409 && !getekend('excl_getekend'), JSON.stringify(r));
   r = await teken(T, 'excl', bewijs);
-  ck('exclusiviteit volledig op papier met bewijs: vastgelegd', r.s === 200 && /\(begeleider\)$/.test(getekend('excl_getekend') || ''), JSON.stringify(r));
+  ck('exclusiviteit zonder document in het platform, mét bewijs: ook geweigerd (R-K075-EXTERN)', r.s === 409 && !getekend('excl_getekend') && !/toe als bewijs/.test(r.j.error || ''), JSON.stringify(r));
+  doc('excl', 'exported');
+  r = await teken(T, 'excl', bewijs);
+  ck('exclusiviteit als definitief document, mét bewijs: vastgelegd', r.s === 200 && /\(begeleider\)$/.test(getekend('excl_getekend') || ''), JSON.stringify(r));
+  // Tweede registratie op een al ondertekend document: geweigerd, eerste blijft staan, geen weesbewijs
+  const eerste = getekend('excl_getekend');
+  const bewijsVoor = sql(`SELECT COUNT(*) AS n FROM mna_documenten WHERE traject_id='${V}' AND COALESCE(verwijderd,0)=0`)[0].n;
+  r = await teken(T, 'excl', bewijs);
+  ck('tweede registratie op al ondertekend document: 409 REGISTRATIE_VEROUDERD, eerste blijft ongewijzigd', r.s === 409 && r.j.code === 'REGISTRATIE_VEROUDERD' && getekend('excl_getekend') === eerste, JSON.stringify(r));
+  ck('het niet vastgelegde bewijs blijft niet als actief document achter', sql(`SELECT COUNT(*) AS n FROM mna_documenten WHERE traject_id='${V}' AND COALESCE(verwijderd,0)=0`)[0].n === bewijsVoor);
+  // Een digitaal akkoord dat er al staat wordt niet door de adviseursregistratie overschreven
+  doc('bem', 'verstuurd'); sql(`UPDATE mna_trajecten SET bem_getekend='Synth Verkoper (verkoper)' WHERE id='${V}'`);
+  r = await teken(T, 'bem', bewijs);
+  ck('bestaand digitaal akkoord wordt niet overschreven door een registratie van de adviseur', r.s === 409 && getekend('bem_getekend') === 'Synth Verkoper (verkoper)', JSON.stringify(r));
+  // Document vervangen terwijl de gate al gelezen is is niet los te simuleren; de voorwaarde 'nieuwste versie' wordt via de status getoetst:
+  doc('nda', 'verstuurd'); sql(`UPDATE mna_trajecten SET nda_getekend=NULL WHERE id='${V}'`); sql(`DELETE FROM mna_nda_bewijs WHERE traject_id='${V}'`);
 } catch (e) { ck('test', false, e.stack || e.message); }
 finally {
   if (V) { const d = await api('POST', '/admin/delete/mna/' + V, { admin: true }); ck('testtraject verwijderd', d.s === 200 && sql(`SELECT COUNT(*) AS n FROM mna_trajecten WHERE id='${V}'`)[0].n === 0, JSON.stringify(d)); }
