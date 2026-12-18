@@ -568,33 +568,15 @@ test.describe('Login en rollen (eigen testtraject)', () => {
     expect(r4resp.status).toBe(403);
   });
 
-  test('UI: fase Financieel toont read-only voor begeleider, invulveld/upload-knop voor verkoper', async ({ page }) => {
-    // Begeleider: velden read-only, geen "Document toevoegen"-knop op deze fase.
+  test('UI: fase Financieel toont invulvelden en upload-knop voor begeleider (B-FIN) en verkoper', async ({ page }) => {
+    // Besluit Marcel 18-12-2026 (B-FIN): de adviseur voert financiële gegevens zelf in (was: alleen-lezen).
     await login(page, tussenCode);
     await page.waitForFunction(() => window.S && S.traject && S.rol === 'tussenpersoon', null, { timeout: 15000 });
-    // Begeleider start op S.screen='begeleider' (het dashboard), niet 'main' (het invulscherm) —
-    // openBegeleiderFase() is de echte navigatie die de begeleider ook zelf gebruikt. Alleen
-    // S.fase zetten (zoals de eerste versie van deze test deed) liet de test op het verkeerde
-    // scherm staan, waardoor de assertie voor de verkeerde reden zou "slagen". Gevonden doordat de
-    // test écht tegen staging draaide, niet doordat de code ernaast werd gelezen.
     await page.evaluate(() => { openBegeleiderFase('financieel'); });
     await page.waitForFunction(() => window.S && S.screen === 'main', null, { timeout: 15000 });
-    await expect(page.locator('#df_omzet3')).toHaveCount(0);
-    await expect(page.locator('.readonly-val').first()).toBeVisible();
-    await expect(page.getByText('Document toevoegen')).toHaveCount(0);
-    // Regressie 12 sep 2026 ("verkoper is ultimo verantwoordelijk voor zijn antwoorden" — geldt voor
-    // veldwaarden ÉN checklist/notitie): een checklist-vinkje mocht eerder nog lokaal "aanvinken"
-    // (S.checked wisselde en de UI rerenderde) terwijl de server de opslag toch al weigerde — een
-    // misleidende bevestiging. Nu mag een klik op zo'n item S.checked niet meer wijzigen.
-    const chkKeyVoor = await page.evaluate(() => JSON.stringify(S.checked));
-    const chkItem = page.locator('.chk-item[data-key]').first();
-    if (await chkItem.count()) {
-      await chkItem.click();
-      const chkKeyNa = await page.evaluate(() => JSON.stringify(S.checked));
-      expect(chkKeyNa).toBe(chkKeyVoor);
-    }
-    // Notitieveld: geen tekstinvoer, alleen de statische (evt. lege) weergave.
-    await expect(page.locator('#notitie_financieel')).toHaveCount(0);
+    await expect(page.locator('#df_omzet3')).toHaveCount(1);
+    await expect(page.getByText('Document toevoegen').first()).toBeVisible();
+    await expect(page.locator('#notitie_financieel')).toHaveCount(1);
     // Verkoper op dezelfde fase: gewoon een invulveld en de upload-knop.
     await login(page, verkoperCode);
     await page.waitForFunction(() => window.S && S.traject && S.rol === 'verkoper', null, { timeout: 15000 });

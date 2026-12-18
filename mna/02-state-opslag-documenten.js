@@ -369,7 +369,8 @@ function saveCurrent(cb){
   // Fase Financieel is voor de begeleider read-only (12 sep 2026, Marcel: "NEE, MOET VERKOPER
   // DOEN") — hier op de gedeelde ingang no-oppen zodat elke aanroeper (fase-wissel, Opslaan-knop,
   // fase-afronden) automatisch is gedekt, i.p.v. per knop apart te moeten gaten.
-  if(!f||S.screen!=='main'||isKoper()||(isTussen()&&f.id==='financieel'))return;
+  // B-FIN (Marcel 18-12-2026): de adviseur voert financiële gegevens zelf in; alleen de koper blijft read-only.
+  if(!f||S.screen!=='main'||isKoper())return;
   markDirty();
   if(S.traject&&S.traject.status==='vergrendeld'){if(cb)cb();return;}
   var inEntiteitContext=(S.data!==S._groepData);
@@ -504,6 +505,7 @@ function _verstuurGeplandeSave(pending){
   }).then(function(r){http=!!(r&&r.ok);return r.json();}).then(null,function(){return null;}).then(function(d){
     var eigen=S===sessie&&S.code===pending.snapshot.code;
     if(eigen)naOpslag(pending.snapshot,d,sessie);
+    if(eigen&&http&&pending.snapshot.fase_id==='financieel'&&typeof FIN_HERKOMST!=='undefined'){FIN_HERKOMST=null;if(typeof finHerkomstLaad==='function')finHerkomstLaad();} // B-FIN: herkomst opnieuw laden
     var nietBevestigd='Opslaan niet bevestigd door de server (geen verbinding, foutmelding of onleesbaar antwoord). Uw wijzigingen staan nog in dit scherm maar zijn niet opgeslagen; probeer het opnieuw.';
     // Elke serverfout moet zichtbaar zijn — niet alleen 'vergrendeld'. Vóór deze fix toonde elke
     // andere afwijzing (bijv. de nieuwe fase-Financieel-blokkade hierboven) alsnog "✓ Opgeslagen",
@@ -960,7 +962,7 @@ function userEdit(el){
     // waarna saveCurrent een lege waarde verstuurde en de server die als geslaagd bevestigde.
     // Dezelfde poorten als saveCurrent: geen koper, geen begeleider in Financieel, niet vergrendeld.
     var df=f.dataFields&&f.dataFields.find(function(x){return x.id===dfId;});
-    if(df&&!df.header&&typeof el.value==='string'&&S.screen==='main'&&!isKoper()&&!(isTussen()&&faseId==='financieel')&&!(S.traject&&S.traject.status==='vergrendeld')){
+    if(df&&!df.header&&typeof el.value==='string'&&S.screen==='main'&&!isKoper()&&!(S.traject&&S.traject.status==='vergrendeld')){
       if(df.groepsniveau)S._groepData[faseId+'_'+dfId]=veldInvoer(el);
       else S.data[faseId+'_'+dfId]=veldInvoer(el);
     }
@@ -980,7 +982,7 @@ function notitieHerstel(faseId,terugzetten){
 }
 function notitieEdit(el){
   var f=FASES[S.fase];
-  if(f&&el&&el.id==='notitie_'+f.id&&typeof el.value==='string'&&S.screen==='main'&&!isKoper()&&!(isTussen()&&f.id==='financieel')&&!(S.traject&&S.traject.status==='vergrendeld')){
+  if(f&&el&&el.id==='notitie_'+f.id&&typeof el.value==='string'&&S.screen==='main'&&!isKoper()&&!(S.traject&&S.traject.status==='vergrendeld')){
     S.notities[f.id]=el.value;
   }
   schedSave();
@@ -1019,7 +1021,7 @@ function saveAll(opts){
     // /mna/save, buiten saveCurrent() om (30s-autosave, beforeunload, na upload, fase-navigatie),
     // dat anders bij elke aanroep een altijd-geweigerd verzoek voor deze fase zou blijven versturen
     // (onafhankelijke review 12 sep 2026, gevonden nadat saveCurrent() zelf al was gefixt).
-    if(isTussen()&&f.id==='financieel')return false;
+    // B-FIN (18-12-2026): de adviseur mag fase Financieel opslaan.
     return f.dataFields.some(function(df){return !df.header&&(S.data[f.id+'_'+df.id]||'').trim();});
   });
   if(!fasesMetData.length)return;
@@ -2830,7 +2832,7 @@ function renderDocumentSectie(faseId) {
   var isReadOnly = (S.traject && S.traject.status === 'vergrendeld');
   // Fase Financieel is voor de begeleider read-only (12 sep 2026) — anders kon een document-upload
   // (met AI-extractie naar dezelfde velden) de invoerveld-blokkade omzeilen.
-  var financieelGeblokkeerdVoorBegeleider = isTussen() && faseId === 'financieel';
+  var financieelGeblokkeerdVoorBegeleider = false; // B-FIN (Marcel 18-12-2026): de adviseur uploadt ook in Financieel
 
   // Compacte upload knop
   var uploadHtml = '';

@@ -940,14 +940,20 @@ test.describe('KANTOORINZICHT 3-ROLLEN E2E', () => {
       expect(ok, 'vastgelegd gesprek is direct terugleesbaar op het scherm').toBe(true);
     });
 
-    test('B5 · negatief: begeleider mag fase Financieel niet opslaan', async () => {
+    test('B5 · B-FIN: begeleider slaat fase Financieel zelf op (herkomst: ingevoerd door adviseur); koper blijft geweigerd', async () => {
       test.skip(!setupOk, 'Setup mislukt — zie beforeAll');
-      // Bewust behouden als API-check in deze doorlopende reis (de UI-variant — read-only velden,
-      // geen upload-knop — staat al in tests/e2e-ui.spec.js en wordt hier niet herhaald).
-      const r = await api('POST', '/mna/save', { headers: { 'x-tussen-key': tussenCode }, body: { code: tussenCode, fase_id: 'financieel', data_json: { omzet3: { value: 'MAG-NIET', label: 'Omzet jaar 3' } }, checklist_json: {} } });
-      const ok = r.status === 403;
-      record('BEGELEIDER', 'API', 'POST /mna/save (fase financieel)', 'begeleider probeert te schrijven op verkoper-only fase', '403', ok, 'kreeg status ' + r.status);
-      expect(ok, 'begeleider wordt geweigerd op fase Financieel').toBe(true);
+      // Besluit Marcel 18-12-2026 (B-FIN): de adviseur voert financiële brongegevens zelf in. Bestaande velden blijven
+      // staan (de opslag vervangt het faseblok, dus eerst de huidige stand lezen); de herkomst moet de adviseur tonen.
+      let bestaand = {};
+      try { const rows0 = d1("SELECT data_json FROM mna_data WHERE id='" + trajectCode + "_financieel'"); bestaand = JSON.parse(rows0[0].data_json || '{}'); } catch (e) {}
+      const waarde = 'B-FIN ' + Date.now();
+      const r = await api('POST', '/mna/save', { headers: { 'x-tussen-key': tussenCode }, body: { code: tussenCode, fase_id: 'financieel', data_json: Object.assign({}, bestaand, { b5_adviseur: { value: waarde, label: 'B5 adviseursinvoer' } }), checklist_json: {} } });
+      const h = await api('GET', '/mna/financieel/herkomst/' + tussenCode, { headers: { 'x-tussen-key': tussenCode } });
+      const v = h.json && (h.json.velden || []).find((x) => x.veld_label === 'B5 adviseursinvoer');
+      const rk = await api('POST', '/mna/save', { body: { code: koperCode, fase_id: 'financieel', data_json: { omzet3: { value: 'MAG-NIET', label: 'Omzet jaar 3' } }, checklist_json: {} } });
+      const ok = r.status === 200 && !!v && v.status === 'ingevoerd_door_adviseur' && rk.status === 403;
+      record('BEGELEIDER', 'API', 'POST /mna/save (fase financieel) + GET herkomst', 'adviseur voert financieel in; koper probeert te schrijven', '200 + ingevoerd_door_adviseur; koper 403', ok, 'save ' + r.status + ', herkomst ' + (v && v.status) + ', koper ' + rk.status);
+      expect(ok, 'adviseur mag Financieel opslaan met zichtbare herkomst; koper geweigerd').toBe(true);
     });
 
     test('B6 · risicoraamwerk genereren — echte AI-inhoud, geen placeholder [AI]', async ({ page }) => {
