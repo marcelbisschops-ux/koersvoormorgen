@@ -2854,7 +2854,8 @@ function renderDocumentSectie(faseId) {
       + '&#128196; Document toevoegen'
       + '<input type="file" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.eml,.xml,.xbrl,.jpg,.jpeg,.png" style="display:none" onchange="var _inp=this;uploadDocumentenSequentieel(\''+faseId+'\',this.files).then(function(){_inp.value=\'\';});">'
       + '</label>'
-      + (isTussen()&&typeof kvmIntakeOpen==='function'?'<button type="button" class="btn btn-ghost btn-sm" data-intake-open="1" onclick="kvmIntakeOpen()" title="Meerdere bestanden, een map of een ZIP in één keer toevoegen, met voorstel per bestand">Slimme dossierintake</button>':'')
+      + (isTussen()&&typeof kvmIntakeOpen==='function'?'<button type="button" class="btn btn-ghost btn-sm" data-intake-open="1" onclick="kvmIntakeOpen()" title="Meerdere bestanden, een map of een ZIP in één keer toevoegen, met voorstel per bestand">Slimme dossierintake</button>'
+      + (isTussen()&&typeof kvmOrgOpen==='function'?'<button type="button" class="btn btn-ghost btn-sm" data-org-open="1" onclick="kvmOrgOpen()" title="Organogram en groepsstructuur: wie houdt wat, wat telt mee in consolidatie en transactie">Organogram</button>':''):'')
       + entiteitKiezer
       + '<label style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer" title="Leest het document twee keer onafhankelijk met AI en vergelijkt de uitkomst. Komen de twee lezingen niet overeen, dan wordt u gevraagd de juiste waarde te kiezen. Kost meer en duurt langer — daarom standaard uit.">'
       + '<input type="checkbox" id="dubbele-check-'+faseId+'" style="margin:0" onchange="if(this.checked){var b=document.getElementById(\'bewijsstuk-alleen-'+faseId+'\');if(b)b.checked=false;}"> Extra controle (dubbele AI-analyse)'
