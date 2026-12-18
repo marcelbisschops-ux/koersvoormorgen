@@ -6602,13 +6602,13 @@ window.vmKeuzeHtml = function () {
       if(!hdr)return;
       var biedingenData=[];
       var gezienKey='ki_kb_gezien_'+S.code;
-      function laadBiedingen(){
+      function laadBiedingen(cb){
         fetch(WORKER+'/mna/begeleider/biedingen/'+S.code,{headers:{'x-tussen-key':S._bgKey||''}})
           .then(function(r){return r.json();})
           .then(function(d){
             biedingenData=d.biedingen||[];
             var laatstGezien=parseInt(localStorage.getItem(gezienKey)||'0',10);
-            var nieuwBiedingen=biedingenData.filter(function(b){return b.ingediend_op>laatstGezien;});
+            var nieuwBiedingen=biedingenData.filter(function(b){return b.ingediend_op>laatstGezien&&b.bron!=='geregistreerd_adviseur';});
             var nieuw=nieuwBiedingen.length;
             if(nieuw>0){badge.textContent=nieuw+' nieuw';badge.style.display='inline-block';}
             else{badge.style.display='none';}
@@ -6625,11 +6625,38 @@ window.vmKeuzeHtml = function () {
                 topbanner.style.display='none';
               }
             }
+            if(typeof cb==='function')cb();
           }).catch(function(){});
       }
+      // KVM-075: een buiten het platform ontvangen bod registreert de adviseur met bewijsstuk (bron 'geregistreerd_adviseur').
+      var kbRegOpen=false,kbRegBezig=false;
+      function kbRegHtml(){
+        if(!kbRegOpen) return '<button class="btn-ghost btn-sm" style="margin-top:.6rem" data-testid="kb-reg-open" onclick="kbRegToggle(true)">Bod registreren (buiten het platform ontvangen)</button>';
+        return '<div style="border:1px solid var(--border);border-radius:var(--r);padding:.6rem;margin-top:.6rem" data-testid="kb-reg-form">'
+          +'<div style="font-size:12px;font-weight:600;color:var(--head)">Bod registreren</div>'
+          +'<div style="font-size:11px;color:var(--muted);line-height:1.5">Voor een bod dat per brief, e-mail of ondertekend document is ontvangen. Het bod wordt zichtbaar als "geregistreerd door de adviseur", niet als bod dat de koper zelf in het platform heeft ingediend.</div>'
+          +'<label style="font-size:11px;color:var(--muted);display:block;margin-top:.4rem">Bodbedrag (EUR)<br><input type="number" min="1" step="1" id="kb-reg-bedrag" style="font-size:12px;padding:5px 6px;border:1px solid var(--border2);border-radius:var(--r);background:var(--card);color:var(--sub);width:180px"></label>'
+          +kvmBewijsVelden('kb-reg','Bod uitgebracht door')
+          +'<div style="margin-top:.4rem"><button class="btn btn-sm" data-testid="kb-reg-opslaan" onclick="kbRegOpslaan()"'+(kbRegBezig?' disabled':'')+'>'+(kbRegBezig?'Bezig…':'Bod registreren')+'</button> <button class="btn-ghost btn-sm" onclick="kbRegToggle(false)">Annuleren</button></div></div>';
+      }
+      window.kbRegToggle=function(open){kbRegOpen=!!open;renderLijst();if(open)kvmBewijsLaadDocs('kb-reg');};
+      window.kbRegOpslaan=function(){
+        if(kbRegBezig)return;
+        var bedragEl=document.getElementById('kb-reg-bedrag');var bedrag=Number(bedragEl&&bedragEl.value);
+        if(!(bedrag>0)){toast('Vul een geldig bodbedrag in.','warn');return;}
+        var r=kvmBewijsLees('kb-reg');if(r.fout){toast(r.fout,'warn');return;}
+        kbRegBezig=true;var knop=document.querySelector('[data-testid="kb-reg-opslaan"]');if(knop){knop.disabled=true;knop.textContent='Bezig…';}
+        fetchMetTimeout(WORKER+'/mna/begeleider/biedingen/'+encodeURIComponent(S.code)+'/registreer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({bedrag:bedrag,toelichting:r.registratie.toelichting,registratie:r.registratie})},30000)
+          .then(function(x){return x.json().then(function(d){return{s:x.status,d:d};},function(){return{s:x.status,d:null};});},function(){return{s:0,d:null};})
+          .then(function(x){
+            kbRegBezig=false;
+            if(x.s===200&&x.d&&x.d.ok){kbRegOpen=false;toast('Bod geregistreerd.','ok');laadBiedingen(renderLijst);}
+            else{toast((x.d&&x.d.error)||'Registreren is niet gelukt.','err',8000);if(knop){knop.disabled=false;knop.textContent='Bod registreren';}}
+          });
+      };
       function renderLijst(){
-        if(!biedingenData.length){body.innerHTML='<div style="font-size:12px;color:var(--muted);font-style:italic;padding-top:.5rem">Nog geen biedingen ingediend door de koper.</div>';return;}
-        var html='<div style="font-size:11px;color:var(--muted);padding:.5rem 0 .3rem">Rechtstreeks door de koper ingediend, nog niet-bindend. Gebruik desgewenst "Indicatieve bieding" in de Documenten-flow om er een formele reactie op op te stellen.</div>'
+        if(!biedingenData.length){body.innerHTML='<div style="font-size:12px;color:var(--muted);font-style:italic;padding-top:.5rem">Nog geen biedingen ontvangen.</div>'+kbRegHtml();return;}
+        var html='<div style="font-size:11px;color:var(--muted);padding:.5rem 0 .3rem">Door de koper ingediend of door u geregistreerd, nog niet-bindend. Gebruik desgewenst "Indicatieve bieding" in de Documenten-flow om er een formele reactie op op te stellen.</div>'
           +'<div style="display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto">';
         biedingenData.forEach(function(b){
           var dt=new Date(b.ingediend_op).toLocaleString('nl-NL',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -6637,9 +6664,13 @@ window.vmKeuzeHtml = function () {
             +'<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:.3rem">'
             +'<span style="font-weight:700;color:var(--gold-dark);font-size:14px">'+fmtGeld(b.bedrag)+'</span>'
             +'<span style="color:var(--muted);font-size:11px">'+dt+'</span>'
-            +'</div>'+(b.toelichting?'<div style="color:var(--sub);line-height:1.5;white-space:pre-wrap">'+esc(b.toelichting)+'</div>':'')+'</div>';
+            +'</div>'
+            +(b.bron==='geregistreerd_adviseur'
+              ?'<div style="font-size:11px;color:var(--muted);margin-bottom:.2rem" data-testid="kb-bron">Geregistreerd door de adviseur'+(b.registratie?': '+esc(kvmRegistratieTekst(b.registratie)):'')+'</div>'
+              :'<div style="font-size:11px;color:var(--muted);margin-bottom:.2rem" data-testid="kb-bron">Door de koper in het platform ingediend</div>')
+            +(b.toelichting?'<div style="color:var(--sub);line-height:1.5;white-space:pre-wrap">'+esc(b.toelichting)+'</div>':'')+'</div>';
         });
-        html+='</div>';
+        html+='</div>'+kbRegHtml();
         body.innerHTML=html;
       }
       function toonEnMarkeerGezien(){
