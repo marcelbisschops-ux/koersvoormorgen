@@ -1259,6 +1259,7 @@ function wrOpenRelatie(id) {
   });
   // Vestigingen (besluit 04-12-2026 punt 2): apart geladen, zodat een fout hier de relatie zelf niet blokkeert.
   WR.rel.vst = { id: id, lijst: null };
+  wrRelDocLaad(id);
   wrApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/vestigingen').then(function (r) {
     if (!wrZelfdeSessie(tok) || !WR.rel.vst || WR.rel.vst.id !== id) return;
     var goed = r.status === 200 && r.json && Array.isArray(r.json.vestigingen);
@@ -1283,6 +1284,97 @@ function wrVestigingenHtml(o) {
   return h + '<form class="wr-form" data-id="' + id + '" data-idem="' + wrEsc(wrIdem()) + '" data-testid="vestiging-form" onsubmit="return wrNieuweVestiging(event,this.dataset.id)"><label>Omschrijving<input name="omschrijving" maxlength="80"></label>'
     + '<label>Straat<input name="straat" maxlength="120"></label><label>Huisnummer<input name="huisnummer" type="number" min="1" max="99999" step="1" inputmode="numeric"></label><label>Toevoeging<input name="toevoeging" maxlength="8"></label>'
     + '<label>Postcode<input name="postcode" maxlength="7" autocomplete="off"></label><label>Plaats<input name="plaats" maxlength="80"></label><button class="btn btn-sm" type="submit">Vestiging toevoegen</button></form>';
+}
+// ── KVM-074 (18-12-2026): documenten bij een relatie, zonder traject; later koppelen aan een traject of koopmandaat ──
+// Koppelen zet alleen een verwijzing: er wordt niets gekopieerd of opnieuw geüpload. De server bepaalt wie wat mag.
+var WR_RDOC_SOORT = { opdrachtbevestiging: 'Opdrachtbevestiging', informatiememorandum: 'Informatiememorandum', jaarrekening: 'Jaarrekening', correspondentie: 'Correspondentie', overig: 'Overig' };
+function wrRelDocLaad(id) {
+  var tok = G.token;
+  WR.rel.rdoc = { id: id, lijst: null };
+  wrApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/documenten').then(function (r) {
+    if (!wrZelfdeSessie(tok) || !WR.rel.rdoc || WR.rel.rdoc.id !== id) return;
+    var goed = r.status === 200 && r.json && Array.isArray(r.json.documenten);
+    WR.rel.rdoc = { id: id, lijst: goed ? r.json.documenten : null, fout: goed ? null : ((r.json && r.json.error) || 'Documenten konden niet worden geladen.') };
+    wrTekenRelaties();
+  });
+  if (!WR.rel.kmLijst) wrApi('GET', '/mna/honorarium/mandaten').then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    WR.rel.kmLijst = r.status === 200 && r.json && Array.isArray(r.json.koopmandaten) ? r.json.koopmandaten : [];
+  });
+}
+function wrRelDocHtml(o) {
+  var v = WR.rel.rdoc, id = wrEsc(o.id);
+  var h = '<h3 class="wr-h3">Documenten</h3><div class="wr-sub">Opdrachtbevestigingen, memoranda, jaarrekeningen en correspondentie bij deze relatie. Je hebt er geen traject voor nodig en kunt een document later aan een traject of koopmandaat koppelen.</div>';
+  if (!v || v.id !== o.id || (!v.lijst && !v.fout)) return h + '<div class="wr-sub">Laden…</div>';
+  if (v.fout) return h + '<div class="wr-melding wr-rood-bg">' + wrEsc(v.fout) + '</div>';
+  var trj = (G.trajecten || []), km = WR.rel.kmLijst || [];
+  h += v.lijst.length ? '<div data-testid="relatiedocumenten">' + v.lijst.map(function (d) {
+    var kop = [];
+    if (d.traject_id) kop.push('traject ' + (d.traject_naam || 'buiten jouw zicht'));
+    if (d.koopmandaat_id) kop.push('koopmandaat ' + (d.koopmandaat_naam || 'buiten jouw zicht'));
+    var opties = '<option value="">Koppelen aan…</option>' + trj.map(function (t) { return '<option value="t:' + wrEsc(t.id) + '">Traject: ' + wrEsc(t.kantoor_naam || t.id) + '</option>'; }).join('')
+      + km.map(function (m) { return '<option value="m:' + wrEsc(m.id) + '">Koopmandaat: ' + wrEsc(m.naam || m.id) + '</option>'; }).join('');
+    return '<div class="wr-regel" data-testid="relatiedoc"><b>' + wrEsc(d.naam) + '</b> <span class="wr-label wr-grijs">' + wrEsc(WR_RDOC_SOORT[d.soort] || d.soort || 'Overig') + '</span>'
+      + ' <span class="wr-sub">' + wrEsc(wrDatum(d.created_at)) + (d.toegevoegd_door ? ' · ' + wrEsc(d.toegevoegd_door) : '') + '</span>'
+      + (kop.length ? '<div class="wr-sub" data-testid="relatiedoc-koppeling">Gekoppeld aan ' + wrEsc(kop.join(' en ')) + '</div>' : '')
+      + ' <span class="wr-balk"><button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-naam="' + wrEsc(d.naam) + '" onclick="wrRelDocDownload(this)">Downloaden</button>'
+      + '<select data-did="' + wrEsc(d.id) + '" data-testid="relatiedoc-koppel" onchange="wrRelDocKoppel(this)" aria-label="Koppelen aan traject of koopmandaat">' + opties + '</select>'
+      + (d.traject_id ? '<button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-veld="traject_id" onclick="wrRelDocLos(this)">Los van traject</button>' : '')
+      + (d.koopmandaat_id ? '<button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-veld="koopmandaat_id" onclick="wrRelDocLos(this)">Los van koopmandaat</button>' : '')
+      + '<button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-naam="' + wrEsc(d.naam) + '" onclick="wrRelDocVerwijder(this)">Verwijderen</button></span></div>';
+  }).join('') + '</div>' : '<div class="wr-leeg">Nog geen documenten bij deze relatie.</div>';
+  return h + '<form class="wr-form" data-id="' + id + '" data-testid="relatiedoc-form" onsubmit="return wrRelDocUpload(event,this.dataset.id)"><label>Soort<select name="soort">'
+    + Object.keys(WR_RDOC_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_RDOC_SOORT[k] + '</option>'; }).join('') + '</select></label>'
+    + '<label>Bestand<input name="bestand" type="file" required accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.xlsx,.xls,.csv,.eml,.msg,.pptx"></label><button class="btn btn-sm" type="submit">Document toevoegen</button></form>';
+}
+function wrRelDocUpload(e, id) {
+  e.preventDefault();
+  var f = e.target, knop = f.querySelector('button[type=submit]'), bestand = f.bestand.files && f.bestand.files[0];
+  if (!bestand) { wrMeld('fout', 'Kies een bestand.'); return false; }
+  if (bestand.size > 15 * 1024 * 1024) { wrMeld('fout', 'Het bestand is groter dan 15 MB.'); return false; }
+  if (knop && knop.disabled) return false; if (knop) knop.disabled = true;
+  var tok = G.token, rd = new FileReader();
+  rd.onload = function () {
+    wrApi('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/documenten', { naam: bestand.name, soort: f.soort.value, bestand_base64: String(rd.result || '') }).then(function (r) {
+      if (!wrZelfdeSessie(tok)) return;
+      if (knop) knop.disabled = false;
+      if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'Het document is niet toegevoegd.'); wrTekenRelaties(); return; }
+      wrMeld('ok', 'Document toegevoegd.'); wrRelDocLaad(id);
+    });
+  };
+  rd.onerror = function () { if (knop) knop.disabled = false; wrMeld('fout', 'Het bestand kon niet worden gelezen.'); };
+  rd.readAsDataURL(bestand);
+  return false;
+}
+function wrRelDocDownload(el) {
+  var tok = G.token;
+  fetchMetTimeout(WORKER + '/gebruikers/crm/documenten/' + encodeURIComponent(el.dataset.did) + '/bestand', { headers: { 'x-gebruiker-token': G.token }, cache: 'no-store' }, 60000).then(function (r) {
+    if (tok !== G.token) return;
+    if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { wrMeld('fout', (j && j.error) || 'Downloaden lukte niet.'); wrTekenRelaties(); });
+    return r.blob().then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = el.dataset.naam || 'document'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); });
+  }).catch(function () { wrMeld('fout', 'Geen verbinding. Probeer het opnieuw.'); wrTekenRelaties(); });
+}
+function wrRelDocActie(pad, body, ok) {
+  var tok = G.token, orgId = WR.rel.org && WR.rel.org.organisatie && WR.rel.org.organisatie.id;
+  wrApi('POST', pad, body).then(function (r) {
+    if (!wrZelfdeSessie(tok)) return;
+    if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'Dat lukte niet.'); wrTekenRelaties(); return; }
+    wrMeld('ok', ok); if (orgId) wrRelDocLaad(orgId);
+  });
+}
+function wrRelDocKoppel(sel) {
+  var v = sel.value; if (!v) return;
+  var body = v.charAt(0) === 't' ? { traject_id: v.slice(2) } : { koopmandaat_id: v.slice(2) };
+  sel.disabled = true;
+  wrRelDocActie('/gebruikers/crm/documenten/' + encodeURIComponent(sel.dataset.did) + '/koppelen', body, 'Document gekoppeld. Er is niets gekopieerd.');
+}
+function wrRelDocLos(el) {
+  var body = {}; body[el.dataset.veld] = null;
+  wrRelDocActie('/gebruikers/crm/documenten/' + encodeURIComponent(el.dataset.did) + '/koppelen', body, 'Koppeling verwijderd. Het document blijft bij de relatie.');
+}
+function wrRelDocVerwijder(el) {
+  if (!confirm('Document "' + (el.dataset.naam || '') + '" definitief verwijderen bij deze relatie?')) return;
+  wrRelDocActie('/gebruikers/crm/documenten/' + encodeURIComponent(el.dataset.did) + '/verwijderen', {}, 'Document verwijderd.');
 }
 function wrNieuweVestiging(e, id) {
   var f = e.target, nr = f.huisnummer.value.trim();
@@ -1402,6 +1494,7 @@ function wrRelatieDetail(d) {
     + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuweKans(event,this.dataset.id)"><label>Soort<select name="type"><option value="sell-side">Verkoopzijde</option><option value="buy-side">Koopzijde</option></select></label><label>Omschrijving<input name="omschrijving" maxlength="500"></label><button class="btn btn-sm" type="submit">Kans toevoegen</button></form>';
   h += wrProfielHtml(o) + wrMatchesHtml(o);
   h += wrVestigingenHtml(o);
+  h += wrRelDocHtml(o);
   h += '<h3 class="wr-h3">Contactpersonen</h3>' + ((d.contactpersonen || []).length ? d.contactpersonen.map(function (c) { return '<div class="wr-regel">' + wrEsc(c.naam) + ' <span class="wr-sub">' + [c.functie, c.email, c.telefoon].filter(Boolean).map(wrEsc).join(' · ') + '</span></div>'; }).join('') : '<div class="wr-leeg">Nog geen contactpersonen.</div>')
     + '<form class="wr-form" data-id="' + id + '" onsubmit="return wrNieuwContact(event,this.dataset.id)"><label>Naam<input name="naam" required maxlength="200"></label><label>Functie<input name="functie" maxlength="100"></label><label>E-mail<input name="email" type="email" maxlength="200"></label><label>Telefoon<input name="telefoon" maxlength="40"></label><button class="btn btn-sm" type="submit">Contactpersoon toevoegen</button></form>';
   h += '<h3 class="wr-h3">Historie</h3>' + ((d.activiteiten || []).length ? d.activiteiten.map(function (a) { return '<div class="wr-regel"><span class="wr-sub">' + wrEsc(wrDatum(a.created_at)) + ' · ' + wrEsc(a.type) + (a.zichtbaarheid === 'privé' ? ' · privé' : '') + '</span><div>' + wrEsc(a.tekst) + '</div></div>'; }).join('') : '<div class="wr-leeg">Nog geen notities of gesprekken.</div>')
