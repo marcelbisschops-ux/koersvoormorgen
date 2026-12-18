@@ -195,39 +195,45 @@ case "$HERSTELPROEF" in
   *) meld_backup_status "false" "Export gelukt maar $HERSTELPROEF — back-up niet bruikbaar voor herstel."; exit 1 ;;
 esac
 
-echo "▶ 2/4  Documenten (R2) ophalen ..."
+echo "▶ 2/4  Documenten ophalen (alle objecten in $PROD_R2, onafhankelijk van de documententabel) ..."
 DOCS_DIR="$BACKUP_DIR/documenten"
 mkdir -p "$DOCS_DIR"
-# De database is de bron van waarheid voor welke bestanden in R2 staan (r2_key).
-# 18-11-2026 (Codex-review FAIL): elk deelresultaat telt mee in de eindstatus. Een mislukte documentlijst-query
-# brak eerder door set -e/pipefail het hele script af zonder melding; mislukte downloads bleven 'groen'.
+# 18-11-2026 (Codex-review FAIL): elk deelresultaat telt mee in de eindstatus.
 DEELFOUTEN=""  # tekst i.p.v. array: /bin/bash 3.2 (macOS) kent een lege array onder set -u als unbound
-KEYS_JSON=$(mktemp)
-DOC_OK=0; DOC_SKIP=0; DOC_FOUT=0
-if ( cd "$BACKEND_DIR" && wrangler_cmd d1 execute "$PROD_D1" --remote --json \
-     --command "SELECT r2_key FROM mna_documenten WHERE r2_key IS NOT NULL AND r2_key != ''" ) > "$KEYS_JSON" 2>/dev/null \
-   && KEYS=$(python3 -c 'import json,sys
-d=json.load(open(sys.argv[1]))
-rs=d[0]["results"] if isinstance(d,list) else d["results"]
-print("\n".join(r["r2_key"] for r in rs))' "$KEYS_JSON"); then
-  while IFS= read -r KEY; do
-    [ -z "$KEY" ] && continue
-    DEST="$DOCS_DIR/$KEY"
-    if [ -f "$DEST" ]; then DOC_SKIP=$((DOC_SKIP+1)); continue; fi  # al gebackupt (documenten wijzigen niet)
-    mkdir -p "$(dirname "$DEST")"
-    if ( cd "$BACKEND_DIR" && wrangler_cmd r2 object get "$PROD_R2/$KEY" --file="$DEST" --remote --jurisdiction eu ) >/dev/null 2>&1 && [ -s "$DEST" ]; then
-      DOC_OK=$((DOC_OK+1))
-    else
-      rm -f "$DEST"; DOC_FOUT=$((DOC_FOUT+1)); echo "   ✗ kon niet ophalen: $KEY" >&2
-    fi
-  done <<< "$KEYS"
-  echo "   ✓ $DOC_OK nieuw opgehaald, $DOC_SKIP al aanwezig, $DOC_FOUT mislukt ($DOCS_DIR)"
-  if [ "$DOC_FOUT" -gt 0 ]; then DEELFOUTEN="${DEELFOUTEN}R2: $DOC_FOUT document(en) niet opgehaald; "; fi
+DOC_OK=0; DOC_SAMENVATTING=""
+# 18-12-2026 (GO Marcel, back-upherstel): de productie-opslag bevatte 801 objecten terwijl de documententabel leeg is;
+# de oude lijst via r2_key nam dus vrijwel niets mee. wrangler kan geen objecten opsommen, daarom start dit script
+# lokaal (127.0.0.1) de alleen-lezen backuplezer (scripts/r2-backuplezer.js) met een remote binding naar de
+# productie-opslag. Er wordt niets gedeployed en er komt geen nieuwe sleutel bij (zelfde wrangler-login als de export).
+LEZER_DIR=$(mktemp -d -t kvm-backuplezer); chmod 700 "$LEZER_DIR"
+cp "$(cd "$(dirname "$0")" && pwd)/r2-backuplezer.js" "$LEZER_DIR/worker.js"
+{ echo 'name = "kvm-backuplezer-lokaal"'; echo 'main = "worker.js"'; echo 'compatibility_date = "2026-11-01"'
+  echo '[[r2_buckets]]'; echo 'binding = "DOCS"'; echo "bucket_name = \"$PROD_R2\""
+  echo 'jurisdiction = "eu"'; echo 'remote = true'; } > "$LEZER_DIR/wrangler.toml"
+LEZER_POORT=""
+for p in $(seq 8851 8899); do if ! /usr/sbin/lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null 2>&1; then LEZER_POORT=$p; break; fi; done
+if [ -z "$LEZER_POORT" ]; then
+  DEELFOUTEN="${DEELFOUTEN}R2: geen vrije lokale poort voor de backuplezer; "
 else
-  echo "   ✗ documentlijst (r2_key) niet opvraagbaar — R2-back-up niet uitgevoerd" >&2
-  DEELFOUTEN="${DEELFOUTEN}R2: documentlijst niet opvraagbaar; "
+  ( cd "$LEZER_DIR" && exec npx --yes --prefer-offline "wrangler@$WRANGLER_VERSIE" dev --port "$LEZER_POORT" --ip 127.0.0.1 > "$LEZER_DIR/dev.log" 2>&1 ) &
+  LEZER_PID=$!
+  for i in $(seq 1 60); do sleep 2; grep -q "Ready on" "$LEZER_DIR/dev.log" 2>/dev/null && break; done
+  if grep -q "Ready on" "$LEZER_DIR/dev.log" 2>/dev/null; then
+    if DOC_SAMENVATTING=$(node "$(cd "$(dirname "$0")" && pwd)/r2-backup-ophalen.mjs" "http://127.0.0.1:$LEZER_POORT" "$DOCS_DIR" "$STAMP"); then
+      DOC_OK=$(printf '%s' "$DOC_SAMENVATTING" | python3 -c 'import json,sys;print(json.load(sys.stdin)["nieuw"])')
+      echo "   ✓ $DOC_SAMENVATTING"
+    else
+      echo "   ✗ documenten onvolledig: ${DOC_SAMENVATTING:-geen samenvatting}" >&2
+      DEELFOUTEN="${DEELFOUTEN}R2: documenten onvolledig (${DOC_SAMENVATTING:-geen samenvatting}); "
+    fi
+  else
+    echo "   ✗ backuplezer startte niet (log: $LEZER_DIR/dev.log)" >&2
+    DEELFOUTEN="${DEELFOUTEN}R2: backuplezer startte niet; "
+  fi
+  pkill -P "$LEZER_PID" 2>/dev/null || true; kill "$LEZER_PID" 2>/dev/null || true
+  for p in $(/usr/sbin/lsof -nP -t -iTCP:$LEZER_POORT -sTCP:LISTEN 2>/dev/null); do kill "$p" 2>/dev/null || true; done
 fi
-rm -f "$KEYS_JSON"
+case "$DEELFOUTEN" in *R2:*) ;; *) rm -rf "$LEZER_DIR" ;; esac
 
 # Manifest van de documentenmap (11 nov 2026): SHA-256 per bestand, voor een aantoonbare integriteitscontrole bij herstel.
 ( cd "$BACKUP_DIR" && find documenten -type f | sort | while IFS= read -r f; do shasum -a 256 "$f"; done > "documenten-manifest_$STAMP.sha256" ) 2>/dev/null \
@@ -289,7 +295,7 @@ BEWAAR_ARG=""; [ "${KVM_BACKUP_OPRUIMEN:-}" = "aan" ] && BEWAAR_ARG="--uitvoeren
 AANTAL=$(ls -1 "$BACKUP_DIR"/kantoorinzicht_*.sql 2>/dev/null | wc -l | tr -d ' ')
 echo "   ✓ $AANTAL database-back-up(s) in $BACKUP_DIR"
 
-SAMENVATTING="$(basename "$OUT"), $TABELLEN tabellen, $DOC_OK nieuwe document(en); $HERSTELPROEF; $DOCS_STATUS; $HERKOMST_STATUS"
+SAMENVATTING="$(basename "$OUT"), $TABELLEN tabellen, documenten ${DOC_SAMENVATTING:-onbekend}; $HERSTELPROEF; $DOCS_STATUS; $HERKOMST_STATUS"
 if [ -n "$DEELFOUTEN" ]; then
   # Database-export en herstelproef zijn wél geslaagd en blijven bewaard; de back-up als geheel is niet volledig.
   FOUTTEKST="$DEELFOUTEN"

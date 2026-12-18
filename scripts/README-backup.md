@@ -105,11 +105,22 @@ productie-incident vóórdat je een inhoudelijke fix uitzoekt.
 
 ## Documenten (R2)
 
-`scripts/backup.sh` haalt de geüploade bestanden (R2-bucket `kantoorinzicht-docs`)
-automatisch op naar `documenten/` in je back-upmap. Het is **incrementeel**: alleen
-nieuwe bestanden worden gedownload (documenten wijzigen niet na upload), dus latere
-runs blijven snel. De database (`.sql`) is de bron van waarheid voor welke bestanden
-bestaan — zo blijven metadata en bestanden in sync.
+`scripts/backup.sh` haalt **alle objecten** uit de productie-documentopslag (`kantoorinzicht-docs-eu`,
+EU-jurisdictie) op naar `documenten/` in je back-upmap, **onafhankelijk van de documententabel**.
+Sinds 18-12-2026: de tabel bleek leeg terwijl de opslag 801 bestanden bevatte, waardoor de oude werkwijze
+(lijst via `r2_key`) vrijwel niets meenam. Omdat wrangler geen objecten kan opsommen, start het script lokaal
+op 127.0.0.1 een alleen-lezen hulpje (`scripts/r2-backuplezer.js`, via `wrangler dev` met een remote binding,
+wordt nooit gedeployed) en haalt `scripts/r2-backup-ophalen.mjs` alles op. Per bestand worden grootte en MD5
+(de R2-etag) gecontroleerd; daarna volgt het SHA-256-manifest `documenten-manifest_<datum>.sha256`.
+Incrementeel: een al aanwezig, kloppend bestand wordt niet opnieuw opgehaald. Een bestaand bestand met
+afwijkende inhoud wordt nooit stil overschreven: het oude blijft staan als `<naam>.vorige-<tijdstempel>`.
+Mist er één object, dan is de back-up ONVOLLEDIG (melding in marilyn).
+
+Hersteltest 18-12-2026: database-export (225 tabellen) in een afgescheiden lokale SQLite geladen, integriteit ok,
+rijen per tabel gelijk aan productie (op één doorlopend logregel na); 801 van 801 documenten hersteld en alle
+SHA-256-waarden gelijk aan het manifest.
+
+De oude database `kantoorinzicht` en bucket `kantoorinzicht-docs` blijven als terugvalpad bestaan (niet aanraken).
 
 Terugzetten van een document naar R2 (in geval van nood):
 ```bash
