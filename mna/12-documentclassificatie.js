@@ -87,7 +87,8 @@ function dclIsJaarrealisatie(datatype,periode){
 // Alleen de verkoper, in een niet-vergrendeld traject. In elke fase alleen GENERAL; GROUP/ENTITY (met
 // financiële gegevens) uitsluitend in fase Financieel (dclMagFinancieel).
 function dclMagClassificeren(ctx){
-  return !!ctx&&!!ctx.code&&ctx.rol==='verkoper'&&typeof ctx.faseId==='string'&&!!ctx.faseId&&!ctx.vergrendeld;
+  // B-FIN (besluit Marcel 18-12-2026): de adviseur importeert en corrigeert ook zelf; zelfde rollen als de backend (15-document-beheer).
+  return !!ctx&&!!ctx.code&&(ctx.rol==='verkoper'||ctx.rol==='tussenpersoon')&&typeof ctx.faseId==='string'&&!!ctx.faseId&&!ctx.vergrendeld;
 }
 function dclMagFinancieel(ctx){
   return dclMagClassificeren(ctx)&&ctx.faseId==='financieel';

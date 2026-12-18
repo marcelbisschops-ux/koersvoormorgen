@@ -294,16 +294,17 @@ export async function draaiFinancialSourceUiChecks(root = process.cwd()) {
     check(t.gets().length === 1, 'dubbelklik op laden geeft één verzoek');
   }
 
-  // 9. Begeleider: lezen, nooit corrigeren (ook niet bij een server-flag of geforceerde state).
+  // 9. Begeleider (B-FIN, besluit Marcel 18-12-2026): leest én corrigeert, maar alleen als de server dat toestaat.
   {
     const t = await geladen(root, { rol: 'tussenpersoon' }, { correctie_toegestaan: true });
     const h = t.log.html;
-    check(t.gets()[0].url === LEES_PAD + 'VSYN0001' && h.includes('Alleen lezen') && h.includes('>BRONFEIT<'), 'begeleider leest de broncontrole');
+    check(t.gets()[0].url === LEES_PAD + 'VSYN0001' && !h.includes('Alleen lezen') && h.includes('>BRONFEIT<'), 'begeleider leest de broncontrole');
+    check(h.includes('fbcOpenCorrectie'), 'begeleider (B-FIN): correctieknop zichtbaar als de server corrigeren toestaat');
     t.ctx.fbcOpenCorrectie('ebitda');
-    check(!h.includes('fbcOpenCorrectie') && t.ctx.FBC.correctie === null, 'begeleider: geen correctieknop en geen formulier');
-    t.ctx.FBC.correctie = { veld_id: 'ebitda', scope: t.ctx.FBC.scope, code: 'VSYN0001', entiteit_id: null, verwachte_oude_waarde: '300000', nieuw: '1.000', reden: 'Volgens jaarrekening 2024.', doc: 'DOC_1', bevestigd: true, bezig: false, fout: null };
-    await t.ctx.fbcVerstuurCorrectie();
-    check(t.posts().length === 0, 'begeleider: geforceerde correctie verstuurt niets');
+    check(t.ctx.FBC.correctie !== null, 'begeleider (B-FIN): correctieformulier opent');
+    const n = await geladen(root, { rol: 'tussenpersoon' }, { correctie_toegestaan: false });
+    n.ctx.fbcOpenCorrectie('ebitda');
+    check(!n.log.html.includes('fbcOpenCorrectie') && n.ctx.FBC.correctie === null, 'begeleider: zonder servertoestemming geen correctieknop en geen formulier');
   }
 
   // 10. Correctiebeperking: server-flag false, of traject vergrendeld/afgesloten.

@@ -332,7 +332,9 @@ export async function draaiGroupDocumentsUiChecks(root = process.cwd()) {
     check(/voor alle bestanden die u hierna selecteert of vervangt/.test(v.log.html) && /geen officiële consolidatie/.test(v.log.html) && /niet als jaarcijfers overgenomen/.test(v.log.html) && /niet overgenomen/.test(v.log.html), 'keuzeblok: uitleg batch/vervangen, geen consolidatie, geen jaarcijfers bij prognose');
     const k = laad(root, { rol: 'koper' }); k.begin();
     check(k.log.html === '', 'rol koper: geen documentsectie en geen keuzeblok');
-    for (const rol of ['tussenpersoon', 'meekijker', 'admin', '']) {
+    // B-FIN (besluit Marcel 18-12-2026): de adviseur importeert financiële stukken zelf, met dezelfde keuze als de verkoper.
+    { const tp = laad(root, { rol: 'tussenpersoon' }); tp.begin(); check(/id="doc-klas-aan-financieel"/.test(tp.log.html), 'rol tussenpersoon (B-FIN): keuzeblok in Financieel zichtbaar'); }
+    for (const rol of ['meekijker', 'admin', '']) {
       const t = laad(root, { rol }); t.begin();
       check(!/doc-klas/.test(t.log.html), 'rol ' + (rol || '(leeg)') + ': geen keuzeblok in Financieel');
       t.els['doc-klas-aan-financieel'] = Object.assign(maakEl('doc-klas-aan-financieel'), { checked: true });
@@ -508,7 +510,7 @@ export async function draaiGroupDocumentsUiChecks(root = process.cwd()) {
     const g = laad(root, { rol: 'tussenpersoon' }); g.begin();
     g.opzet.lijst.push({ status: 200, body: [{ id: 'doc_klas', bestand_naam: 'syn.txt', bestand_type: 'text/plain', bestand_grootte: 40, bewaard: 1, analyse: '', veld_extractie: '{}', uploaded_at: 2, versie: 1, documentclassificatie: dto('GROUP', 'P&L', 'FY2026', 'FORECAST') }] });
     g.ctx.loadDocsForFase(FASE); await wacht();
-    check(/Prognose \(forecast\)/.test(weergaven(g.log.html)) && !/doc-klas|Document toevoegen/.test(g.log.html), 'begeleider: ziet de classificatie alleen-lezen, upload in Financieel blijft dicht');
+    check(/Prognose \(forecast\)/.test(weergaven(g.log.html)) && /doc-klas/.test(g.log.html), 'begeleider (B-FIN): ziet de classificatie en kan in Financieel zelf uploaden en classificeren');
     const k = laad(root, { rol: 'koper' }); k.begin();
     k.ctx.loadDocsForFase(FASE); await wacht();
     check(k.log.overig.length === 0 && k.log.html === '', 'koper: geen lijstverzoek en geen classificatie-UI');
@@ -607,7 +609,7 @@ export async function draaiGroupDocumentsUiChecks(root = process.cwd()) {
     check(jm.log.requests.length === 0 && /alleen "Algemeen dataroomdocument"/.test(jmu.samenvatting), 'algemeen juridisch: GROUP buiten Financieel geweigerd vóór fetch');
 
     // Rollen/vergrendeling: geen uploadclassificatie in een niet-financiële fase.
-    for (const rol of ['koper', 'tussenpersoon', 'meekijker', '']) {
+    for (const rol of ['koper', 'meekijker', '']) {
       const t = laad(root, { rol }); t.begin('juridisch');
       t.els['doc-klas-aan-juridisch'] = Object.assign(maakEl('doc-klas-aan-juridisch'), { checked: true });
       t.els['doc-klas-scope-juridisch'] = Object.assign(maakEl(''), { value: 'GENERAL' });
@@ -741,10 +743,11 @@ export async function draaiGroupDocumentsUiChecks(root = process.cwd()) {
     const doc = { id: 'DOCW1', naam: 'syn<b>.pdf', inhoud_hash: 'h1', documentclassificatie: zonder, fase_id: FASE };
     check(c.dclMagWijzigen(doc, { rol: 'verkoper', code: 'V1', faseId: FASE, vergrendeld: false }) === true
       && c.dclMagWijzigen(doc, { rol: 'koper', code: 'K1', faseId: FASE }) === false
-      && c.dclMagWijzigen(doc, { rol: 'tussenpersoon', code: 'T1', faseId: FASE }) === false
+      && c.dclMagWijzigen(doc, { rol: 'tussenpersoon', code: 'T1', faseId: FASE }) === true
+      && c.dclMagWijzigen(doc, { rol: 'tussenpersoon', code: 'T1', faseId: FASE, vergrendeld: true }) === false
       && c.dclMagWijzigen(doc, { rol: 'verkoper', code: 'V1', faseId: FASE, vergrendeld: true }) === false
       && c.dclMagWijzigen({ ...doc, inhoud_hash: null }, { rol: 'verkoper', code: 'V1', faseId: FASE }) === false
-      && c.dclMagWijzigen({ ...doc, uploading: true }, { rol: 'verkoper', code: 'V1', faseId: FASE }) === false, 'P15: wijzigen alleen voor de verkoper, niet vergrendeld, met inhoud_hash, niet tijdens upload');
+      && c.dclMagWijzigen({ ...doc, uploading: true }, { rol: 'verkoper', code: 'V1', faseId: FASE }) === false, 'P15: wijzigen alleen voor de verkoper en (B-FIN) de adviseur, niet vergrendeld, met inhoud_hash, niet tijdens upload');
     const vFin = c.dclRenderWijzigVelden('financieel', dto('ENTITY', 'BALANCE_SHEET', 'FY2024', 'FORECAST', 'ENT_A'), [{ id: 'ENT_A', naam: 'Synth <A>' }, { id: 'ENT_B', naam: 'Synth B' }]);
     check(/<option value="ENTITY" selected>/.test(vFin) && /<option value="BALANCE_SHEET" selected>/.test(vFin) && /<option value="FORECAST" selected>/.test(vFin) && /id="dclw-boekjaar"[^>]*value="2024"/.test(vFin)
       && /<option value="ENT_A" selected>Synth &lt;A&gt;<\/option>/.test(vFin) && !/Synth <A>/.test(vFin), 'P15: wijzigformulier Financieel voorgevuld met de huidige classificatie, namen geëscapet');
@@ -757,7 +760,10 @@ export async function draaiGroupDocumentsUiChecks(root = process.cwd()) {
     check(/wijzigDocumentClassificatie\('financieel','DOCW1'\)/.test(m.log.html), 'P15: knop "Classificatie wijzigen" bij een document met inhoud_hash voor de verkoper');
     c.DOCS[FASE][0].inhoud_hash = null; m.renderApp();
     check(!/wijzigDocumentClassificatie/.test(m.log.html), 'P15: geen knop zonder inhoud_hash (legacy)');
-    for (const [rol, verg] of [['koper', false], ['tussenpersoon', false], ['verkoper', true]]) {
+    { const tk = laad(root, { rol: 'tussenpersoon' }); tk.begin();
+      tk.ctx.DOCS[FASE] = [{ id: 'DOCW1', naam: 'syn.pdf', type: 'application/pdf', grootte: 1000, bewaard: true, verwerking_status: 'PROCESSED', inhoud_hash: 'h1', documentclassificatie: zonder }];
+      tk.renderApp(); check(/wijzigDocumentClassificatie\('financieel','DOCW1'\)/.test(tk.log.html), 'P15 (B-FIN): knop "Classificatie wijzigen" ook voor de adviseur'); }
+    for (const [rol, verg] of [['koper', false], ['tussenpersoon', true], ['verkoper', true]]) {
       const mk = laad(root, { rol, vergrendeld: verg }); mk.begin();
       mk.ctx.DOCS[FASE] = [{ id: 'DOCW1', naam: 'syn.pdf', type: 'application/pdf', grootte: 1000, bewaard: true, verwerking_status: 'PROCESSED', inhoud_hash: 'h1', documentclassificatie: zonder }];
       mk.renderApp();
