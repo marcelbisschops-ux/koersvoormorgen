@@ -8,7 +8,11 @@ const L = process.env.KVM_LOKAAL || '', A = process.env.KVM_LOKAAL_ADMIN, D1 = p
 if (!/^http:\/\/localhost:\d+$/.test(L) || !A || !D1 || !BE) { console.error('WEIGERT: alleen tegen een lokale backend'); process.exit(2); }
 const ts = Date.now();
 let goed = 0, mis = 0; const ck = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' (' + String(x).slice(0, 300) + ')')); ok ? goed++ : mis++; };
-const api = async (m, p, o = {}) => { const r = await fetch(L + p, { method: m, headers: { 'Content-Type': 'application/json', ...(o.admin ? { 'x-admin-key': A } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); let j = null; try { j = await r.json(); } catch (e) { /* geen json */ } return { s: r.status, j: j || {} }; };
+// Netwerkfout (geen productfout, werkregel 70): wrangler dev sluit inactieve verbindingen terwijl de test via sql() de lokale
+// database bijwerkt; een hergebruikte verbinding faalt dan vóór het verzoek de server bereikt (geen regel in server.log).
+// Alleen bij zo'n socketfout één keer opnieuw; elke HTTP-status (ook 4xx/5xx) telt onverkort.
+const haal = async (url, init) => { try { return await fetch(url, init); } catch (e) { const c = e && e.cause && (e.cause.code || ''); console.log('  (netwerk: ' + (c || e.message) + ', één herhaling)'); if (!/UND_ERR_SOCKET|ECONNRESET|EPIPE|UND_ERR_CLOSED/.test(c)) throw e; return fetch(url, init); } };
+const api = async (m, p, o = {}) => { const r = await haal(L + p, { method: m, headers: { 'Content-Type': 'application/json', ...(o.admin ? { 'x-admin-key': A } : {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); let j = null; try { j = await r.json(); } catch (e) { /* geen json */ } return { s: r.status, j: j || {} }; };
 const sql = (q) => { const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'kantoorinzicht-staging', '--env=staging', '--local', '--persist-to', D1, '--json', '--command', q], { cwd: BE, encoding: 'utf8' }); if (r.status !== 0) throw new Error((r.stderr || r.stdout).slice(-300)); return JSON.parse(r.stdout)[0].results || []; };
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n').toString('base64');
 const bewijs = { eigen_pdf_base64: PDF, eigen_pdf_naam: 'getekend.pdf', eigen_pdf_mime: 'application/pdf' };
