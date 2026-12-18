@@ -18,15 +18,16 @@ for i in $(seq 1 "$DOCMD"); do echo x > "$SP/docsbron/d$i.md"; done
 [ "$MODUS" = kopiefout ] && chmod 000 "$SP/docsbron/d3.md"  # R-BACKUP 19-11: onleesbaar bronbestand → cp faalt
 export KVM_DOCS_DIR="$SP/docsbron"
 mkdir -p "$SP/scripts"; printf 'process.exit(0)\n' > "$SP/scripts/releaseherkomst.mjs"
-wrangler_cmd() {
-  if [ "$1" = d1 ]; then
-    [ "$MODUS" = queryfout ] && return 1
-    [ "$MODUS" = leeg ] && { echo '[{"results":[],"success":true}]'; return 0; }; echo '[{"results":[{"r2_key":"a/1.pdf"},{"r2_key":"a/2.pdf"}],"success":true}]'; return 0
-  fi
-  # r2 object get kantoorinzicht-docs-eu/KEY --file=DEST --remote --jurisdiction eu
-  local dest="${5#--file=}"
-  if [ "$MODUS" = downloadfout ] && [ "$4" = "kantoorinzicht-docs-eu/a/2.pdf" ]; then return 1; fi
-  echo pdf > "$dest"
+# 18-12-2026: documenten komen uit een lijst van ALLE objecten (scripts/r2-backup-ophalen.mjs via de lokale backuplezer).
+# Hier nagebootst met dezelfde vier situaties als voorheen; de echte ophaalstap heeft een eigen test
+# (tests/r2-backup-ophalen.test.mjs, met een nagebootste lezer).
+documenten_ophalen() {
+  case "$MODUS" in
+    queryfout) echo '{"fout":"geen objectlijst ontvangen"}'; return 1 ;;
+    leeg) echo '{"objecten_in_opslag":0,"aantoonbaar_in_backup":0,"nieuw":0,"al_aanwezig":0,"fouten":0}'; return 0 ;;
+    downloadfout) echo '{"objecten_in_opslag":2,"aantoonbaar_in_backup":1,"nieuw":1,"al_aanwezig":0,"fouten":1}'; return 1 ;;
+    *) echo '{"objecten_in_opslag":2,"aantoonbaar_in_backup":2,"nieuw":2,"al_aanwezig":0,"fouten":0}'; return 0 ;;
+  esac
 }
 meld_backup_status() { echo "MELD ok=$1 :: $2"; }
 KOP

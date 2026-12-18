@@ -48,6 +48,9 @@ if ! node tests/n224-omgevingsscheiding.mjs; then
 fi
 
 # Release- en back-upprocedure (02-12-2026): snelle scripttests zonder netwerk, vóór de lange UI-suite.
+# 18-12-2026: ophaalstap documenten-back-up (alle objecten uit de EU-opslag) met een nagebootste lezer.
+if ! node tests/r2-backup-ophalen.test.mjs >/tmp/kvm-r2test.$$ 2>&1; then cat /tmp/kvm-r2test.$$ >&2; rm -f /tmp/kvm-r2test.$$; echo "✗ Test tests/r2-backup-ophalen.test.mjs gefaald — push geweigerd." >&2; exit 1; fi
+rm -f /tmp/kvm-r2test.$$
 for t in tests/deploy-voorcontrole.test.sh tests/releaseherkomst-schone-werkboom.test.sh tests/backup-deelstatus.test.sh tests/backup-export-watchdog.test.sh tests/suite-certificaat.test.sh; do
   if ! bash "$t" >/tmp/kvm-scripttest.$$ 2>&1; then
     cat /tmp/kvm-scripttest.$$ >&2; rm -f /tmp/kvm-scripttest.$$
