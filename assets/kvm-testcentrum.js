@@ -191,14 +191,14 @@
     if (b) {
       // Links in een bericht wijzen naar de productiesite; in de testomgeving moeten ze naar deze omgeving.
       var html = String(b.html || '').replace(/https:\/\/koersvoormorgen\.nl\//g, w.location.origin + '/');
-      return '<p><button type="button" class="tc-link" data-tc="postlijst">&larr; Alle berichten</button></p><p><strong>' + esc(b.onderwerp) + '</strong><br><span class="tc-klein">Aan ' + esc(b.ontvangers.join(', ')) + ' · ' + esc(postDatum(b.ontvangen)) + (b.bijlagen.length ? ' · bijlage: ' + esc(b.bijlagen.join(', ')) : '') + '</span></p>'
+      return '<p><button type="button" class="tc-link" data-tc="postlijst" style="background:none;border:0;padding:0;cursor:pointer;text-decoration:underline">&larr; Alle berichten</button></p><p><strong>' + esc(b.onderwerp) + '</strong><br><span class="tc-klein">Aan ' + esc(b.ontvangers.join(', ')) + ' · ' + esc(postDatum(b.ontvangen)) + (b.bijlagen.length ? ' · bijlage: ' + esc(b.bijlagen.join(', ')) : '') + '</span></p>'
         + '<iframe class="tc-post" title="Inhoud van het bericht" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" style="width:100%;min-height:340px;border:1px solid #ddd;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + html) + '"></iframe>';
     }
     var p = TC.post || {};
     if (!p.berichten) return uitleg + '<p>Laden&hellip;</p>';
     if (p.fout) return uitleg + '<p>' + esc(p.fout) + '</p>';
     if (!p.berichten.length) return uitleg + '<p>Nog geen berichten. Verstuur bijvoorbeeld een teaser naar een kandidaat; het bericht verschijnt dan hier.</p>';
-    return uitleg + '<ul class="tc-postlijst" style="list-style:none;padding:0;margin:0">' + p.berichten.map(function (m) { return '<li style="border-bottom:1px solid #eee;padding:6px 0"><button type="button" class="tc-link" data-post="' + esc(m.id) + '" style="text-align:left"><strong>' + esc(m.onderwerp) + '</strong><br><span class="tc-klein">Aan ' + esc(m.ontvangers.join(', ')) + ' · ' + esc(postDatum(m.ontvangen)) + '</span></button></li>'; }).join('') + '</ul>';
+    return uitleg + '<ul class="tc-postlijst" style="list-style:none;padding:0;margin:0">' + p.berichten.map(function (m) { return '<li style="border-bottom:1px solid #eee;padding:6px 0"><button type="button" class="tc-link" data-post="' + esc(m.id) + '" style="text-align:left;background:none;border:0;padding:0;cursor:pointer;width:100%"><strong>' + esc(m.onderwerp) + '</strong><br><span class="tc-klein">Aan ' + esc(m.ontvangers.join(', ')) + ' · ' + esc(postDatum(m.ontvangen)) + '</span></button></li>'; }).join('') + '</ul>';
   }
   function testHtml(t) {
     if (!t) return '<p>Kies een test in het testcentrum.</p>';
