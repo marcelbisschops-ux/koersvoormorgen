@@ -250,7 +250,7 @@ function renderLogin(){
     +'<button class="btn-ghost" id="login-btn" style="width:100%">Inloggen met beheersleutel</button>'
     +'<div style="margin-top:.5rem;line-height:1.6">Gebruik dit alleen als persoonlijk inloggen niet lukt. Elk gebruik wordt vastgelegd.</div>'
     +'</details>'
-    +'<div style="margin-top:1rem;padding:.75rem 1rem;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);font-size:11px;color:var(--muted);line-height:1.7">&#128274; <strong style="color:var(--sub)">Beveiliging & privacy</strong><br>Verbinding versleuteld (HTTPS). Gegevens bij Cloudflare in West-Europa. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div>'
+    +'<div style="margin-top:1rem;padding:.75rem 1rem;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);font-size:11px;color:var(--muted);line-height:1.7">&#128274; <strong style="color:var(--sub)">Beveiliging & privacy</strong><br>Verbinding versleuteld (HTTPS). Gegevens bij Cloudflare binnen de Europese Unie. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div>'
     +'<div id="login-mode" style="display:none"></div>'
     +'<div id="admin-fields" style="display:none"></div>'
     +'<div id="adviseur-fields" style="display:none"></div>'
@@ -5692,7 +5692,7 @@ var VEILIGHEID_MAATREGELEN = [
 var VEILIGHEID_OPEN_RISICOS = [
   'Beheerderstoegang zonder MFA en persoonsgebonden identiteit.',
   'R2 bevat documenten van trajecten die niet meer bestaan; back-up bewaart documenten onbeperkt (besluit nodig, N-186).',
-  'Opslag zonder EU-jurisdictie (regio West-Europa); migratie naar afgedwongen EU-jurisdictie gepland (KVM-038). Publieke teksten noemen West-Europa; de verwerkersovereenkomst noemt nog Frankfurt (tekst ligt ter goedkeuring).',
+  'Opslag sinds 18-12-2026 met afgedwongen EU-jurisdictie (KVM-038); de oude opslag blijft 30 dagen ongewijzigd als terugvalpad. De verwerkersovereenkomst noemt nog Frankfurt (versie 1.9 ligt ter goedkeuring).',
   'Continuïteit hangt aan één beheerder en één Mac (back-up, deploys).',
   'Volledige Content-Security-Policy voor de website ontbreekt nog.'
 ];
