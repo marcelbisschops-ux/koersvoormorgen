@@ -58,6 +58,15 @@
 .om-feiten{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 clamp(2rem,6vw,5rem)}
 .om-feiten li{padding:1.1rem 0; border-top:1px solid var(--hair-d); font-family:var(--serif); font-size:clamp(1.1rem,1.7vw,1.35rem); line-height:1.35; color:var(--ink-d)}
 @media (max-width:760px){.om-feiten{grid-template-columns:1fr}}
+.om-uitklap summary{list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:baseline; gap:1rem; padding:.25rem 0 1.1rem; border-bottom:1px solid var(--hair-d)}
+.om-uitklap summary::-webkit-details-marker{display:none}
+.om-uitklap__kop{font-family:var(--serif); font-size:clamp(1.4rem,2.2vw,1.8rem); color:var(--ink-d)}
+.om-uitklap__hint{font-size:var(--fs-xs); letter-spacing:.06em; text-transform:uppercase; color:var(--muted-d)}
+.om-uitklap[open] .om-uitklap__hint::before{content:"Verbergen"}
+.om-uitklap[open] .om-uitklap__hint{font-size:0}
+.om-uitklap[open] .om-uitklap__hint::before{font-size:var(--fs-xs)}
+.om-uitklap summary:focus-visible{outline:2px solid var(--koerslijn); outline-offset:4px}
+.om-uitklap .om-loopbaan{margin-top:1.5rem}
 .om-sectoren{list-style:none; margin:1.75rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.6rem 0}
 .om-sectoren li{font-family:var(--serif); font-size:clamp(1.15rem,1.8vw,1.4rem); color:var(--ink); padding-right:1.25rem; margin-right:1.25rem; border-right:1px solid var(--hair)}
 .om-sectoren li:last-child{border-right:0; margin-right:0; padding-right:0}
@@ -205,6 +214,25 @@
           <p class="om-stelling">Of het nu gaat om de verkoop van een onderneming, een strategische samenwerking of een ingrijpende verandering: mijn toegevoegde waarde ligt in het verbinden van strategie, financiën, ondernemerschap en uitvoering.</p>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="section s-dark section--tight">
+    <div class="wrap">
+      <details class="om-uitklap reveal">
+        <summary><span class="om-uitklap__kop">Loopbaan</span><span class="om-uitklap__hint">Tonen</span></summary>
+        <ol class="om-loopbaan">
+        <li><div class="om-loopbaan__jaar">2003&ndash;2009</div><div><div class="om-loopbaan__org">KPMG Advisory</div><div class="om-loopbaan__rol">Senior Manager risk &amp; control, internationaal</div></div></li>
+        <li><div class="om-loopbaan__jaar">2009&ndash;2013</div><div><div class="om-loopbaan__org">Accon AVM (Flynth)</div><div class="om-loopbaan__rol">COO, ~1.000 FTE</div></div></li>
+        <li><div class="om-loopbaan__jaar">2013&ndash;2015</div><div><div class="om-loopbaan__org">Fidelis Bedrijfsadvies</div><div class="om-loopbaan__rol">Corporate Finance Adviseur</div></div></li>
+        <li><div class="om-loopbaan__jaar">2016&ndash;2018</div><div><div class="om-loopbaan__org">216 Accountants</div><div class="om-loopbaan__rol">Statutair Bestuurder, ~100 FTE</div></div></li>
+        <li><div class="om-loopbaan__jaar">2018&ndash;2023</div><div><div class="om-loopbaan__org">Finturi</div><div class="om-loopbaan__rol">Toezichthouder / lid RvA, fintech onder AFM-toezicht</div></div></li>
+        <li><div class="om-loopbaan__jaar">2019</div><div><div class="om-loopbaan__org">Ledger Leopard</div><div class="om-loopbaan__rol">Bestuurder a.i.</div></div></li>
+        <li><div class="om-loopbaan__jaar">2019&ndash;2025</div><div><div class="om-loopbaan__org">Netsam Participaties</div><div class="om-loopbaan__rol">Voorzitter RvB / Statutair Bestuurder, € 40 mln beheerd kapitaal, ~175 FTE</div></div></li>
+        <li><div class="om-loopbaan__jaar">2025&ndash;heden</div><div><div class="om-loopbaan__org">Bisschops Interim Management / Koers voor Morgen</div><div class="om-loopbaan__rol">zelfstandig interim bestuurder en M&amp;A-adviseur; ontwikkelde het AI-M&amp;A-platform</div></div></li>
+        <li class="om-nu"><div class="om-loopbaan__jaar">november 2026&ndash;heden</div><div><div class="om-loopbaan__org"><a href="https://www.maesenpartners.nl/" target="_blank" rel="noopener">MaeS &amp; Partners</a></div><div class="om-loopbaan__rol">Partner, fusies, aan- en verkoop van accountants-, administratie- en belastingadvieskantoren</div></div></li>
+      </ol>
+      </details>
     </div>
   </section>
 
