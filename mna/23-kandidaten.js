@@ -82,13 +82,16 @@ function kdLonglistHtml(d, ks) {
     var acties = k.afloop ? [] : (KD_VOLGENDE[k.stap] || []).filter(function (g) { return !(g[0] === 'im_gedeeld' && !k.nda_getekend_op) && !(g[0] === 'nda_getekend' && k.nda_getekend_op); });
     var wacht = '';
     if (!k.afloop && k.stap === 'im') wacht = '<span class="kd-sub">Klaar voor de shortlist</span>';
-    else if (!k.afloop && k.stap === 'shortlist') wacht = '<span class="kd-label kd-oranje">' + (d.voorgelegd ? 'Wacht op besluit opdrachtgever' : 'Nog voorleggen') + '</span>';
+    else if (!k.afloop && k.stap === 'shortlist') wacht = '<span class="kd-label kd-oranje">' + (d.voorgelegd ? 'Wacht op besluit opdrachtgever' : 'Nog voorleggen') + '</span>'
+      // KVM-075: besluit buiten het platform ontvangen (opdrachtgever zonder account, per brief of e-mail): registreren met bewijs.
+      + (d.voorgelegd && !k.besluit ? '<button type="button" class="btn-ghost btn-sm" data-kd-doe="besluit-reg" data-kd-id="' + kdEsc(k.id) + '" data-testid="kd-besluit-reg">Besluit opdrachtgever registreren</button>' : '');
     h += '<tr class="' + (k.afloop ? 'kd-af' : '') + '"><td><input type="checkbox" data-kd-sel="' + kdEsc(k.id) + '"' + (KD.sel[k.id] ? ' checked' : '') + ' aria-label="Selecteer ' + kdEsc(k.naam) + '"></td>'
       + '<td><button type="button" class="kd-naam" data-kd-open="' + kdEsc(k.id) + '" aria-expanded="' + !!KD.open[k.id] + '">' + kdEsc(k.naam) + '</button><div class="kd-sub">' + kdEsc([k.plaats, k.omvang].filter(Boolean).join(' · ')) + '</div></td>'
-      + '<td>' + kdScore(k) + '</td><td>' + kdStatus(k) + (k.besluit ? '<div class="kd-sub">besluit ' + kdEsc(kdDatum(k.besluit.op)) + '</div>' : '') + '</td>'
+      + '<td>' + kdScore(k) + '</td><td>' + kdStatus(k) + (k.besluit ? '<div class="kd-sub" data-testid="kd-besluit-bron">besluit ' + kdEsc(kdDatum(k.besluit.op)) + (k.besluit.bron === 'geregistreerd_adviseur' ? ', geregistreerd door de adviseur (' + kdEsc(kvmRegistratieTekst(k.besluit.registratie)) + ')' : '') + '</div>' : '') + '</td>'
       + '<td><div class="kd-acties">' + wacht + acties.map(function (g) { return '<button type="button" class="btn-ghost btn-sm" data-kd-reg="' + g[0] + '" data-kd-id="' + kdEsc(k.id) + '">' + kdEsc(g[1]) + '</button>'; }).join('')
       + (!k.afloop && k.nda_getekend_op && d.extern_actief ? '<button type="button" class="btn-ghost btn-sm" data-kv="nieuw" data-kd-id="' + kdEsc(k.id) + '">IM verstrekken</button>' : '') + '</div></td></tr>';
     if (KD.ndaKies === k.id) h += '<tr class="kd-detail"><td></td><td colspan="4">' + kdNdaKiesHtml(k) + '</td></tr>';
+    if (KD.besluitReg === k.id) h += '<tr class="kd-detail"><td></td><td colspan="4">' + kdBesluitRegHtml(k) + '</td></tr>';
     if (KD.open[k.id]) h += '<tr class="kd-detail"><td></td><td colspan="4">' + kdDetailHtml(k) + '</td></tr>';
   });
   return h + '</tbody></table></div>';
@@ -172,7 +175,7 @@ function kdOpdrachtgeverHtml() {
   if (KD.melding) h += '<div class="kd-melding ' + (KD.melding.soort === 'fout' ? 'kd-rood-bg' : 'kd-groen-bg') + '" role="status">' + kdEsc(KD.melding.tekst) + '</div>';
   h += kdVergelijkHtml(d.kandidaten, true);
   h += '<ul class="kd-besluiten">' + d.kandidaten.map(function (k) {
-    if (k.besluit) return '<li><b>' + kdEsc(k.naam) + '</b> ' + '<span class="kd-label ' + (k.besluit.uitkomst === 'akkoord' ? 'kd-groen">Akkoord' : 'kd-rood">Niet doorgaan') + '</span> <span class="kd-sub">op ' + kdEsc(kdDatum(k.besluit.op)) + (k.besluit.reden ? ', ' + kdEsc(k.besluit.reden) : '') + '</span></li>';
+    if (k.besluit) return '<li><b>' + kdEsc(k.naam) + '</b> ' + '<span class="kd-label ' + (k.besluit.uitkomst === 'akkoord' ? 'kd-groen">Akkoord' : 'kd-rood">Niet doorgaan') + '</span> <span class="kd-sub">op ' + kdEsc(kdDatum(k.besluit.op)) + (k.besluit.reden ? ', ' + kdEsc(k.besluit.reden) : '') + (k.besluit.bron === 'geregistreerd_adviseur' ? '. Je adviseur heeft dit besluit vastgelegd zoals je het buiten het platform doorgaf (' + kdEsc(kvmRegistratieTekst(k.besluit.registratie)) + ').' : '') + '</span></li>';
     return '<li><b>' + kdEsc(k.naam) + '</b><label class="kd-sub" for="kd-reden-' + kdEsc(k.id) + '">Toelichting (optioneel)</label><input id="kd-reden-' + kdEsc(k.id) + '" maxlength="500">'
       + '<span class="kd-balk"><button type="button" class="btn btn-sm" data-kd-besluit="akkoord" data-kd-id="' + kdEsc(k.id) + '">Akkoord, verder met deze kandidaat</button>'
       + '<button type="button" class="btn-ghost btn-sm" data-kd-besluit="niet_doorgaan" data-kd-id="' + kdEsc(k.id) + '">Niet doorgaan</button></span></li>';
@@ -213,6 +216,16 @@ function kdLaadDocs(klaar) {
   fetchMetTimeout(WORKER + '/mna/document/lijst/' + encodeURIComponent(S.code), { headers: kdHeaders(false), cache: 'no-store' }, 20000)
     .then(function (r) { return r.json(); }).then(function (docs) { KD.docs = Array.isArray(docs) ? docs.filter(function (x) { return !x.verwijderd; }) : []; klaar(); })
     .catch(function () { KD.docs = null; kdMeld('fout', 'Het documentoverzicht kon niet worden geladen. Er is niets gewijzigd.'); kdTeken(); });
+}
+// KVM-075: het besluit van de opdrachtgever dat buiten het platform is ontvangen. Het blijft herkenbaar als registratie door de
+// adviseur; de opdrachtgever ziet dat ook zo. Bewijsstuk, wijze, datum en naam zijn verplicht (de backend controleert opnieuw).
+function kdBesluitRegHtml(k) {
+  var w = KD.besluitRegWaarden || {};
+  return '<div class="kd-nda-kies" data-testid="kd-besluit-reg-form"><div class="kd-sub" style="margin-bottom:.4rem">Leg vast wat de opdrachtgever buiten het platform heeft besloten over ' + kdEsc(k.naam) + '. Dit staat daarna zichtbaar als registratie door jou, niet als digitaal besluit van de opdrachtgever.</div>'
+    + '<label class="kd-sub" for="kd-breg-uitkomst">Besluit</label> <select id="kd-breg-uitkomst"><option value="akkoord"' + (w.uitkomst === 'niet_doorgaan' ? '' : ' selected') + '>Akkoord, verder met deze kandidaat</option><option value="niet_doorgaan"' + (w.uitkomst === 'niet_doorgaan' ? ' selected' : '') + '>Niet doorgaan</option></select>'
+    + kvmBewijsVelden('kd-breg', 'Besluit genomen door', w)
+    + '<label class="kd-sub" for="kd-breg-reden">Toelichting bij het besluit (optioneel)</label><input id="kd-breg-reden" maxlength="500" value="' + kdEsc(w.reden || '') + '">'
+    + '<div class="kd-balk" style="margin-top:.5rem"><button type="button" class="btn btn-sm" data-kd-doe="besluit-reg-opslaan" data-kd-id="' + kdEsc(k.id) + '" data-testid="kd-besluit-reg-opslaan">Besluit vastleggen</button> <button type="button" class="btn-ghost btn-sm" data-kd-doe="besluit-reg-annuleer">Annuleren</button></div></div>';
 }
 function kdNdaKiesHtml(k) {
   if (!KD.docs) return '<div class="kd-sub">Documenten laden…</div>';
@@ -265,6 +278,23 @@ function kdKlik(e) {
   if (a === 'nieuw-annuleer') { KD.nieuw = false; kdTeken(); return; }
   if (a === 'bulk-sluit') { KD.bulk = null; kdTeken(); return; }
   if (a === 'nda-annuleer') { KD.ndaKies = null; kdTeken(); return; }
+  if (a === 'besluit-reg') { KD.besluitReg = t.getAttribute('data-kd-id'); KD.besluitRegWaarden = null; KD.melding = null; kdTeken(); kvmBewijsLaadDocs('kd-breg'); return; }
+  if (a === 'besluit-reg-annuleer') { KD.besluitReg = null; KD.besluitRegWaarden = null; kdTeken(); return; }
+  if (a === 'besluit-reg-opslaan') {
+    var kr = kdKandidaat(t.getAttribute('data-kd-id')); if (!kr) return;
+    var uit = (document.getElementById('kd-breg-uitkomst') || {}).value || 'akkoord', rd = (document.getElementById('kd-breg-reden') || {}).value || '';
+    var lees = kvmBewijsLees('kd-breg');
+    KD.besluitRegWaarden = Object.assign({ uitkomst: uit, reden: rd }, kvmBewijsRuw('kd-breg'));
+    if (lees.fout) { kdMeld('fout', lees.fout); kdTeken(); kvmBewijsVervers('kd-breg'); return; }
+    if (!window.confirm('Besluit van de opdrachtgever over ' + kr.naam + ' vastleggen als: ' + (uit === 'akkoord' ? 'akkoord' : 'niet doorgaan') + '? Dit wordt met datum en bewijsstuk vastgelegd en kan niet worden teruggedraaid.')) return;
+    KD.bezig = true; t.disabled = true;
+    kdApi('POST', '/mna/kandidaten/besluit-registreren', { kandidaat_id: kr.id, uitkomst: uit, reden: rd, registratie: lees.registratie }).then(function (r) {
+      if (r.status === 200) { KD.besluitReg = null; KD.besluitRegWaarden = null; delete KD.hist[kr.id]; }
+      kdNa(r, 'Besluit van de opdrachtgever over ' + kr.naam + ' geregistreerd, met bewijs.');
+      if (r.status !== 200) kvmBewijsVervers('kd-breg');
+    });
+    return;
+  }
   if (a === 'vok') { if (typeof toonVOKPopup === 'function') toonVOKPopup(S._bgKey || S.code, function () { kdLaad(kdTeken); }); return; }
   if (a === 'verwijder') { KD.verwijder = t.getAttribute('data-kd-id'); kdTeken(); return; }
   if (a === 'verwijder-annuleer') { KD.verwijder = null; kdTeken(); return; }
