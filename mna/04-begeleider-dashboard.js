@@ -2545,6 +2545,10 @@ function renderBegeleiderDashboard(app){
     +'<div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem">&#9993; Communicatie</div>'
     +'<div id="bg-communicatie-sectie" style="font-size:12px;color:var(--muted);font-style:italic">Laden...</div>'
     +'</div>'
+    +'<div style="margin-top:1.25rem">'
+    +'<div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem">&#128279; Verstuurde documentlinks</div>'
+    +'<div id="bg-doclinks-sectie" style="font-size:12px;color:var(--muted);font-style:italic">Laden...</div>'
+    +'</div>'
     +'</div>';
 
   app.innerHTML=html;
@@ -2575,6 +2579,7 @@ function renderBegeleiderDashboard(app){
   laadDocFlowStatus();
   bgLaadConsistentie();
   if(typeof bgLaadCommunicatie==='function')bgLaadCommunicatie(); // KVM-009 C1 (mna/28)
+  if(window.kvmDoclinks&&typeof isTussen==='function'&&isTussen())kvmDoclinks.laad(ge('bg-doclinks-sectie'),WORKER,S.code,S._bgKey||''); // KVM-072 (assets/kvm-doclinks.js)
   (function(){
     var chk=document.getElementById('bg-ca-chk'); var det=document.getElementById('bg-ca-detail');
     var btn=document.getElementById('bg-ca-opslaan');
