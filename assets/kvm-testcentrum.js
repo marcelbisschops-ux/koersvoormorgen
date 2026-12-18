@@ -166,15 +166,39 @@
     if (!TC.data) { if (el) { el.remove(); el = null; } return; }
     if (!el) { el = d.createElement('div'); el.id = 'tc-dok'; d.body.appendChild(el); el.addEventListener('click', klik); el.addEventListener('change', wijzig); el.addEventListener('input', typ); el.addEventListener('submit', verstuur); el.addEventListener('paste', plak); el.addEventListener('keydown', function (e) { if (e.key === 'Escape') { TC.open = false; teken(); } }); }
     var t = test(TC.test), f = d.activeElement, fid = f && el.contains(f) ? f.id : '', sel = fid && f.selectionStart !== undefined ? [f.selectionStart, f.selectionEnd] : null, oud = el.querySelector('.tc-inhoud'), top = oud ? oud.scrollTop : 0;
-    el.innerHTML = (TC.open ? paneel(t) : '') + '<div class="tc-balk">' + (t ? '<button type="button" class="tc-knop tc-test" data-tc="test">Test ' + esc(t.id) + '</button>' : '') + '<button type="button" class="tc-knop" data-tc="hulp">Hulp</button><button type="button" class="tc-knop tc-meld" data-tc="meld">Meld een bevinding</button></div>';
+    el.innerHTML = (TC.open ? paneel(t) : '') + '<div class="tc-balk">' + (t ? '<button type="button" class="tc-knop tc-test" data-tc="test">Test ' + esc(t.id) + '</button>' : '') + (TC.data.omgeving === 'Testomgeving' ? '<button type="button" class="tc-knop" data-tc="post">Testpostvak</button>' : '') + '<button type="button" class="tc-knop" data-tc="hulp">Hulp</button><button type="button" class="tc-knop tc-meld" data-tc="meld">Meld een bevinding</button></div>';
     var nu = el.querySelector('.tc-inhoud'); if (nu && TC.vorigeTab === TC.tab) nu.scrollTop = TC.tab === 'hulp' ? nu.scrollHeight : top; TC.vorigeTab = TC.tab;
     if (fid) { var g = d.getElementById(fid); if (g) { g.focus({ preventScroll: true }); if (sel) try { g.setSelectionRange(sel[0], sel[1]); } catch (e) { /* veldtype zonder selectie */ } } }
   }
   function paneel(t) {
-    var kop = { test: 'Testopdracht', hulp: 'Hulp', meld: 'Meld een bevinding' }[TC.tab];
+    var kop = { test: 'Testopdracht', hulp: 'Hulp', meld: 'Meld een bevinding', post: 'Testpostvak' }[TC.tab];
     return '<section class="tc-paneel" role="dialog" aria-label="' + kop + '"><header><div><strong>' + kop + '</strong><span>' + esc(scherm()) + ' · ' + esc(TC.data.omgeving) + '</span></div><button type="button" class="tc-sluit" data-tc="sluit" aria-label="Paneel sluiten">&times;</button></header>'
       + (TC.melding ? '<div class="tc-melding tc-' + (TC.melding.soort === 'ok' ? 'groen' : 'rood') + '" role="status">' + esc(TC.melding.tekst) + '</div>' : '')
-      + '<div class="tc-inhoud">' + (TC.tab === 'hulp' ? hulpHtml(t) : TC.tab === 'meld' ? meldHtml(t) : testHtml(t)) + '</div></section>';
+      + '<div class="tc-inhoud">' + (TC.tab === 'hulp' ? hulpHtml(t) : TC.tab === 'meld' ? meldHtml(t) : TC.tab === 'post' ? postHtml() : testHtml(t)) + '</div></section>';
+  }
+  // ── KVM-073: testpostvak (alleen in de testomgeving). Laat zien wat er verstuurd zou zijn; er is niets verstuurd. ──
+  function laadPost() {
+    TC.post = TC.post || { berichten: null, fout: '' };
+    return roep('GET', '/postvak').then(function (r) { TC.post = r.status === 200 ? { berichten: r.json.berichten || [], dagen: r.json.dagen, fout: '' } : { berichten: [], fout: (r.json && r.json.error) || 'Het testpostvak kon niet worden geladen.' }; if (TC.tab === 'post') teken(); });
+  }
+  function leesPost(id) {
+    return roep('GET', '/postvak/' + encodeURIComponent(id)).then(function (r) { if (r.status === 200) TC.postBericht = r.json.bericht; else TC.melding = { soort: 'fout', tekst: (r.json && r.json.error) || 'Bericht niet gevonden.' }; teken(); });
+  }
+  function postDatum(ms) { try { return new Date(ms).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function postHtml() {
+    var uitleg = '<p class="tc-klein">In de testomgeving wordt niets echt verstuurd. Hier zie je de berichten die KVM zou hebben verstuurd voor dossiers van je kantoor, zodat je de links erin kunt volgen.</p>';
+    var b = TC.postBericht;
+    if (b) {
+      // Links in een bericht wijzen naar de productiesite; in de testomgeving moeten ze naar deze omgeving.
+      var html = String(b.html || '').replace(/https:\/\/koersvoormorgen\.nl\//g, w.location.origin + '/');
+      return '<p><button type="button" class="tc-link" data-tc="postlijst">&larr; Alle berichten</button></p><p><strong>' + esc(b.onderwerp) + '</strong><br><span class="tc-klein">Aan ' + esc(b.ontvangers.join(', ')) + ' · ' + esc(postDatum(b.ontvangen)) + (b.bijlagen.length ? ' · bijlage: ' + esc(b.bijlagen.join(', ')) : '') + '</span></p>'
+        + '<iframe class="tc-post" title="Inhoud van het bericht" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" style="width:100%;min-height:340px;border:1px solid #ddd;border-radius:6px;background:#fff" srcdoc="' + esc('<base target="_blank">' + html) + '"></iframe>';
+    }
+    var p = TC.post || {};
+    if (!p.berichten) return uitleg + '<p>Laden&hellip;</p>';
+    if (p.fout) return uitleg + '<p>' + esc(p.fout) + '</p>';
+    if (!p.berichten.length) return uitleg + '<p>Nog geen berichten. Verstuur bijvoorbeeld een teaser naar een kandidaat; het bericht verschijnt dan hier.</p>';
+    return uitleg + '<ul class="tc-postlijst" style="list-style:none;padding:0;margin:0">' + p.berichten.map(function (m) { return '<li style="border-bottom:1px solid #eee;padding:6px 0"><button type="button" class="tc-link" data-post="' + esc(m.id) + '" style="text-align:left"><strong>' + esc(m.onderwerp) + '</strong><br><span class="tc-klein">Aan ' + esc(m.ontvangers.join(', ')) + ' · ' + esc(postDatum(m.ontvangen)) + '</span></button></li>'; }).join('') + '</ul>';
   }
   function testHtml(t) {
     if (!t) return '<p>Kies een test in het testcentrum.</p>';
@@ -231,7 +255,10 @@
   function klik(e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
     var a = b.getAttribute('data-tc'), t = test(TC.test);
-    if (a === 'test' || a === 'hulp' || a === 'meld') { if (TC.open && TC.tab === a) TC.open = false; else { TC.open = true; TC.tab = a; TC.melding = null; if (a === 'meld' && TC.concept && !TC.concept.titel && !TC.concept.toelichting) TC.concept = null; } teken(); var v = d.getElementById(a === 'hulp' ? 'tc-vraag' : 'tc-soort'); if (v) v.focus(); }
+    if (a === 'post') { if (TC.open && TC.tab === 'post') TC.open = false; else { TC.open = true; TC.tab = 'post'; TC.melding = null; TC.postBericht = null; laadPost(); } teken(); }
+    else if (b.hasAttribute('data-post')) { leesPost(b.getAttribute('data-post')); }
+    else if (a === 'postlijst') { TC.postBericht = null; laadPost(); teken(); }
+    else if (a === 'test' || a === 'hulp' || a === 'meld') { if (TC.open && TC.tab === a) TC.open = false; else { TC.open = true; TC.tab = a; TC.melding = null; if (a === 'meld' && TC.concept && !TC.concept.titel && !TC.concept.toelichting) TC.concept = null; } teken(); var v = d.getElementById(a === 'hulp' ? 'tc-vraag' : 'tc-soort'); if (v) v.focus(); }
     else if (a === 'sluit') { TC.open = false; teken(); }
     else if (a === 'weg') { TC.beeld = null, TC.beeldOk = false; teken(); }
     else if (a === 'foto') foto();
