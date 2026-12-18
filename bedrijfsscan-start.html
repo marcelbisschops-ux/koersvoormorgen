@@ -1043,7 +1043,38 @@ function df(v){return v>=70?{l:'Sterk',c:'var(--teal)'}:v>=50?{l:'Gemiddeld',c:'
 
 /* ======== API ======== */
 /* ── Centrale AI transport + opschoon ── */
-async function callAI(prompt, maxTokens) {
+/* KVM-038 besluit Marcel 18-12-2026 (punt 6): de AI-dienst krijgt geen bedrijfs- of groepsnaam en geen herkenbare
+   contactgegevens. Namen worden vóór verzending vervangen door een label en daarna in de browser teruggezet; e-mail,
+   telefoon, internetadres, IBAN, postcode, KvK- en btw-nummer in vrije tekst worden weggelaten. */
+function scanEsc(t){return String(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');}
+function scanNaamVarianten(naam){
+  var n=String(naam||'').trim(); if(n.length<3||/^(Anoniem|Vertrouwelijk)\b/i.test(n))return[];
+  var kort=n.replace(/[\s,]*(B\.?\s?V\.?|N\.?\s?V\.?|V\.?\s?O\.?\s?F\.?|C\.?\s?V\.?|holding|groep)\s*$/i,'').trim();
+  return kort.length>=3&&kort!==n?[n,kort]:[n];
+}
+function scanMaskeer(tekst,paren){
+  var t=String(tekst||'');
+  (paren||[]).forEach(function(pr){scanNaamVarianten(pr[0]).forEach(function(v){t=t.replace(new RegExp(scanEsc(v),'gi'),pr[1]);});});
+  return t
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,'[weggelaten]')
+    .replace(/\b(?:https?:\/\/|www\.)\S+/gi,'[weggelaten]')
+    .replace(/\b[a-z0-9-]+\.(?:nl|com|eu|be|de|org|net|info|biz)\b/gi,'[weggelaten]')
+    .replace(/\bNL\s?\d{2}\s?[A-Z]{4}(?:\s?\d){10}\b/gi,'[weggelaten]')
+    .replace(/\bNL\s?\d{9}\s?B\s?\d{2}\b/gi,'[weggelaten]')
+    .replace(/\b(?:kvk|kamer van koophandel)[^0-9\n]{0,15}\d{8}\b/gi,'[weggelaten]')
+    .replace(/(?:\+31|0031)[\s-]?\(?0?\)?[\s-]?\d(?:[\s-]?\d){7,9}/g,'[weggelaten]')
+    .replace(/\b0\d(?:[\s-]?\d){8}\b/g,'[weggelaten]')
+    .replace(/\b[1-9]\d{3}\s?(?!SA|SD|SS)[A-Z]{2}\b/g,'[weggelaten]');
+}
+function scanHerstel(tekst,paren){
+  var t=String(tekst||'');
+  (paren||[]).filter(function(pr){return scanNaamVarianten(pr[0]).length&&pr[2];}).sort(function(a,b){return b[1].length-a[1].length;})
+    .forEach(function(pr){t=t.replace(new RegExp(scanEsc(pr[1]),'g'),pr[0]);});
+  return t;
+}
+function scanLabel(i){var l='';i++;while(i>0){var m=(i-1)%26;l=String.fromCharCode(65+m)+l;i=Math.floor((i-1)/26);}return 'Deelnemer '+l;}
+async function callAI(prompt, maxTokens, paren) {
+  prompt = scanMaskeer(prompt, paren);
   const resp = await fetch(WORKER + '/ai', {signal:AbortSignal.timeout(120000),
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1057,7 +1088,7 @@ async function callAI(prompt, maxTokens) {
   if (data.error) throw new Error(data.error);
   const tekst = (data.text || '').trim();
   if (!tekst) throw new Error('Leeg antwoord van AI ontvangen');
-  return opschonen(tekst);
+  return scanHerstel(opschonen(tekst), paren);
 }
 
 function opschonen(tekst) {
@@ -1361,7 +1392,7 @@ async function generateAI(){
     +(p.doelgroep?'Doelgroep "'+p.doelgroep+'" meenemen in commercieel en positioneringsadvies.\n':'')
     +(p.context&&p.context.length>5?'Context van de eigenaar: "'+p.context+'" — dit is de persoonlijke situatie, verwerk dit in de aanbeveling.\n':'')+'\n'
     +(isAccountancyScan()?'KANTOORPROFIEL:\n':'BEDRIJFSPROFIEL ('+SL().introWat+'):\n')
-    +'- Naam: '+naam+' | Type: '+kantoorType+(sbi?' | SBI: '+sbi:'')+'\n'
+    +'- Type: '+kantoorType+(sbi?' | SBI: '+sbi:'')+'\n'
     +(isAccountancyScan()?'':'- LET OP: dit is GEEN accountantskantoor. Gebruik geen accountancy-jargon (Wwft, NBA, samenstelverklaring, kantoor) en geen accountancy-benchmarks. Schrijf over "'+zn+'"/"onderneming".\n')
     +(isAccountancyScan()?'':(SECTOR_AI_CONTEXT[ST.sector]||''))
     +(isAccountancyScan()?'':NIET_ACC_DIAGNOSE)
@@ -1427,7 +1458,7 @@ async function generateAI(){
       +'</div>';
 
     // Één call: volledig rapport
-    let collected=await callAI(mainPrompt, 10000);
+    let collected=await callAI(mainPrompt, 10000, [[p.naam,'uw '+zn]]);
     collected+='\n\n---\n\n## Disclaimer\n\nDit rapport is gegenereerd op basis van zelfrapportage en is uitsluitend bedoeld als indicatief strategisch ori\xebntatie-instrument. De uitkomsten vormen geen formeel advies. \xa9 2026 ' + BRAND.bedrijfKort + '.\n\n---\n\n';
 
     ST.aiText=collected;
@@ -1706,7 +1737,7 @@ function rIntro(){
 <div class="route-desc">Bekijk alle ingediende scans, benchmarks en vergelijkingen van uw groep.</div>
 </div>
 </div>
-</div><div class="intro-foot">Vertrouwelijk &middot; Gebaseerd op PE &amp; M&amp;A-criteria &middot; Powered by Claude AI</div><div style="margin-top:1rem;max-width:540px;margin-left:auto;margin-right:auto"><div style="background:var(--panel);border:1px solid var(--teal);border-radius:var(--r2);padding:1.25rem;text-align:left;margin-bottom:1rem"><div style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-bottom:.5rem">Wat is ${BRAND.platform}?</div><p style="font-size:12px;color:var(--mid);line-height:1.7;margin-bottom:.5rem">${BRAND.platform} is een strategisch zelfanalyse-instrument voor ${sectorGekozen?SL().introWat:'ondernemingen in de accountancy, het mkb, de zorg, IT &amp; software en de verhuisbranche'}. De scan geeft inzicht in uw positie op elf strategische dimensies en maakt inzichtelijk hoe klaar uw ${sectorGekozen?SL().zn:'onderneming'} is voor de volgende fase - van groei en automatisering tot samenwerking, fusie of overdracht.</p><p style="font-size:11px;color:var(--muted);line-height:1.6"><strong style="color:var(--sub)">Let op:</strong> Deze scan is uitsluitend bedoeld voor ${sectorGekozen?SL().znMv:'ondernemingen'} zelf. Het gebruik door M&amp;A-adviseurs of intermediairs voor klantanalyse zonder licentieafspraak met ${BRAND.bedrijfKort} is niet toegestaan.</p></div><div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7;padding:8px 0">&#128274; Versleuteld via HTTPS &middot; Opgeslagen op Cloudflare-servers in Europa (Frankfurt, EU) &middot; Verwerking conform AVG &middot; <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div style="font-size:11px;color:var(--muted);text-align:center;margin-top:.5rem">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div></div></div></div>`;}
+</div><div class="intro-foot">Vertrouwelijk &middot; Gebaseerd op PE &amp; M&amp;A-criteria &middot; Powered by Claude AI</div><div style="margin-top:1rem;max-width:540px;margin-left:auto;margin-right:auto"><div style="background:var(--panel);border:1px solid var(--teal);border-radius:var(--r2);padding:1.25rem;text-align:left;margin-bottom:1rem"><div style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--teal);margin-bottom:.5rem">Wat is ${BRAND.platform}?</div><p style="font-size:12px;color:var(--mid);line-height:1.7;margin-bottom:.5rem">${BRAND.platform} is een strategisch zelfanalyse-instrument voor ${sectorGekozen?SL().introWat:'ondernemingen in de accountancy, het mkb, de zorg, IT &amp; software en de verhuisbranche'}. De scan geeft inzicht in uw positie op elf strategische dimensies en maakt inzichtelijk hoe klaar uw ${sectorGekozen?SL().zn:'onderneming'} is voor de volgende fase - van groei en automatisering tot samenwerking, fusie of overdracht.</p><p style="font-size:11px;color:var(--muted);line-height:1.6"><strong style="color:var(--sub)">Let op:</strong> Deze scan is uitsluitend bedoeld voor ${sectorGekozen?SL().znMv:'ondernemingen'} zelf. Het gebruik door M&amp;A-adviseurs of intermediairs voor klantanalyse zonder licentieafspraak met ${BRAND.bedrijfKort} is niet toegestaan.</p></div><div style="font-size:11px;color:var(--muted);text-align:center;line-height:1.7;padding:8px 0">&#128274; Versleuteld via HTTPS &middot; Opgeslagen bij Cloudflare in de regio West-Europa &middot; Verwerking conform AVG &middot; <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div style="font-size:11px;color:var(--muted);text-align:center;margin-top:.5rem">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div></div></div></div>`;}
 
 function rGroupCreate(){return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">Groep aanmaken</div></div><div class="group-panel anim"><div class="group-panel-title">Nieuwe groep aanmaken</div><div class="group-panel-sub">Na aanmaken kunt u de code direct kopiëren en opslaan.</div><div class="form-grid full"><div class="field"><label>Naam van de groep</label><input type="text" id="gc-name" placeholder="Naam van de groep"></div></div>
 <div class="note-box" style="border-color:var(--teal)"><strong>Dashboard zichtbaarheid:</strong><label style="display:flex;align-items:flex-start;gap:10px;margin-top:10px;cursor:pointer;font-size:13px;color:var(--sub)"><input type="checkbox" id="gc-public" checked style="width:16px;height:16px;accent-color:var(--teal);margin-top:2px;flex-shrink:0"><span>Deelnemers mogen het volledige dashboard zien, inclusief scores van andere kantoren</span></label></div>
@@ -1754,7 +1785,7 @@ function rDashboardError(){return`<div class="page-wrap narrow"><div class="page
 
 function rIntake(){
   const p=ST.profile;
-  return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">STAP 1 \u2014 ${SL().profielTitel}</div></div><div class="anim"><div style="font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--white);font-weight:600;margin-bottom:.5rem">Vertel ons over uw ${SL().zn}</div><div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:2rem">Deze gegevens personaliseren uw AI-adviesrapport.${ST.groupId?` <span style="color:var(--teal)">Deelname aan groep <strong>${ST.groupId}</strong>.</span>`:''}</div></div>${!ST._sectorGekozen?`<div style="max-width:580px;margin:0 0 1.5rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">&#9888; Kies eerst uw sector</div><div class="sector-picker">${SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('')}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden hierop afgestemd.</div></div>`:''}<div style="font-size:11px;color:var(--muted);margin-bottom:1rem">Groene velden zijn verplicht, overige zijn optioneel.</div><div style="background:linear-gradient(135deg,var(--teal-bg) 0%,var(--panel) 100%);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:.75rem"><div style="font-size:1.25rem;flex-shrink:0">&#128161;</div><div><div style="font-size:13px;font-weight:600;color:var(--head);margin-bottom:.3rem">Hoe meer context, hoe scherper het advies</div><div style="font-size:12px;color:var(--mid);line-height:1.65">De verplichte velden leveren al een volledig rapport. Door ook uw specialisme, doelgroep, software en context in te vullen wordt het advies specifieker &#8212; afgestemd op uw situatie, niet op de sector als geheel.</div></div></div><div class="form-grid anim a1"><div class="field required" style="grid-column:1/-1"><label>${SL().typeLabel}</label>${isAccountancyScan()?`<select id="f-kantoortype"><option value="">Selecteer...</option><option value="accountantskantoor"${p.kantoorType==='accountantskantoor'?' selected':''}>Accountantskantoor</option><option value="administratiekantoor"${p.kantoorType==='administratiekantoor'?' selected':''}>Administratiekantoor</option></select>`:`<input type="text" id="f-kantoortype" placeholder="bijv. bakkerij, installatiebedrijf, groothandel, adviesbureau" value="${p.kantoorType&&p.kantoorType!=='onbekend'?p.kantoorType:''}">`}</div><div class="field required" style="position:relative"><label>Naam ${SL().zn}</label><input type="text" id="f-naam" placeholder="Naam ${SL().zn}" value="${p.naam}"></div><div class="field"><label>E-mailadres (optioneel)</label><input type="email" id="f-email" placeholder="E-mailadres" value="${p.email}"></div><div class="field"><label>Regio</label><input type="text" id="f-regio" placeholder="Regio" value="${p.regio}"></div><div class="field required" style="position:relative"><label>Aantal medewerkers (exact)</label><input type="number" id="f-fte" min="1" max="999" value="${p.fte}"></div><div class="field required" style="position:relative"><label>Jaaromzet</label><input type="text" id="f-omzet" placeholder="Jaaromzet in euro's" value="${p.omzet}"></div><div class="field"><label>Specialisme of niche</label><input type="text" id="f-spec" placeholder="Specialisme of niche" value="${p.specialisme}"></div><div class="field"><label>Primaire doelgroep</label><input type="text" id="f-doel" placeholder="Primaire doelgroep" value="${p.doelgroep}"></div><div class="field"><label>Gebruikte software</label><input type="text" id="f-sw" placeholder="Gebruikte software" value="${p.software}"></div><div class="field"${isAccountancyScan()?'':' style="display:none"'}><label>SBI-code (optioneel)</label><select id="f-sbi"><option value="">Selecteer SBI-code...</option><optgroup label="Accountancy"><option value="6920" ${p.sbi==='6920'?' selected':''}>6920 — Accountancy en belastingadvies</option><option value="6920.1" ${p.sbi==='6920.1'?' selected':''}>6920.1 — Registeraccountants en AA-accountants</option><option value="6920.2" ${p.sbi==='6920.2'?' selected':''}>6920.2 — Overige accountancy</option></optgroup><optgroup label="Belastingadvies"><option value="6920.3" ${p.sbi==='6920.3'?' selected':''}>6920.3 — Belastingadviseurs</option></optgroup><optgroup label="Administratie"><option value="6920.4" ${p.sbi==='6920.4'?' selected':''}>6920.4 — Administratiekantoren</option><option value="6920.5" ${p.sbi==='6920.5'?' selected':''}>6920.5 — Salarisadministratie</option></optgroup><optgroup label="Advies"><option value="7022" ${p.sbi==='7022'?' selected':''}>7022 — Bedrijfsadvies en managementconsultancy</option><option value="6619" ${p.sbi==='6619'?' selected':''}>6619 — Overige financiële dienstverlening</option></optgroup></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Uw SBI-code staat op het KVK-uittreksel. Maakt benchmarks nauwkeuriger.</div></div><div class="field required" style="position:relative"><label>EBITDA-marge</label><input type="text" id="f-ebitda" placeholder="EBITDA-marge in %" value="${p.ebitda}"></div><div class="field required" style="position:relative"><label>Aandeel vaste omzet</label><input type="text" id="f-recurring" placeholder="Aandeel vaste omzet in %" value="${p.recurring}"></div><div class="field required"><label>Strategische ambitie</label><select id="f-ambitie"><option value="">Selecteer...</option>${['Stabiel houden','Groeien (organisch)','Groeien (via overnames)','Fusie of samenwerking','Verkoop','Opvolging regelen'].map(v=>`<option${p.ambitie===v?' selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-grid full anim a2"><div class="field"><label>Aanvullende context (optioneel)</label><textarea id="f-context" placeholder="Wat speelt er momenteel?">${p.context}</textarea></div></div><div class="note-box anim a2"><strong>Privacy:</strong> Gegevens worden alleen gebruikt voor uw rapport en eventuele groepsvergelijking. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div class="scan-nav anim a3"><button class="btn-ghost" id="back-intro">Terug</button><button class="btn-adv" id="start-scan">Naar de vragenlijst</button></div></div>`;
+  return`<div class="page-wrap narrow"><div class="page-hdr"><div class="page-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="page-step">STAP 1 \u2014 ${SL().profielTitel}</div></div><div class="anim"><div style="font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--white);font-weight:600;margin-bottom:.5rem">Vertel ons over uw ${SL().zn}</div><div style="font-size:13px;color:var(--mid);line-height:1.65;margin-bottom:2rem">Deze gegevens personaliseren uw AI-adviesrapport.${ST.groupId?` <span style="color:var(--teal)">Deelname aan groep <strong>${ST.groupId}</strong>.</span>`:''}</div></div>${!ST._sectorGekozen?`<div style="max-width:580px;margin:0 0 1.5rem"><div style="font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.6rem">&#9888; Kies eerst uw sector</div><div class="sector-picker">${SECTOR_KEUZE.map(o=>`<button type="button" class="sector-pick" data-sector="${o.k}"><span class="sp-label">${o.label}</span><span class="sp-hint">${o.hint}</span></button>`).join('')}</div><div style="font-size:11px;color:var(--muted);margin-top:.5rem">De vragenlijst, scenario&#39;s en benchmarks worden hierop afgestemd.</div></div>`:''}<div style="font-size:11px;color:var(--muted);margin-bottom:1rem">Groene velden zijn verplicht, overige zijn optioneel.</div><div style="background:linear-gradient(135deg,var(--teal-bg) 0%,var(--panel) 100%);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1rem 1.25rem;margin-bottom:1.25rem;display:flex;align-items:flex-start;gap:.75rem"><div style="font-size:1.25rem;flex-shrink:0">&#128161;</div><div><div style="font-size:13px;font-weight:600;color:var(--head);margin-bottom:.3rem">Hoe meer context, hoe scherper het advies</div><div style="font-size:12px;color:var(--mid);line-height:1.65">De verplichte velden leveren al een volledig rapport. Door ook uw specialisme, doelgroep, software en context in te vullen wordt het advies specifieker &#8212; afgestemd op uw situatie, niet op de sector als geheel.</div></div></div><div class="form-grid anim a1"><div class="field required" style="grid-column:1/-1"><label>${SL().typeLabel}</label>${isAccountancyScan()?`<select id="f-kantoortype"><option value="">Selecteer...</option><option value="accountantskantoor"${p.kantoorType==='accountantskantoor'?' selected':''}>Accountantskantoor</option><option value="administratiekantoor"${p.kantoorType==='administratiekantoor'?' selected':''}>Administratiekantoor</option></select>`:`<input type="text" id="f-kantoortype" placeholder="bijv. bakkerij, installatiebedrijf, groothandel, adviesbureau" value="${p.kantoorType&&p.kantoorType!=='onbekend'?p.kantoorType:''}">`}</div><div class="field required" style="position:relative"><label>Naam ${SL().zn}</label><input type="text" id="f-naam" placeholder="Naam ${SL().zn}" value="${p.naam}"></div><div class="field"><label>E-mailadres (optioneel)</label><input type="email" id="f-email" placeholder="E-mailadres" value="${p.email}"></div><div class="field"><label>Regio</label><input type="text" id="f-regio" placeholder="Regio" value="${p.regio}"></div><div class="field required" style="position:relative"><label>Aantal medewerkers (exact)</label><input type="number" id="f-fte" min="1" max="999" value="${p.fte}"></div><div class="field required" style="position:relative"><label>Jaaromzet</label><input type="text" id="f-omzet" placeholder="Jaaromzet in euro's" value="${p.omzet}"></div><div class="field"><label>Specialisme of niche</label><input type="text" id="f-spec" placeholder="Specialisme of niche" value="${p.specialisme}"></div><div class="field"><label>Primaire doelgroep</label><input type="text" id="f-doel" placeholder="Primaire doelgroep" value="${p.doelgroep}"></div><div class="field"><label>Gebruikte software</label><input type="text" id="f-sw" placeholder="Gebruikte software" value="${p.software}"></div><div class="field"${isAccountancyScan()?'':' style="display:none"'}><label>SBI-code (optioneel)</label><select id="f-sbi"><option value="">Selecteer SBI-code...</option><optgroup label="Accountancy"><option value="6920" ${p.sbi==='6920'?' selected':''}>6920 — Accountancy en belastingadvies</option><option value="6920.1" ${p.sbi==='6920.1'?' selected':''}>6920.1 — Registeraccountants en AA-accountants</option><option value="6920.2" ${p.sbi==='6920.2'?' selected':''}>6920.2 — Overige accountancy</option></optgroup><optgroup label="Belastingadvies"><option value="6920.3" ${p.sbi==='6920.3'?' selected':''}>6920.3 — Belastingadviseurs</option></optgroup><optgroup label="Administratie"><option value="6920.4" ${p.sbi==='6920.4'?' selected':''}>6920.4 — Administratiekantoren</option><option value="6920.5" ${p.sbi==='6920.5'?' selected':''}>6920.5 — Salarisadministratie</option></optgroup><optgroup label="Advies"><option value="7022" ${p.sbi==='7022'?' selected':''}>7022 — Bedrijfsadvies en managementconsultancy</option><option value="6619" ${p.sbi==='6619'?' selected':''}>6619 — Overige financiële dienstverlening</option></optgroup></select><div style="font-size:11px;color:var(--muted);margin-top:4px">Uw SBI-code staat op het KVK-uittreksel. Maakt benchmarks nauwkeuriger.</div></div><div class="field required" style="position:relative"><label>EBITDA-marge</label><input type="text" id="f-ebitda" placeholder="EBITDA-marge in %" value="${p.ebitda}"></div><div class="field required" style="position:relative"><label>Aandeel vaste omzet</label><input type="text" id="f-recurring" placeholder="Aandeel vaste omzet in %" value="${p.recurring}"></div><div class="field required"><label>Strategische ambitie</label><select id="f-ambitie"><option value="">Selecteer...</option>${['Stabiel houden','Groeien (organisch)','Groeien (via overnames)','Fusie of samenwerking','Verkoop','Opvolging regelen'].map(v=>`<option${p.ambitie===v?' selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-grid full anim a2"><div class="field"><label>Aanvullende context (optioneel)</label><textarea id="f-context" placeholder="Wat speelt er momenteel?">${p.context}</textarea><div style="font-size:12px;color:var(--muted,#647581);margin-top:4px">Noem hier geen namen van personen of klanten. Bedrijfsnaam en contactgegevens halen wij weg voordat de tekst wordt geanalyseerd.</div></div></div><div class="note-box anim a2"><strong>Privacy:</strong> Gegevens worden alleen gebruikt voor uw rapport en eventuele groepsvergelijking. <a href="privacy.html" style="color:var(--teal)">Privacyverklaring</a></div><div class="scan-nav anim a3"><button class="btn-ghost" id="back-intro">Terug</button><button class="btn-adv" id="start-scan">Naar de vragenlijst</button></div></div>`;
 }
 
 function rQuestions(){
@@ -2039,7 +2070,7 @@ async function genereerKantoorAI(o, container) {
     + (oAcc?'':'Er is voor deze sector geen externe benchmark beschikbaar \u2014 noem geen marktgemiddelde, sectornorm of vergelijkingscijfer uit eigen kennis.\n')
     + (oAcc?'':'DIAGNOSTISCH: onder ## Risicos en aandachtspunten een expliciet oordeel per as (eigenaarafhankelijkheid, tweede managementlaag, klant-/leverancierconcentratie, kwaliteit van de omzet, resultaatnormalisatie, sleutelpersoon-risico), elk met label STERK / AANDACHT / ZWAK en \u00e9\u00e9n concrete zin. Sluit af met 1-3 blinde vlekken die een koper zeker opvraagt en die nu niet in de scan zitten. Geen vergelijkende uitspraken, wel structurele.\n')
     + 'Baseer alles uitsluitend op de scores en gegevens hieronder. Verzin geen oorzaak, cijfer of externe norm die niet uit de scan volgt. Formuleer de aanbeveling als directe consequentie van de ingevulde scaninformatie; ontbreekt onderbouwing, benoem dat.\n'
-    + (zn==='kantoor'?'Kantoor: ':zn==='praktijk'?'Praktijk: ':'Bedrijf: ') + (o.name||'Anoniem') + ' | Score: ' + o.overall + '/100\n'
+    + (zn==='kantoor'?'Kantoor: ':zn==='praktijk'?'Praktijk: ':'Bedrijf: ') + (o.name?scanLabel(0):'Anoniem') + ' | Score: ' + o.overall + '/100\n'
     + 'Fte: ' + (o.fte||'?') + ' | Omzet: ' + (o.revenue||'?')
       + (oPfte > 0 ? ' (\u20ac' + (oPfte/1000).toFixed(0) + 'K/fte' + (oPfte < bFte ? ' — ONDER ' + bLabel : '') + ')' : '') + '\n'
     + 'EBITDA: ' + (o.ebitda||'?') + '% | Vaste omzet: ' + (o.recurring||'?') + '%\n'
@@ -2048,7 +2079,7 @@ async function genereerKantoorAI(o, container) {
     + 'Rapport (400-500 woorden) met ## koppen:\n'
     + '## Strategisch profiel\n## Sterktes\n## Risicos en aandachtspunten\n## Aanbeveling';
   try {
-    var txt = await callAI(prompt);
+    var txt = await callAI(prompt, undefined, [[o.name, scanLabel(0), true]]);
     container.innerHTML = renderAIText(txt, false);
   } catch(e) {
     container.innerHTML = '<div style="color:var(--red);font-size:13px;padding:1rem">Kon analyse niet genereren: ' + e.message + '</div>';
@@ -2066,7 +2097,7 @@ async function genereerGroepsAI() {
   var info = offices.map(function(o,i) {
     var oPfte = o.fte && o.revenue
       ? Math.round(parseFloat(String(o.revenue).replace(/[^0-9]/g,'')) / parseFloat(o.fte)) : 0;
-    return (i+1) + '. ' + (o.name||'Anoniem')
+    return (i+1) + '. ' + (o.name?scanLabel(i):'Anoniem')
       + '\n   Score: ' + o.overall + '/100 | Scenario: ' + (o.top_scenario||'?')
       + '\n   Fte: ' + (o.fte||'?') + ' | Omzet: ' + (o.revenue||'?')
         + (oPfte > 0 ? ' (\u20ac' + (oPfte/1000).toFixed(0) + 'K/fte)' : '')
@@ -2083,7 +2114,7 @@ async function genereerGroepsAI() {
     + (gL.sector==='gemengd'?'LET OP: deze groep bevat deelnemers uit verschillende sectoren — schrijf sectorneutraal ("onderneming(en)"), geen sectorspecifiek jargon of sectorbenchmarks.\n':(gL.acc?'':'LET OP: dit betreft GEEN accountantskantoren — geen accountancy-jargon of -benchmarks, schrijf over "' + znMv + '".\n'))
     + 'VERBOD: geen markdown-tabellen (geen |---|). Schrijf alles in lopende tekst.\n'
     + 'Baseer alles uitsluitend op de scores en gegevens hieronder. Verzin geen externe benchmark, marktgemiddelde, synergiebedrag of oorzaak die niet uit de scan volgt. Presenteer "Strategische opties" als opties die logisch uit de groepsdata volgen, niet als vaststaande noodzaak.\n\n'
-    + 'GROEP: ' + (d.group&&d.group.name||'Onbekend') + ' | Gem. score: ' + avg + '/100\n'
+    + 'GROEP: ' + (d.group&&d.group.name?'Groep X':'Onbekend') + ' | Gem. score: ' + avg + '/100\n'
     + 'Dimensiegemiddelden: ' + dims + '\n\n' + znMv.toUpperCase() + ' (gesorteerd op score):\n' + info + '\n\n'
     + 'STRUCTUUR (gebruik exact deze ## koppen):\n'
     + '## Groepsprofiel\n'
@@ -2093,7 +2124,7 @@ async function genereerGroepsAI() {
     + '## Strategische opties\n'
     + '## Per ' + zn + ' (behandel elk ' + zn + ' kort met naam en 2-3 specifieke observaties)';
   try {
-    var txt = await callAI(prompt);
+    var txt = await callAI(prompt, undefined, offices.map(function(o,i){return [o.name, scanLabel(i), true];}).concat([[d.group&&d.group.name, 'Groep X', true]]));
     d._aiTekst = txt; d._aiLoading = false;
     var el2 = document.getElementById('groep-ai-out');
     if (el2) el2.innerHTML = renderAIText(txt, false);
@@ -2312,8 +2343,9 @@ function bindEvents(){
     var cum=d.cumulative||{};
     var avg=offices.length?Math.round(offices.reduce(function(a,o){return a+o.overall;},0)/offices.length):0;
     var kantoorInfo=offices.map(function(o,i){
-      return (i+1)+'. '+( o.name||'Anoniem')+' | Score: '+o.overall+' | EBITDA: '+(o.ebitda||'?')+'% | Vast: '+(o.recurring||'?')+'% | Omzet: '+(o.revenue||'?')+' | Fte: '+(o.fte||'?')+' | Ambitie: '+(o.ambitie||'?')+' | Scenario: '+(o.top_scenario||'?');
+      return (i+1)+'. '+(o.name?scanLabel(i):'Anoniem')+' | Score: '+o.overall+' | EBITDA: '+(o.ebitda||'?')+'% | Vast: '+(o.recurring||'?')+'% | Omzet: '+(o.revenue||'?')+' | Fte: '+(o.fte||'?')+' | Ambitie: '+(o.ambitie||'?')+' | Scenario: '+(o.top_scenario||'?');
     }).join('\n');
+    var groepParen=offices.map(function(o,i){return [o.name, scanLabel(i), true];}).concat([[d.group&&d.group.name, 'Groep X', true]]);
     var dimInfo=SECTIONS.map(function(s){return s.label+': '+(cum[s.id]||0);}).join(' | ');
     // Bugfix 5 aug 2026: verwees naar een niet-bestaande variabele 'o' (leek gekopieerd van een
     // losse-kantoor-prompt) \u2014 crashte synchroon v\u00f3\u00f3r de fetch, dus de laadspinner bleef eeuwig staan
@@ -2326,11 +2358,11 @@ function bindEvents(){
       // callAI() voor het individuele rapport). Zonder deze fix bleef txt altijd leeg: de crash die
       // hiervóór zat (variabele 'o' bestond niet) verborg dit tot nu toe, want de code kwam nooit
       // tot hier.
-      var resp=await fetch(WORKER+'/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:prompt}],max_tokens:3000})});
+      var resp=await fetch(WORKER+'/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:scanMaskeer(prompt,groepParen)}],max_tokens:3000})});
       if(!resp.ok)throw new Error('HTTP '+resp.status);
       var data=await resp.json();
       if(data.error)throw new Error(data.error);
-      var txt=(data.text||'').trim();
+      var txt=scanHerstel((data.text||'').trim(),groepParen);
       if(!txt)throw new Error('Leeg antwoord van AI ontvangen');
       out.innerHTML=renderAIText(txt,false);
       btn.textContent='Opnieuw genereren';btn.disabled=false;

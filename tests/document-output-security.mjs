@@ -404,7 +404,7 @@ const DEMO_BESTAAND = [
   ['Waardering', 'Een onderbouwde waardering, geen gok', 'De opbrengst-brug &middot; fictief rekenvoorbeeld'],
   ['Meerdere kopers', 'Biedingen naast elkaar, op basis van dezelfde cijfers', 'class="compare-table"'],
   ['Vertrouwelijkheid', 'Toegang die meegroeit met het traject', 'class="unlock-rij"'],
-  ['Beveiliging', 'Onder de motorkap net zo zorgvuldig', 'Europese datacenters (Frankfurt)'],
+  ['Beveiliging', 'Onder de motorkap net zo zorgvuldig', 'bij Cloudflare in de regio West-Europa'],
   ['Wat dit platform onderscheidt', 'Herleidbaar, van cijfer tot handtekening', 'vingerafdruk van de inhoud'],
   ['Tot slot', 'Klaar om te beginnen?', 'Neem contact op met Bisschops Financing'],
 ];
