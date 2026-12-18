@@ -1323,9 +1323,88 @@ function wrRelDocHtml(o) {
       + (d.koopmandaat_id ? '<button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-veld="koopmandaat_id" onclick="wrRelDocLos(this)">Los van koopmandaat</button>' : '')
       + '<button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-naam="' + wrEsc(d.naam) + '" onclick="wrRelDocVerwijder(this)">Verwijderen</button></span></div>';
   }).join('') + '</div>' : '<div class="wr-leeg">Nog geen documenten bij deze relatie.</div>';
+  h += '<div class="wr-balk" style="margin:.5rem 0"><button type="button" class="btn btn-sm" data-testid="relatiedoc-bulk" onclick="wrRelDocBulkOpen(this.getAttribute(\'data-id\'))" data-id="' + id + '" title="Meerdere bestanden, een map of een ZIP in één keer toevoegen">Map of ZIP toevoegen</button></div>';
   return h + '<form class="wr-form" data-id="' + id + '" data-testid="relatiedoc-form" onsubmit="return wrRelDocUpload(event,this.dataset.id)"><label>Soort<select name="soort">'
     + Object.keys(WR_RDOC_SOORT).map(function (k) { return '<option value="' + k + '">' + WR_RDOC_SOORT[k] + '</option>'; }).join('') + '</select></label>'
     + '<label>Bestand<input name="bestand" type="file" required accept=".pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.xlsx,.xls,.csv,.eml,.msg,.pptx"></label><button class="btn btn-sm" type="submit">Document toevoegen</button></form>';
+}
+
+// KVM-027 cockpitvariant: een map of ZIP in één keer bij een relatie. De browser pakt uit en stuurt alleen naam, pad, grootte en
+// controlegetal naar het voorstel; pas na bevestiging wordt elk bestand via de gewone uploadroute bewaard (geen AI, geen kosten).
+var WR_BULK = { orgId: null, items: [], regels: [], bezig: false, melding: '', fout: '' };
+function wrRelDocBulkOpen(orgId) {
+  WR_BULK = { orgId: orgId, items: [], regels: [], bezig: false, melding: '', fout: '' };
+  var el = document.getElementById('wr-bulk-overlay');
+  if (!el) { el = document.createElement('div'); el.id = 'wr-bulk-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px'; document.body.appendChild(el); }
+  wrRelDocBulkRender();
+}
+function wrRelDocBulkSluit() { var el = document.getElementById('wr-bulk-overlay'); if (el && !WR_BULK.bezig) { el.remove(); if (WR_BULK.orgId) wrRelDocLaad(WR_BULK.orgId); } }
+function wrRelDocBulkRender() {
+  var el = document.getElementById('wr-bulk-overlay'); if (!el) return;
+  var B = WR_BULK, e = wrEsc, h = '<div style="background:var(--card,#fff);color:var(--text,#222);max-width:980px;width:100%;border-radius:12px;padding:18px 20px">';
+  h += '<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:18px">Documenten in één keer toevoegen</h2><button type="button" class="btn btn-sm" data-testid="bulk-sluit" onclick="wrRelDocBulkSluit()">Sluiten</button></div>';
+  h += '<p class="wr-sub" style="margin:.4rem 0">Kies een map, een ZIP of losse bestanden. Je ziet eerst een voorstel; er wordt niets bewaard voordat je bevestigt. De documenten worden bewaard bij de relatie en niet door AI uitgelezen, dus zonder kosten. Je kunt ze later koppelen aan een traject of koopmandaat.</p>';
+  if (B.fout) h += '<div class="wr-melding wr-rood-bg" data-testid="bulk-fout">' + e(B.fout) + '</div>';
+  if (B.melding) h += '<div class="wr-melding" data-testid="bulk-melding">' + e(B.melding) + '</div>';
+  if (!B.regels.length) {
+    h += '<div class="wr-balk"><label class="btn btn-sm">ZIP of bestanden<input type="file" multiple accept=".zip,.pdf,.doc,.docx,.txt,.jpg,.jpeg,.png,.xlsx,.xls,.csv,.eml,.msg,.pptx" style="display:none" data-testid="bulk-bestanden" onchange="wrRelDocBulkKies(this.files,false)"></label>'
+      + '<label class="btn btn-sm">Map<input type="file" webkitdirectory multiple style="display:none" data-testid="bulk-map" onchange="wrRelDocBulkKies(this.files,true)"></label></div>';
+  } else {
+    h += '<div style="overflow:auto;max-height:55vh"><table class="wr-tabel" style="width:100%;font-size:12px"><thead><tr><th></th><th>Bestand</th><th>Soort</th><th>Status</th></tr></thead><tbody>';
+    B.regels.forEach(function (r, i) {
+      var it = B.items[i], st = r.reden ? r.reden : r.duplicaat === 'bestaat_al' ? 'Staat al bij deze relatie' : r.duplicaat === 'dubbel_in_selectie' ? 'Dubbel in deze selectie' : (it.klaar ? 'Toegevoegd' : (it.fout || 'Klaar om toe te voegen'));
+      h += '<tr data-testid="bulk-rij"><td><input type="checkbox" data-i="' + i + '" ' + (it.aan ? 'checked ' : '') + (!r.toegestaan || r.duplicaat || it.klaar ? 'disabled ' : '') + 'onchange="WR_BULK.items[+this.getAttribute(\'data-i\')].aan=this.checked"></td>'
+        + '<td>' + e(r.pad ? r.pad + '/' : '') + e(r.naam) + '</td>'
+        + '<td><select data-i="' + i + '" onchange="WR_BULK.items[+this.getAttribute(\'data-i\')].soort=this.value"' + (!r.toegestaan || r.duplicaat || it.klaar ? ' disabled' : '') + '>'
+        + Object.keys(WR_RDOC_SOORT).map(function (k) { return '<option value="' + k + '"' + (it.soort === k ? ' selected' : '') + '>' + WR_RDOC_SOORT[k] + '</option>'; }).join('') + '</select>' + (r.soort ? '' : ' <span class="wr-sub">kies zelf</span>') + '</td>'
+        + '<td data-testid="bulk-status">' + e(st) + '</td></tr>';
+    });
+    h += '</tbody></table></div><div class="wr-balk" style="margin-top:10px"><button type="button" class="btn btn-sm" data-testid="bulk-verwerk"' + (B.bezig ? ' disabled' : '') + ' onclick="wrRelDocBulkVerwerk()">Voeg geselecteerde toe</button></div>';
+  }
+  el.innerHTML = h + '</div>';
+}
+async function wrRelDocBulkKies(lijst, uitMap) {
+  var B = WR_BULK, tok = G.token;
+  try {
+    B.fout = ''; B.melding = 'Bestanden voorbereiden…'; wrRelDocBulkRender();
+    var items = [], bron = Array.prototype.slice.call(lijst || []);
+    for (var i = 0; i < bron.length; i++) {
+      var f = bron[i];
+      if (/\.zip$/i.test(f.name)) {
+        var uit = await kvmIntakeZipUitpakken(f);
+        uit.forEach(function (u) { var d = u.naam.split('/'), n = d.pop(); if (!u.fout) items.push({ naam: n, pad: d.join('/'), file: new File([u.bytes], n) }); });
+      } else items.push({ naam: f.name, pad: uitMap && f.webkitRelativePath ? f.webkitRelativePath.split('/').slice(0, -1).join('/') : '', file: f });
+    }
+    items = items.filter(function (x) { return !/(^|\/)\.[^/]*$/.test(x.naam); });
+    if (!items.length) { B.melding = ''; B.fout = 'Geen bestanden gevonden.'; wrRelDocBulkRender(); return; }
+    if (items.length > 300) { B.melding = ''; B.fout = 'Maximaal 300 bestanden per keer; je koos er ' + items.length + '.'; wrRelDocBulkRender(); return; }
+    for (var j = 0; j < items.length; j++) { items[j].grootte = items[j].file.size; items[j].sha256 = await kvmIntakeSha(items[j].file); }
+    var r = await wrApi('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(B.orgId) + '/documenten/voorstel', { bestanden: items.map(function (x) { return { naam: x.naam, pad: x.pad, grootte: x.grootte, sha256: x.sha256 }; }) });
+    if (!wrZelfdeSessie(tok)) return;
+    if (r.status !== 200 || !r.json || !r.json.ok) { B.melding = ''; B.fout = (r.json && r.json.error) || 'Het voorstel kon niet worden opgehaald.'; wrRelDocBulkRender(); return; }
+    B.regels = r.json.regels; B.melding = '';
+    B.items = items.map(function (x, n) { var rg = B.regels[n]; x.soort = rg.soort || 'overig'; x.aan = rg.toegestaan && !rg.duplicaat; return x; });
+    wrRelDocBulkRender();
+  } catch (err) { B.melding = ''; B.fout = 'Mislukt: ' + (err && err.message ? err.message : err); wrRelDocBulkRender(); }
+}
+function wrRelDocBulkLees(file) { return new Promise(function (ok, nok) { var rd = new FileReader(); rd.onload = function () { ok(String(rd.result || '')); }; rd.onerror = function () { nok(new Error('Het bestand kon niet worden gelezen.')); }; rd.readAsDataURL(file); }); }
+async function wrRelDocBulkVerwerk() {
+  var B = WR_BULK, tok = G.token; if (B.bezig) return; B.bezig = true; B.fout = ''; var gelukt = 0, overgeslagen = 0, stop = '';
+  for (var i = 0; i < B.items.length; i++) {
+    var it = B.items[i]; if (!it.aan || it.klaar) continue;
+    B.melding = 'Bezig met ' + (i + 1) + ' van ' + B.items.length + '…'; wrRelDocBulkRender();
+    try {
+      var b64 = await wrRelDocBulkLees(it.file);
+      var r = await wrApi('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(B.orgId) + '/documenten', { naam: it.naam, soort: it.soort, bestand_base64: b64 });
+      if (!wrZelfdeSessie(tok)) return;
+      if (r.status === 200) { it.klaar = true; it.aan = false; gelukt++; }
+      else if (r.status === 409 && r.json && r.json.code === 'AL_AANWEZIG') { it.klaar = true; it.aan = false; it.fout = 'Staat al bij deze relatie'; overgeslagen++; }
+      else if (r.status === 429) { stop = 'Even wachten: er kunnen maximaal 30 documenten per 10 minuten worden toegevoegd. Kom straks terug en kies dezelfde selectie opnieuw; wat al bewaard is wordt dan overgeslagen.'; break; }
+      else { it.fout = (r.json && r.json.error) || 'Niet toegevoegd'; }
+    } catch (err) { it.fout = err && err.message ? err.message : 'Niet toegevoegd'; }
+  }
+  B.bezig = false; B.melding = gelukt + ' document(en) toegevoegd' + (overgeslagen ? ', ' + overgeslagen + ' stonden al bij de relatie' : '') + '.'; if (stop) B.fout = stop;
+  wrRelDocBulkRender();
 }
 function wrRelDocUpload(e, id) {
   e.preventDefault();
