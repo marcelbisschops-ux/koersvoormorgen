@@ -2287,7 +2287,26 @@ async function renderWaarderingsmodelTab(el){
         +'<div style="font-size:11px;color:var(--sub)">Gewichten: '+Object.keys(mc.gewicht_per_sleutel).map(function(k){return k+' '+(mc.gewicht_per_sleutel[k]*100).toFixed(0)+'%';}).join(' &middot; ')+'</div>'
         +'<div style="font-size:11px;color:var(--muted);margin-top:.3rem">Max correctie ±'+fmtMultiple(mc.max_correctie)+' &middot; Grenzen '+fmtMultiple(mc.ondergrens_eindmultiple)+'–'+fmtMultiple(mc.bovengrens_eindmultiple)+' &middot; Drempel '+fmtMultiple(mc.drempel_afwijking)+' over '+mc.meetperiodes_vereist+' periodes</div>'
         +'</div>'):'';
-      box.innerHTML=curveHtml(d.basisconfig.regulier,'Regulier')+curveHtml(d.basisconfig.pe,'PE-platform')+mcHtml;
+      // KVM-052 (besluit Marcel 18-12-2026): factoren kopertype en digitale volwassenheid; leeg = niet vastgesteld = geen effect.
+      var fac=(mc&&mc.factoren)||null, facNaam={kopertype:'Kopertype',digitale_volwassenheid:'Digitale volwassenheid'};
+      var facHtml=fac?('<div data-testid="wm-factoren" style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:.85rem 1rem;margin-bottom:.75rem">'
+        +'<div style="font-size:12px;font-weight:600;color:var(--head);margin-bottom:.4rem">Factoren (correctie op de multiple)</div>'
+        +'<div style="font-size:11px;color:var(--muted);margin-bottom:.5rem">Leeg = nog niet vastgesteld: geen effect op de waardering. Een wijziging wordt een wijzigingsvoorstel dat u hieronder goedkeurt.</div>'
+        +Object.keys(fac).map(function(k){return '<div style="margin-bottom:.4rem"><div style="font-size:11px;font-weight:600;color:var(--sub)">'+esc(facNaam[k]||k)+'</div>'
+          +Object.keys(fac[k]).map(function(o){var v=fac[k][o];return '<label style="display:inline-block;margin:.2rem .8rem .2rem 0;font-size:11px;color:var(--sub)">'+esc(o.replace(/_/g,' '))+' <input type="number" step="0.1" min="-3" max="3" data-fac="'+esc(k)+'" data-optie="'+esc(o)+'" value="'+(v===null?'':v)+'" placeholder="niet vastgesteld" style="width:110px;font-size:11px"></label>';}).join('')+'</div>';}).join('')
+        +'<button class="btn btn-ghost btn-sm" id="wm-fac-voorstel">Wijzigingsvoorstel maken</button> <span id="wm-fac-msg" style="font-size:11px;color:var(--sub)"></span></div>'):'';
+      box.innerHTML=curveHtml(d.basisconfig.regulier,'Regulier')+curveHtml(d.basisconfig.pe,'PE-platform')+mcHtml+facHtml;
+      var facBtn=document.getElementById('wm-fac-voorstel');
+      if(facBtn)facBtn.onclick=async function(){
+        var nieuw={},msg=document.getElementById('wm-fac-msg');
+        box.querySelectorAll('input[data-fac]').forEach(function(i){var k=i.dataset.fac,o=i.dataset.optie;if(!nieuw[k])nieuw[k]={};nieuw[k][o]=i.value===''?null:Number(i.value);});
+        var aanleiding=prompt('Aanleiding en onderbouwing (bron) voor deze factoren:');if(!aanleiding){msg.textContent='Geen voorstel gemaakt: aanleiding ontbreekt.';return;}
+        facBtn.disabled=true;
+        try{var r=await fetch(WORKER+'/waardering/wijzigingsvoorstel',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify({type:'factorconfig',huidige_waarde:fac,voorgestelde_waarde:nieuw,aanleiding:aanleiding,impactanalyse:{toelichting:'Factorcorrectie op de eindmultiple; alleen bij een gekozen kopertype of niveau.'}})});
+          var j=await r.json();msg.textContent=r.ok?'Voorstel vastgelegd; keur het hieronder goed om het actief te maken.':('Niet vastgelegd: '+(j.error||r.status));if(r.ok)laadVoorstellen();}
+        catch(e){msg.textContent='Geen verbinding: niet vastgelegd.';}
+        facBtn.disabled=false;
+      };
     }catch(e){box.innerHTML='<div class="empty">Fout bij laden: '+e.message+'</div>';}
   }
 

@@ -490,7 +490,8 @@ function renderMain(){
   // Bevinding 12 sep 2026 (Marcel, expliciet: "NEE, MOET VERKOPER DOEN"): fase Financieel is voor
   // de begeleider read-only — de server (worker/11-mna-tekenen-beheer.js, /mna/save) weigert die
   // schrijfactie sowieso al; hier alleen zodat de UI geen invoerveld toont dat toch geweigerd wordt.
-  var isRO=isKoper()||vergrendeld||(isTussen()&&f.id==='financieel');
+  // B-FIN (Marcel 18-12-2026): besluit 12-09 aangepast; de adviseur voert financiële gegevens zelf in (herkomst blijft zichtbaar).
+  var isRO=isKoper()||vergrendeld;
   var loiGetekend = isLoiGetekend();
   var huidigeDDFase = loiGetekend ? '2' : '1';
 
@@ -568,7 +569,7 @@ function renderMain(){
         // verkoper ziet dit keuzeblok niet (die vult in, de begeleider consolideert).
         // Uitzondering (12 sep 2026): voor fase Financieel mag de begeleider dit niet meer kiezen —
         // dat raakt cijfers, en die mag alleen de verkoper aanpassen.
-        var magKiezen=isTussen()&&f.id!=='financieel';
+        var magKiezen=isTussen(); // B-FIN 18-12-2026: ook in Financieel
         dataHtml+='<div style="background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r);padding:.75rem 1rem;margin-bottom:1rem">'
           +'<div style="font-size:12px;font-weight:600;color:var(--gold-dark);margin-bottom:6px">&#9888; Aangeleverde groepscijfers wijken af van de som van de entiteiten</div>'
           +consolAfwijkingen.map(function(a){
@@ -650,7 +651,7 @@ function renderMain(){
     if(isRO){
       var roFragTitle=veldBronInfo&&veldBronInfo.bron_fragment?(' title="Uit het document: &quot;'+esc(veldBronInfo.bron_fragment)+'&quot;"'):'';
       var roHerkomst=val?herkomstTekst(f.id+'_'+df.id,val,f.id):''; // #73
-      dataHtml+='<div class="f"><label>'+df.label+reqLabel(df)+(df.doc?' &#128196;':'')+'</label>'
+      dataHtml+='<div class="f"><label>'+df.label+reqLabel(df)+(df.doc?' &#128196;':'')+'</label>'+(f.id==='financieel'&&typeof finHerkomstHtml==='function'?finHerkomstHtml(df.label,true):'')
         +'<div class="readonly-val'+(val?'':' empty')+'">'+(val?esc(val):'Niet ingevuld')+(roHerkomst?'<span class="herkomst" data-veld="'+esc(f.id+'_'+df.id)+'" style="color:var(--gold);font-size:11px;margin-left:8px;cursor:help"'+roFragTitle+'>'+(ref?'&#128196; ':'')+esc(roHerkomst)+'</span>':'')+'</div></div>';
     }else if(isGeaggregeerdInGroep){
       dataHtml+='<div class="f"><label>'+df.label+reqLabel(df)+' <span style="color:var(--teal);font-size:9px;font-weight:600">&#128279; som van entiteiten</span></label>'
@@ -687,7 +688,7 @@ function renderMain(){
         +(toontGroepsniveauBadge?' <span style="color:var(--muted);font-size:9px;font-weight:600" title="Dit veld geldt voor de hele groep, niet alleen voor de geselecteerde entiteit — wijzigingen gelden overal.">&#128279; geldt voor hele groep</span>':'')+'</label>'
         +'<input type="text" id="df_'+df.id+'" value="'+esc(val)+'" placeholder="'+esc(df.ph)+'" class="'+(missing?'missing':'')+'" style="'+conflictStyle+'"'+conflictTitle+' oninput="userEdit(this)"'
         // KVM-005: bedragveld toont na verlaten de NL-notatie (€ 1.250.000); opgeslagen blijft de getypte waarde.
-        +((typeof isGeldVeld==='function'&&isGeldVeld(f.id,df))?' data-geldveld="1" onfocus="geldVeldFocus(this)" onblur="geldVeldBlur(this)"':'')+'>'+ebitdaNormHint+'</div>';
+        +((typeof isGeldVeld==='function'&&isGeldVeld(f.id,df))?' data-geldveld="1" onfocus="geldVeldFocus(this)" onblur="geldVeldBlur(this)"':'')+'>'+ebitdaNormHint+(f.id==='financieel'&&typeof finHerkomstHtml==='function'?finHerkomstHtml(df.label,vergrendeld):'')+'</div>';
     }
     dataHtml+='</div>';
   });
@@ -744,7 +745,7 @@ function renderMain(){
     // Fase Financieel: notitie is voor de begeleider ook read-only (12 sep 2026, zelfde besluit als
     // veldwaarden/checklist) — anders kon er getypt worden in een veld dat de server toch weigert,
     // zonder dat direct duidelijk is dat dat niet wordt opgeslagen.
-    var notitieReadOnly=isKoper()||(isTussen()&&f.id==='financieel');
+    var notitieReadOnly=isKoper();
     var notHtml='<div class="panel"><div class="sec-hdr">Notities (intern)</div>'
       +(notitieReadOnly?'<div style="font-size:13px;color:var(--mid);font-style:italic">'+(S.notities[f.id]||'Geen notities.')+'</div>'
         :'<textarea id="notitie_'+f.id+'" style="width:100%;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);padding:9px 11px;font-family:IBM Plex Sans,sans-serif;font-size:13px;color:var(--sub);resize:vertical;min-height:70px;outline:none" placeholder="Interne bevindingen en aandachtspunten..." oninput="notitieEdit(this)">'+(S.notities[f.id]||'')+'</textarea>')
@@ -2234,7 +2235,7 @@ function bindAll(){
     var f=FASES[S.fase];
     // Fase Financieel is voor de begeleider read-only (zie isRO in renderMain) — dan ook niet
     // proberen op te slaan, dat wordt door de server toch geweigerd (/mna/save, 12 sep 2026).
-    if(f&&S.screen==='main'&&!isKoper()&&!(isTussen()&&f.id==='financieel')&&!(S.traject&&S.traject.status==='vergrendeld')){
+    if(f&&S.screen==='main'&&!isKoper()&&!(S.traject&&S.traject.status==='vergrendeld')){
       f.dataFields.forEach(function(df){
         if(df.header)return;
         var domEl=ge('df_'+df.id);
@@ -2271,7 +2272,7 @@ function bindAll(){
   // (S.checked wijzigde lokaal en renderde meteen), terwijl saveCurrent() de opslag daarna toch al
   // stil weigerde — een misleidende bevestiging, gevonden bij het narekenen van deze beslissing.
   var chkFaseId=FASES[S.fase]&&FASES[S.fase].id;
-  var chkReadOnly=isKoper()||(isTussen()&&chkFaseId==='financieel');
+  var chkReadOnly=isKoper();
   if(!chkReadOnly){
     document.querySelectorAll('.chk-item[data-key]').forEach(function(el){el.onclick=function(){saveCurrent();S.checked[el.dataset.key]=!S.checked[el.dataset.key];renderApp();};});
   }

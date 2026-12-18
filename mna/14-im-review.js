@@ -9,7 +9,7 @@ var IMR_STATUS_LABEL = { CONCEPT: 'Concept (nog niet gedeeld)', TER_BEOORDELING_
   IN_BEWERKING: 'In bewerking bij de adviseur', TER_GOEDKEURING_VERKOPER: 'Ter goedkeuring bij de verkoper', DEFINITIEF: 'Definitief' };
 var IMR_SOORT = [['tekst', 'Tekst'], ['cijfer', 'Cijfers'], ['normalisatie', 'Normalisatie'], ['grafiek', 'Grafiek'], ['foto', "Foto's"], ['transactievorm', 'Transactievorm'], ['anders', 'Anders']];
 var IMR_OPM_LABEL = { open: 'Open', geaccepteerd: 'Geaccepteerd', deels: 'Deels overgenomen', afgewezen: 'Niet overgenomen', info_gevraagd: 'Adviseur vraagt om informatie', verwerkt: 'Verwerkt' };
-var IMR = { scope: null, status: 'idle', data: null, bezig: false, melding: null, form: null, melden: true, regOpen: false };
+var IMR = { scope: null, status: 'idle', data: null, bezig: false, melding: null, form: null, melden: false, regOpen: false }; // besluit Marcel 18-12-2026: externe communicatie standaard UIT
 
 // ── KVM-075: registratie van een buiten KVM ontvangen stuk (akkoord of bod) met bewijsstuk ─────────────
 // Gedeeld door het IM-akkoord (hieronder) en het biedingenpaneel (mna/04). Het bewijsstuk moet al in het dossier
@@ -211,8 +211,8 @@ function renderImReviewVerkoper() {
 
 // ── Begeleider (in het verkoopmemorandum-venster van mna/04) ─────────────────────────────
 window.imrBgLaad = function () { imrSync(); if (!isTussen()) return; IMR.status = 'idle'; imrLaad(); imrBgTeken(); };
-window.imrDeel = function () { imrPost('deel', { verkoper_melden: IMR.melden !== false }, 'Het concept is met de verkoper gedeeld.'); };
-window.imrTerGoedkeuring = function () { imrPost('ter-goedkeuring', { verkoper_melden: IMR.melden !== false }, 'De bijgewerkte versie is ter goedkeuring aan de verkoper aangeboden.'); };
+window.imrDeel = function () { imrPost('deel', { verkoper_melden: IMR.melden === true }, 'Het concept is met de verkoper gedeeld.'); };
+window.imrTerGoedkeuring = function () { imrPost('ter-goedkeuring', { verkoper_melden: IMR.melden === true }, 'De bijgewerkte versie is ter goedkeuring aan de verkoper aangeboden.'); };
 window.imrZetMelden = function (aan) { IMR.melden = !!aan; };
 window.imrRegOpen = function (open) { IMR.regOpen = !!open; IMR.melding = null; imrBgTeken(); if (open) kvmBewijsLaadDocs('imr-reg'); };
 window.imrRegistreerAkkoord = function () {
@@ -237,7 +237,7 @@ function imrBgTeken() {
     + '<div style="font-size:11px;font-weight:600;color:#8a5a00;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.4rem">Verkopersreview &middot; ' + imrEsc(IMR_STATUS_LABEL[d.status] || d.status) + (d.versie_no ? ' &middot; versie ' + imrEsc(d.versie_no) : '') + '</div>'
     + '<div style="font-size:12px;color:var(--sub);line-height:1.6;margin-bottom:.5rem">Deel het opgeslagen concept met de verkoper. De verkoper reageert per onderdeel; u beoordeelt elke opmerking. Definitief vaststellen kan pas nadat de verkoper akkoord heeft gegeven op de versie die ter goedkeuring is aangeboden. Definitief betekent nog niet dat het document aan kopers is vrijgegeven.</div>'
     + imrMeldingHtml();
-  if (['CONCEPT', 'IN_BEWERKING', 'OPMERKINGEN_ONTVANGEN', 'TER_BEOORDELING_VERKOPER'].indexOf(d.status) >= 0) h += '<label style="display:block;font-size:12px;color:var(--sub);margin-bottom:.4rem"><input type="checkbox" data-testid="imr-melden" onchange="imrZetMelden(this.checked)"' + (IMR.melden !== false ? ' checked' : '') + dis + '> De verkoper per e-mail laten weten dat er een versie klaarstaat (uitzetten als u het traject zelf begeleidt zonder dat de verkoper inlogt)</label>';
+  if (['CONCEPT', 'IN_BEWERKING', 'OPMERKINGEN_ONTVANGEN', 'TER_BEOORDELING_VERKOPER'].indexOf(d.status) >= 0) h += '<label style="display:block;font-size:12px;color:var(--sub);margin-bottom:.4rem"><input type="checkbox" data-testid="imr-melden" onchange="imrZetMelden(this.checked)"' + (IMR.melden === true ? ' checked' : '') + dis + '> De verkoper per e-mail laten weten dat er een versie klaarstaat (standaard uit; alleen aanzetten als de verkoper zelf in het platform meekijkt)</label>';
   if (['CONCEPT', 'IN_BEWERKING', 'OPMERKINGEN_ONTVANGEN'].indexOf(d.status) >= 0) h += '<button class="btn-ghost btn-sm" style="margin-right:6px" onclick="imrDeel()"' + dis + '>' + (d.status === 'CONCEPT' ? 'Concept delen met de verkoper' : 'Opnieuw delen ter beoordeling') + '</button>';
   if (['IN_BEWERKING', 'OPMERKINGEN_ONTVANGEN', 'TER_BEOORDELING_VERKOPER'].indexOf(d.status) >= 0) h += '<button class="btn-ghost btn-sm" onclick="imrTerGoedkeuring()"' + (dis || (open ? ' disabled' : '')) + '>Ter goedkeuring aanbieden</button>' + (open ? ' <span style="font-size:11px;color:var(--muted)">(' + open + ' opmerking(en) nog open)</span>' : '');
   if (d.status === 'TER_GOEDKEURING_VERKOPER' || d.status === 'DEFINITIEF') {

@@ -38,7 +38,8 @@ function fbcVerwachteRol(){ return isVerkoper()?'verkoper':(isTussen()?'begeleid
 function fbcMagLezen(){ return !!S.code&&fbcVerwachteRol()!==null; }
 function fbcVergrendeld(){ return !!(S.traject&&(S.traject.status==='vergrendeld'||S.traject.status==='afgesloten')); }
 function fbcMagCorrigeren(){
-  return isVerkoper()&&FBC.status==='ok'&&!!FBC.data&&FBC.data.rol==='verkoper'&&FBC.data.correctie_toegestaan===true&&!fbcVergrendeld();
+  // B-FIN (Marcel 18-12-2026): verkoper of adviseur; de server legt de werkelijke rol en naam vast.
+  return (isVerkoper()||isTussen())&&FBC.status==='ok'&&!!FBC.data&&(FBC.data.rol==='verkoper'||FBC.data.rol==='begeleider')&&FBC.data.correctie_toegestaan===true&&!fbcVergrendeld();
 }
 
 // ── Opmaak ──────────────────────────────────────────────────────────────────────────────────────
@@ -262,7 +263,7 @@ window.fbcVerstuurCorrectie=function(){
   if(!c||c.bezig)return Promise.resolve();
   fbcSyncScope();
   if(FBC.correctie!==c||c.scope!==FBC.scope)return Promise.resolve();
-  if(!fbcMagCorrigeren())return fbcCorrectieFout(c,'Correctie is niet toegestaan (alleen de verkoper, en niet bij een vergrendeld of afgesloten traject).');
+  if(!fbcMagCorrigeren())return fbcCorrectieFout(c,'Correctie is niet toegestaan (alleen de verkoper of de adviseur, en niet bij een vergrendeld of afgesloten traject).');
   var bedrag=fbcCanoniekBedrag(c.nieuw);
   if(!bedrag.ok)return fbcCorrectieFout(c,bedrag.fout);
   if(c.verwachte_oude_waarde!==null&&bedrag.waarde===c.verwachte_oude_waarde)return fbcCorrectieFout(c,'De nieuwe waarde is gelijk aan de huidige waarde.');
@@ -327,7 +328,7 @@ function fbcVerwerkCorrectie(c,body,x){
   else if(x.status===200)tekst='Onverwacht antwoord van de server: het is niet bevestigd dat de correctie is vastgelegd. Er is lokaal niets aangepast en niets opnieuw verstuurd; ververs de broncontrole.';
   else if(x.status===403)tekst=d.error==='vergrendeld'?'Dit traject is vergrendeld; de correctie is niet vastgelegd.'
     :d.error==='voorwaarden_niet_geaccepteerd'?'Accepteer eerst de actuele platformvoorwaarden; de correctie is niet vastgelegd.'
-    :'Geen toegang: alleen de verkoper mag financiële waarden corrigeren. De correctie is niet vastgelegd.';
+    :'Geen toegang: alleen de verkoper of de adviseur mag financiële waarden corrigeren. De correctie is niet vastgelegd.';
   else if(x.status===404&&!d.fout)tekst='Correctie niet beschikbaar (404): de serverfunctie is mogelijk nog niet vrijgegeven, of het traject/de entiteit is niet gevonden. Er is niets vastgelegd.';
   else if(x.status===400||x.status===404||x.status===413)tekst='Correctie niet vastgelegd: '+(d.error?String(d.error):'ongeldig verzoek ('+x.status+').');
   else tekst='Correctie niet bevestigd (HTTP '+(Number(x.status)||'?')+')'+(d.error?': '+String(d.error):'.')+' Er wordt niet automatisch opnieuw verstuurd; ververs de broncontrole om de actuele waarde te controleren.';
@@ -458,8 +459,7 @@ function renderFinancieleBroncontrole(faseId){
     +'<button class="btn-ghost btn-sm" id="fbc-laad-btn" onclick="fbcLaad()"'+(laden?' disabled':'')+'>'+(laden?'Laden…':(FBC.status==='idle'?'Broncontrole starten':'Verversen'))+'</button></div>'
     +'<div style="font-size:12px;color:var(--sub);line-height:1.6;margin:.4rem 0">Scope: '+fbcScopeTekst()+'</div>'
     +'<div style="font-size:11px;color:var(--muted);margin-bottom:.5rem">'
-    +(isTussen()?'Alleen lezen: alleen de verkoper kan financiële waarden corrigeren.'
-      :(magCorrigeren?'U kunt een waarde gemotiveerd corrigeren met reden en brondocument; de bronwaarden zelf blijven ongewijzigd.'
+    +((magCorrigeren?'U kunt een waarde gemotiveerd corrigeren met reden en brondocument; de bronwaarden zelf blijven ongewijzigd.'
         :(d?'Correctie is nu niet mogelijk'+(fbcVergrendeld()?' (traject vergrendeld/afgesloten)':'')+'.':'')))+'</div>';
   if(FBC.melding)html+='<div style="font-size:12px;line-height:1.6;padding:.5rem .75rem;margin-bottom:.5rem;border-radius:var(--r);border:1px solid '+(FBC.melding.soort==='ok'?'var(--teal);background:var(--teal-bg)':'var(--gold);background:var(--gold-bg)')+'">'+FBC.melding.html+'</div>';
   if(FBC.status==='idle')html+='<div style="font-size:12px;color:var(--muted)">Nog niet geladen. Klik op "Broncontrole starten" om bronnen, onzekerheden en verschillen voor deze scope op te halen.</div>';
@@ -472,4 +472,52 @@ function renderFinancieleBroncontrole(faseId){
       +d.grootheden.map(function(g){return fbcRenderGrootheid(g,magCorrigeren);}).join('');
   }
   return html+'</div>';
+}
+
+// ── B-FIN (Marcel 18-12-2026): herkomst per financieel veld + verificatie door de adviseur ──────────────────
+// Bron: /mna/financieel/herkomst (afgeleid uit het wijzigingenlogboek). Alleen zichtbaar voor de adviseur.
+// Een verificatie legt de adviseur op eigen naam vast (met optioneel bewijsstuk); het is nooit een akkoord
+// namens de verkoper of koper. Een latere wijziging van het veld maakt de verificatie ongedaan.
+var FIN_HERKOMST = null, FIN_HERKOMST_BEZIG = false, FIN_BEWIJS = {}; // FIN_BEWIJS: gekozen bewijsstuk per veld, blijft staan bij opnieuw tekenen
+function finHerkomstLaad() {
+  if (FIN_HERKOMST_BEZIG || !S.code || !isTussen()) return;
+  FIN_HERKOMST_BEZIG = true;
+  fetchMetTimeout(WORKER + '/mna/financieel/herkomst/' + encodeURIComponent(S.code), { headers: { 'x-tussen-key': S._bgKey || '' } }, 15000)
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (x) { var m = {}; if (x.ok && x.d && x.d.velden) x.d.velden.forEach(function (v) { m[v.veld_label] = v; }); FIN_HERKOMST = m; })
+    .catch(function () { FIN_HERKOMST = {}; })
+    .then(function () { FIN_HERKOMST_BEZIG = false; renderApp(); });
+}
+function finHerkomstHtml(label, vergrendeld) {
+  if (!isTussen()) return '';
+  if (FIN_HERKOMST === null) { setTimeout(finHerkomstLaad, 0); return ''; }
+  var v = FIN_HERKOMST[label]; if (!v) return '';
+  var dt = function (ms) { try { return new Date(ms).toLocaleDateString('nl-NL'); } catch (e) { return ''; } };
+  var tekst = v.status === 'geverifieerd' ? 'Geverifieerd door ' + v.geverifieerd_door + ' op ' + dt(v.geverifieerd_op) + (v.bewijs_document_naam ? ' (bewijs: ' + v.bewijs_document_naam + ')' : '')
+    : v.status === 'ingevoerd_door_adviseur' ? 'Ingevoerd door adviseur ' + (v.invoerder_naam || '') + ' op ' + dt(v.ingevoerd_op)
+    : 'Aangeleverd door de verkoper op ' + dt(v.ingevoerd_op);
+  var kleur = v.status === 'geverifieerd' ? 'var(--teal-dark)' : v.status === 'ingevoerd_door_adviseur' ? 'var(--gold-dark)' : 'var(--sub)';
+  var h = '<div class="fin-herkomst" data-testid="fin-herkomst" data-status="' + esc(v.status) + '" style="font-size:10px;color:' + kleur + ';margin-top:2px">' + esc(tekst);
+  if (v.status !== 'geverifieerd' && !vergrendeld) {
+    var docs = (typeof DOCS !== 'undefined' && DOCS.financieel) ? DOCS.financieel.filter(function (d) { return d.id && !d.uploading; }) : [];
+    var gekozen = FIN_BEWIJS[label] || '';
+    h += ' <select data-testid="fin-bewijs" data-label="' + esc(label) + '" onchange="FIN_BEWIJS[this.getAttribute(\'data-label\')]=this.value" style="font-size:10px;padding:1px 4px;margin-left:4px"><option value="">zonder bewijsstuk</option>'
+      + docs.map(function (d) { return '<option value="' + esc(d.id) + '"' + (d.id === gekozen ? ' selected' : '') + '>' + esc(d.naam || d.id) + '</option>'; }).join('') + '</select>'
+      + ' <button type="button" class="btn-ghost btn-sm" data-testid="fin-verifieer" data-label="' + esc(label) + '" onclick="finVerifieer(this)" style="font-size:10px;padding:1px 6px">Verifiëren</button>';
+  }
+  return h + '</div>';
+}
+function finVerifieer(btn) {
+  var label = btn.getAttribute('data-label');
+  var sel = btn.parentNode.querySelector('select[data-testid="fin-bewijs"]');
+  var bewijs = (sel && sel.value) || FIN_BEWIJS[label] || '';
+  btn.disabled = true;
+  fetchMetTimeout(WORKER + '/mna/financieel/verifieer/' + encodeURIComponent(S.code), { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': S._bgKey || '' },
+    body: JSON.stringify({ fase_id: 'financieel', veld_label: label, document_id: bewijs || undefined }) }, 15000)
+    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+    .then(function (x) {
+      if (!x.ok) { btn.disabled = false; alert((x.d && x.d.error) || 'Verificatie niet vastgelegd.'); return; }
+      delete FIN_BEWIJS[label]; FIN_HERKOMST = null; finHerkomstLaad();
+    })
+    .catch(function () { btn.disabled = false; alert('Geen verbinding: de verificatie is niet vastgelegd.'); });
 }
