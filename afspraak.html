@@ -124,6 +124,9 @@
       color:var(--body-d); padding:.45rem 1.1rem; cursor:pointer; font:600 .9rem var(--sans); transition:border-color .15s;
     }
     .afspr-tijd:hover{border-color:var(--petrol-bright)}
+    .afspr-tijd[disabled]{opacity:.45; cursor:not-allowed; text-decoration:line-through; border-style:dashed}
+    .afspr-tijd[disabled]:hover{border-color:var(--hair-d)}
+    .afspr-tijd small{font:500 .7rem var(--sans); margin-left:.4rem; text-decoration:none; display:inline-block}
     .afspr-tijd[aria-pressed="true"]{background:var(--petrol-bright); border-color:var(--petrol-bright); color:var(--s-dark)}
 
     #afspraak-app .veld{display:flex; flex-direction:column; gap:.35rem; margin-bottom:.9rem}
@@ -217,7 +220,11 @@
            + '<button type="button" class="wijzig" id="af-wijzig-dag">wijzig</button></div>';
         if(!state.gekozenTijd){
           h += '<div class="afspr-tijden">'
-             + slot.tijden.map(function(t){ return '<button type="button" class="afspr-tijd" data-t="'+esc(t)+'">'+esc(t)+' uur</button>'; }).join('')
+             + (slot.overzicht && slot.overzicht.length ? slot.overzicht : slot.tijden.map(function(t){ return { tijd:t, beschikbaar:true }; })).map(function(o){
+                 return o.beschikbaar
+                   ? '<button type="button" class="afspr-tijd" data-t="'+esc(o.tijd)+'">'+esc(o.tijd)+' uur</button>'
+                   : '<button type="button" class="afspr-tijd" disabled aria-disabled="true" data-testid="afspr-niet-beschikbaar">'+esc(o.tijd)+' uur<small>Niet beschikbaar</small></button>';
+               }).join('')
              + '</div>';
         } else {
           h += '<p class="afspr-form-kop">Jouw gegevens</p>'
