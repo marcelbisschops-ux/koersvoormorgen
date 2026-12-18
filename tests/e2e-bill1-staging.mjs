@@ -42,6 +42,16 @@ try {
   const bd = Buffer.from(await pd.arrayBuffer());
   if (process.env.BILL1_PDF) (await import('node:fs')).writeFileSync(process.env.BILL1_PDF, bd); // alleen lokaal bekijken, synthetisch
   ck('pdf van de definitieve factuur, met factuurnummer als bestandsnaam', pd.status === 200 && bd.subarray(0, 4).toString() === '%PDF' && /Factuur-SB/.test(pd.headers.get('content-disposition') || ''), pd.status + ' ' + (pd.headers.get('content-disposition') || ''));
+  // KVM-073 GO punt 3: versturen in testmodus -> tegengehouden, in het Testpostvak met pdf-bijlage; niets verzonden.
+  ck('testmodus: verzendrecht zichtbaar bij definitieve factuur', f && f.mag && f.mag.versturen_test === true, JSON.stringify(f && f.mag));
+  r = await api('POST', P + f.id + '/verstuur', { ...H, body: { rev: f.rev, email: 'bill1-ontvanger-' + ts + DOM } });
+  ck('testmodus: versturen geeft 200 met testpostvak', r.status === 200 && r.json && r.json.testpostvak === true, r.status + ' ' + JSON.stringify(r.json && r.json.error));
+  if (r.json && r.json.factuur) f = r.json.factuur;
+  const tp = d1("SELECT bijlagen, onderwerp FROM test_postvak WHERE ontvangers LIKE '%bill1-ontvanger-" + ts + "%'") || [];
+  ck('testpostvak: één bericht met pdf-bijlage met factuurnummer', tp.length === 1 && /Factuur-SB\d{4}-0001\.pdf/.test(tp[0].bijlagen || '') && /Factuur SB\d{4}-0001/.test(tp[0].onderwerp || ''), JSON.stringify(tp.map((x) => x.bijlagen)));
+  const ml = d1("SELECT status, provider_id FROM mna_maillog WHERE categorie='factuur' AND onderwerp LIKE 'Factuur SB%' AND ts > " + (ts - 1000)) || [];
+  ck('maillog: nooit naar de mailprovider (alleen overgeslagen, geen provider-id)', ml.every((x) => x.status === 'overgeslagen' && !x.provider_id), JSON.stringify(ml));
+  ck('verloop: verzending in testmodus vastgelegd', (f.verloop || []).some((v) => v.actie === 'verstuurd_testpostvak'));
   ck('definitief: wijzigen niet meer mogelijk', (await api('POST', P + f.id + '/wijzig', { ...H, body: { rev: f.rev, termijn_dagen: 30 } })).status >= 400);
   r = await api('POST', P + f.id + '/crediteer', { ...H, body: { rev: f.rev, reden: 'Korting afgesproken', regels: [{ id: f.regels[0].id, bedrag: 1000 }], idem: 'k' + ts } });
   f = r.json && r.json.factuur;
@@ -64,6 +74,9 @@ try {
     d1('DELETE FROM opdracht_facturen WHERE mandaat_id=' + M);
     if (eig.length) for (const t of ['opdracht_factuur_audit', 'opdracht_factuur_reeks', 'opdracht_factuur_instelling']) d1('DELETE FROM ' + t + ' WHERE eigenaar IN (' + eig.join(',') + ')');
     const rest = d1('SELECT (SELECT COUNT(*) FROM opdracht_facturen WHERE mandaat_id=' + M + ')' + (eig.length ? ' + (SELECT COUNT(*) FROM opdracht_factuur_instelling WHERE eigenaar IN (' + eig.join(',') + ')) + (SELECT COUNT(*) FROM opdracht_factuur_audit WHERE eigenaar IN (' + eig.join(',') + '))' : '') + ' AS n');
+    d1("DELETE FROM mna_maillog WHERE categorie='factuur' AND onderwerp LIKE 'Factuur SB%' AND ts > " + (ts - 1000));
+    d1("DELETE FROM test_postvak WHERE ontvangers LIKE '%bill1-ontvanger-" + ts + "%'");
+    ck('opruimen: testpostvakbericht weg', (d1("SELECT COUNT(*) AS n FROM test_postvak WHERE ontvangers LIKE '%bill1-ontvanger-" + ts + "%'") || [{}])[0].n === 0);
     ck('opruimen: testfacturen, instellingen en logboek weg', rest[0] && rest[0].n === 0, JSON.stringify(rest));
   }
   if (mandaat) await ruimTestKoopmandaatOp(mandaat[0], mandaat[1]).catch(() => {});
