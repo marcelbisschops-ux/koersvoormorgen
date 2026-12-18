@@ -12,7 +12,7 @@ b=$(grep -n '^meld_backup_status "true"' "$ROOT/scripts/backup.sh" | cut -d: -f1
 cat <<'KOP'
 set -euo pipefail
 SP="$1"; MODUS="$2"; DOCMD="$3"
-BACKEND_DIR="$SP"; BACKUP_DIR="$SP/out"; STAMP=T; OUT=x.sql; TABELLEN=177; HERSTELPROEF="herstelproef ok"; REPO_DIR="$SP"
+BACKEND_DIR="$SP"; PROD_D1=kantoorinzicht-eu; PROD_R2=kantoorinzicht-docs-eu; BACKUP_DIR="$SP/out"; STAMP=T; OUT=x.sql; TABELLEN=177; HERSTELPROEF="herstelproef ok"; REPO_DIR="$SP"
 rm -rf "$BACKUP_DIR"; mkdir -p "$BACKUP_DIR" "$SP/docsbron"; touch "$BACKUP_DIR/kantoorinzicht_T.sql"; rm -f "$SP"/docsbron/*.md
 for i in $(seq 1 "$DOCMD"); do echo x > "$SP/docsbron/d$i.md"; done
 [ "$MODUS" = kopiefout ] && chmod 000 "$SP/docsbron/d3.md"  # R-BACKUP 19-11: onleesbaar bronbestand → cp faalt
@@ -23,9 +23,9 @@ wrangler_cmd() {
     [ "$MODUS" = queryfout ] && return 1
     [ "$MODUS" = leeg ] && { echo '[{"results":[],"success":true}]'; return 0; }; echo '[{"results":[{"r2_key":"a/1.pdf"},{"r2_key":"a/2.pdf"}],"success":true}]'; return 0
   fi
-  # r2 object get kantoorinzicht-docs/KEY --file=DEST
+  # r2 object get kantoorinzicht-docs-eu/KEY --file=DEST --remote --jurisdiction eu
   local dest="${5#--file=}"
-  if [ "$MODUS" = downloadfout ] && [ "$4" = "kantoorinzicht-docs/a/2.pdf" ]; then return 1; fi
+  if [ "$MODUS" = downloadfout ] && [ "$4" = "kantoorinzicht-docs-eu/a/2.pdf" ]; then return 1; fi
   echo pdf > "$dest"
 }
 meld_backup_status() { echo "MELD ok=$1 :: $2"; }

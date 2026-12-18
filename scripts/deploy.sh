@@ -240,7 +240,7 @@ deploy_backend_prod() {
   curl -s "$PROD_WORKER_URL/health" || echo "(health-check mislukt — controleer handmatig)"
   echo ""
   warm_op "$PROD_WORKER_URL" || echo "🟠 Productie reageert na opwarmen nog niet snel (N-220); controleer handmatig vóór gebruikers."
-  schema_gereed "$PROD_WORKER_URL" kantoorinzicht || { echo "🔴 STOP: databaseschema van productie niet bijgewerkt. Onderzoek of zet de vorige Version ID terug."; exit 1; }
+  schema_gereed "$PROD_WORKER_URL" kantoorinzicht-eu || { echo "🔴 STOP: databaseschema van productie niet bijgewerkt. Onderzoek of zet de vorige Version ID terug."; exit 1; }
   controleer_productieherkomst --expect-worker-commit "$HERKOMST_COMMIT"
   if [ "${KVM_SKIP_PREDEPLOY:-}" != "1" ]; then
     bash ./predeploy.sh --rapporteer-productie

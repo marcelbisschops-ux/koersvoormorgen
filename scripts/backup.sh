@@ -49,6 +49,10 @@ BACKEND_REPO_DIR="$HOME/Documents/GitHub/koersvoormorgen-backend"
 WRANGLER_VERSIE="${KVM_WRANGLER_VERSIE:-4.164.0}"
 wrangler_cmd() { npx --yes --prefer-offline "wrangler@$WRANGLER_VERSIE" "$@"; }
 BACKEND_DIR="$BACKEND_REPO_DIR/backend"
+# KVM-038 (EU-migratie 18-12-2026): productie staat in de EU-jurisdictie. De oude bron (kantoorinzicht /
+# kantoorinzicht-docs) blijft als terugvalpad ongewijzigd staan en wordt hier bewust niet meer gelezen.
+PROD_D1="kantoorinzicht-eu"
+PROD_R2="kantoorinzicht-docs-eu"
 STAMP="$(date +%Y-%m-%d_%H%M)"
 
 if [ ! -f "$BACKEND_DIR/wrangler.toml" ]; then
@@ -123,7 +127,7 @@ EXPORT_TIMEOUT=600
 stop_boom() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do stop_boom "$c"; done; kill -TERM "$1" 2>/dev/null || true; }
 probeer_export() {
   rm -f "$OUT"
-  ( cd "$BACKEND_DIR" && wrangler_cmd d1 export kantoorinzicht --remote --output="$OUT" ) &
+  ( cd "$BACKEND_DIR" && wrangler_cmd d1 export "$PROD_D1" --remote --output="$OUT" ) &
   local export_pid=$!
   ( sleep "$EXPORT_TIMEOUT" && stop_boom "$export_pid" ) &
   local watcher_pid=$!
@@ -200,7 +204,7 @@ mkdir -p "$DOCS_DIR"
 DEELFOUTEN=""  # tekst i.p.v. array: /bin/bash 3.2 (macOS) kent een lege array onder set -u als unbound
 KEYS_JSON=$(mktemp)
 DOC_OK=0; DOC_SKIP=0; DOC_FOUT=0
-if ( cd "$BACKEND_DIR" && wrangler_cmd d1 execute kantoorinzicht --remote --json \
+if ( cd "$BACKEND_DIR" && wrangler_cmd d1 execute "$PROD_D1" --remote --json \
      --command "SELECT r2_key FROM mna_documenten WHERE r2_key IS NOT NULL AND r2_key != ''" ) > "$KEYS_JSON" 2>/dev/null \
    && KEYS=$(python3 -c 'import json,sys
 d=json.load(open(sys.argv[1]))
@@ -211,7 +215,7 @@ print("\n".join(r["r2_key"] for r in rs))' "$KEYS_JSON"); then
     DEST="$DOCS_DIR/$KEY"
     if [ -f "$DEST" ]; then DOC_SKIP=$((DOC_SKIP+1)); continue; fi  # al gebackupt (documenten wijzigen niet)
     mkdir -p "$(dirname "$DEST")"
-    if ( cd "$BACKEND_DIR" && wrangler_cmd r2 object get "kantoorinzicht-docs/$KEY" --file="$DEST" --remote ) >/dev/null 2>&1 && [ -s "$DEST" ]; then
+    if ( cd "$BACKEND_DIR" && wrangler_cmd r2 object get "$PROD_R2/$KEY" --file="$DEST" --remote --jurisdiction eu ) >/dev/null 2>&1 && [ -s "$DEST" ]; then
       DOC_OK=$((DOC_OK+1))
     else
       rm -f "$DEST"; DOC_FOUT=$((DOC_FOUT+1)); echo "   ✗ kon niet ophalen: $KEY" >&2

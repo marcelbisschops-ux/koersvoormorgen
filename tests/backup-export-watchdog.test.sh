@@ -11,7 +11,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fouten=0; n=0
 check() { n=$((n+1)); if eval "$2"; then echo "✓ $1"; else echo "✗ $1"; fouten=$((fouten+1)); fi; }
 eval "$F1"; eval "$F2"
-BACKEND_DIR="$T"; OUT="$T/uit.sql"; EXPORT_TIMEOUT=2
+BACKEND_DIR="$T"; PROD_D1=kantoorinzicht-eu; OUT="$T/uit.sql"; EXPORT_TIMEOUT=2
 # Hangende export: schrijft half bestand en blijft als kleinkind hangen (zoals npx → node).
 MARK="kvmwd$$"
 wrangler_cmd() { bash -c "echo half > '$OUT'; sleep 30; echo laat > '$OUT'" "$MARK" & wait; }

@@ -66,14 +66,14 @@ Database terugzetten vanuit een `.sql`-back-up naar een (nieuwe) D1-database:
 ls -1 ~/KoersVoorMorgen-Backups/
 # 2. Importeer in de database (LET OP: overschrijft bestaande data)
 cd ~/Documents/GitHub/koersvoormorgen-backend/backend
-npx wrangler d1 execute kantoorinzicht --remote --file="~/KoersVoorMorgen-Backups/kantoorinzicht_JJJJ-MM-DD_UUMM.sql"
+npx wrangler d1 execute kantoorinzicht-eu --remote --file="~/KoersVoorMorgen-Backups/kantoorinzicht_JJJJ-MM-DD_UUMM.sql"
 ```
 **Sneller alternatief voor recente data (tot 30 dagen terug):** D1 heeft een
 ingebouwde Time Travel-functie, los van dit script:
 ```bash
 cd ~/Documents/GitHub/koersvoormorgen-backend/backend
-npx wrangler d1 time-travel info kantoorinzicht --remote          # beschikbare bookmarks bekijken
-npx wrangler d1 time-travel restore kantoorinzicht --bookmark=<id> --remote
+npx wrangler d1 time-travel info kantoorinzicht-eu --remote          # beschikbare bookmarks bekijken
+npx wrangler d1 time-travel restore kantoorinzicht-eu --bookmark=<id> --remote
 ```
 Backend (code) terugzetten: vanuit `~/Documents/GitHub/koersvoormorgen-backend/backend`
 een eerdere commit uitchecken en `npx wrangler deploy cloudflare-worker.js` draaien.
@@ -114,7 +114,7 @@ bestaan — zo blijven metadata en bestanden in sync.
 Terugzetten van een document naar R2 (in geval van nood):
 ```bash
 cd ~/Documents/GitHub/koersvoormorgen-backend/backend
-npx wrangler r2 object put "kantoorinzicht-docs/<r2_key>" --file="<pad naar back-up>" --remote
+npx wrangler r2 object put "kantoorinzicht-docs-eu/<r2_key>" --file="<pad naar back-up>" --remote --jurisdiction eu
 ```
 
 ## Controle 11 november 2026 (stand en verbeteringen)
@@ -125,3 +125,7 @@ npx wrangler r2 object put "kantoorinzicht-docs/<r2_key>" --file="<pad naar back
 - **Dekking R2:** de back-up haalt alle documenten op die in `mna_documenten` staan (alle objecten van bestaande trajecten: 67). Niet meegenomen: adviseurslogo's (`branding/`), exportbestanden (`export/`) en objecten van trajecten die niet meer in de database staan (zie MASTER N-186).
 - **Bewaartermijn:** database-exports 60 dagen; documentenmap wordt niet opgeschoond (documenten van inmiddels verwijderde trajecten blijven in de back-up staan, zie N-186).
 - **Cloudflare-eigen herstel:** D1 Time Travel actief (herstelpunt per moment, binnen de bewaarperiode van het abonnement); R2 heeft geen objectversiebeheer, herstel van documenten loopt via deze back-up.
+
+
+## EU-jurisdictie (sinds 18-12-2026, KVM-038)
+Productie gebruikt de database `kantoorinzicht-eu` en de documentopslag `kantoorinzicht-docs-eu`, beide met afgedwongen EU-jurisdictie. R2-commando's voor deze bucket hebben altijd `--jurisdiction eu` nodig. De oude database `kantoorinzicht` en bucket `kantoorinzicht-docs` blijven minimaal 30 dagen ongewijzigd staan als terugvalpad; de back-up leest ze niet meer.
