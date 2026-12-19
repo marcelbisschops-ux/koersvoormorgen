@@ -479,19 +479,21 @@ function renderFinancieleBroncontrole(faseId){
 // Een verificatie legt de adviseur op eigen naam vast (met optioneel bewijsstuk); het is nooit een akkoord
 // namens de verkoper of koper. Een latere wijziging van het veld maakt de verificatie ongedaan.
 var FIN_HERKOMST = null, FIN_HERKOMST_BEZIG = false, FIN_BEWIJS = {}, FIN_HERKOMST_CODE = null; // FIN_BEWIJS: gekozen bewijsstuk per veld; beide caches horen bij één traject (FIN_HERKOMST_CODE)
-function finHerkomstScope() { // bij een ander traject of na uitloggen: niets van het vorige traject laten staan
-  if (FIN_HERKOMST_CODE !== (S.code || null)) { FIN_HERKOMST = null; FIN_BEWIJS = {}; FIN_HERKOMST_CODE = S.code || null; }
+function finEntiteit() { return S._actieveEntiteit || ''; } // D3: herkomst en verificatie horen bij één entiteit (leeg = groepsniveau)
+function finHerkomstScope() { // bij een ander traject, een andere entiteit of na uitloggen: niets van het vorige laten staan
+  var sleutel = (S.code || '') + '|' + finEntiteit();
+  if (FIN_HERKOMST_CODE !== sleutel) { FIN_HERKOMST = null; FIN_BEWIJS = {}; FIN_HERKOMST_CODE = sleutel; }
 }
 function finHerkomstLaad() {
   finHerkomstScope();
   if (FIN_HERKOMST_BEZIG || !S.code || !isTussen()) return;
-  var code = S.code;
+  var code = S.code, ent = finEntiteit();
   FIN_HERKOMST_BEZIG = true;
-  fetchMetTimeout(WORKER + '/mna/financieel/herkomst/' + encodeURIComponent(code), { headers: { 'x-tussen-key': S._bgKey || '' } }, 15000)
+  fetchMetTimeout(WORKER + '/mna/financieel/herkomst/' + encodeURIComponent(code) + (ent ? '?entiteit_id=' + encodeURIComponent(ent) : ''), { headers: { 'x-tussen-key': S._bgKey || '' } }, 15000)
     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-    .then(function (x) { if (S.code !== code) return; var m = {}; if (x.ok && x.d && x.d.velden) x.d.velden.forEach(function (v) { m[v.veld_label] = v; }); FIN_HERKOMST = m; })
-    .catch(function () { if (S.code === code) FIN_HERKOMST = {}; })
-    .then(function () { FIN_HERKOMST_BEZIG = false; if (S.code !== code) { finHerkomstScope(); } renderApp(); });
+    .then(function (x) { if (S.code !== code || finEntiteit() !== ent) return; var m = {}; if (x.ok && x.d && x.d.velden) x.d.velden.forEach(function (v) { m[v.veld_label] = v; }); FIN_HERKOMST = m; })
+    .catch(function () { if (S.code === code && finEntiteit() === ent) FIN_HERKOMST = {}; })
+    .then(function () { FIN_HERKOMST_BEZIG = false; if (S.code !== code || finEntiteit() !== ent) { finHerkomstScope(); } renderApp(); });
 }
 function finHerkomstHtml(label, vergrendeld) {
   if (!isTussen()) return '';
@@ -515,15 +517,17 @@ function finHerkomstHtml(label, vergrendeld) {
 }
 function finVerifieer(btn) {
   finHerkomstScope();
-  var code = S.code, label = btn.getAttribute('data-label');
+  var code = S.code, ent = finEntiteit(), label = btn.getAttribute('data-label');
+  var gezien = FIN_HERKOMST && FIN_HERKOMST[label] ? FIN_HERKOMST[label].huidige_waarde : null; // de waarde waarop de adviseur de herkomst zag
+  if (gezien === null || gezien === undefined) { alert('De herkomst is nog niet geladen. Probeer het zo opnieuw.'); return; }
   var sel = btn.parentNode.querySelector('select[data-testid="fin-bewijs"]');
   var bewijs = (sel && sel.value) || FIN_BEWIJS[label] || '';
   btn.disabled = true;
   fetchMetTimeout(WORKER + '/mna/financieel/verifieer/' + encodeURIComponent(code), { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': S._bgKey || '' },
-    body: JSON.stringify({ fase_id: 'financieel', veld_label: label, document_id: bewijs || undefined }) }, 15000)
+    body: JSON.stringify({ fase_id: 'financieel', veld_label: label, entiteit_id: ent || undefined, bevestigde_waarde: String(gezien), document_id: bewijs || undefined }) }, 15000)
     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
     .then(function (x) {
-      if (S.code !== code) return; // inmiddels een ander traject: niets van dit antwoord toepassen
+      if (S.code !== code || finEntiteit() !== ent) return; // inmiddels een ander traject of een andere entiteit: niets van dit antwoord toepassen
       if (!x.ok) { btn.disabled = false; alert((x.d && x.d.error) || 'Verificatie niet vastgelegd.'); FIN_HERKOMST = null; finHerkomstLaad(); return; }
       delete FIN_BEWIJS[label]; FIN_HERKOMST = null; finHerkomstLaad();
     })
