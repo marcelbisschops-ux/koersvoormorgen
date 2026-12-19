@@ -303,6 +303,7 @@ function fbcVerwerkCorrectie(c,body,x){
     &&typeof d.opgeslagen_waarde==='string'&&d.opgeslagen_waarde===body.nieuwe_waarde.replace('.',',');
   if(geslaagd){
     c.opgeslagenWaarde=d.opgeslagen_waarde;
+    if(typeof finHerkomstInvalideer==='function')finHerkomstInvalideer(); // R-BFIN-FINANCIEEL-4: een eerdere verificatie geldt niet meer voor de gecorrigeerde waarde
     var lokaal=(S.code===c.code&&(isVerkoper()||isTussen()))?fbcWerkLokaalBij(c,actueel):'onbekend';
     if(FBC.correctie===c)FBC.correctie=null;
     if(!actueel)return Promise.resolve();
@@ -478,6 +479,8 @@ function renderFinancieleBroncontrole(faseId){
 // Bron: /mna/financieel/herkomst (afgeleid uit het wijzigingenlogboek). Alleen zichtbaar voor de adviseur.
 // Een verificatie legt de adviseur op eigen naam vast (met optioneel bewijsstuk); het is nooit een akkoord
 // namens de verkoper of koper. Een latere wijziging van het veld maakt de verificatie ongedaan.
+var FIN_HERKOMST_GEN = 0; // telt invalidaties: een antwoord dat bij een oudere generatie hoort zet de cache nooit terug
+function finHerkomstInvalideer() { FIN_HERKOMST = null; FIN_HERKOMST_GEN++; }
 var FIN_HERKOMST = null, FIN_HERKOMST_BEZIG = false, FIN_BEWIJS = {}, FIN_HERKOMST_CODE = null; // FIN_BEWIJS: gekozen bewijsstuk per veld; beide caches horen bij één traject (FIN_HERKOMST_CODE)
 function finEntiteit() { return S._actieveEntiteit || ''; } // D3: herkomst en verificatie horen bij één entiteit (leeg = groepsniveau)
 function finHerkomstScope() { // bij een ander traject, een andere entiteit of na uitloggen: niets van het vorige laten staan
@@ -487,12 +490,12 @@ function finHerkomstScope() { // bij een ander traject, een andere entiteit of n
 function finHerkomstLaad() {
   finHerkomstScope();
   if (FIN_HERKOMST_BEZIG || !S.code || !isTussen()) return;
-  var code = S.code, ent = finEntiteit();
+  var code = S.code, ent = finEntiteit(), gen = FIN_HERKOMST_GEN;
   FIN_HERKOMST_BEZIG = true;
   fetchMetTimeout(WORKER + '/mna/financieel/herkomst/' + encodeURIComponent(code) + (ent ? '?entiteit_id=' + encodeURIComponent(ent) : ''), { headers: { 'x-tussen-key': S._bgKey || '' } }, 15000)
     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
-    .then(function (x) { if (S.code !== code || finEntiteit() !== ent) return; var m = {}; if (x.ok && x.d && x.d.velden) x.d.velden.forEach(function (v) { m[v.veld_label] = v; }); FIN_HERKOMST = m; })
-    .catch(function () { if (S.code === code && finEntiteit() === ent) FIN_HERKOMST = {}; })
+    .then(function (x) { if (S.code !== code || finEntiteit() !== ent || gen !== FIN_HERKOMST_GEN) return; var m = {}; if (x.ok && x.d && x.d.velden) x.d.velden.forEach(function (v) { m[v.veld_label] = v; }); FIN_HERKOMST = m; })
+    .catch(function () { if (S.code === code && finEntiteit() === ent && gen === FIN_HERKOMST_GEN) FIN_HERKOMST = {}; })
     .then(function () { FIN_HERKOMST_BEZIG = false; if (S.code !== code || finEntiteit() !== ent) { finHerkomstScope(); } renderApp(); });
 }
 function finHerkomstHtml(label, vergrendeld) {
@@ -501,11 +504,12 @@ function finHerkomstHtml(label, vergrendeld) {
   if (FIN_HERKOMST === null) { setTimeout(finHerkomstLaad, 0); return ''; }
   var v = FIN_HERKOMST[label]; if (!v) return '';
   var dt = function (ms) { try { return new Date(ms).toLocaleDateString('nl-NL'); } catch (e) { return ''; } };
-  var tekst = v.status === 'geverifieerd' ? 'Geverifieerd door ' + v.geverifieerd_door + ' op ' + dt(v.geverifieerd_op) + (v.bewijs_document_naam ? ' (bewijs: ' + v.bewijs_document_naam + ')' : '')
+  var verouderd = v.status === 'geverifieerd' && typeof isDirty === 'function' && isDirty();
+  var tekst = verouderd ? 'Verificatie geldt alleen voor de laatst opgeslagen waarde; sla wijzigingen eerst op' : v.status === 'geverifieerd' ? 'Geverifieerd door ' + v.geverifieerd_door + ' op ' + dt(v.geverifieerd_op) + (v.bewijs_document_naam ? ' (bewijs: ' + v.bewijs_document_naam + ')' : '')
     : v.status === 'ingevoerd_door_adviseur' ? 'Ingevoerd door adviseur ' + (v.invoerder_naam || '') + ' op ' + dt(v.ingevoerd_op)
     : 'Aangeleverd door de verkoper op ' + dt(v.ingevoerd_op);
-  var kleur = v.status === 'geverifieerd' ? 'var(--teal-dark)' : v.status === 'ingevoerd_door_adviseur' ? 'var(--gold-dark)' : 'var(--sub)';
-  var h = '<div class="fin-herkomst" data-testid="fin-herkomst" data-status="' + esc(v.status) + '" style="font-size:10px;color:' + kleur + ';margin-top:2px">' + esc(tekst);
+  var kleur = verouderd ? 'var(--sub)' : v.status === 'geverifieerd' ? 'var(--teal-dark)' : v.status === 'ingevoerd_door_adviseur' ? 'var(--gold-dark)' : 'var(--sub)';
+  var h = '<div class="fin-herkomst" data-testid="fin-herkomst" data-status="' + esc(verouderd ? 'opslaan_nodig' : v.status) + '" style="font-size:10px;color:' + kleur + ';margin-top:2px">' + esc(tekst);
   // R-BFIN-FINANCIEEL-3: niet verifieerbaar zolang er onopgeslagen invoer is; de badge hoort bij de laatst opgeslagen waarde.
   if (v.status !== 'geverifieerd' && !vergrendeld && typeof isDirty === 'function' && isDirty()) { h += ' <span data-testid="fin-verifieer-eerst-opslaan" style="color:var(--sub)">(sla eerst op om te verifiëren)</span>'; }
   else if (v.status !== 'geverifieerd' && !vergrendeld) {
@@ -533,8 +537,8 @@ function finVerifieer(btn) {
     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
     .then(function (x) {
       if (S.code !== code || finEntiteit() !== ent) return; // inmiddels een ander traject of een andere entiteit: niets van dit antwoord toepassen
-      if (!x.ok) { btn.disabled = false; alert((x.d && x.d.error) || 'Verificatie niet vastgelegd.'); FIN_HERKOMST = null; finHerkomstLaad(); return; }
-      delete FIN_BEWIJS[label]; FIN_HERKOMST = null; finHerkomstLaad();
+      if (!x.ok) { btn.disabled = false; alert((x.d && x.d.error) || 'Verificatie niet vastgelegd.'); finHerkomstInvalideer(); finHerkomstLaad(); return; }
+      delete FIN_BEWIJS[label]; finHerkomstInvalideer(); finHerkomstLaad();
     })
     .catch(function () { btn.disabled = false; alert('Geen verbinding: de verificatie is niet vastgelegd.'); });
 }
