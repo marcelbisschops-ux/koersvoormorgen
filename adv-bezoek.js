@@ -189,10 +189,11 @@ function bvZonderOrg() { BV.f.zonder = true; BV.f.organisatie_id = ''; BV.f.orga
 function bvAndereOrg() { bvProfielReset(); BV.f.zonder = false; BV.f.organisatie_id = ''; BV.f.organisatie_naam = ''; BV.f.nieuw = null; BV.contacten = []; BV.briefing = null; BV.f.kans = { actie: '', type: '', fase: '', opportunity_id: '' }; BV.f.contactpersoon_ids = []; bvGewijzigd(); bvTeken(); }
 function bvLaadContacten() {
   var venster = BV, id = BV.f.organisatie_id; if (!id) return;
-  bvApi('GET', '/gebruikers/crm/bezoek/briefing/' + encodeURIComponent(id)).then(function (r) {
+  // Timingfix 19-12-2026: de belofte wordt bewaard zodat het voorstel pas getekend wordt nadat de briefing er is (geen late hertekening tijdens het controleren).
+  BV.briefingP = bvApi('GET', '/gebruikers/crm/bezoek/briefing/' + encodeURIComponent(id)).then(function (r) {
     if (!bvVensterActueel(venster) || BV.f.organisatie_id !== id || BV.crmToken !== G.token) return;
     BV.briefing = r.status === 200 ? r.json : null; BV.contacten = BV.briefing ? (BV.briefing.contactpersonen || []) : []; bvTeken();
-  });
+  }).catch(function () {});
 }
 function bvContact(id, aan) { var l = BV.f.contactpersoon_ids.filter(function (x) { return x !== id; }); if (aan) l.push(id); BV.f.contactpersoon_ids = l; bvGewijzigd(); }
 
@@ -314,7 +315,7 @@ function bvVoorstelVraag() {
         BV.voorstel = r.json.voorstel; BV.voorstelKeus = {}; BV.melding = null; bvProfielReset(true);
         // Eerst het huidige profiel ophalen, dan pas één keer tekenen (geen late hertekening tijdens het controleren van het voorstel).
         var klaar = BV.f.organisatie_id ? (BV.huidigProfiel = null, bvLaadHuidigProfiel(true)) : Promise.resolve();
-        klaar.then(function () { if (bvVensterActueel(venster)) bvTeken(); });
+        Promise.all([klaar, BV.briefingP || Promise.resolve()]).then(function () { if (bvVensterActueel(venster)) bvTeken(); });
         return;
       }
       else BV.melding = { soort: 'fout', tekst: r.json.error || 'Het voorstel kon nu niet worden gemaakt. Je verslag is ongewijzigd.' };
