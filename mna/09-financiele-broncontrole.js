@@ -504,15 +504,19 @@ function finHerkomstHtml(label, vergrendeld) {
   if (FIN_HERKOMST === null) { setTimeout(finHerkomstLaad, 0); return ''; }
   var v = FIN_HERKOMST[label]; if (!v) return '';
   var dt = function (ms) { try { return new Date(ms).toLocaleDateString('nl-NL'); } catch (e) { return ''; } };
-  var verouderd = v.status === 'geverifieerd' && typeof isDirty === 'function' && isDirty();
+  // De badge geldt alleen voor de waarde waarop de herkomst is gebaseerd: wijkt de waarde in het formulier (ook onopgeslagen) daarvan af, dan is de verificatie niet meer van toepassing.
+  var verouderd = false;
+  if (v.status === 'geverifieerd' && typeof FASES !== 'undefined' && typeof S !== 'undefined' && S.data) {
+    var ff = FASES.filter(function (f) { return f.id === 'financieel'; })[0];
+    var dfv = ff && ff.dataFields.filter(function (d) { return !d.header && d.label === label; })[0];
+    if (dfv && v.huidige_waarde !== undefined && v.huidige_waarde !== null) verouderd = String(S.data['financieel_' + dfv.id] || '').trim() !== String(v.huidige_waarde).trim();
+  }
   var tekst = verouderd ? 'Verificatie geldt alleen voor de laatst opgeslagen waarde; sla wijzigingen eerst op' : v.status === 'geverifieerd' ? 'Geverifieerd door ' + v.geverifieerd_door + ' op ' + dt(v.geverifieerd_op) + (v.bewijs_document_naam ? ' (bewijs: ' + v.bewijs_document_naam + ')' : '')
     : v.status === 'ingevoerd_door_adviseur' ? 'Ingevoerd door adviseur ' + (v.invoerder_naam || '') + ' op ' + dt(v.ingevoerd_op)
     : 'Aangeleverd door de verkoper op ' + dt(v.ingevoerd_op);
   var kleur = verouderd ? 'var(--sub)' : v.status === 'geverifieerd' ? 'var(--teal-dark)' : v.status === 'ingevoerd_door_adviseur' ? 'var(--gold-dark)' : 'var(--sub)';
   var h = '<div class="fin-herkomst" data-testid="fin-herkomst" data-status="' + esc(verouderd ? 'opslaan_nodig' : v.status) + '" style="font-size:10px;color:' + kleur + ';margin-top:2px">' + esc(tekst);
-  // R-BFIN-FINANCIEEL-3: niet verifieerbaar zolang er onopgeslagen invoer is; de badge hoort bij de laatst opgeslagen waarde.
-  if (v.status !== 'geverifieerd' && !vergrendeld && typeof isDirty === 'function' && isDirty()) { h += ' <span data-testid="fin-verifieer-eerst-opslaan" style="color:var(--sub)">(sla eerst op om te verifiëren)</span>'; }
-  else if (v.status !== 'geverifieerd' && !vergrendeld) {
+  if (v.status !== 'geverifieerd' && !vergrendeld) {
     var docs = (typeof DOCS !== 'undefined' && DOCS.financieel) ? DOCS.financieel.filter(function (d) { return d.id && !d.uploading; }) : [];
     var gekozen = FIN_BEWIJS[label] || '';
     h += ' <select data-testid="fin-bewijs" data-label="' + esc(label) + '" onchange="FIN_BEWIJS[this.getAttribute(\'data-label\')]=this.value" style="font-size:10px;padding:1px 4px;margin-left:4px"><option value="">zonder bewijsstuk</option>'
@@ -528,7 +532,7 @@ function finVerifieer(btn) {
   if (gezien === null || gezien === undefined) { alert('De herkomst is nog niet geladen. Probeer het zo opnieuw.'); return; }
   // De zichtbare waarde moet exact de waarde zijn waarop de herkomst is gebaseerd (opgeslagen, geen lopende wijziging).
   var veldEl = btn.closest ? (btn.closest('.f') || btn.parentNode).querySelector('input[id^="df_"]') : null;
-  if ((typeof isDirty === 'function' && isDirty()) || (veldEl && String(veldInvoer(veldEl)).trim() !== String(gezien).trim())) { alert('De getoonde waarde is nog niet opgeslagen of wijkt af van de laatst vastgelegde waarde. Sla eerst op en verifieer daarna.'); return; }
+  if (veldEl && String(veldInvoer(veldEl)).trim() !== String(gezien).trim()) { alert('De getoonde waarde is nog niet opgeslagen of wijkt af van de laatst vastgelegde waarde. Sla eerst op en verifieer daarna.'); return; }
   var sel = btn.parentNode.querySelector('select[data-testid="fin-bewijs"]');
   var bewijs = (sel && sel.value) || FIN_BEWIJS[label] || '';
   btn.disabled = true;

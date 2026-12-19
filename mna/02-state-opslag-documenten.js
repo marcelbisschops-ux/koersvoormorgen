@@ -505,7 +505,7 @@ function _verstuurGeplandeSave(pending){
   }).then(function(r){http=!!(r&&r.ok);return r.json();}).then(null,function(){return null;}).then(function(d){
     var eigen=S===sessie&&S.code===pending.snapshot.code;
     if(eigen)naOpslag(pending.snapshot,d,sessie);
-    if(eigen&&http&&pending.snapshot.fase_id==='financieel'&&typeof FIN_HERKOMST!=='undefined'){FIN_HERKOMST=null;if(typeof finHerkomstLaad==='function')finHerkomstLaad();} // B-FIN: herkomst opnieuw laden
+    if(eigen&&http&&pending.snapshot.fase_id==='financieel'&&typeof FIN_HERKOMST!=='undefined'){if(typeof finHerkomstInvalideer==='function')finHerkomstInvalideer();else FIN_HERKOMST=null;if(typeof finHerkomstLaad==='function')finHerkomstLaad();} // B-FIN: herkomst opnieuw laden
     var nietBevestigd='Opslaan niet bevestigd door de server (geen verbinding, foutmelding of onleesbaar antwoord). Uw wijzigingen staan nog in dit scherm maar zijn niet opgeslagen; probeer het opnieuw.';
     // Elke serverfout moet zichtbaar zijn — niet alleen 'vergrendeld'. Vóór deze fix toonde elke
     // andere afwijzing (bijv. de nieuwe fase-Financieel-blokkade hierboven) alsnog "✓ Opgeslagen",
