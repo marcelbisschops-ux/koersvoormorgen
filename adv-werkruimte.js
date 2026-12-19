@@ -1335,6 +1335,8 @@ function wrRelDocUpload(e, id) {
   if (knop && knop.disabled) return false; if (knop) knop.disabled = true;
   var tok = G.token, rd = new FileReader();
   rd.onload = function () {
+    // Sessiebinding vóór verzending: bij een accountwisseling tijdens het lezen gaat het bestand nooit onder de nieuwe identiteit weg.
+    if (!wrZelfdeSessie(tok)) return;
     wrApi('POST', '/gebruikers/crm/organisaties/' + encodeURIComponent(id) + '/documenten', { naam: bestand.name, soort: f.soort.value, bestand_base64: String(rd.result || '') }).then(function (r) {
       if (!wrZelfdeSessie(tok)) return;
       if (knop) knop.disabled = false;
@@ -1359,7 +1361,9 @@ function wrRelDocActie(pad, body, ok) {
   wrApi('POST', pad, body).then(function (r) {
     if (!wrZelfdeSessie(tok)) return;
     if (r.status !== 200) { wrMeld('fout', (r.json && r.json.error) || 'Dat lukte niet.'); wrTekenRelaties(); return; }
-    wrMeld('ok', ok); if (orgId) wrRelDocLaad(orgId);
+    if (r.json && r.json.opruiming_open) wrMeld('fout', r.json.melding || 'Het document is uit het dossier gehaald, maar het bestand zelf wordt nog opgeruimd. Dit wordt automatisch hersteld.');
+    else wrMeld('ok', ok);
+    if (orgId) wrRelDocLaad(orgId);
   });
 }
 function wrRelDocKoppel(sel) {
