@@ -10,4 +10,5 @@ const vraag = s.slice(s.indexOf('function bvVoorstelVraag'), s.indexOf('function
 ck('voorstel: eerst profiel laden (stil), dan precies een keer tekenen', /bvLaadHuidigProfiel\(true\)/.test(vraag) && /Promise\.all\(\[klaar, BV\.briefingP \|\| Promise\.resolve\(\)\]\)\.then\(function \(\) \{ if \(bvVensterActueel\(venster\)\) bvTeken\(\); \}\)/.test(vraag));
 ck('voorstel: geen directe bvTeken() tussen toekennen van het voorstel en het laden van het profiel', !/BV\.voorstel = r\.json\.voorstel;[^]*?bvTeken\(\);[^]*?klaar\.then/.test(vraag.slice(0, vraag.indexOf('Promise.all'))));
 ck('briefing-belofte wordt bewaard in BV.briefingP', /BV\.briefingP = bvApi\('GET', '\/gebruikers\/crm\/bezoek\/briefing/.test(s));
+ck('late briefing hertekent het voorstel niet', /if \(BV\.voorstel\) BV\.laatTekenen = true; else bvTeken\(\);/.test(s));
 console.log((mis ? '❌ ' : '✅ ') + ok + '/' + (ok + mis)); process.exit(mis ? 1 : 0);

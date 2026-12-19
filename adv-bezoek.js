@@ -192,7 +192,8 @@ function bvLaadContacten() {
   // Timingfix 19-12-2026: de belofte wordt bewaard zodat het voorstel pas getekend wordt nadat de briefing er is (geen late hertekening tijdens het controleren).
   BV.briefingP = bvApi('GET', '/gebruikers/crm/bezoek/briefing/' + encodeURIComponent(id)).then(function (r) {
     if (!bvVensterActueel(venster) || BV.f.organisatie_id !== id || BV.crmToken !== G.token) return;
-    BV.briefing = r.status === 200 ? r.json : null; BV.contacten = BV.briefing ? (BV.briefing.contactpersonen || []) : []; bvTeken();
+    BV.briefing = r.status === 200 ? r.json : null; BV.contacten = BV.briefing ? (BV.briefing.contactpersonen || []) : [];
+    if (BV.voorstel) BV.laatTekenen = true; else bvTeken(); // nooit het voorstel onder de gebruiker vandaan hertekenen
   }).catch(function () {});
 }
 function bvContact(id, aan) { var l = BV.f.contactpersoon_ids.filter(function (x) { return x !== id; }); if (aan) l.push(id); BV.f.contactpersoon_ids = l; bvGewijzigd(); }
@@ -534,6 +535,7 @@ function bvHtml() {
   return h;
 }
 function bvTeken() {
+  if (BV) BV.laatTekenen = false;
   var o = ge('bv-overlay');
   if (!o) { o = document.createElement('div'); o.id = 'bv-overlay'; o.className = 'bv-overlay'; document.body.appendChild(o); }
   var actief = document.activeElement && document.activeElement.id;
