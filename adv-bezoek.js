@@ -312,6 +312,10 @@ function bvVoorstelVraag() {
       BV.bezig = false;
       if (r.status === 200 && r.json.voorstel) {
         BV.voorstel = r.json.voorstel; BV.voorstelKeus = {}; BV.melding = null; bvProfielReset(true);
+        // Eerst het huidige profiel ophalen, dan pas één keer tekenen (geen late hertekening tijdens het controleren van het voorstel).
+        var klaar = BV.f.organisatie_id ? (BV.huidigProfiel = null, bvLaadHuidigProfiel(true)) : Promise.resolve();
+        klaar.then(function () { if (bvVensterActueel(venster)) bvTeken(); });
+        return;
       }
       else BV.melding = { soort: 'fout', tekst: r.json.error || 'Het voorstel kon nu niet worden gemaakt. Je verslag is ongewijzigd.' };
       bvTeken();
@@ -341,13 +345,15 @@ var BV_AARD = { feit: 'feit', indicatief: 'indicatief', observatie: 'observatie 
 // server uit het bronfragment las; bij meerdere gelijke kandidaten de eerste, bij tegenstrijdige getallen geen voorstel.
 // Huidig profiel van de gekozen relatie, voor de weergave 'vervangt de huidige waarde'. Bij een andere relatie opnieuw.
 function bvProfielReset(behoudOvername) { if (!BV) return; if (BV.f && !behoudOvername) { delete BV.f.matching_profiel; delete BV.f.matching_gezien; } BV.huidigProfiel = null; BV.profielVoor = null; Object.keys(BV.voorstelKeus || {}).forEach(function (k) { if (k.indexOf('p_') === 0) delete BV.voorstelKeus[k]; }); }
-function bvLaadHuidigProfiel() {
-  var venster = BV, id = BV.f.organisatie_id; if (!id || BV.profielVoor === id) return; BV.profielVoor = id;
-  bvApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id)).then(function (o) {
+// Timingfix 19-12-2026: bvLaadHuidigProfiel tekende het hele venster opnieuw zodra het profiel binnenkwam, ook midden in het aanvinken of scrollen van het
+// voorstel (en liet de test 'element is not attached' geven). Met stil=true wordt niet getekend; de aanroeper tekent zelf één keer, nadat het profiel er is.
+function bvLaadHuidigProfiel(stil) {
+  var venster = BV, id = BV.f.organisatie_id; if (!id || BV.profielVoor === id) return Promise.resolve(); BV.profielVoor = id;
+  return bvApi('GET', '/gebruikers/crm/organisaties/' + encodeURIComponent(id)).then(function (o) {
     if (!bvVensterActueel(venster) || BV.f.organisatie_id !== id) return;
     var org = o.status === 200 ? (o.json.organisatie || o.json) : null;
-    try { BV.huidigProfiel = org ? (JSON.parse(org.profiel_json || '{}') || {}) : { _fout: true }; } catch (e) { BV.huidigProfiel = {}; } bvTeken();
-  });
+    try { BV.huidigProfiel = org ? (JSON.parse(org.profiel_json || '{}') || {}) : { _fout: true }; } catch (e) { BV.huidigProfiel = {}; } if (!stil) bvTeken();
+  }).catch(function () { if (bvVensterActueel(venster) && BV.f.organisatie_id === id) { BV.huidigProfiel = { _fout: true }; if (!stil) bvTeken(); } });
 }
 function bvProfielVoorstellen(v) {
   var uit = [], g = (v && v.gegevens) || [];
