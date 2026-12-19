@@ -193,7 +193,7 @@ function fcPost(actie, b, ev) {
   wrApi('POST', '/mna/opdrachtfactuur/' + f.id + '/' + actie, b).then(function (r) {
     FC.bezig = false; if (!wrZelfdeSessie(tok) || FC.open !== f.id) return;
     if (r.status === 200 && r.json && r.json.verwijderd) { wrMeld('ok', 'Concept verwijderd.'); fcTerug(); return; }
-    if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = null; FC.idem = {}; wrMeld('ok', { indienen: 'Ingediend ter controle.', terugsturen: 'Teruggestuurd naar de maker.', definitief: 'Factuur ' + (FC.f.nummer || '') + ' is definitief. Download de pdf en verstuur die zelf.', crediteer: 'Creditnota gemaakt.', betaling: 'Vastgelegd.', verstuur: 'Tegengehouden en in het Testpostvak gezet (testmodus, er is niets echt verstuurd).' }[actie] || 'Opgeslagen.'); }
+    if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = null; FC.idem = {}; wrMeld('ok', { indienen: 'Ingediend ter controle.', terugsturen: 'Teruggestuurd naar de maker.', definitief: 'Factuur ' + (FC.f.nummer || '') + ' is definitief. Download de pdf en verstuur die zelf.', crediteer: 'Creditnota gemaakt.', betaling: 'Vastgelegd.', verstuur: (r.json.testpostvak === true ? 'Tegengehouden en in het Testpostvak gezet (testmodus, er is niets echt verstuurd).' : 'Tegengehouden (testmodus, er is niets echt verstuurd). Het Testpostvak kon het bericht niet opslaan.') }[actie] || 'Opgeslagen.'); }
     else { fcFout((r.json && r.json.error) || 'Dat lukte niet. Er is niets gewijzigd.'); return; }
     fcTeken();
   });
