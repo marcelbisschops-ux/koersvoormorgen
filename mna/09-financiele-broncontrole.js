@@ -303,7 +303,7 @@ function fbcVerwerkCorrectie(c,body,x){
     &&typeof d.opgeslagen_waarde==='string'&&d.opgeslagen_waarde===body.nieuwe_waarde.replace('.',',');
   if(geslaagd){
     c.opgeslagenWaarde=d.opgeslagen_waarde;
-    var lokaal=(S.code===c.code&&isVerkoper())?fbcWerkLokaalBij(c,actueel):'onbekend';
+    var lokaal=(S.code===c.code&&(isVerkoper()||isTussen()))?fbcWerkLokaalBij(c,actueel):'onbekend';
     if(FBC.correctie===c)FBC.correctie=null;
     if(!actueel)return Promise.resolve();
     FBC.melding={soort:'ok',html:'&#10003; Correctie vastgelegd: '+fbcVeldLabel(body.veld_id)+' van '+fbcBedrag(d.oude_waarde,true)+' naar '+fbcBedrag(body.nieuwe_waarde)
@@ -506,7 +506,9 @@ function finHerkomstHtml(label, vergrendeld) {
     : 'Aangeleverd door de verkoper op ' + dt(v.ingevoerd_op);
   var kleur = v.status === 'geverifieerd' ? 'var(--teal-dark)' : v.status === 'ingevoerd_door_adviseur' ? 'var(--gold-dark)' : 'var(--sub)';
   var h = '<div class="fin-herkomst" data-testid="fin-herkomst" data-status="' + esc(v.status) + '" style="font-size:10px;color:' + kleur + ';margin-top:2px">' + esc(tekst);
-  if (v.status !== 'geverifieerd' && !vergrendeld) {
+  // R-BFIN-FINANCIEEL-3: niet verifieerbaar zolang er onopgeslagen invoer is; de badge hoort bij de laatst opgeslagen waarde.
+  if (v.status !== 'geverifieerd' && !vergrendeld && typeof isDirty === 'function' && isDirty()) { h += ' <span data-testid="fin-verifieer-eerst-opslaan" style="color:var(--sub)">(sla eerst op om te verifiëren)</span>'; }
+  else if (v.status !== 'geverifieerd' && !vergrendeld) {
     var docs = (typeof DOCS !== 'undefined' && DOCS.financieel) ? DOCS.financieel.filter(function (d) { return d.id && !d.uploading; }) : [];
     var gekozen = FIN_BEWIJS[label] || '';
     h += ' <select data-testid="fin-bewijs" data-label="' + esc(label) + '" onchange="FIN_BEWIJS[this.getAttribute(\'data-label\')]=this.value" style="font-size:10px;padding:1px 4px;margin-left:4px"><option value="">zonder bewijsstuk</option>'
@@ -520,6 +522,9 @@ function finVerifieer(btn) {
   var code = S.code, ent = finEntiteit(), label = btn.getAttribute('data-label');
   var gezien = FIN_HERKOMST && FIN_HERKOMST[label] ? FIN_HERKOMST[label].huidige_waarde : null; // de waarde waarop de adviseur de herkomst zag
   if (gezien === null || gezien === undefined) { alert('De herkomst is nog niet geladen. Probeer het zo opnieuw.'); return; }
+  // De zichtbare waarde moet exact de waarde zijn waarop de herkomst is gebaseerd (opgeslagen, geen lopende wijziging).
+  var veldEl = btn.closest ? (btn.closest('.f') || btn.parentNode).querySelector('input[id^="df_"]') : null;
+  if ((typeof isDirty === 'function' && isDirty()) || (veldEl && String(veldInvoer(veldEl)).trim() !== String(gezien).trim())) { alert('De getoonde waarde is nog niet opgeslagen of wijkt af van de laatst vastgelegde waarde. Sla eerst op en verifieer daarna.'); return; }
   var sel = btn.parentNode.querySelector('select[data-testid="fin-bewijs"]');
   var bewijs = (sel && sel.value) || FIN_BEWIJS[label] || '';
   btn.disabled = true;
