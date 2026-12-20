@@ -5984,6 +5984,7 @@ async function renderCockpitTab(el) {
   if (activeTab !== 'cockpit' || startToken !== cockpitToken) return;
   var wacht = 60000;
   if (!d) {
+    cockpitLaatste = null; if (cockpitVerval) { clearTimeout(cockpitVerval); cockpitVerval = null; }
     el.innerHTML = '<div style="color:var(--red);font-size:13px;padding:1rem">' + esc(fout) + '</div>';
   } else {
     var act = d.actualiteit || { status: 'onbekend' };
