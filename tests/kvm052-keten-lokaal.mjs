@@ -14,7 +14,7 @@ const ts = Date.now();
 let goed = 0, mis = 0; const ck = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' (' + String(x).slice(0, 400) + ')')); ok ? goed++ : mis++; };
 const api = async (m, p, o = {}) => { const r = await fetch(L + p, { method: m, headers: { 'Content-Type': 'application/json', ...(o.admin ? { 'x-admin-key': A } : {}), ...(o.headers || {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); let j = {}; try { j = await r.json(); } catch (e) {} return { status: r.status, json: j }; };
 const server = spawn(process.execPath, ['tests/statische-server.mjs', String(POORT)], { cwd: ROOT, stdio: 'ignore' });
-const browser = await chromium.launch(); let extern = [], fouten = [];
+const browser = await chromium.launch(); let extern = [], fouten = [], ontvangen = null;
 const nieuwePagina = async (opt = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...opt }), p = await ctx.newPage();
   p.on('pageerror', (e) => fouten.push(String(e))); p.setDefaultTimeout(20000); p.on('dialog', (d) => d.accept());
@@ -65,6 +65,19 @@ try {
   await mob.fill('#l-code', T); await mob.click('#l-btn'); await mob.waitForFunction(() => typeof S !== 'undefined' && S.screen === 'begeleider', null, { timeout: 30000 });
   await mob.waitForFunction(() => typeof KD !== 'undefined' && KD.data && typeof kdOpen === 'function'); await mob.evaluate(() => kdOpen('bg-tab-longlist')); await mob.locator('[data-kd-open]').first().click();
   await mob.locator('select[id^="kd-kopertype-"]').waitFor(); ck('mobiel: keuzelijst zichtbaar zonder horizontale scroll', await mob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  // Waarderingsscherm: keuzevelden en vergelijkingstabel; de AI-route zelf wordt met een vast antwoord nagebootst (lokaal is er geen AI-sleutel).
+  await p.context().route(/\/mna\/waardering\/genereer/, async (r) => { const b = JSON.parse(r.request().postData() || '{}'); ontvangen = b; await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': FE }, body: JSON.stringify({ ok: true, waardering: { multiple_laag: 3.5, multiple_midden: 4, multiple_hoog: 4.5, waarde_laag: 1750000, waarde_midden: 2000000, waarde_hoog: 2250000 }, sanity_check: { waarschuwingen: [], factorcorrectie: 0.5, factoren_toegepast: [{ factor: 'kopertype', keuze: 'strategisch', effect: 0.5 }], factoren_niet_vastgesteld: [{ factor: 'digitale_volwassenheid', keuze: 'laag' }] }, benchmark_bronnen: [], kopertype_vergelijking: [{ kopertype: 'onbekend', eind_multiple: 4, waarde_midden: 2000000, vastgesteld: true }, { kopertype: 'strategisch', eind_multiple: 4.5, waarde_midden: 2250000, vastgesteld: true }, { kopertype: 'financieel', eind_multiple: 4, waarde_midden: 2000000, vastgesteld: false }] }) }); });
+  await p.evaluate(() => { S.screen = 'waardering'; renderApp(); bindAll(); });
+  const wk = p.locator('#w-kopertype'), wd = p.locator('#w-digivol');
+  if (await wk.count()) {
+    ck('waarderingsscherm toont kopertype en digitale volwassenheid', await wk.locator('option').count() === 5 && await wd.locator('option').count() === 4);
+    await wk.selectOption('strategisch'); await wd.selectOption('laag'); await p.waitForTimeout(1500); // een tussentijdse verversing mag de keuze niet wissen await p.locator('#w-ai2-btn').click(); await p.locator('#kennisname-ok').click(); await p.locator('#w-ai2-out table').waitFor();
+    ck('gekozen waarden gaan als factor_keuze mee', ontvangen && ontvangen.factor_keuze && ontvangen.factor_keuze.kopertype === 'strategisch' && ontvangen.factor_keuze.digitale_volwassenheid === 'laag', JSON.stringify(ontvangen));
+    const tt = await p.locator('#w-ai2-out').innerText();
+    ck('vergelijkingstabel en factorregels zichtbaar', /Strategisch[\s\S]*4,5x|Strategisch[\s\S]*4\.5x/.test(tt) && /nog geen factorwaarde vastgesteld/.test(tt) && /Geen correctie toegepast voor/.test(tt), tt.slice(0, 300));
+    await p.locator('#w-kopertype').selectOption(''); await p.locator('#w-digivol').selectOption(''); await p.locator('#w-ai2-btn').click(); await p.waitForTimeout(600);
+    ck('zonder keuze wordt geen factor_keuze meegestuurd', ontvangen && ontvangen.factor_keuze === undefined, JSON.stringify(ontvangen));
+  } else ck('waarderingsscherm bereikbaar met keuzevelden', false, 'geen #w-kopertype (scherm of sectie niet gerenderd)');
   await api('POST', '/admin/delete/mna/' + V, { admin: true });
   ck('geen paginafouten', fouten.length === 0, fouten.join(' | ')); ck('geen verzoek buiten de lokale omgeving', extern.length === 0, [...new Set(extern)].join(' '));
 } catch (e) { ck('keten', false, e && e.stack); for (const c of browser.contexts()) for (const x of c.pages()) console.log('SCHERM: ' + (await x.locator('body').innerText().catch(() => '-')).replace(/\s+/g, ' ').slice(0, 400)); }

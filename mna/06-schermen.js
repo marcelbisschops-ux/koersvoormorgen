@@ -2069,6 +2069,8 @@ function bindAll(){
   });
   // AI-waardering second opinion — onafhankelijke AI-multiple/range, los van de rekenkern hierboven.
   // KVM-052 D4: kopertype en digitale volwassenheid zijn optioneel; leeg = onbekend = geen correctie (nooit gokken).
+  // Een verversing van het scherm mag een gemaakte keuze niet wissen: de keuze staat ook in S._wFactor.
+  ['w-kopertype','w-digivol'].forEach(function(id){var el=ge(id);if(el)el.addEventListener('change',function(){S._wFactor=S._wFactor||{};S._wFactor[id==='w-kopertype'?'kopertype':'digivol']=el.value;});});
   function wFactorBody(){
     var kt=(ge('w-kopertype')||{}).value||'',dv=(ge('w-digivol')||{}).value||'',b={code:S.code};
     if(kt||dv){b.factor_keuze={};if(kt)b.factor_keuze.kopertype=kt;if(dv)b.factor_keuze.digitale_volwassenheid=dv;}
@@ -2097,6 +2099,13 @@ function bindAll(){
       }
       if(sc2.factoren_toegepast&&sc2.factoren_toegepast.length){html2+='<div style="font-size:12px;color:var(--muted);margin-bottom:.75rem">Correctie op de multiple door vastgestelde factoren: '+esc(String(sc2.factorcorrectie))+' (toegepast: '+esc(sc2.factoren_toegepast.map(function(f){return f.factor+' = '+f.keuze+' ('+(f.effect>0?'+':'')+f.effect+')';}).join(', '))+').</div>';}
       if(sc2.factoren_niet_vastgesteld&&sc2.factoren_niet_vastgesteld.length){html2+='<div style="font-size:12px;color:var(--muted);margin-bottom:.75rem">Geen correctie toegepast voor: '+esc(sc2.factoren_niet_vastgesteld.map(function(f){return f.factor+' = '+f.keuze;}).join(', '))+' (waarde voor deze keuze is nog niet vastgesteld).</div>';}
+      if(rd2.kopertype_vergelijking&&rd2.kopertype_vergelijking.length){
+        var ktNamen={onbekend:'Onbekend (geen correctie)',strategisch:'Strategisch',financieel:'Financieel',particulier:'Particulier',management_buy_in:'Management buy-in'};
+        html2+='<div style="margin-bottom:.85rem"><div style="font-size:11px;font-weight:600;color:var(--muted);margin-bottom:.35rem">Vergelijking per kopertype (zelfde berekening, alleen het kopertype verschilt)</div>'
+          +'<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--border)">Kopertype</th><th style="text-align:right;padding:4px 8px;border-bottom:1px solid var(--border)">Multiple</th><th style="text-align:right;padding:4px 8px;border-bottom:1px solid var(--border)">Waarde (midden)</th><th style="text-align:left;padding:4px 8px;border-bottom:1px solid var(--border)">Status</th></tr></thead><tbody>'
+          +rd2.kopertype_vergelijking.map(function(r){return '<tr><td style="padding:4px 8px">'+esc(ktNamen[r.kopertype]||r.kopertype)+'</td><td style="padding:4px 8px;text-align:right;font-family:IBM Plex Mono,monospace">'+esc(String(r.eind_multiple))+'x</td><td style="padding:4px 8px;text-align:right;font-family:IBM Plex Mono,monospace">'+fmtGeld(r.waarde_midden)+'</td><td style="padding:4px 8px;color:var(--muted)">'+(r.vastgesteld?(r.kopertype==='onbekend'?'basis':'factor vastgesteld'):'nog geen factorwaarde vastgesteld, geen verschil')+'</td></tr>';}).join('')
+          +'</tbody></table></div>';
+      }
       html2+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:.75rem">'
         +'<div style="background:var(--card);border-radius:var(--r);padding:.75rem;text-align:center"><div style="font-size:10px;color:var(--muted);margin-bottom:.2rem">Laag</div><div style="font-family:IBM Plex Mono,monospace;font-size:13px;font-weight:600">'+fmtGeld(w2.range_laag||0)+'</div></div>'
         +'<div style="background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r);padding:.75rem;text-align:center"><div style="font-size:10px;color:var(--gold-dark);margin-bottom:.2rem">Midden</div><div style="font-family:IBM Plex Mono,monospace;font-size:14px;font-weight:600;color:var(--gold-dark)">'+fmtGeld(w2.range_midden||0)+'</div></div>'
