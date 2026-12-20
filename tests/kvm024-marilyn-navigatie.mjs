@@ -152,7 +152,7 @@ const OUD = [
   ['t-waardering', 'waardering', false], ['t-waarderingsmodel', 'waarderingsmodel', false], ['t-templates', 'templates', false], ['t-testcentrum', 'testcentrum', true], // KVM-055, GO Marcel 16-12-2026
  
   ['t-sectoren', 'sectoren', true], ['t-geb', 'gebruikers', true], ['t-kantoren', 'kantoren', true], ['t-tarieven', 'tarieven', true],
-  ['t-facturatie', 'facturatie', true], ['t-veiligheid', 'veiligheid', true], ['t-matching', 'matching', true], ['t-sourcing', 'sourcing', true],
+  ['t-facturatie', 'facturatie', true], ['t-veiligheid', 'veiligheid', true], ['t-cockpit', 'cockpit', true], ['t-matching', 'matching', true], ['t-sourcing', 'sourcing', true],
   ['t-pool', 'pool', true], ['t-agenda', 'agenda', true], ['t-postvak', 'postvak', true],
 ];
 // Besluit Marcel 26-11-2026 (MASTER KVM-024): groep → onderdelen (labels uit het besluit; samengestelde onderdelen als kopje).
@@ -160,7 +160,7 @@ const BESLUIT = {
   commercie: ['leads', 'callbacks', 'proef', 'scans', 'rapporten'],
   operatie: ['mna', 'matching', 'sourcing', 'pool', 'docs', 'agenda', 'postvak'],
   financien: ['tarieven', 'facturatie'],
-  beheer: ['kantoren', 'gebruikers', 'waarderingsmodel', 'waardering', 'benchmarks', 'sectoren', 'templates', 'testcentrum', 'veiligheid'],
+  beheer: ['kantoren', 'gebruikers', 'waarderingsmodel', 'waardering', 'benchmarks', 'sectoren', 'templates', 'testcentrum', 'cockpit', 'veiligheid'],
 };
 
 export async function draaiKvm024Checks(root) {

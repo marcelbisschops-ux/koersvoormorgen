@@ -458,6 +458,7 @@ var MENU_GROEPEN=[
       {tab:'sectoren',btn:'t-sectoren',label:'Sectoren',sa:true}]},
     {tab:'templates',btn:'t-templates',label:'Templates'},
     {tab:'testcentrum',btn:'t-testcentrum',label:'Testcentrum',sa:true},
+    {tab:'cockpit',btn:'t-cockpit',label:'Cockpit',sa:true},
     {tab:'veiligheid',btn:'t-veiligheid',label:'Veiligheid',sa:true}]}
 ];
 // Platte lijst van alle zichtbare onderdelen (kopjes uitgevouwen), met hun groep.
@@ -596,6 +597,7 @@ function renderTab(){
   else if(activeTab==='tarieven')renderTarievenTab(el);
   else if(activeTab==='facturatie')renderFacturatieTab(el);
   else if(activeTab==='testcentrum')renderTestcentrumTab(el);
+  else if(activeTab==='cockpit')renderCockpitTab(el);
   else if(activeTab==='veiligheid')renderVeiligheidTab(el);
   else if(activeTab==='matching')renderMatchingTab(el);
   else if(activeTab==='sourcing')renderSourcingTab(el);
@@ -5915,6 +5917,49 @@ function koppelBeheertoegang() {
     if (!email) return melding('Vul hierboven je e-mailadres in.');
     bevestig(email, document.getElementById('bt-bev-code-los').value, function(t){ melding(t); }).catch(function(){ melding('Verbindingsfout. Probeer het opnieuw.'); });
   });
+}
+
+// KVM-081 (V-055): owner-cockpit. Toont uitsluitend wat de Regie Engine als afgeleide snapshot (bron: MASTER, engine) naar de Worker heeft geduwd; de
+// Worker bepaalt de actualiteit. Groen alleen bij een actuele snapshot en bewezen LIVE-aantallen; verouderd of onbekend wordt nooit groen getoond.
+async function renderCockpitTab(el) {
+  el.innerHTML = '<div style="padding:1rem;color:var(--muted);font-size:13px">Laden...</div>';
+  var d = null, fout = '';
+  try {
+    var r = await fetch(WORKER + '/mna/admin/cockpit/snapshot', { headers: { 'x-admin-key': adminKey } });
+    d = await r.json().catch(function(){ return null; });
+    if (!r.ok || !d || d.ok !== true) { fout = (r.status === 401 || r.status === 403) ? 'Geen toegang (alleen de eigenaar).' : 'De cockpitgegevens zijn nu niet beschikbaar.'; d = null; }
+  } catch (e) { fout = 'De cockpitgegevens zijn nu niet beschikbaar.'; }
+  if (activeTab !== 'cockpit') return;
+  if (!d) { el.innerHTML = '<div style="color:var(--red);font-size:13px;padding:1rem">' + esc(fout) + '</div>'; return; }
+  var snap = d.snapshot, act = d.actualiteit || { status: 'onbekend' };
+  var kleur = act.status === 'actueel' ? '#15803d' : (act.status === 'verouderd' ? '#b45309' : '#6b7280');
+  var statusTekst = act.status === 'actueel' ? 'Actueel (' + act.leeftijd_min + ' min geleden bijgewerkt)' : (act.status === 'verouderd' ? 'Verouderd (' + act.leeftijd_min + ' min geleden); cijfers niet meer als actueel beschouwen' : 'Nog geen gegevens ontvangen');
+  var h = '<div style="padding:1rem">'
+    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem"><h2 style="margin:0;font-size:1.2rem">Cockpit</h2>'
+    + '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + kleur + ';color:' + kleur + '">' + esc(statusTekst) + '</span></div>';
+  if (!snap) { el.innerHTML = h + '<div style="font-size:13px;color:var(--muted)">De Regie Engine heeft nog geen snapshot aangeleverd.</div></div>'; return; }
+  function kaart(titel, inhoud) { return '<div style="background:var(--card,#fff);border:1px solid var(--border,#d9e2ec);border-radius:10px;padding:.9rem 1.1rem;min-width:260px;flex:1">'
+    + '<div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem">' + titel + '</div>' + inhoud + '</div>'; }
+  var kaarten = '';
+  var m = snap.master;
+  if (m && m.per_categorie) {
+    var rijen = m.per_categorie.map(function(c){
+      var live = c.fases['LIVE / afgerond'] || 0, pct = c.totaal ? Math.round(100 * live / c.totaal) : 0;
+      var balkKleur = act.status === 'actueel' ? '#15803d' : '#9ca3af';
+      return '<div style="margin-bottom:.6rem"><div style="display:flex;justify-content:space-between;font-size:12px"><strong>' + esc(c.categorie) + '</strong><span>' + live + ' van ' + c.totaal + ' LIVE</span></div>'
+        + '<div style="height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden"><div style="height:8px;width:' + pct + '%;background:' + balkKleur + '"></div></div>'
+        + '<div style="font-size:11px;color:var(--muted);margin-top:2px">In ontwikkeling ' + (c.fases['In ontwikkeling']||0) + ' &middot; gebouwd ' + (c.fases['Gebouwd']||0) + ' &middot; gereed voor release ' + (c.fases['Gereed voor release']||0) + ' &middot; geblokkeerd ' + (c.fases['Geblokkeerd']||0) + '</div></div>';
+    }).join('');
+    kaarten += kaart('Voortgang per categorie', rijen + '<div style="font-size:11px;color:var(--muted)">Bron: ' + esc(m.bron || 'MASTER') + '. LIVE betekent in productie en gecontroleerd.</div>');
+  } else { kaarten += kaart('Voortgang per categorie', '<div style="font-size:13px;color:var(--muted)">Onbekend: de MASTER-telling is niet aangeleverd.</div>'); }
+  var b = snap.budget;
+  var eur = function(v){ return v === null || v === undefined ? 'onbekend' : '$' + Number(v).toFixed(2); };
+  kaarten += kaart('Budget (AI-uitvoering)', b ? '<div style="font-size:13px;line-height:1.8">Werkelijk totaal: <strong>' + eur(b.werkelijk_totaal_usd) + '</strong><br>Werkelijk vandaag: ' + eur(b.werkelijk_dag_usd) + '<br>Gereserveerd (lopend): ' + eur(b.gereserveerd_usd) + '<br>Beschikbaar vandaag: ' + eur(b.beschikbaar_dag_usd) + '</div>' : '<div style="font-size:13px;color:var(--muted)">Onbekend.</div>');
+  var en = snap.engine;
+  kaarten += kaart('Regie Engine', en ? '<div style="font-size:13px;line-height:1.8">Openstaande opdrachten: <strong>' + (en.open === null ? 'onbekend' : en.open) + '</strong><br>Actieve alarmen: <strong style="color:' + (en.alarmen ? '#b91c1c' : 'inherit') + '">' + (en.alarmen === null ? 'onbekend' : en.alarmen) + '</strong><br>Export ' + (en.export_stale ? '<span style="color:#b45309">verouderd</span>' : 'actueel') + '</div>' : '<div style="font-size:13px;color:var(--muted)">Onbekend.</div>');
+  h += '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:stretch">' + kaarten + '</div>'
+    + '<div style="font-size:11px;color:var(--muted);margin-top:1rem">Dit is een afgeleide weergave van de MASTER en de Regie Engine, alleen zichtbaar voor de eigenaar. Gemini-onderzoeksvoorstellen worden hier pas getoond zodra die koppeling aantoonbaar is vastgesteld.</div></div>';
+  el.innerHTML = h;
 }
 
 async function renderVeiligheidTab(el) {
