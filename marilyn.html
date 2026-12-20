@@ -120,6 +120,25 @@ tr:hover td{background:rgba(61,107,99,.04)}
 .dash-regel strong.dash-actie{color:var(--gold-dark)}
 .dash-leeg{font-size:12px;color:var(--muted);padding:6px .25rem}
 @media(max-width:900px){.mar-layout{grid-template-columns:1fr;gap:1rem}.mar-nav{position:static}.dash-tegels{grid-template-columns:1fr}}
+/* V065 — beheerwerkruimte gebruikt de beschikbare breedte, uitsluitend trajecttabel aangepast. */
+html[data-portaal="marilyn"] .wrap,
+html[data-ui="2"][data-portaal="marilyn"] body:not(.mt-shell-aan) .wrap{width:100%;max-width:none;padding:clamp(16px,1.5vw,28px)}
+.mar-layout{grid-template-columns:220px minmax(0,1fr);gap:20px}
+@media(max-width:900px){.mar-layout{grid-template-columns:minmax(0,1fr);gap:1rem}}
+.mna-table-wrap{min-width:0;max-width:100%;overflow:hidden}
+.mna-table-scroll{max-width:100%;overflow-x:auto}
+.mna-table-scroll:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+.mna-traject-tabel{table-layout:fixed;width:100%;min-width:1120px}
+.mna-traject-tabel th,.mna-traject-tabel td{padding:9px 8px;word-break:normal;overflow-wrap:normal}
+.mna-traject-tabel th{white-space:normal;resize:none;overflow:visible;min-width:0;letter-spacing:.04em}
+.mna-traject-tabel th:after{display:none}
+.mna-traject-tabel td{vertical-align:middle}
+.mna-traject-tabel td:nth-child(2),.mna-traject-tabel td:nth-child(7),.mna-traject-tabel td:nth-child(8){overflow-wrap:anywhere}
+.mna-traject-tabel .tag{white-space:nowrap;max-width:100%;padding:2px 5px}
+.mna-traject-tabel .code-chip{white-space:nowrap;padding:2px 5px;max-width:100%}
+.mna-traject-tabel .copy-btn{margin-left:3px}
+.mna-traject-tabel .mna-acties{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mna-traject-tabel .mna-acties>button,.mna-traject-tabel .mna-acties>span{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1502,7 +1521,7 @@ function mnaPast(t){
 }
 // MNA TAB
 function renderMnaTab(el){
-  var html='<div class="table-wrap"><div class="table-hdr"><div class="table-title">M&amp;A Trajecten</div>'
+  var html='<div class="table-wrap mna-table-wrap"><div class="table-hdr"><div class="table-title">M&amp;A Trajecten</div>'
     +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
     +'<input type="search" id="mna-zoek" aria-label="Zoek op klant, adviseur of kantoor" title="Zoek op klant, adviseur of kantoor" value="'+esc(mnaFilter.zoek)+'" style="width:190px;font-size:12px;padding:6px 9px">'
     +'<select id="mna-soort" aria-label="Soort traject" style="width:auto;font-size:12px;padding:6px 9px">'+[['','Alle trajecten'],['eigen','Eigen trajecten'],['extern','Andere adviseurs'],['test','Testgegevens']].map(function(o){return '<option value="'+o[0]+'"'+(mnaFilter.soort===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'
@@ -1513,7 +1532,7 @@ function renderMnaTab(el){
   if(!mnaList.length){
     html+='<div class="empty">Geen trajecten.</div>';
   } else {
-    html+='<table><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-mna" title="Alles"></th><th>Klant</th><th>Type</th><th>Status</th><th>Verkoperscode</th><th>Koperscode</th><th>Koper</th><th>Adviseur en kantoor</th><th>Aangemaakt en laatste activiteit</th><th>Acties</th></tr></thead><tbody>';
+    html+='<div class="mna-table-scroll" tabindex="0" role="region" aria-label="M&amp;A-trajecten: tabel horizontaal schuifbaar indien nodig"><table class="mna-traject-tabel"><colgroup><col style="width:34px"><col style="width:148px"><col style="width:70px"><col style="width:123px"><col style="width:96px"><col style="width:96px"><col style="width:94px"><col style="width:170px"><col style="width:120px"><col style="width:169px"></colgroup><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-mna" title="Alles"></th><th>Klant</th><th>Type</th><th>Status</th><th>Verkoperscode</th><th>Koperscode</th><th>Koper</th><th>Adviseur en kantoor</th><th>Aangemaakt en laatste activiteit</th><th>Acties</th></tr></thead><tbody>';
     mnaList.forEach(function(t,i){
       var beh=t.beheer||{};
       // ACCEPT-007: verwijzing (geen code) voor het gevolgenvenster bij een traject van een andere adviseur.
@@ -1552,7 +1571,7 @@ function renderMnaTab(el){
         +'</div></td>'
         +'<td class="mono" style="font-size:11px">'+formatDate(t.created_at)+(beh.laatste_activiteit?'<div style="color:var(--muted);font-size:10px" title="Laatste activiteit">Laatst: '+formatDate(beh.laatste_activiteit)+'</div>':'')+'</td>'
         +(behRef?'<td><button class="btn-ghost btn-beheer-ext" data-ref="'+esc(behRef)+'" style="font-size:11px;padding:4px 10px;color:var(--red);border-color:var(--red);white-space:nowrap" title="'+esc(beh.uitleg||'')+'">Beheer en verwijderen</button><div style="font-size:10px;color:var(--muted);margin-top:4px;max-width:200px;line-height:1.4">'+esc(beh.mag?'Verwijderen kan. ':'')+esc(beh.uitleg||'')+'</div><span title="Afgeschermd — traject van externe adviseur" style="font-size:10px;color:var(--muted)">&#128274; Wis data, export en inhoud afgeschermd</span></td></tr>'
-        :'<td style="white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap">'
+        :'<td><div class="mna-acties">'
         +(t.inhoud_afgeschermd
           ?'<span class="btn-ghost" style="font-size:11px;padding:3px 10px;opacity:.5;cursor:not-allowed" title="Afgeschermd — traject van externe adviseur">&#128231; Begeleider</span>'
           :'<button class="btn btn-uitnodigen" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" data-tcode="'+esc(t.tussen_code||'')+'" style="font-size:11px;padding:3px 10px;background:var(--info)">&#128231; Begeleider</button>')
@@ -1580,9 +1599,9 @@ function renderMnaTab(el){
           +'<button class="btn-ghost btn-wis-data" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--red);border-color:var(--red)" title="Data wissen (traject blijft)">&#129529; Wis data</button>'
           +'<button class="btn-ghost btn-koppel-geb" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px" title="Koppel dit traject aan een adviseursaccount, zodat die het via adv.html ziet">&#128279; Koppel</button>'
           +'<button class="btn-red btn-del-mna" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:13px;padding:3px 8px;color:var(--red)" title="Traject permanent verwijderen">&#128465;</button>')
-        +'</td></tr>');
+        +'</div></td></tr>');
     });
-    html+='</tbody></table>';
+    html+='</tbody></table></div>';
   }
   html+='</div>';
   html+=kmSectionHtml();
