@@ -5939,7 +5939,7 @@ function cockpitOpnieuw() { if (cockpitEl && activeTab === 'cockpit') { cockpitV
 function tekenCockpit(el, d, act) {
   var snap = d.snapshot;
   var kleur = act.status === 'actueel' ? '#15803d' : (act.status === 'verouderd' ? '#b45309' : '#6b7280');
-  var statusTekst = act.status === 'actueel' ? 'Actueel (' + act.leeftijd_min + ' min geleden bijgewerkt)' : (act.status === 'verouderd' ? 'Verouderd (' + act.leeftijd_min + ' min geleden); cijfers niet meer als actueel beschouwen' : 'Nog geen gegevens ontvangen');
+  var statusTekst = act.status === 'actueel' ? 'Actueel (' + act.leeftijd_min + ' min geleden bijgewerkt)' : (act.status === 'verouderd' ? 'Verouderd (' + act.leeftijd_min + ' min geleden); cijfers niet meer als actueel beschouwen' : (snap ? 'Tijdstip van de laatste update onbekend; cijfers niet als actueel beschouwen' : 'Nog geen gegevens ontvangen'));
   var h = '<div style="padding:1rem">'
     + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem"><h2 style="margin:0;font-size:1.2rem">Cockpit</h2>'
     + '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + kleur + ';color:' + kleur + '">' + esc(statusTekst) + '</span></div>';
