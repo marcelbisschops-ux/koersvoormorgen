@@ -5952,7 +5952,7 @@ function tekenCockpit(el, d, act) {
     var rijen = m.per_categorie.map(function(c){
       var live = c.fases['LIVE / afgerond'] || 0;
       if (!(c.totaal >= 0 && live <= c.totaal)) return '';
-      var pct = c.totaal ? Math.round(100 * live / c.totaal) : 0;
+      var pct = c.totaal ? (live === c.totaal ? 100 : Math.min(99, Math.floor(100 * live / c.totaal))) : 0;
       var balkKleur = act.status === 'actueel' ? '#15803d' : '#9ca3af';
       return '<div style="margin-bottom:.6rem"><div style="display:flex;justify-content:space-between;font-size:12px"><strong>' + esc(c.categorie) + '</strong><span>' + live + ' van ' + c.totaal + ' LIVE</span></div>'
         + '<div style="height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden"><div style="height:8px;width:' + pct + '%;background:' + balkKleur + '"></div></div>'
