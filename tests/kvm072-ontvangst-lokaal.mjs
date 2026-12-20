@@ -38,7 +38,7 @@ try {
     const info = aanvragen.filter((a) => a.url.endsWith('/mna/doclink'));
     ck('ontvangstpagina ' + naam + ': informatie via POST met token in de body, niet in de URL', info.length > 0 && info.every((a) => a.methode === 'POST' && a.body.includes(TOKEN) && !a.url.includes(TOKEN)), info);
     ck('ontvangstpagina ' + naam + ': afwijkende servertekst wordt niet als HTML uitgevoerd', (await p.evaluate(() => window.__xss)) === undefined && tekst.includes('<img src=x'), tekst.slice(0, 160));
-    ck('ontvangstpagina ' + naam + ': noemt het exacte vervaltijdstip', /12 januari 2027 om \d{2}:\d{2}/.test(tekst), tekst.slice(0, 260));
+    ck('ontvangstpagina ' + naam + ': noemt het exacte vervaltijdstip', /12 januari 2027 om 09:00 \(Nederlandse tijd\)/.test(tekst), tekst.slice(0, 260));
     ck('ontvangstpagina ' + naam + ': geen horizontale scroll', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     ck('ontvangstpagina ' + naam + ': referrerbeleid staat vóór het eerste script', await p.evaluate(() => { const h = [...document.head.children]; const i = h.findIndex((e) => e.tagName === 'META' && e.name === 'referrer'); const j = h.findIndex((e) => e.tagName === 'SCRIPT'); return i >= 0 && i < j; }));
     // Beheeroverzicht: knoppen per status, geen HTML-uitvoering
