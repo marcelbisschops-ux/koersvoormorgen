@@ -96,6 +96,10 @@ function kdLonglistHtml(d, ks) {
   });
   return h + '</tbody></table></div>';
 }
+var KD_KOPERTYPEN = [['', 'Onbekend'], ['strategisch', 'Strategisch'], ['financieel', 'Financieel'], ['particulier', 'Particulier'], ['management_buy_in', 'Management buy-in']];
+function kdKopertypeOpties(huidig) {
+  return KD_KOPERTYPEN.map(function (o) { return '<option value="' + o[0] + '"' + ((huidig || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+}
 function kdDetailHtml(k) {
   var h = '<div class="kd-detail-grid"><div><div class="kd-sub">Waarom deze score</div><table class="kd-uitleg"><tr><th>Criterium</th><th>Gewicht</th><th>Score</th><th>Bijdrage</th></tr>';
   (k.score_uitleg || []).forEach(function (r) { h += '<tr><td>' + kdEsc(r.criterium) + '</td><td>' + r.gewicht + '%</td><td>' + (r.score === null ? '<span class="kd-sub">onbekend</span>' : r.score) + '</td><td>' + (r.bijdrage === null ? '–' : r.bijdrage) + '</td></tr>'; });
@@ -103,7 +107,10 @@ function kdDetailHtml(k) {
   h += '<div><div class="kd-sub">Contact</div><div>' + kdEsc(k.contact_naam || '–') + (k.email ? ' · ' + kdEsc(k.email) : '') + '</div>'
     + '<label class="kd-sub" for="kd-advies-' + kdEsc(k.id) + '" style="display:block;margin-top:.5rem">Advies aan de opdrachtgever</label>'
     + '<textarea id="kd-advies-' + kdEsc(k.id) + '" rows="3" maxlength="1000">' + kdEsc(k.advies || '') + '</textarea>'
-    + '<button type="button" class="btn-ghost btn-sm" data-kd-advies="' + kdEsc(k.id) + '">Advies opslaan</button>';
+    + '<button type="button" class="btn-ghost btn-sm" data-kd-advies="' + kdEsc(k.id) + '">Advies opslaan</button>'
+    + '<label class="kd-sub" for="kd-kopertype-' + kdEsc(k.id) + '" style="display:block;margin-top:.75rem">Kopertype (voor de waardering; onbekend = geen correctie)</label>'
+    + '<select id="kd-kopertype-' + kdEsc(k.id) + '">' + kdKopertypeOpties(KD.kopertypeKeuze && KD.kopertypeKeuze[k.id] !== undefined ? KD.kopertypeKeuze[k.id] : k.kopertype) + '</select> '
+    + '<button type="button" class="btn-ghost btn-sm" data-kd-kopertype="' + kdEsc(k.id) + '">Kopertype opslaan</button>';
   var U = { verzonden: 'verzonden', mislukt: 'mislukt (niet verzonden, opnieuw mogelijk)', bezig: 'bezig met verzenden', onzeker: 'uitkomst onzeker (mogelijk bezorgd; niet automatisch opnieuw)' }, R = { interesse: 'interesse', geen_interesse: 'geen interesse', nda_gegevens: 'ondertekenaar doorgegeven', bezwaar: 'bezwaar: niet meer benaderen, contactgegevens verwijderd' };
   if (k.uitnodigingen && k.uitnodigingen.length) h += '<div class="kd-sub" style="margin-top:.6rem">Verstuurd via beveiligde link</div><ul class="kd-hist">' + k.uitnodigingen.map(function (u) {
     return '<li><b>' + (u.soort === 'im' ? 'Informatiememorandum' : u.soort === 'nda' ? 'NDA-uitnodiging' : 'Teaser') + '</b> ' + kdEsc(U[u.status] || u.status) + (u.verzonden_op ? ' ' + kdEsc(kdDatum(u.verzonden_op)) : '') + (u.herinneringen ? ' · ' + u.herinneringen + ' herinnering(en)' : '')
@@ -262,6 +269,12 @@ function kdKlik(e) {
     });
     return;
   }
+  if ((a = t.getAttribute('data-kd-kopertype'))) {
+    var kt = kdKandidaat(a); var sel = document.getElementById('kd-kopertype-' + a); if (!kt || !sel) return;
+    KD.bezig = true; t.disabled = true;
+    kdApi('POST', '/mna/kandidaten/bijwerken', { kandidaat_id: kt.id, rev: kt.rev, kopertype: sel.value || 'onbekend' }).then(function (r) { if (r.status === 200 && KD.kopertypeKeuze) delete KD.kopertypeKeuze[kt.id]; kdNa(r, 'Kopertype opgeslagen.'); });
+    return;
+  }
   if ((a = t.getAttribute('data-kd-besluit'))) {
     var kb = kdKandidaat(t.getAttribute('data-kd-id')); if (!kb) return;
     var uitk = a, reden = (document.getElementById('kd-reden-' + kb.id) || {}).value || '';
@@ -385,6 +398,8 @@ function kdMount() {
   plek.id = 'kd-plek'; plek.className = kdRolBegeleider() ? 'panel kd-plek' : 'kd-plek'; plek.hidden = true;
   anker.parentNode.insertBefore(plek, anker.nextSibling);
   plek.addEventListener('click', kdKlik); plek.addEventListener('submit', kdSubmit);
+  // Een tussentijdse verversing van het paneel mag een nog niet opgeslagen kopertypekeuze niet wissen.
+  plek.addEventListener('change', function (e) { var el = e.target; if (el && el.id && el.id.indexOf('kd-kopertype-') === 0) { KD.kopertypeKeuze = KD.kopertypeKeuze || {}; KD.kopertypeKeuze[el.id.slice('kd-kopertype-'.length)] = el.value; } });
   if (KD.code !== S.code) { KD = { data: null, code: S.code, tab: 'longlist', open: {}, sel: {}, bulk: null, melding: null, bezig: false, hist: {} }; }
   if (kdRolBegeleider()) { plek.hidden = false; kdTeken(); }
   kdLaad(kdTeken);

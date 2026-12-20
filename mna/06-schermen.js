@@ -2068,6 +2068,12 @@ function bindAll(){
     }catch(e){out.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(e.message)+'</div>';wAiBtn.disabled=false;wAiBtn.textContent='Genereer AI-analyse & waardering';toast('Genereren van AI-analyse & waardering is mislukt','err');}
   });
   // AI-waardering second opinion — onafhankelijke AI-multiple/range, los van de rekenkern hierboven.
+  // KVM-052 D4: kopertype en digitale volwassenheid zijn optioneel; leeg = onbekend = geen correctie (nooit gokken).
+  function wFactorBody(){
+    var kt=(ge('w-kopertype')||{}).value||'',dv=(ge('w-digivol')||{}).value||'',b={code:S.code};
+    if(kt||dv){b.factor_keuze={};if(kt)b.factor_keuze.kopertype=kt;if(dv)b.factor_keuze.digitale_volwassenheid=dv;}
+    return b;
+  }
   var wAi2Btn=ge('w-ai2-btn');
   if(wAi2Btn)wAi2Btn.addEventListener('click',async function(){
     var out2=ge('w-ai2-out');if(!out2)return;
@@ -2076,7 +2082,7 @@ function bindAll(){
     toast('⚙️ Bezig met genereren: AI-waardering (second opinion)...','info',4000);
     out2.innerHTML='<div style="color:var(--muted);font-size:13px">AI bepaalt een onafhankelijke waardering... (kan 30-90 sec duren)</div>';
     try{
-      var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify({code:S.code})},300000);
+      var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify(wFactorBody())},300000);
       var rd2=await resp2.json();
       if(!rd2.ok){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(rd2.error||'onbekende fout')+'</div>';wAi2Btn.disabled=false;wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');return;}
       var w2=rd2.waardering||{};
@@ -2089,6 +2095,8 @@ function bindAll(){
           +sc2.waarschuwingen.map(function(w){return '<div style="padding:2px 0">&bull; '+esc(w)+'</div>';}).join('')
           +'</div>';
       }
+      if(sc2.factoren_toegepast&&sc2.factoren_toegepast.length){html2+='<div style="font-size:12px;color:var(--muted);margin-bottom:.75rem">Correctie op de multiple door vastgestelde factoren: '+esc(String(sc2.factorcorrectie))+' (toegepast: '+esc(sc2.factoren_toegepast.map(function(f){return f.factor+' = '+f.keuze+' ('+(f.effect>0?'+':'')+f.effect+')';}).join(', '))+').</div>';}
+      if(sc2.factoren_niet_vastgesteld&&sc2.factoren_niet_vastgesteld.length){html2+='<div style="font-size:12px;color:var(--muted);margin-bottom:.75rem">Geen correctie toegepast voor: '+esc(sc2.factoren_niet_vastgesteld.map(function(f){return f.factor+' = '+f.keuze;}).join(', '))+' (waarde voor deze keuze is nog niet vastgesteld).</div>';}
       html2+='<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:.75rem">'
         +'<div style="background:var(--card);border-radius:var(--r);padding:.75rem;text-align:center"><div style="font-size:10px;color:var(--muted);margin-bottom:.2rem">Laag</div><div style="font-family:IBM Plex Mono,monospace;font-size:13px;font-weight:600">'+fmtGeld(w2.range_laag||0)+'</div></div>'
         +'<div style="background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r);padding:.75rem;text-align:center"><div style="font-size:10px;color:var(--gold-dark);margin-bottom:.2rem">Midden</div><div style="font-family:IBM Plex Mono,monospace;font-size:14px;font-weight:600;color:var(--gold-dark)">'+fmtGeld(w2.range_midden||0)+'</div></div>'

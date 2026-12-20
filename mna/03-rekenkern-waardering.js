@@ -2165,6 +2165,10 @@ function renderWaardering(){
     html+='<div id="w-ai2-sectie" style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem;margin-bottom:1.25rem">'
       +'<div style="font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem;padding-bottom:.5rem;border-bottom:1px solid var(--border)">AI-waardering &middot; second opinion</div>'
       +'<div style="font-size:11px;color:var(--muted);margin-bottom:.85rem;line-height:1.6">Onafhankelijk van de rekenkern hierboven: dezelfde soort berekening (omvangcurve + marktcorrectie), maar op basis van de generieke MKB-benchmark i.p.v. het sectorprofiel — de AI kiest geen eigen multiple meer, alleen de onderbouwing. Bedoeld als tweede blik, niet als vervanging &mdash; wijkt dit af van de rekenkern hierboven, dan is dát zelf al een signaal om nader te bekijken.</div>'
+      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:.85rem">'
+      +'<label style="font-size:11px;color:var(--muted)">Kopertype<select id="w-kopertype" style="width:100%"><option value="">Onbekend (geen correctie)</option><option value="strategisch">Strategisch</option><option value="financieel">Financieel</option><option value="particulier">Particulier</option><option value="management_buy_in">Management buy-in</option></select></label>'
+      +'<label style="font-size:11px;color:var(--muted)">Digitale volwassenheid<select id="w-digivol" style="width:100%"><option value="">Onbekend (geen correctie)</option><option value="laag">Laag</option><option value="midden">Midden</option><option value="hoog">Hoog</option></select></label>'
+      +'</div>'
       +'<div id="w-ai2-out" style="display:none;margin-bottom:1rem"></div>'
       +'<button class="btn-ghost" id="w-ai2-btn" style="width:100%">&#129302; Genereer AI-waardering (second opinion)</button>'
       +'</div>';
