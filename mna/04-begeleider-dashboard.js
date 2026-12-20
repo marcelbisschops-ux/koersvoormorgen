@@ -1663,9 +1663,9 @@ function toonKmTargetFormulier(t){
 // KVM-082: feedback-/bugmelding (bestaande route /mna/feedback), ook bereikbaar vanuit de welkomstkaart; zelfde modal als in het begeleider-dashboard.
 function kvmFeedbackModal(scherm){
     var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:1.5rem';
-    var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','feedback-modal-titel');mo.style.cssText='background:var(--panel);border-radius:10px;padding:2rem;max-width:480px;width:100%';
+    var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','feedback-modal-titel');mo.style.cssText='max-height:90vh;overflow-y:auto;background:var(--panel);border-radius:10px;padding:2rem;max-width:480px;width:100%';
     mo.innerHTML='<div id="feedback-modal-titel" style="font-family:Playfair Display,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.5rem">&#128172; Feedback of een bug melden</div>'
-      +'<div style="font-size:12px;color:#8a8880;margin-bottom:1rem">Kort omschrijven wat je zag en wat je verwachtte. Komt direct binnen bij Marcel — reken op een reactie binnen 24 uur.</div>'
+      +'<div style="font-size:12px;color:#8a8880;margin-bottom:1rem">Kort omschrijven wat je zag en wat je verwachtte.</div>'
       +'<textarea id="fb-tekst" rows="6" style="width:100%;background:#f0eeea;color:#2a2825;border:1px solid #c8c5bc;border-radius:6px;padding:9px 11px;font-family:IBM Plex Sans,sans-serif;font-size:13px;resize:vertical" placeholder="Wat zag je en wat verwachtte je?"></textarea>'
       +'<div id="fb-err" style="display:none;color:#e05252;font-size:12px;margin-top:.5rem"></div>'
       +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1rem">'
@@ -1692,7 +1692,7 @@ function kvmFeedbackModal(scherm){
 // geen statussen, percentages, compliance-claims, interne gegevens of Gemini. Rolgebonden inhoud volgt pas na inloggen (kvmWelkomHtml).
 function kvmLoginVisual(){
   var kaart=function(x,y,t,o){return '<g><rect x="'+x+'" y="'+y+'" width="132" height="44" rx="8" fill="#0f2747" stroke="#22d3ee" stroke-opacity=".55"/><text x="'+(x+66)+'" y="'+(y+19)+'" text-anchor="middle" fill="#e6f1ff" font-size="12" font-weight="600">'+t+'</text><text x="'+(x+66)+'" y="'+(y+34)+'" text-anchor="middle" fill="#8fb3d9" font-size="10">'+o+'</text></g>';};
-  return '<div class="kvm-login-visual" role="img" aria-label="Overzicht van het platform: partijen, dataroom en fases, analyse en waardering, documenten" style="flex:1 1 380px;max-width:520px;background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:1.25rem">'
+  return '<style>@media(max-width:760px){.kvm-login-visual{order:2}}</style><div class="kvm-login-visual" role="img" aria-label="Overzicht van het platform: partijen, dataroom en fases, analyse en waardering, documenten" style="flex:1 1 380px;max-width:520px;background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:1.25rem">'
     +'<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:.35rem">Koers voor Morgen</div>'
     +'<div style="font-family:Playfair Display,serif;font-size:1.25rem;color:#e6f1ff;font-weight:600;margin-bottom:.9rem">Eén omgeving voor het hele overnametraject</div>'
     +'<svg viewBox="0 0 420 250" width="100%" style="display:block" font-family="IBM Plex Sans,sans-serif">'

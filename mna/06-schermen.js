@@ -10,7 +10,7 @@ function kvmWelkomHtml(){
   var rol=isVerkoper()?'verkoper':(isKoper()?'koper':(isTussen()?'tussenpersoon':''));
   if(!rol)return '';
   var tekst={
-    verkoper:{titel:'Welkom in uw dossier',punten:['Vul per fase de gegevens in en upload uw documenten; de AI leest ze voor u uit.','U bepaalt wat u deelt; een koper ziet alleen wat uw adviseur vrijgeeft.','Vragen of iets onduidelijk? Meld het hieronder, dan ziet uw adviseur het direct.']},
+    verkoper:{titel:'Welkom in uw dossier',punten:['Vul per fase de gegevens in en upload uw documenten; de AI leest ze voor u uit.','U bepaalt wat u deelt; een koper ziet alleen wat uw adviseur vrijgeeft.','Vragen of iets onduidelijk? Meld het hieronder.']},
     koper:{titel:'Welkom in het overnamedossier',punten:['U ziet de informatie die voor u is vrijgegeven, per fase en per onderdeel.','Uw adviseur begeleidt de volgende stappen in het traject.','Opmerking of vraag? Meld het hieronder.']},
     tussenpersoon:{titel:'Welkom in het trajectoverzicht',punten:['U volgt de voortgang van het traject per fase.','Wat u ziet is afgestemd op uw rol in dit traject.','Opmerking of vraag? Meld het hieronder.']}
   }[rol];
