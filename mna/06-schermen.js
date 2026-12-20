@@ -78,6 +78,7 @@ function renderCover(){
       +'<div style="font-size:2rem;margin-bottom:1rem">&#128274;</div>'
       +'<div style="font-family:Playfair Display,serif;font-size:1.3rem;color:var(--head);font-weight:600;margin-bottom:.75rem">Informatie nog niet beschikbaar</div>'
       +'<div style="font-size:13px;color:var(--mid);line-height:1.7;max-width:420px;margin:0 auto">De due diligence informatie is nog niet vrijgegeven door de adviseur. U ontvangt bericht zodra u toegang heeft.</div>'
+      +'<div style="margin-top:1.25rem"><button type="button" class="btn-ghost btn-sm" id="kvm-welkom-feedback" onclick="kvmFeedbackModal(\'koper-wacht\')">&#128172; Feedback of een bug melden</button></div>'
       +'</div>'
       +bemBlokKoper
       +'</div>';
