@@ -4,6 +4,24 @@
 function aiSpelregelsHtml(){
   return '<div style="margin:1rem 0;padding:.75rem 1rem;background:var(--gold-bg);border:1px solid var(--gold);border-radius:var(--r);font-size:11px;color:var(--muted);line-height:1.7">&#129302; <strong>AI &amp; verantwoordelijkheid:</strong> Veldwaarden die automatisch uit documenten worden ingelezen, en analyses/beoordelingen/waarderingen die dit platform genereert, komen tot stand met behulp van kunstmatige intelligentie (mogelijk bèta-functionaliteit) en kunnen fouten bevatten. Dit is ondersteunende informatie, geen advies. Controleer automatisch ingevulde waarden en gegenereerde teksten altijd zelf — de eindverantwoordelijkheid voor juistheid en gebruik ligt bij u en uw adviseur.</div>';
 }
+// KVM-082 (V-054): compacte, rolgebonden welkomstkaart bovenaan het startscherm. Alleen algemene uitleg van wat deze rol hier doet, zonder statussen of cijfers; geen
+// nieuwe autorisatie (de rol komt uit de bestaande sessie). De feedbackknop gebruikt de bestaande route /mna/feedback.
+function kvmWelkomHtml(){
+  var rol=isVerkoper()?'verkoper':(isKoper()?'koper':(isTussen()?'tussenpersoon':''));
+  if(!rol)return '';
+  var tekst={
+    verkoper:{titel:'Welkom in uw dossier',punten:['Vul per fase de gegevens in en upload uw documenten; de AI leest ze voor u uit.','U bepaalt wat u deelt; een koper ziet alleen wat uw adviseur vrijgeeft.','Vragen of iets onduidelijk? Meld het hieronder, dan ziet uw adviseur het direct.']},
+    koper:{titel:'Welkom in het overnamedossier',punten:['U ziet de informatie die voor u is vrijgegeven, per fase en per onderdeel.','Uw adviseur begeleidt de volgende stappen in het traject.','Opmerking of vraag? Meld het hieronder.']},
+    tussenpersoon:{titel:'Welkom in het trajectoverzicht',punten:['U volgt de voortgang van het traject per fase.','Wat u ziet is afgestemd op uw rol in dit traject.','Opmerking of vraag? Meld het hieronder.']}
+  }[rol];
+  return '<div class="kvm-welkom" style="background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:12px;padding:1rem 1.25rem;margin-bottom:1rem;color:#e6f1ff">'
+    +'<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:.25rem">Koers voor Morgen &middot; '+esc(rol)+'</div>'
+    +'<div style="font-family:Playfair Display,serif;font-size:1.15rem;font-weight:600;margin-bottom:.5rem">'+tekst.titel+'</div>'
+    +'<ul style="margin:0 0 .75rem 1.1rem;padding:0;font-size:13px;line-height:1.7;color:#cfe3f8">'+tekst.punten.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>'
+    +'<button type="button" class="btn-ghost btn-sm" id="kvm-welkom-feedback" onclick="kvmFeedbackModal(\'welkomstkaart\')" style="border-color:#22d3ee;color:#22d3ee">&#128172; Feedback of een bug melden</button>'
+    +'</div>';
+}
+
 function renderCover(){
   var t=S.traject;
   var vergrendeld=t&&t.status==='vergrendeld';
@@ -99,6 +117,7 @@ function renderCover(){
     +(vergrendeld?'<div style="background:var(--red-bg);border:1px solid var(--red);border-radius:var(--r);padding:10px 14px;margin-bottom:1rem;font-size:13px;color:var(--red)">&#128274; <strong>Dit traject is vergrendeld op '+(t.vergrendeld_op?new Date(t.vergrendeld_op).toLocaleString('nl-NL'):'onbekend')+'.</strong> Verdere wijzigingen zijn niet meer mogelijk.</div>':'')
     +((isVerkoper()||isKoper())?'<div id="jr-portaal" class="jr-plek" style="margin-bottom:1rem"></div>':'') // #97 M&A Journey
     +(isKoper()&&!isAdmin()?'<div id="koper-overeenkomsten" class="mo-plek" style="margin-bottom:1rem"></div>':'') // KVM-009 B1
+    +kvmWelkomHtml()
     +'<div class="cover-letter">'
     +'<div style="font-size:11px;color:var(--muted);margin-bottom:.5rem">' + esc(t.begeleider_bedrijf||BRAND.bedrijfKort) + ' &middot; M&amp;A Begeleiding &middot; '+datum+'</div>'
     +'<h2>'+( isVerkoper()?'Informatieverzoek due diligence':'Due diligence overzicht')+'</h2>'

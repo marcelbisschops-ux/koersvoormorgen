@@ -1660,11 +1660,57 @@ function toonKmTargetFormulier(t){
   };
 }
 
+// KVM-082: feedback-/bugmelding (bestaande route /mna/feedback), ook bereikbaar vanuit de welkomstkaart; zelfde modal als in het begeleider-dashboard.
+function kvmFeedbackModal(scherm){
+    var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:1.5rem';
+    var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','feedback-modal-titel');mo.style.cssText='background:var(--panel);border-radius:10px;padding:2rem;max-width:480px;width:100%';
+    mo.innerHTML='<div id="feedback-modal-titel" style="font-family:Playfair Display,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.5rem">&#128172; Feedback of een bug melden</div>'
+      +'<div style="font-size:12px;color:#8a8880;margin-bottom:1rem">Kort omschrijven wat je zag en wat je verwachtte. Komt direct binnen bij Marcel — reken op een reactie binnen 24 uur.</div>'
+      +'<textarea id="fb-tekst" rows="6" style="width:100%;background:#f0eeea;color:#2a2825;border:1px solid #c8c5bc;border-radius:6px;padding:9px 11px;font-family:IBM Plex Sans,sans-serif;font-size:13px;resize:vertical" placeholder="Wat zag je en wat verwachtte je?"></textarea>'
+      +'<div id="fb-err" style="display:none;color:#e05252;font-size:12px;margin-top:.5rem"></div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1rem">'
+      +'<button id="fb-ann" style="background:transparent;border:1px solid #c8c5bc;padding:8px 16px;border-radius:6px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px">Annuleren</button>'
+      +'<button id="fb-ok" style="background:var(--gold);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px;font-weight:600">Versturen</button>'
+      +'</div>';
+    ov.appendChild(mo);document.body.appendChild(ov);
+    ov.addEventListener('click',function(e){if(e.target===ov)document.body.removeChild(ov);});
+    document.getElementById('fb-ann').onclick=function(){document.body.removeChild(ov);};
+    document.getElementById('fb-ok').onclick=async function(){
+      var btn=this;var tekst=document.getElementById('fb-tekst').value.trim();var errEl=document.getElementById('fb-err');
+      if(!tekst){errEl.textContent='Vul een omschrijving in.';errEl.style.display='block';return;}
+      btn.disabled=true;btn.textContent='Versturen...';
+      try{
+        var r=await fetch(WORKER+'/mna/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,bericht:tekst,scherm:scherm||'begeleider-dashboard'})});
+        var d=await r.json();
+        if(d.ok){mo.innerHTML='<div style="text-align:center;padding:1rem 0"><div style="font-size:2rem;margin-bottom:.75rem">&#10003;</div><div style="font-family:Playfair Display,serif;font-size:1.05rem;color:var(--head);font-weight:600;margin-bottom:.5rem">Bedankt!</div><div style="font-size:13px;color:var(--mid)">Je melding is verstuurd. We pakken dit binnen 24 uur op.</div><button id="fb-sluit" style="margin-top:1.25rem;background:var(--gold);color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px;font-weight:600">Sluiten</button></div>';document.getElementById('fb-sluit').onclick=function(){document.body.removeChild(ov);};}
+        else{errEl.textContent='Fout: '+(d.error||'onbekend');errEl.style.display='block';btn.disabled=false;btn.textContent='Versturen';}
+      }catch(e){errEl.textContent='Verbindingsfout.';errEl.style.display='block';btn.disabled=false;btn.textContent='Versturen';}
+    };
+  }
+
+// KVM-082 (V-054): publieke, veilige architectuurvisual naast de login. Uitsluitend algemene platformonderdelen die ook op de publieke site staan;
+// geen statussen, percentages, compliance-claims, interne gegevens of Gemini. Rolgebonden inhoud volgt pas na inloggen (kvmWelkomHtml).
+function kvmLoginVisual(){
+  var kaart=function(x,y,t,o){return '<g><rect x="'+x+'" y="'+y+'" width="132" height="44" rx="8" fill="#0f2747" stroke="#22d3ee" stroke-opacity=".55"/><text x="'+(x+66)+'" y="'+(y+19)+'" text-anchor="middle" fill="#e6f1ff" font-size="12" font-weight="600">'+t+'</text><text x="'+(x+66)+'" y="'+(y+34)+'" text-anchor="middle" fill="#8fb3d9" font-size="10">'+o+'</text></g>';};
+  return '<div class="kvm-login-visual" role="img" aria-label="Overzicht van het platform: partijen, dataroom en fases, analyse en waardering, documenten" style="flex:1 1 380px;max-width:520px;background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:1.25rem">'
+    +'<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:.35rem">Koers voor Morgen</div>'
+    +'<div style="font-family:Playfair Display,serif;font-size:1.25rem;color:#e6f1ff;font-weight:600;margin-bottom:.9rem">Eén omgeving voor het hele overnametraject</div>'
+    +'<svg viewBox="0 0 420 250" width="100%" style="display:block" font-family="IBM Plex Sans,sans-serif">'
+    +'<g stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.2" fill="none"><path d="M66 66 V96 M210 66 V96 M354 66 V96"/><path d="M66 96 H354"/><path d="M210 96 V120"/><path d="M66 164 V186 M210 164 V186 M354 164 V186"/><path d="M66 186 H354"/></g>'
+    +kaart(0,22,'Verkoper','eigen dossier')+kaart(144,22,'Koper','vrijgegeven inzage')+kaart(288,22,'Adviseur','regie en begeleiding')
+    +kaart(144,120,'Platform','één dossier, vaste fases')
+    +kaart(0,196,'Dataroom','documenten per fase')+kaart(144,196,'Analyse','AI-signalen, waardering')+kaart(288,196,'Documenten','NDA, LoI, memorandum')
+    +'</svg>'
+    +'<div style="font-size:12px;color:#8fb3d9;line-height:1.6;margin-top:.75rem">Iedere rol ziet na het inloggen alleen wat voor die rol is bedoeld.</div>'
+    +'</div>';
+}
+
 function renderLogin(){
   return '<div class="wrap narrow anim" style="padding-top:3rem">'
     +'<div class="hdr"><div class="brand">'+brandMerkHtml()+BRAND.platform+'</div>'
     +'<a href="index.html" style="font-size:11px;color:var(--muted);text-decoration:none">&#8592; Terug naar home</a></div>'
-    +'<div style="min-height:60vh;display:flex;align-items:center;justify-content:center">'
+    +'<div class="kvm-login-rij" style="min-height:60vh;display:flex;align-items:center;justify-content:center;gap:2rem;flex-wrap:wrap">'
+    +kvmLoginVisual()
     +'<div class="panel" style="max-width:420px;width:100%">'
     +'<div style="font-family:Playfair Display,serif;font-size:1.4rem;color:var(--head);font-weight:600;margin-bottom:.3rem">M&amp;A Begeleiding</div>'
     +'<div style="font-size:13px;color:var(--muted);line-height:1.65;margin-bottom:1.5rem">Voer uw toegangscode in. U ontvangt uw persoonlijke code van uw adviseur.</div>'
@@ -6887,32 +6933,7 @@ window.vmKeuzeHtml = function () {
   }
 
   var feedbackBtn=document.getElementById('bg-feedback-actie');
-  if(feedbackBtn)feedbackBtn.onclick=function(){
-    var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:1.5rem';
-    var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','feedback-modal-titel');mo.style.cssText='background:var(--panel);border-radius:10px;padding:2rem;max-width:480px;width:100%';
-    mo.innerHTML='<div id="feedback-modal-titel" style="font-family:Playfair Display,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.5rem">&#128172; Feedback of een bug melden</div>'
-      +'<div style="font-size:12px;color:#8a8880;margin-bottom:1rem">Kort omschrijven wat je zag en wat je verwachtte. Komt direct binnen bij Marcel — reken op een reactie binnen 24 uur.</div>'
-      +'<textarea id="fb-tekst" rows="6" style="width:100%;background:#f0eeea;color:#2a2825;border:1px solid #c8c5bc;border-radius:6px;padding:9px 11px;font-family:IBM Plex Sans,sans-serif;font-size:13px;resize:vertical" placeholder="Wat zag je en wat verwachtte je?"></textarea>'
-      +'<div id="fb-err" style="display:none;color:#e05252;font-size:12px;margin-top:.5rem"></div>'
-      +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1rem">'
-      +'<button id="fb-ann" style="background:transparent;border:1px solid #c8c5bc;padding:8px 16px;border-radius:6px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px">Annuleren</button>'
-      +'<button id="fb-ok" style="background:var(--gold);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px;font-weight:600">Versturen</button>'
-      +'</div>';
-    ov.appendChild(mo);document.body.appendChild(ov);
-    ov.addEventListener('click',function(e){if(e.target===ov)document.body.removeChild(ov);});
-    document.getElementById('fb-ann').onclick=function(){document.body.removeChild(ov);};
-    document.getElementById('fb-ok').onclick=async function(){
-      var btn=this;var tekst=document.getElementById('fb-tekst').value.trim();var errEl=document.getElementById('fb-err');
-      if(!tekst){errEl.textContent='Vul een omschrijving in.';errEl.style.display='block';return;}
-      btn.disabled=true;btn.textContent='Versturen...';
-      try{
-        var r=await fetch(WORKER+'/mna/feedback',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,bericht:tekst,scherm:'begeleider-dashboard'})});
-        var d=await r.json();
-        if(d.ok){mo.innerHTML='<div style="text-align:center;padding:1rem 0"><div style="font-size:2rem;margin-bottom:.75rem">&#10003;</div><div style="font-family:Playfair Display,serif;font-size:1.05rem;color:var(--head);font-weight:600;margin-bottom:.5rem">Bedankt!</div><div style="font-size:13px;color:var(--mid)">Je melding is verstuurd. We pakken dit binnen 24 uur op.</div><button id="fb-sluit" style="margin-top:1.25rem;background:var(--gold);color:#fff;border:none;padding:8px 20px;border-radius:6px;cursor:pointer;font-family:IBM Plex Sans,sans-serif;font-size:13px;font-weight:600">Sluiten</button></div>';document.getElementById('fb-sluit').onclick=function(){document.body.removeChild(ov);};}
-        else{errEl.textContent='Fout: '+(d.error||'onbekend');errEl.style.display='block';btn.disabled=false;btn.textContent='Versturen';}
-      }catch(e){errEl.textContent='Verbindingsfout.';errEl.style.display='block';btn.disabled=false;btn.textContent='Versturen';}
-    };
-  };
+  if(feedbackBtn)feedbackBtn.onclick=function(){kvmFeedbackModal('begeleider-dashboard');};
 
   var aiStatusBtn=document.getElementById('bg-ai-status-actie');
   if(aiStatusBtn)aiStatusBtn.onclick=function(){
