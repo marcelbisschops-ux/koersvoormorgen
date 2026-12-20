@@ -1662,6 +1662,7 @@ function toonKmTargetFormulier(t){
 
 // KVM-082: feedback-/bugmelding (bestaande route /mna/feedback), ook bereikbaar vanuit de welkomstkaart; zelfde modal als in het begeleider-dashboard.
 function kvmFeedbackModal(scherm){
+    if(document.getElementById('feedback-modal-titel'))return; // al open: geen tweede modal met dubbele id's
     var ov=document.createElement('div');ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400;display:flex;align-items:center;justify-content:center;padding:1.5rem';
     var mo=document.createElement('div');mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','feedback-modal-titel');mo.style.cssText='max-height:90vh;overflow-y:auto;background:var(--panel);border-radius:10px;padding:2rem;max-width:480px;width:100%';
     mo.innerHTML='<div id="feedback-modal-titel" style="font-family:Playfair Display,serif;font-size:1.1rem;color:var(--head);font-weight:600;margin-bottom:.5rem">&#128172; Feedback of een bug melden</div>'
