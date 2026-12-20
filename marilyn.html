@@ -5922,24 +5922,11 @@ function koppelBeheertoegang() {
 // KVM-081 (V-055): owner-cockpit. Toont uitsluitend wat de Regie Engine als afgeleide snapshot (bron: MASTER, engine) naar de Worker heeft geduwd; de
 // Worker bepaalt de actualiteit. Groen alleen bij een actuele snapshot en bewezen LIVE-aantallen; verouderd of onbekend wordt nooit groen getoond.
 var cockpitTimer = null, cockpitToken = 0;
-async function renderCockpitTab(el) {
-  if (cockpitTimer) { clearTimeout(cockpitTimer); cockpitTimer = null; }
-  var startToken = ++cockpitToken;
-  el.innerHTML = '<div style="padding:1rem;color:var(--muted);font-size:13px">Laden...</div>';
-  var d = null, fout = '';
-  try {
-    var r = await fetch(WORKER + '/mna/admin/cockpit/snapshot', { headers: { 'x-admin-key': adminKey } });
-    d = await r.json().catch(function(){ return null; });
-    if (!r.ok || !d || d.ok !== true) { fout = (r.status === 401 || r.status === 403) ? 'Geen toegang (alleen de eigenaar).' : 'De cockpitgegevens zijn nu niet beschikbaar.'; d = null; }
-  } catch (e) { fout = 'De cockpitgegevens zijn nu niet beschikbaar.'; }
-  if (activeTab !== 'cockpit' || startToken !== cockpitToken) return;
-  // Eén timer per weergave: opnieuw laden elke 60 s én precies op de grens waarop de snapshot verouderd raakt, zodat een open tabblad nooit onterecht groen blijft.
-  var token = cockpitToken;
-  var wacht = 60000;
-  if (d && d.actualiteit && d.actualiteit.status === 'actueel' && typeof d.actualiteit.leeftijd_ms === 'number') wacht = Math.min(wacht, Math.max(1000, 45 * 60000 - d.actualiteit.leeftijd_ms + 1000));
-  cockpitTimer = setTimeout(function(){ if (token === cockpitToken && activeTab === 'cockpit') renderCockpitTab(el); }, wacht);
-  if (!d) { el.innerHTML = '<div style="color:var(--red);font-size:13px;padding:1rem">' + esc(fout) + '</div>'; return; }
-  var snap = d.snapshot, act = d.actualiteit || { status: 'onbekend' };
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && activeTab === 'cockpit') cockpitOpnieuw(); });
+var cockpitEl = null;
+function cockpitOpnieuw() { if (cockpitEl && activeTab === 'cockpit') renderCockpitTab(cockpitEl); }
+function tekenCockpit(el, d, act) {
+  var snap = d.snapshot;
   var kleur = act.status === 'actueel' ? '#15803d' : (act.status === 'verouderd' ? '#b45309' : '#6b7280');
   var statusTekst = act.status === 'actueel' ? 'Actueel (' + act.leeftijd_min + ' min geleden bijgewerkt)' : (act.status === 'verouderd' ? 'Verouderd (' + act.leeftijd_min + ' min geleden); cijfers niet meer als actueel beschouwen' : 'Nog geen gegevens ontvangen');
   var h = '<div style="padding:1rem">'
@@ -5952,9 +5939,10 @@ async function renderCockpitTab(el) {
   var m = snap.master;
   if (m && m.per_categorie) {
     var rijen = m.per_categorie.map(function(c){
-      var live = c.fases['LIVE / afgerond'] || 0, pct = c.totaal ? Math.round(100 * live / c.totaal) : 0;
-      var balkKleur = act.status === 'actueel' ? '#15803d' : '#9ca3af';
+      var live = c.fases['LIVE / afgerond'] || 0;
       if (!(c.totaal >= 0 && live <= c.totaal)) return '';
+      var pct = c.totaal ? Math.round(100 * live / c.totaal) : 0;
+      var balkKleur = act.status === 'actueel' ? '#15803d' : '#9ca3af';
       return '<div style="margin-bottom:.6rem"><div style="display:flex;justify-content:space-between;font-size:12px"><strong>' + esc(c.categorie) + '</strong><span>' + live + ' van ' + c.totaal + ' LIVE</span></div>'
         + '<div style="height:8px;background:#e5e7eb;border-radius:4px;overflow:hidden"><div style="height:8px;width:' + pct + '%;background:' + balkKleur + '"></div></div>'
         + '<div style="font-size:11px;color:var(--muted);margin-top:2px">In ontwikkeling ' + (c.fases['In ontwikkeling']||0) + ' &middot; gebouwd ' + (c.fases['Gebouwd']||0) + ' &middot; gereed voor release ' + (c.fases['Gereed voor release']||0) + ' &middot; geblokkeerd ' + (c.fases['Geblokkeerd']||0) + '</div></div>';
@@ -5969,6 +5957,41 @@ async function renderCockpitTab(el) {
   h += '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:stretch">' + kaarten + '</div>'
     + '<div style="font-size:11px;color:var(--muted);margin-top:1rem">Dit is een afgeleide weergave van de MASTER en de Regie Engine, alleen zichtbaar voor de eigenaar. Gemini-onderzoeksvoorstellen worden hier pas getoond zodra die koppeling aantoonbaar is vastgesteld.</div></div>';
   el.innerHTML = h;
+}
+async function renderCockpitTab(el) {
+  cockpitEl = el;
+  if (cockpitTimer) { clearTimeout(cockpitTimer); cockpitTimer = null; }
+  var startToken = ++cockpitToken;
+  if (!el.firstChild) el.innerHTML = '<div style="padding:1rem;color:var(--muted);font-size:13px">Laden...</div>';
+  var d = null, fout = '', ctl = new AbortController(), kill = setTimeout(function(){ ctl.abort(); }, 15000), t0 = Date.now();
+  try {
+    var r = await fetch(WORKER + '/mna/admin/cockpit/snapshot', { headers: { 'x-admin-key': adminKey }, signal: ctl.signal });
+    d = await r.json().catch(function(){ return null; });
+    if (!r.ok || !d || d.ok !== true) { fout = (r.status === 401 || r.status === 403) ? 'Geen toegang (alleen de eigenaar).' : 'De cockpitgegevens zijn nu niet beschikbaar.'; d = null; }
+  } catch (e) { fout = 'De cockpitgegevens zijn nu niet beschikbaar.'; }
+  clearTimeout(kill);
+  if (activeTab !== 'cockpit' || startToken !== cockpitToken) return;
+  var wacht = 60000;
+  if (!d) {
+    el.innerHTML = '<div style="color:var(--red);font-size:13px;padding:1rem">' + esc(fout) + '</div>';
+  } else {
+    var act = d.actualiteit || { status: 'onbekend' };
+    tekenCockpit(el, d, act);
+    // Op de exacte grens (gecorrigeerd voor de duur van het verzoek) eerst lokaal naar verouderd, daarna opnieuw laden.
+    if (act.status === 'actueel' && typeof act.leeftijd_ms === 'number') {
+      var rest = 45 * 60000 - act.leeftijd_ms - (Date.now() - t0);
+      if (rest < wacht) {
+        wacht = Math.max(0, rest);
+        cockpitTimer = setTimeout(function(){
+          if (startToken !== cockpitToken || activeTab !== 'cockpit') return;
+          tekenCockpit(el, d, { status: 'verouderd', leeftijd_min: 45 });
+          renderCockpitTab(el);
+        }, wacht);
+        return;
+      }
+    }
+  }
+  cockpitTimer = setTimeout(function(){ if (startToken === cockpitToken && activeTab === 'cockpit') renderCockpitTab(el); }, wacht);
 }
 
 async function renderVeiligheidTab(el) {
