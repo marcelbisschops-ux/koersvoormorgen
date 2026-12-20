@@ -5923,8 +5923,19 @@ function koppelBeheertoegang() {
 // Worker bepaalt de actualiteit. Groen alleen bij een actuele snapshot en bewezen LIVE-aantallen; verouderd of onbekend wordt nooit groen getoond.
 var cockpitTimer = null, cockpitToken = 0;
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && activeTab === 'cockpit') cockpitOpnieuw(); });
-var cockpitEl = null;
-function cockpitOpnieuw() { if (cockpitEl && activeTab === 'cockpit') renderCockpitTab(cockpitEl); }
+var cockpitEl = null, cockpitLaatste = null, cockpitVerval = null;
+// Lokale controle op verouderen, onafhankelijk van het ophalen: de weergave gaat zelf naar verouderd zodra de laatst geziene snapshot de grens passeert.
+function cockpitVervalControle() {
+  if (cockpitVerval) { clearTimeout(cockpitVerval); cockpitVerval = null; }
+  var l = cockpitLaatste;
+  if (!l || !cockpitEl || activeTab !== 'cockpit') return;
+  if (l.d.actualiteit && l.d.actualiteit.status === 'actueel' && typeof l.d.actualiteit.leeftijd_ms === 'number') {
+    var eff = l.d.actualiteit.leeftijd_ms + (Date.now() - l.gezien);
+    if (eff >= 45 * 60000) { tekenCockpit(cockpitEl, l.d, { status: 'verouderd', leeftijd_min: Math.floor(eff / 60000) }); return; }
+    cockpitVerval = setTimeout(cockpitVervalControle, Math.max(0, 45 * 60000 - eff));
+  }
+}
+function cockpitOpnieuw() { if (cockpitEl && activeTab === 'cockpit') { cockpitVervalControle(); renderCockpitTab(cockpitEl); } }
 function tekenCockpit(el, d, act) {
   var snap = d.snapshot;
   var kleur = act.status === 'actueel' ? '#15803d' : (act.status === 'verouderd' ? '#b45309' : '#6b7280');
@@ -5963,9 +5974,9 @@ async function renderCockpitTab(el) {
   if (cockpitTimer) { clearTimeout(cockpitTimer); cockpitTimer = null; }
   var startToken = ++cockpitToken;
   if (!el.firstChild) el.innerHTML = '<div style="padding:1rem;color:var(--muted);font-size:13px">Laden...</div>';
-  var d = null, fout = '', ctl = new AbortController(), kill = setTimeout(function(){ ctl.abort(); }, 15000), t0 = Date.now();
+  var d = null, fout = '', ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, kill = setTimeout(function(){ if (ctl) ctl.abort(); }, 15000), t0 = Date.now();
   try {
-    var r = await fetch(WORKER + '/mna/admin/cockpit/snapshot', { headers: { 'x-admin-key': adminKey }, signal: ctl.signal });
+    var r = await fetch(WORKER + '/mna/admin/cockpit/snapshot', { headers: { 'x-admin-key': adminKey }, signal: ctl ? ctl.signal : undefined });
     d = await r.json().catch(function(){ return null; });
     if (!r.ok || !d || d.ok !== true) { fout = (r.status === 401 || r.status === 403) ? 'Geen toegang (alleen de eigenaar).' : 'De cockpitgegevens zijn nu niet beschikbaar.'; d = null; }
   } catch (e) { fout = 'De cockpitgegevens zijn nu niet beschikbaar.'; }
@@ -5977,18 +5988,12 @@ async function renderCockpitTab(el) {
   } else {
     var act = d.actualiteit || { status: 'onbekend' };
     tekenCockpit(el, d, act);
-    // Op de exacte grens (gecorrigeerd voor de duur van het verzoek) eerst lokaal naar verouderd, daarna opnieuw laden.
+    cockpitLaatste = { d: d, gezien: t0 };
+    cockpitVervalControle();
+    // Op de grens zelf opnieuw laden (de lokale weergave is dan al verouderd via cockpitVervalControle).
     if (act.status === 'actueel' && typeof act.leeftijd_ms === 'number') {
       var rest = 45 * 60000 - act.leeftijd_ms - (Date.now() - t0);
-      if (rest < wacht) {
-        wacht = Math.max(0, rest);
-        cockpitTimer = setTimeout(function(){
-          if (startToken !== cockpitToken || activeTab !== 'cockpit') return;
-          tekenCockpit(el, d, { status: 'verouderd', leeftijd_min: 45 });
-          renderCockpitTab(el);
-        }, wacht);
-        return;
-      }
+      if (rest < wacht) wacht = Math.max(0, rest);
     }
   }
   cockpitTimer = setTimeout(function(){ if (startToken === cockpitToken && activeTab === 'cockpit') renderCockpitTab(el); }, wacht);
