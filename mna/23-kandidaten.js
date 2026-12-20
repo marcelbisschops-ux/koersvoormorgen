@@ -272,7 +272,8 @@ function kdKlik(e) {
   if ((a = t.getAttribute('data-kd-kopertype'))) {
     var kt = kdKandidaat(a); var sel = document.getElementById('kd-kopertype-' + a); if (!kt || !sel) return;
     KD.bezig = true; t.disabled = true;
-    kdApi('POST', '/mna/kandidaten/bijwerken', { kandidaat_id: kt.id, rev: kt.rev, kopertype: sel.value || 'onbekend' }).then(function (r) { if (r.status === 200 && KD.kopertypeKeuze) delete KD.kopertypeKeuze[kt.id]; kdNa(r, 'Kopertype opgeslagen.'); });
+    var verstuurdKt = sel.value || 'onbekend'; // wat nu verstuurd wordt; een nieuwere, nog niet opgeslagen keuze blijft bewaard
+    kdApi('POST', '/mna/kandidaten/bijwerken', { kandidaat_id: kt.id, rev: kt.rev, kopertype: verstuurdKt }).then(function (r) { if (r.status === 200 && KD.kopertypeKeuze && (KD.kopertypeKeuze[kt.id] === undefined || (KD.kopertypeKeuze[kt.id] || 'onbekend') === verstuurdKt)) delete KD.kopertypeKeuze[kt.id]; kdNa(r, 'Kopertype opgeslagen.'); });
     return;
   }
   if ((a = t.getAttribute('data-kd-besluit'))) {

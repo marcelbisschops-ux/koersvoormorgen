@@ -2076,17 +2076,19 @@ function bindAll(){
     if(kt||dv){b.factor_keuze={};if(kt)b.factor_keuze.kopertype=kt;if(dv)b.factor_keuze.digitale_volwassenheid=dv;}
     return b;
   }
+  // De keuzevelden staan vast zolang de berekening loopt, zodat het resultaat altijd bij de verstuurde keuze hoort.
+  function wFactorLock(vast){['w-kopertype','w-digivol'].forEach(function(id){var el=ge(id);if(el)el.disabled=vast;});}
   var wAi2Btn=ge('w-ai2-btn');
   if(wAi2Btn)wAi2Btn.addEventListener('click',async function(){
     var out2=ge('w-ai2-out');if(!out2)return;
-    wAi2Btn.disabled=true;wAi2Btn.textContent='Genereren...';
+    wAi2Btn.disabled=true;wAi2Btn.textContent='Genereren...';var fbody=wFactorBody();wFactorLock(true);
     out2.style.display='block';
     toast('⚙️ Bezig met genereren: AI-waardering (second opinion)...','info',4000);
     out2.innerHTML='<div style="color:var(--muted);font-size:13px">AI bepaalt een onafhankelijke waardering... (kan 30-90 sec duren)</div>';
     try{
-      var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify(wFactorBody())},300000);
+      var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify(fbody)},300000);
       var rd2=await resp2.json();
-      if(!rd2.ok){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(rd2.error||'onbekende fout')+'</div>';wAi2Btn.disabled=false;wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');return;}
+      if(!rd2.ok){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(rd2.error||'onbekende fout')+'</div>';wAi2Btn.disabled=false;wFactorLock(false);wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');return;}
       var w2=rd2.waardering||{};
       var sc2=rd2.sanity_check||{waarschuwingen:[]};
       var bronnen2=rd2.benchmark_bronnen||[];
@@ -2136,9 +2138,9 @@ function bindAll(){
         if(ak&&ak.ok===true){akBtn.textContent='✓ Goedgekeurd als indicatieve waardering';S._dashW=null;toast('Waardering goedgekeurd; zichtbaar op het dashboard','ok');}
         else{akBtn.disabled=false;akBtn.textContent='Goedkeuren als indicatieve waardering';toast('Goedkeuren is niet gelukt; er is niets gewijzigd','err');}
       });
-      wAi2Btn.disabled=false;wAi2Btn.textContent='↻ Opnieuw genereren';
+      wAi2Btn.disabled=false;wFactorLock(false);wAi2Btn.textContent='↻ Opnieuw genereren';
       toast('✓ AI-waardering (second opinion) is gegenereerd','ok');
-    }catch(e){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(e.message)+'</div>';wAi2Btn.disabled=false;wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');}
+    }catch(e){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(e.message)+'</div>';wAi2Btn.disabled=false;wFactorLock(false);wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');}
   });
   // Eerder gegenereerd waarderingsrapport ophalen (server, niet meer lokaal) en tonen. Productpunt 16:
   // een leesfout is "onbekend", niet "nog geen rapport" — eerlijke melding met opnieuw proberen in

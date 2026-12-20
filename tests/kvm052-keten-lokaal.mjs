@@ -71,7 +71,7 @@ try {
   const wk = p.locator('#w-kopertype'), wd = p.locator('#w-digivol');
   if (await wk.count()) {
     ck('waarderingsscherm toont kopertype en digitale volwassenheid', await wk.locator('option').count() === 5 && await wd.locator('option').count() === 4);
-    await wk.selectOption('strategisch'); await wd.selectOption('laag'); await p.waitForTimeout(1500); // een tussentijdse verversing mag de keuze niet wissen await p.locator('#w-ai2-btn').click(); await p.locator('#kennisname-ok').click(); await p.locator('#w-ai2-out table').waitFor();
+    await wk.selectOption('strategisch'); await wd.selectOption('laag'); await p.waitForTimeout(1500); /* een tussentijdse verversing mag de keuze niet wissen */ await p.locator('#w-ai2-btn').click(); await p.locator('#kennisname-ok').click(); await p.locator('#w-ai2-out table').waitFor();
     ck('gekozen waarden gaan als factor_keuze mee', ontvangen && ontvangen.factor_keuze && ontvangen.factor_keuze.kopertype === 'strategisch' && ontvangen.factor_keuze.digitale_volwassenheid === 'laag', JSON.stringify(ontvangen));
     const tt = await p.locator('#w-ai2-out').innerText();
     ck('vergelijkingstabel en factorregels zichtbaar', /Strategisch[\s\S]*4,5x|Strategisch[\s\S]*4\.5x/.test(tt) && /nog geen factorwaarde vastgesteld/.test(tt) && /Geen correctie toegepast voor/.test(tt), tt.slice(0, 300));
