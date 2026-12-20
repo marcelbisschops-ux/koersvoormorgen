@@ -2,11 +2,11 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <script src="./assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Document openen · Koers voor Morgen</title>
 <meta name="robots" content="noindex,nofollow">
-<meta name="referrer" content="no-referrer">
 <link rel="stylesheet" href="/fonts/fonts.css">
 <link rel="stylesheet" href="./assets/kvm.css">
 </head>
@@ -40,15 +40,15 @@
   <script>
   (function(){
     // KVM-072: een vertrouwelijk dossierstuk openen via een persoonlijke link en een losse toegangscode.
-    // Het token staat alleen in de adresbalk; we halen het daar direct weg en houden het alleen in het geheugen.
+    // Het token staat in het fragment van de adresbalk (#t=...; gaat nooit naar een server). We halen het direct weg en houden het alleen in het geheugen.
     var WORKER = KVM_OMGEVING.worker;
     var app = document.getElementById('app');
-    var token = new URLSearchParams(location.search).get('t') || '';
-    if (location.search) history.replaceState(null, '', location.pathname);
+    var token = new URLSearchParams(location.hash.replace(/^#/, '')).get('t') || new URLSearchParams(location.search).get('t') || '';
+    if (location.hash || location.search) history.replaceState(null, '', location.pathname);
     var info = null, sessie = null, bestandsnaam = null, bericht = null;
 
     function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-    function datum(ms){ try { return new Date(Number(ms)).toLocaleDateString('nl-NL', { day:'numeric', month:'long', year:'numeric' }); } catch(e){ return ''; } }
+    function datum(ms){ try { return new Date(Number(ms)).toLocaleString('nl-NL', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' }).replace(',', ' om'); } catch(e){ return ''; } }
     function fout(t){ var e = document.getElementById('doc-err'); if (e){ e.textContent = t; e.style.display = 'block'; } }
     function geenFout(){ var e = document.getElementById('doc-err'); if (e) e.style.display = 'none'; }
     function scherm(titel, tekst){
@@ -64,7 +64,7 @@
       app.innerHTML = '<p class="eyebrow">Document</p>'
         + '<h1 style="margin-bottom:1rem">' + esc(info.document) + '</h1>'
         + '<p class="hero__sub">Dit document is persoonlijk voor ' + esc(info.email_gemaskeerd) + '. Om het te openen vraag je een toegangscode aan; die sturen we naar dat adres.</p>'
-        + '<p class="hint">De link is geldig tot en met ' + esc(datum(info.geldig_tot)) + '.</p>'
+        + '<p class="hint">De link is geldig tot ' + esc(datum(info.geldig_tot)) + '.</p>'
         + '<div id="doc-err" role="alert"></div>'
         + (aangevraagd
           ? '<div class="field"><label for="doc-code">Toegangscode</label><input class="code" id="doc-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><div class="hint">Je ontvangt de code per e-mail. Hij is ' + esc(aangevraagd) + ' minuten geldig.</div></div>'
@@ -133,7 +133,7 @@
     async function init(){
       if (!/^[0-9a-f]{64}$/.test(token)) return scherm('Link niet geldig', 'Deze link is onvolledig. Open de link opnieuw vanuit je e-mail, of vraag je adviseur om een nieuwe link.');
       try {
-        var r = await api('/mna/doclink?t=' + encodeURIComponent(token));
+        var r = await api('/mna/doclink', { t: token });
         if (r.status === 429) return scherm('Even wachten', r.json.error || 'Te veel verzoeken. Probeer het over een minuut opnieuw.');
         if (!r.json.ok) return scherm(r.status === 403 ? 'Niet beschikbaar' : 'Link niet geldig', r.json.error || 'Deze link is niet (meer) geldig. Vraag je adviseur om een nieuwe link.');
         info = r.json; codeScherm(0);

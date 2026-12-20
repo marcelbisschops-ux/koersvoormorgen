@@ -24,6 +24,10 @@
 /mna/*
   Cache-Control: no-cache
 
+# Ontvangstpagina van persoonlijke documentlinks (KVM-072): nooit cachen.
+/document.html
+  Cache-Control: no-store
+
 /assets/kvm.js
   Cache-Control: no-cache
 
