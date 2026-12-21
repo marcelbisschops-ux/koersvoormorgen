@@ -1689,25 +1689,17 @@ function kvmFeedbackModal(scherm){
     };
   }
 
-// KVM-082 (V-054): publieke, veilige architectuurvisual naast de login. Uitsluitend algemene platformonderdelen die ook op de publieke site staan;
-// geen statussen, percentages, compliance-claims, interne gegevens of Gemini. Rolgebonden inhoud volgt pas na inloggen (kvmWelkomHtml).
+// KVM-082 / V062. Zelfde bron als de bureaubladprent. Geen operationele statusclaims.
 function kvmLoginVisual(){
-  var kaart=function(x,y,t,o){return '<g><rect x="'+x+'" y="'+y+'" width="132" height="44" rx="8" fill="#0f2747" stroke="#22d3ee" stroke-opacity=".55"/><text x="'+(x+66)+'" y="'+(y+19)+'" text-anchor="middle" fill="#e6f1ff" font-size="12" font-weight="600">'+t+'</text><text x="'+(x+66)+'" y="'+(y+34)+'" text-anchor="middle" fill="#8fb3d9" font-size="10">'+o+'</text></g>';};
-  return '<style>@media(max-width:760px){.kvm-login-visual{order:2}}</style><div class="kvm-login-visual" role="img" aria-label="Overzicht van het platform: partijen, dataroom en fases, analyse en waardering, documenten" style="flex:1 1 380px;max-width:520px;background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:1.25rem">'
-    +'<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:.35rem">Koers voor Morgen</div>'
-    +'<div style="font-family:Playfair Display,serif;font-size:1.25rem;color:#e6f1ff;font-weight:600;margin-bottom:.9rem">Eén omgeving voor het hele overnametraject</div>'
-    +'<svg viewBox="0 0 420 250" width="100%" style="display:block" font-family="IBM Plex Sans,sans-serif">'
-    +'<g stroke="#22d3ee" stroke-opacity=".45" stroke-width="1.2" fill="none"><path d="M66 66 V96 M210 66 V96 M354 66 V96"/><path d="M66 96 H354"/><path d="M210 96 V120"/><path d="M66 164 V186 M210 164 V186 M354 164 V186"/><path d="M66 186 H354"/></g>'
-    +kaart(0,22,'Verkoper','eigen dossier')+kaart(144,22,'Koper','vrijgegeven inzage')+kaart(288,22,'Adviseur','regie en begeleiding')
-    +kaart(144,120,'Platform','één dossier, vaste fases')
-    +kaart(0,196,'Dataroom','documenten per fase')+kaart(144,196,'Analyse','AI-signalen, waardering')+kaart(288,196,'Documenten','NDA, LoI, memorandum')
-    +'</svg>'
-    +'<div style="font-size:12px;color:#8fb3d9;line-height:1.6;margin-top:.75rem">Iedere rol ziet na het inloggen alleen wat voor die rol is bedoeld.</div>'
-    +'</div>';
+  return '<style>.wrap.kvm-login-wrap{max-width:1440px}.kvm-login-visual{flex:1 1 540px;min-width:0;max-width:900px;color:var(--mid)}.kvm-login-visual a{display:block;color:var(--teal);font-size:14px;text-align:right}.kvm-login-visual img{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain;border-radius:12px;margin-bottom:10px}.kvm-login-visual p{font-size:14px;line-height:1.55;margin-top:8px}@media(max-width:1060px){.kvm-login-wrap>.kvm-login-rij+div{position:static!important;margin-top:24px;flex-wrap:wrap;gap:8px}.kvm-login-visual{order:2}.kvm-login-rij{flex-direction:column}.kvm-login-visual{width:100%;flex:auto}}</style>'
+    +'<div class="kvm-login-visual"><a href="assets/kvm-architectuur.svg" target="_blank" rel="noopener noreferrer">'
+    +'<img src="assets/kvm-architectuur.svg" width="1600" height="740" alt="Koers voor Morgen. ChatGPT voor regie, Claude voor ontwikkeling, Codex voor codecontrole, Gemini voor onderzoek en Mistral voor het toetsen van rekenmodules en documentanalyse. De KVM Bridge verbindt de rollen met het platform van intake tot rapportage.">'
+    +'Bekijk de architectuur op volledig formaat &#8599;</a>'
+    +'<p>Verkoper, koper en adviseur zien na het inloggen alleen wat voor hun rol is bedoeld.</p></div>';
 }
 
 function renderLogin(){
-  return '<div class="wrap narrow anim" style="padding-top:3rem">'
+  return '<div class="wrap narrow kvm-login-wrap anim" style="padding-top:3rem">'
     +'<div class="hdr"><div class="brand">'+brandMerkHtml()+BRAND.platform+'</div>'
     +'<a href="index.html" style="font-size:11px;color:var(--muted);text-decoration:none">&#8592; Terug naar home</a></div>'
     +'<div class="kvm-login-rij" style="min-height:60vh;display:flex;align-items:center;justify-content:center;gap:2rem;flex-wrap:wrap">'
