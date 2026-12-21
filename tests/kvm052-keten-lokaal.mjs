@@ -66,7 +66,8 @@ try {
   await mob.waitForFunction(() => typeof KD !== 'undefined' && KD.data && typeof kdOpen === 'function'); await mob.evaluate(() => kdOpen('bg-tab-longlist')); await mob.locator('[data-kd-open]').first().click();
   await mob.locator('select[id^="kd-kopertype-"]').waitFor(); ck('mobiel: keuzelijst zichtbaar zonder horizontale scroll', await mob.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   // Waarderingsscherm: keuzevelden en vergelijkingstabel; de AI-route zelf wordt met een vast antwoord nagebootst (lokaal is er geen AI-sleutel).
-  await p.context().route(/\/mna\/waardering\/genereer/, async (r) => { const b = JSON.parse(r.request().postData() || '{}'); ontvangen = b; await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': FE }, body: JSON.stringify({ ok: true, waardering: { multiple_laag: 3.5, multiple_midden: 4, multiple_hoog: 4.5, waarde_laag: 1750000, waarde_midden: 2000000, waarde_hoog: 2250000 }, sanity_check: { waarschuwingen: [], factorcorrectie: 0.5, factoren_toegepast: [{ factor: 'kopertype', keuze: 'strategisch', effect: 0.5 }], factoren_niet_vastgesteld: [{ factor: 'digitale_volwassenheid', keuze: 'laag' }] }, benchmark_bronnen: [], kopertype_vergelijking: [{ kopertype: 'onbekend', eind_multiple: 4, waarde_midden: 2000000, basis: true, vastgesteld: false }, { kopertype: 'strategisch', eind_multiple: 4.5, waarde_midden: 2250000, vastgesteld: true }, { kopertype: 'financieel', eind_multiple: 4, waarde_midden: 2000000, vastgesteld: false }] }) }); });
+  let vertraag = false, aantalReq = 0;
+  await p.context().route(/\/mna\/waardering\/genereer/, async (r) => { const b = JSON.parse(r.request().postData() || '{}'); ontvangen = b; aantalReq++; if (vertraag) await new Promise((x) => setTimeout(x, 2500)); await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': FE }, body: JSON.stringify({ ok: true, waardering: { multiple_laag: 3.5, multiple_midden: 4, multiple_hoog: 4.5, waarde_laag: 1750000, waarde_midden: 2000000, waarde_hoog: 2250000 }, sanity_check: { waarschuwingen: [], factorcorrectie: 0.5, factoren_toegepast: [{ factor: 'kopertype', keuze: 'strategisch', effect: 0.5 }], factoren_niet_vastgesteld: [{ factor: 'digitale_volwassenheid', keuze: 'laag' }] }, benchmark_bronnen: [], kopertype_vergelijking: [{ kopertype: 'onbekend', eind_multiple: 4, waarde_midden: 2000000, basis: true, vastgesteld: false }, { kopertype: 'strategisch', eind_multiple: 4.5, waarde_midden: 2250000, vastgesteld: true }, { kopertype: 'financieel', eind_multiple: 4, waarde_midden: 2000000, vastgesteld: false }] }) }); });
   await p.evaluate(() => { S.screen = 'waardering'; renderApp(); bindAll(); });
   const wk = p.locator('#w-kopertype'), wd = p.locator('#w-digivol');
   if (await wk.count()) {
@@ -75,6 +76,17 @@ try {
     ck('gekozen waarden gaan als factor_keuze mee', ontvangen && ontvangen.factor_keuze && ontvangen.factor_keuze.kopertype === 'strategisch' && ontvangen.factor_keuze.digitale_volwassenheid === 'laag', JSON.stringify(ontvangen));
     const tt = await p.locator('#w-ai2-out').innerText();
     ck('vergelijkingstabel en factorregels zichtbaar', /Strategisch[\s\S]*4,5x|Strategisch[\s\S]*4\.5x/.test(tt) && /nog geen factorwaarde vastgesteld/.test(tt) && /Geen correctie toegepast voor/.test(tt), tt.slice(0, 300));
+    // Codex R-K052: hertekenen tijdens een lopende AI-aanroep mag het resultaat niet kwijtraken en geeft geen tweede start.
+    vertraag = true; const voor = aantalReq;
+    await p.locator('#w-ai2-btn').click(); await p.waitForTimeout(500);
+    await p.evaluate(() => { S.screen = 'waardering'; renderApp(); bindAll(); }); await p.waitForTimeout(400);
+    ck('na hertekenen tijdens de aanroep: knop en keuzevelden vergrendeld', await p.locator('#w-ai2-btn').isDisabled() && await p.locator('#w-kopertype').isDisabled() && await p.locator('#w-digivol').isDisabled());
+    await p.locator('#w-ai2-btn').click({ force: true }).catch(() => {}); await p.waitForTimeout(300);
+    await p.locator('#w-ai2-out table').waitFor({ timeout: 15000 }).catch(() => {});
+    ck('resultaat verschijnt in het actuele scherm na hertekenen', await p.locator('#w-ai2-out table').count() > 0);
+    ck('geen tweede AI-aanroep gestart', aantalReq - voor === 1, aantalReq - voor);
+    ck('knop en velden na afloop weer vrij', !(await p.locator('#w-ai2-btn').isDisabled()) && !(await p.locator('#w-kopertype').isDisabled()));
+    vertraag = false;
     await p.locator('#w-kopertype').selectOption(''); await p.locator('#w-digivol').selectOption(''); await p.locator('#w-ai2-btn').click(); await p.waitForTimeout(600);
     ck('zonder keuze wordt geen factor_keuze meegestuurd', ontvangen && ontvangen.factor_keuze === undefined, JSON.stringify(ontvangen));
   } else ck('waarderingsscherm bereikbaar met keuzevelden', false, 'geen #w-kopertype (scherm of sectie niet gerenderd)');

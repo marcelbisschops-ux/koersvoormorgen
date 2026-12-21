@@ -2079,16 +2079,21 @@ function bindAll(){
   // De keuzevelden staan vast zolang de berekening loopt, zodat het resultaat altijd bij de verstuurde keuze hoort.
   function wFactorLock(vast){['w-kopertype','w-digivol'].forEach(function(id){var el=ge(id);if(el)el.disabled=vast;});}
   var wAi2Btn=ge('w-ai2-btn');
+  // Bij een tussentijds hertekenen van het scherm zijn de oorspronkelijke elementen losgekoppeld: schrijf dan naar de actuele (Codex R-K052).
+  var wOutRef=null;
+  function wOut(){var o=ge('w-ai2-out');if(o){wOutRef=o;o.style.display='block';}return wOutRef||{};}
+  function wKnop(){return ge('w-ai2-btn')||wAi2Btn;}
+  if(S._wAi2Bezig&&wAi2Btn){wAi2Btn.disabled=true;wAi2Btn.textContent='Genereren...';wFactorLock(true);}
   if(wAi2Btn)wAi2Btn.addEventListener('click',async function(){
-    var out2=ge('w-ai2-out');if(!out2)return;
-    wAi2Btn.disabled=true;wAi2Btn.textContent='Genereren...';var fbody=wFactorBody();wFactorLock(true);
+    var out2=ge('w-ai2-out');if(!out2||S._wAi2Bezig)return;S._wAi2Bezig=true;
+    wKnop().disabled=true;wKnop().textContent='Genereren...';var fbody=wFactorBody();wFactorLock(true);
     out2.style.display='block';
     toast('⚙️ Bezig met genereren: AI-waardering (second opinion)...','info',4000);
-    out2.innerHTML='<div style="color:var(--muted);font-size:13px">AI bepaalt een onafhankelijke waardering... (kan 30-90 sec duren)</div>';
+    wOut().innerHTML='<div style="color:var(--muted);font-size:13px">AI bepaalt een onafhankelijke waardering... (kan 30-90 sec duren)</div>';
     try{
       var resp2=await fetchMetTimeout(WORKER+'/mna/waardering/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||S.code||''},body:JSON.stringify(fbody)},300000);
       var rd2=await resp2.json();
-      if(!rd2.ok){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(rd2.error||'onbekende fout')+'</div>';wAi2Btn.disabled=false;wFactorLock(false);wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');return;}
+      if(!rd2.ok){wOut().innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(rd2.error||'onbekende fout')+'</div>';wKnop().disabled=false;wFactorLock(false);wKnop().textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');return;}
       var w2=rd2.waardering||{};
       var sc2=rd2.sanity_check||{waarschuwingen:[]};
       var bronnen2=rd2.benchmark_bronnen||[];
@@ -2130,7 +2135,7 @@ function bindAll(){
       // Dashboardwaardering (GO Marcel 06-11-2026, optie A): de begeleider keurt deze waardering bewust goed voordat
       // hij als indicatieve waardering op het dashboard verschijnt. Goedkeuren maakt geen document en start geen AI.
       if(rd2.id)html2+='<div style="margin-top:.75rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn-outline" id="w-ai2-akkoord" style="font-size:12px;padding:6px 14px">Goedkeuren als indicatieve waardering</button><span style="font-size:11px;color:var(--muted)">Alleen een goedgekeurde waardering verschijnt op het dashboard.</span></div>';
-      out2.innerHTML=html2;
+      wOut().innerHTML=html2;
       var akBtn=ge('w-ai2-akkoord');
       if(akBtn)akBtn.addEventListener('click',async function(){
         akBtn.disabled=true;akBtn.textContent='Goedkeuren...';
@@ -2138,9 +2143,9 @@ function bindAll(){
         if(ak&&ak.ok===true){akBtn.textContent='✓ Goedgekeurd als indicatieve waardering';S._dashW=null;toast('Waardering goedgekeurd; zichtbaar op het dashboard','ok');}
         else{akBtn.disabled=false;akBtn.textContent='Goedkeuren als indicatieve waardering';toast('Goedkeuren is niet gelukt; er is niets gewijzigd','err');}
       });
-      wAi2Btn.disabled=false;wFactorLock(false);wAi2Btn.textContent='↻ Opnieuw genereren';
+      wKnop().disabled=false;wFactorLock(false);wKnop().textContent='↻ Opnieuw genereren';
       toast('✓ AI-waardering (second opinion) is gegenereerd','ok');
-    }catch(e){out2.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(e.message)+'</div>';wAi2Btn.disabled=false;wFactorLock(false);wAi2Btn.textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');}
+    }catch(e){wOut().innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+esc(e.message)+'</div>';wKnop().disabled=false;wFactorLock(false);wKnop().textContent='🤖 Genereer AI-waardering (second opinion)';toast('Genereren van AI-waardering is mislukt','err');}finally{S._wAi2Bezig=false;}
   });
   // Eerder gegenereerd waarderingsrapport ophalen (server, niet meer lokaal) en tonen. Productpunt 16:
   // een leesfout is "onbekend", niet "nog geen rapport" — eerlijke melding met opnieuw proberen in
