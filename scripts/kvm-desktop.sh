@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Vanuit de frontend-root. Bron is de afbeelding die de login gebruikt.
+# Vanuit de frontend-root met de bestaande Playwright-installatie en Chromium.
 set -eu
-bron=assets/kvm-architectuur.svg
-map=$(mktemp -d)
-trap 'rm -rf "$map"' EXIT
-for formaat in 4096x1728 2880x1800; do
-  case "$formaat" in
-    4096x1728) x=468; y=108; w=3360; h=1554;;
-    2880x1800) x=375; y=364; w=2300; h=1064;;
-  esac
-  {
-    echo "<svg xmlns='http://www.w3.org/2000/svg' width='${formaat%x*}' height='${formaat#*x}'><rect width='100%' height='100%' fill='#041323'/>"
-    sed "1s/width=\"1600\" height=\"740\"/x=\"$x\" y=\"$y\" width=\"$w\" height=\"$h\"/" "$bron"
-    echo '</svg>'
-  } > "$map/desktop.svg"
-  inkscape "$map/desktop.svg" -o "$PWD/KVM-Desktop-$formaat.png"
-done
+node --input-type=module <<'JS'
+import {chromium} from 'playwright';
+import fs from 'node:fs';
+const src = 'data:image/svg+xml;base64,' + fs.readFileSync('assets/kvm-architectuur.svg').toString('base64');
+const browser=await chromium.launch();
+try {
+ for(const [width,height,x,y,w] of [[4096,1728,466,88,3390],[2880,1800,375,355,2310]]){
+   const page=await browser.newPage({viewport:{width,height}});
+   await page.setContent(`<body style="margin:0;background:#001222"><img style="display:block;position:absolute;left:${x}px;top:${y}px;width:${w}px" src="${src}"></body>`);
+   await page.locator('img').evaluate(img=>img.decode());
+   await page.screenshot({path:`KVM-Desktop-${width}x${height}.png`});
+   await page.close();
+ }
+} finally { await browser.close(); }
+JS
