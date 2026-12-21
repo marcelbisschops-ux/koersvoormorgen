@@ -139,3 +139,7 @@ Alle servertekst wordt geëscapet, ook in attributen.
   taak.
 
 Huidige en oude veldwaarden worden expliciet als Nederlandse notatie weergegeven: `300.000` blijft driehonderdduizend. Genormaliseerde bronwaarden en nieuwe auditbedragen worden expliciet als canonieke bedragen weergegeven. Er wordt niet geraden welke notatie een bedrag heeft. Deze UI vereist het backendcontract met `opgeslagen_waarde` uit commit `da95d0cf503ce63c3ab62dba51e923a8248f3890`. De frontendcorrectie is afzonderlijk door Marcel geautoriseerd buiten builder-WRITE; oorspronkelijke builderbewijzen blijven bewaard.
+
+## Mistral en financiële controle
+
+De proef met Mistral is beperkt tot fictieve voorbeelden. Toon afwijkingen per bron, boekjaar en eenheid. Houd een signaal gescheiden van de uitkomst van de vaste rekenmodule. Alleen een bevestigde correctie mag de invoer wijzigen. De platformprent staat na het inloggen bij Vandaag en in het Testcentrum van het adviseursportaal.
