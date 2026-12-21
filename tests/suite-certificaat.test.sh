@@ -63,4 +63,25 @@ mk x.spec.js 'page.goto: net::ERR_CONNECTION_RESET at https://x'; ok 'zuivere ne
 mk x.spec.js 'connect ETIMEDOUT 1.2.3.4:443'; ok 'zuivere ETIMEDOUT → herhalen' "$($S netwerk r.json)" tests/x.spec.js
 printf '{"errors":[]}' > r.json; $S netwerk r.json >/dev/null; ok 'rapport zonder suites → geen herhaling' $? 3
 printf '{"errors":"x","suites":[]}' > r.json; $S netwerk r.json >/dev/null; ok 'onbekende foutvorm → geen herhaling' $? 3
+# 21-12-2026: BE-commit-gebonden certificaat + stagingmarker (nieuwe Workerversie van dezelfde backendcommit blijft geldig)
+BE=$(mktemp -d -t kvm-be.XXXXXX); ( cd "$BE" && git init -q && git config user.email t@t.invalid && git config user.name t && git config commit.gpgsign false && echo b > w.js && git add -A && git commit -qm be )
+export KVM_BE_DIR="$BE"; rm -f r.json
+git checkout -q app.html 2>/dev/null; $S schrijf stag-A 100 >/dev/null
+$S geldig stag-B >/dev/null; ok 'andere stagingversie zonder marker → ongeldig' $? 1
+$S staging-marker stag-B >/dev/null; $S geldig stag-B >/dev/null; ok 'nieuwe stagingversie, zelfde backendcommit, marker aanwezig → geldig' $? 0
+$S geldig stag-C >/dev/null; ok 'andere stagingversie dan de marker → ongeldig' $? 1
+( cd "$BE" && echo c >> w.js && git add -A && git commit -qm be2 ); $S geldig stag-B >/dev/null; ok 'andere backendcommit → ongeldig' $? 1
+( cd "$BE" && git reset -q --hard HEAD~1 ); $S geldig stag-B >/dev/null; ok 'terug naar dezelfde backendcommit → weer geldig' $? 0
+D=$(mktemp -d -t kvm-wt.XXXXXX); git worktree add -q "$D/w2" HEAD
+( cd "$D/w2" && cp ../../scripts/suite-certificaat.mjs scripts/ 2>/dev/null; node scripts/suite-certificaat.mjs geldig stag-B >/dev/null ); ok 'certificaat geldt ook in een andere werkboom met dezelfde productbestanden' $? 0
+git worktree remove --force "$D/w2"; unset KVM_BE_DIR
+# gefaald: grens 25 (13 specs bij een D1-storing zijn geldig herhaalbaar), onleesbaar rapport blijft geweigerd
+python3 - <<'PYX'
+import json
+def spec(i): return {"file":"s%d.spec.js"%i,"title":"t","tests":[{"results":[{"status":"failed","errors":[{"message":"x"}]}]}]}
+json.dump({"suites":[{"specs":[spec(i) for i in range(13)]}]},open("/tmp/kvm-r13.json","w"))
+json.dump({"suites":[{"specs":[spec(i) for i in range(30)]}]},open("/tmp/kvm-r30.json","w"))
+PYX
+$S gefaald /tmp/kvm-r13.json >/dev/null; ok '13 gefaalde specs → herhaalbaar' $? 0
+$S gefaald /tmp/kvm-r30.json >/dev/null; ok '30 gefaalde specs → niet herhaalbaar (systemisch)' $? 3
 [ "$F" = 0 ] && echo "✓ suite-certificaat: alle controles groen" || { echo "✗ suite-certificaat: $F gefaald"; exit 1; }

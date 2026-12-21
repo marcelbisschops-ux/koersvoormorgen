@@ -16,7 +16,12 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }).trim();
-const CERT = git('rev-parse', '--git-path', 'kvm-suite-certificaat');
+// Gedeelde git-map (niet per werkboom): het certificaat is inhoudsgebonden (hash van de productbestanden), dus geldig voor
+// elke werkboom met exact dezelfde productbestanden. Per werkboom opslaan liet bewijs uit de push-werkboom onbruikbaar in
+// de releasewerkboom van scripts/deploy.sh (21-12-2026).
+const GEDEELD = (f) => require_pad(git('rev-parse', '--git-common-dir'), f);
+function require_pad(d, f) { return (d.startsWith('/') ? d : process.cwd() + '/' + d) + '/' + f; }
+const CERT = GEDEELD('kvm-suite-certificaat');
 
 const isDoc = (f) => /\.md$/i.test(f);
 const isLosseTestKandidaat = (f) => /^tests\/[^/]+\.(spec\.js|mjs)$/.test(f);
@@ -61,6 +66,18 @@ function productSchoon() { // getest wordt de werkboom: alleen geldig als die vo
   const gewijzigd = paden.filter(isProduct);
   return gewijzigd.length === 0 ? null : gewijzigd;
 }
+// 21-12-2026 (structurele fix certificaatverwerking): een certificaat is gebonden aan de productbestanden van de
+// frontend EN aan de backendcommit die op staging draaide. Een nieuwe Workerversie-ID van dezelfde backendcommit
+// (scripts/deploy.sh zet staging altijd opnieuw uit) maakt het bewijs niet ongeldig, mits deploy.sh zelf een
+// stagingmarker schreef voor precies die commit en de actieve stagingversie nog die van de marker is.
+const MARKER = GEDEELD('kvm-staging-marker');
+function beCommit() {
+  const be = process.env.KVM_BE_DIR || process.env.HOME + '/Developer/KVM/wt-bev1210-be/backend';
+  try { return execFileSync('git', ['-C', be, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; }
+}
+function markerOk(versie) {
+  try { const m = JSON.parse(readFileSync(MARKER, 'utf8')); const be = beCommit(); return !!be && m.be === be && m.versie === versie; } catch (e) { return false; }
+}
 function lees() { try { return JSON.parse(readFileSync(CERT, 'utf8')); } catch (e) { return []; } }
 
 const [cmd, a1, a2] = process.argv.slice(2);
@@ -73,19 +90,24 @@ else if (cmd === 'staging-versie') {
     const m = uit.match(/\(100%\)\s+([0-9a-f-]{36})/); console.log(m ? m[1] : '');
   } catch (e) { console.log(''); }
 }
+else if (cmd === 'staging-marker') { // door deploy.sh direct na een geslaagde staging-uitrol vanuit de backendwerkboom
+  if (!a1 || !beCommit()) { console.error('staging-marker: stagingversie of backendcommit onbekend, geen marker'); process.exit(0); }
+  writeFileSync(MARKER, JSON.stringify({ be: beCommit(), versie: a1, ts: Date.now() }));
+  console.log('staging-marker: backend ' + beCommit().slice(0, 12) + ' op stagingversie ' + a1.slice(0, 8));
+}
 else if (cmd === 'schrijf') {
   if (!a1) { console.error('suite-certificaat: geen stagingversie, geen certificaat'); process.exit(0); }
   const vuil = productSchoon();
   if (vuil) { console.error('suite-certificaat: productbestanden wijken af van HEAD (' + vuil.slice(0, 3).join(', ') + '), geen certificaat'); process.exit(0); }
   const certs = lees().filter((c) => Date.now() - c.ts < 14 * 86400000).slice(-20);
-  certs.push({ applicatieboom: hash(), staging: a1, commit: git('rev-parse', 'HEAD'), tests: Number(a2) || null, ts: Date.now() });
+  certs.push({ applicatieboom: hash(), staging: a1, be: beCommit(), commit: git('rev-parse', 'HEAD'), tests: Number(a2) || null, ts: Date.now() });
   writeFileSync(CERT, JSON.stringify(certs, null, 1));
   console.log('suite-certificaat vastgelegd voor applicatieboom ' + certs.at(-1).applicatieboom.slice(0, 12) + ' + staging ' + a1.slice(0, 8));
 }
 else if (cmd === 'geldig') {
   if (!a1) { console.log('ongeldig: stagingversie onbekend'); process.exit(1); }
   const vuil = productSchoon(); if (vuil) { console.log('ongeldig: productbestanden wijken af van HEAD'); process.exit(1); }
-  const h = hash(); const c = lees().find((x) => x.applicatieboom === h && x.staging === a1);
+  const h = hash(); const c = lees().find((x) => x.applicatieboom === h && (x.staging === a1 || (x.be && x.be === beCommit() && markerOk(a1))));
   if (!c) { console.log('ongeldig: geen groene volledige suite voor deze applicatieboom + stagingversie'); process.exit(1); }
   console.log('geldig: volledige suite groen op ' + new Date(c.ts).toISOString() + ' (commit ' + c.commit.slice(0, 12) + ', ' + c.tests + ' tests)');
 }
@@ -108,13 +130,14 @@ else if (cmd === 'netwerk') {
 else if (cmd === 'gefaald') {
   // Besluit Marcel 21-12-2026 (permanent): na een niet-groene volledige suite worden uitsluitend de gefaalde specs
   // opnieuw getest (en zo nodig opgelost); zijn die daarna groen, dan is de suite groen voor de release.
-  // Geen herhaling bij een onleesbaar rapport, globale rapportfouten (setup/teardown) of meer dan 6 gefaalde specs
-  // (dan is er iets systemisch aan de hand en is een gerichte herhaling geen bewijs).
+  // Geen herhaling bij een onleesbaar rapport, globale rapportfouten (setup/teardown) of meer dan 25 gefaalde specs
+  // (dan is er iets systemisch aan de hand). 21-12: grens van 6 naar 25; 13 specs faalden door een tijdelijke D1-storing
+  // en waren in isolatie allemaal groen: dat isolatiebewijs is wél geldig en wordt door de hook automatisch gebruikt.
   const rapport = JSON.parse(readFileSync(a1, 'utf8')); const specs = new Set();
   const loop = (s) => { for (const sp of s.specs || []) for (const t of sp.tests || []) for (const r of t.results || []) if (r.status !== 'passed' && r.status !== 'skipped') specs.add('tests/' + sp.file.replace(/^tests\//, '')); (s.suites || []).forEach(loop); };
   (rapport.suites || []).forEach(loop);
   if (!Array.isArray(rapport.suites) || (Array.isArray(rapport.errors) && rapport.errors.length) || (rapport.errors && !Array.isArray(rapport.errors))) process.exit(3);
-  if (!specs.size || specs.size > 6) process.exit(3);
+  if (!specs.size || specs.size > 25) process.exit(3);
   console.log([...specs].join(' '));
 }
-else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|netwerk|gefaald'); process.exit(2); }
+else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|staging-marker|netwerk|gefaald'); process.exit(2); }

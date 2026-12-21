@@ -143,6 +143,9 @@ deploy_backend_staging() {
   warm_op "https://kantoorinzicht-staging.marcel-bisschops.workers.dev" \
     || echo "🟠 Staging reageert na opwarmen nog niet snel (N-220); de regressietest kan daardoor op een time-out falen."
   schema_gereed "https://kantoorinzicht-staging.marcel-bisschops.workers.dev" kantoorinzicht-staging --env=staging || exit 1
+  # 21-12-2026: stagingmarker (backendcommit + actieve stagingversie); een nieuwe Workerversie van dezelfde commit maakt een
+  # eerder suitecertificaat zo niet ongeldig, een andere backendcommit wel.
+  ( cd "$FE_DIR" && sv=$(KVM_BE_DIR="$BE_DIR" node scripts/suite-certificaat.mjs staging-versie) && KVM_BE_DIR="$BE_DIR" node scripts/suite-certificaat.mjs staging-marker "$sv" ) || true
   echo "Test daar de gewijzigde route(s) vóór je verdergaat."
 }
 
@@ -179,8 +182,16 @@ draai_regressietest() {
       echo "🟢 16/16 groen."
       REGRESSIE_STATUS="groen"
     else
-      echo "🔴 Regressietest gefaald (niet alle 16 groen)."
-      REGRESSIE_STATUS="rood"
+      # Besluit Marcel 21-12-2026: alleen het gefaalde onderdeel opnieuw testen. De 3-rollenregressie is één samenhangend,
+      # toestandsafhankelijk bestand (B3 leest wat V-tests opslaan), dus dat bestand wordt één keer volledig herhaald.
+      echo "⚠ Regressietest niet groen; het (samenhangende) regressiebestand wordt één keer opnieuw uitgevoerd."
+      if npx playwright test tests/e2e-3rollen-regressie.spec.js; then
+        echo "🟢 16/16 groen bij herhaling (eerste run niet groen; zie hierboven)."
+        REGRESSIE_STATUS="groen"
+      else
+        echo "🔴 Regressietest gefaald (niet alle 16 groen), ook bij herhaling."
+        REGRESSIE_STATUS="rood"
+      fi
     fi
   fi
   [ "$REGRESSIE_STATUS" = "groen" ] && suite_certificaat_poort

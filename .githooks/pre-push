@@ -90,6 +90,13 @@ fi
 fe_suite_slot_pak || exit 1
 STAGING_VERSIE=$(node scripts/suite-certificaat.mjs staging-versie)
 
+if [ "$KLASSE" = A ] && node scripts/suite-certificaat.mjs geldig "$STAGING_VERSIE" >/dev/null 2>&1; then
+  # 21-12-2026: een geldig, versiegebonden certificaat (exact deze productbestanden + stagingbewijs) geldt ook voor klasse A;
+  # een volledig groene cyclus wordt niet opnieuw uitgevoerd.
+  echo "✓ Volledige suite is al groen op exact deze productbestanden en stagingversie (certificaat) — push gaat door."
+  exit 0
+fi
+
 if [ "$KLASSE" = B ]; then
   if node scripts/suite-certificaat.mjs geldig "$STAGING_VERSIE"; then
     SPECS=$(for f in ${GEWIJZIGDE_SPECS:-}; do [ -f "$f" ] && echo "$f"; done | sort -u | tr '\n' ' ')
