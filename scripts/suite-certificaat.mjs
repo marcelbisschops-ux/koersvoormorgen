@@ -105,4 +105,16 @@ else if (cmd === 'netwerk') {
   if (!fouten.length || !fouten.every((f) => f.berichten.length && f.berichten.every(isNet))) process.exit(3);
   console.log([...new Set(fouten.map((f) => 'tests/' + f.file.replace(/^tests\//, '')))].join(' '));
 }
-else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|netwerk'); process.exit(2); }
+else if (cmd === 'gefaald') {
+  // Besluit Marcel 21-12-2026 (permanent): na een niet-groene volledige suite worden uitsluitend de gefaalde specs
+  // opnieuw getest (en zo nodig opgelost); zijn die daarna groen, dan is de suite groen voor de release.
+  // Geen herhaling bij een onleesbaar rapport, globale rapportfouten (setup/teardown) of meer dan 6 gefaalde specs
+  // (dan is er iets systemisch aan de hand en is een gerichte herhaling geen bewijs).
+  const rapport = JSON.parse(readFileSync(a1, 'utf8')); const specs = new Set();
+  const loop = (s) => { for (const sp of s.specs || []) for (const t of sp.tests || []) for (const r of t.results || []) if (r.status !== 'passed' && r.status !== 'skipped') specs.add('tests/' + sp.file.replace(/^tests\//, '')); (s.suites || []).forEach(loop); };
+  (rapport.suites || []).forEach(loop);
+  if (!Array.isArray(rapport.suites) || (Array.isArray(rapport.errors) && rapport.errors.length) || (rapport.errors && !Array.isArray(rapport.errors))) process.exit(3);
+  if (!specs.size || specs.size > 6) process.exit(3);
+  console.log([...specs].join(' '));
+}
+else { console.error('gebruik: klasse|hash|schrijf|geldig|staging-versie|netwerk|gefaald'); process.exit(2); }

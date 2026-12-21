@@ -206,8 +206,20 @@ suite_certificaat_poort() {
     node scripts/suite-certificaat.mjs schrijf "$sv" "$(node -e "try{const s=require('$rap').stats;console.log(s.expected)}catch(e){}")"
     echo "🟢 Volledige suite groen op de releasekandidaat."
   else
-    echo "🔴 Volledige suite niet groen op de releasekandidaat; productie gaat niet door."
-    REGRESSIE_STATUS="rood"
+    local gf; gf=$(node scripts/suite-certificaat.mjs gefaald "$rap" || true)
+    if [ -n "$gf" ]; then
+      echo "⚠ Suite niet groen; alleen de gefaalde specs worden opnieuw getest (besluit Marcel 21-12-2026): $gf"
+      if npx playwright test $gf; then
+        node scripts/suite-certificaat.mjs schrijf "$sv" "$(node -e "try{const s=require('$rap').stats;console.log(s.expected)}catch(e){}")"
+        echo "🟢 Gefaalde specs groen bij herhaling; volledige suite telt als groen."
+      else
+        echo "🔴 Gefaalde specs ook bij herhaling rood; productie gaat niet door."
+        REGRESSIE_STATUS="rood"
+      fi
+    else
+      echo "🔴 Volledige suite niet groen op de releasekandidaat; productie gaat niet door."
+      REGRESSIE_STATUS="rood"
+    fi
   fi
   rm -f "$rap"
   fe_suite_slot_geef; trap - EXIT

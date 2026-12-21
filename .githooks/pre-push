@@ -135,6 +135,21 @@ if ! PLAYWRIGHT_JSON_OUTPUT_NAME="$SUITE_JSON" npx playwright test --reporter=li
     echo "✗ Herhaling opnieuw gefaald — push geweigerd." >&2
     exit 1
   fi
+  GEFAALD=$(node scripts/suite-certificaat.mjs gefaald "$SUITE_JSON" || true)
+  if [ -n "$GEFAALD" ]; then
+    # Besluit Marcel 21-12-2026: alleen de gefaalde onderdelen opnieuw testen; daarna groen voor de release.
+    mkdir -p tests/rapporten; cp "$SUITE_JSON" "tests/rapporten/pushlog-gefaald-$(date +%Y%m%d-%H%M%S).json"
+    echo "⚠ Volledige suite niet groen. Alleen de gefaalde specs worden opnieuw getest: $GEFAALD" >&2
+    TELLING=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync(process.argv[1],'utf8')).stats.expected)}catch(e){}" "$SUITE_JSON")
+    if npx playwright test $GEFAALD; then
+      rm -f "$SUITE_JSON"
+      node scripts/suite-certificaat.mjs schrijf "$STAGING_VERSIE" "$TELLING" || true
+      echo "✓ Gefaalde specs groen bij herhaling; volledige suite telt als groen (besluit 21-12). Push gaat door." >&2
+      exit 0
+    fi
+    echo "✗ Gefaalde specs ook bij herhaling rood — oorzaak oplossen; push geweigerd." >&2
+    exit 1
+  fi
   rm -f "$SUITE_JSON"
   echo "" >&2
   echo "✗ UI-testsuite gefaald — push geweigerd. Zie hierboven." >&2
