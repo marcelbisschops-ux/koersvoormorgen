@@ -1693,7 +1693,7 @@ function kvmFeedbackModal(scherm){
 function kvmLoginVisual(){
   return '<style>.wrap.kvm-login-wrap{max-width:1440px}.kvm-login-visual{flex:1 1 540px;min-width:0;max-width:900px;color:var(--mid)}.kvm-login-visual a{display:block;color:var(--teal);font-size:14px;text-align:right}.kvm-login-visual img{display:block;width:100%;height:auto;max-height:65vh;object-fit:contain;border-radius:12px;margin-bottom:10px}.kvm-login-visual p{font-size:14px;line-height:1.55;margin-top:8px}@media(max-width:1060px){.kvm-login-wrap>.kvm-login-rij+div{position:static!important;margin-top:24px;flex-wrap:wrap;gap:8px}.kvm-login-visual{order:2}.kvm-login-rij{flex-direction:column}.kvm-login-visual{width:100%;flex:auto}}</style>'
     +'<div class="kvm-login-visual"><a href="assets/kvm-architectuur.svg" target="_blank" rel="noopener noreferrer">'
-    +'<img src="assets/kvm-architectuur.svg" width="1600" height="740" alt="Koers voor Morgen. ChatGPT voor regie, Claude voor ontwikkeling, Codex voor codecontrole, Gemini voor onderzoek en Mistral voor het toetsen van rekenmodules en documentanalyse. De KVM Bridge verbindt de rollen met het platform van intake tot rapportage.">'
+    +'<img src="assets/kvm-architectuur.svg" width="1860" height="846" alt="Koers voor Morgen. ChatGPT voor regie, Claude voor ontwikkeling, Codex voor codecontrole, Gemini voor onderzoek en Mistral voor spraak, documentanalyse en rekencontrole. De KVM Bridge verbindt de rollen met het platform van intake tot rapportage.">'
     +'Bekijk de architectuur op volledig formaat &#8599;</a>'
     +'<p>Verkoper, koper en adviseur zien na het inloggen alleen wat voor hun rol is bedoeld.</p></div>';
 }
