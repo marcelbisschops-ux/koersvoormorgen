@@ -52,7 +52,7 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   await page.locator('#ak').fill(ADMIN);
   await page.locator('#login-btn').click();
   await marilynTab(page, 't-facturatie');
-  const naarSub = async (s) => { await page.locator('.fact-sub[data-sub="' + s + '"]').click(); await expect(page.locator('#fact-inhoud')).not.toContainText('Laden...', { timeout: 30000 }); }; // staging bevat duizenden testkantoren; de kantorenlijst opbouwen duurt daar >5 s (03-12-2026)
+  const naarSub = async (s) => { await page.locator('.fact-sub[data-sub="' + s + '"]').click(); await expect(page.locator('#fact-inhoud')).not.toContainText('Laden...', { timeout: 150000 }); }; // staging bevat duizenden kantoren (7000+ kaarten renderen duurt in een volle suite langer dan 30 s) testkantoren; de kantorenlijst opbouwen duurt daar >5 s (03-12-2026)
   const vast = page.locator('.fact-vast[data-id="' + kid + '"]');
 
   // 1. Vast maandbedrag instellen.
@@ -64,7 +64,9 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   await expect(kaart).toContainText('Abonnement Synth');
 
   // 2. Module contracten (eerst aan bij het kantoor, bestaande route) als inbegrepen vastleggen via de UI.
-  const aan = await api('POST', '/mna/admin/kantoren/' + kid + '/module', { adminKey: ADMIN, body: { module_id: 'contracten', enabled: true } });
+  // Idempotente aanroep (module aanzetten): bij een losse netwerkfout (status 0, 21-12-2026 waargenomen) één keer opnieuw.
+  const aanzetten = () => api('POST', '/mna/admin/kantoren/' + kid + '/module', { adminKey: ADMIN, body: { module_id: 'contracten', enabled: true } });
+  let aan = await aanzetten(); if (aan.status === 0) aan = await aanzetten();
   expect(aan.status, 'module aan ' + aan.tekst).toBe(200);
   await naarSub('facturen'); await naarSub('kantoren');
   antwoord(PERIODE + '-01', '', true);
