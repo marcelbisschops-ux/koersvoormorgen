@@ -1905,3 +1905,50 @@ function wrTekenKdash() {
     + '<section class="wr-kolom"><h2 class="wr-h">Signalen</h2>' + (zonderFee.length ? '<div class="wr-sub">Geen berekenbare fee (honorariumafspraak of closingmaand ontbreekt):</div>' + zonderFee.slice(0, 8).map(function (x) { return '<div class="wr-regel">' + link(x) + '</div>'; }).join('') : '<div class="wr-leeg">' + (m.length ? 'Alle opdrachten hebben een berekenbare fee.' : 'n.v.t.') + '</div>') + '</section></div>';
   wrPagina('kdash', h);
 }
+
+// KVM-082. De prent komt uitsluitend op verzoek uit de ingelogde werkruimte.
+function wrArchitectuurKnop(){
+  return G.token && !G.alleenLeads ? '<button type="button" class="btn-outline" onclick="wrArchitectuur(this)">Platformarchitectuur</button>' : '';
+}
+function wrArchitectuurSluit(){
+  const dialoog=document.getElementById('wr-architectuur');
+  if(dialoog) dialoog.close();
+}
+async function wrArchitectuur(knop){
+  if(!G.token || G.alleenLeads || document.getElementById('wr-architectuur')) return;
+  const sessie=G.token, venster=document.createElement('dialog'), stop=new AbortController();
+  venster.id='wr-architectuur';
+  venster.setAttribute('aria-labelledby','wr-arch-titel');
+  venster.style.cssText='width:min(96vw,1880px);max-width:96vw;max-height:92dvh;box-sizing:border-box;margin:auto;padding:16px;border:0;border-radius:14px;background:#031525;color:white';
+  venster.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><strong id="wr-arch-titel" style="margin-right:auto">Platformarchitectuur</strong><button type="button" hidden>Vergroten</button><button type="button" autofocus>Sluiten</button></div><p role="status">Overzicht laden…</p><div style="overflow:auto;max-height:68dvh"><img hidden style="width:100%;height:auto;max-width:none" alt="KVM Bridge verbindt de vijf AI-rollen met MASTER, GitHub en Cloudflare, van intake tot rapportage."></div>';
+  const [zoom,dicht]=venster.querySelectorAll('button'), img=venster.querySelector('img'), info=venster.querySelector('p');
+  let url, groot=false;
+  const geldig=()=>venster.open && sessie===G.token && !G.alleenLeads && knop.isConnected && !document.getElementById('l-code');
+  const sluit=()=>venster.close();
+  dicht.onclick=sluit;
+  zoom.onclick=()=>{ groot=!groot; img.style.width=groot?'1860px':'100%'; zoom.textContent=groot?'Passend':'Vergroten'; };
+  document.body.appendChild(venster);
+  venster.showModal();
+  const controle=setInterval(()=>{if(!geldig()) sluit();},400);
+  const timeout=setTimeout(()=>stop.abort(),15000);
+  window.addEventListener('pagehide',sluit);
+  venster.onclose=()=>{
+    stop.abort(); clearInterval(controle); clearTimeout(timeout);
+    window.removeEventListener('pagehide',sluit);
+    img.removeAttribute('src'); if(url) URL.revokeObjectURL(url);
+    venster.remove(); if(knop.isConnected) knop.focus();
+  };
+  try{
+    const resp=await fetch(WORKER+'/adviseur/architectuur',{headers:{'x-gebruiker-token':sessie},cache:'no-store',redirect:'error',signal:stop.signal});
+    if(!resp.ok || !/^image\/svg\+xml(;|$)/i.test(resp.headers.get('Content-Type')||'')) throw Error();
+    const blob=await resp.blob();
+    if(!geldig()) return sluit();
+    img.src=url=URL.createObjectURL(blob);
+    await img.decode();
+    if(!geldig()) return sluit();
+    img.hidden=false; zoom.hidden=false;
+    info.textContent='Mistral heeft een rol in de plannen voor spraak, documentanalyse en rekencontrole. Voor de proef zijn alleen fictieve gegevens toegestaan. De prent geeft geen actuele verbindingsstatus weer.';
+  }catch(e){
+    if(geldig()) info.textContent='De prent is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.';
+  }finally{clearTimeout(timeout);}
+}
