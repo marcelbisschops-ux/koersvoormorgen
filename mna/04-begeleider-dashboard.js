@@ -1693,7 +1693,7 @@ function kvmFeedbackModal(scherm){
 // geen statussen, percentages, compliance-claims, interne gegevens of Gemini. Rolgebonden inhoud volgt pas na inloggen (kvmWelkomHtml).
 function kvmLoginVisual(){
   var kaart=function(x,y,t,o){return '<g><rect x="'+x+'" y="'+y+'" width="132" height="44" rx="8" fill="#0f2747" stroke="#22d3ee" stroke-opacity=".55"/><text x="'+(x+66)+'" y="'+(y+19)+'" text-anchor="middle" fill="#e6f1ff" font-size="12" font-weight="600">'+t+'</text><text x="'+(x+66)+'" y="'+(y+34)+'" text-anchor="middle" fill="#8fb3d9" font-size="10">'+o+'</text></g>';};
-  return '<style>@media(max-width:760px){.kvm-login-visual{order:2}}</style><div class="kvm-login-visual" role="img" aria-label="Overzicht van het platform: partijen, dataroom en fases, analyse en waardering, documenten" style="flex:1 1 380px;max-width:520px;background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:1.25rem">'
+  return '<style>.wrap.narrow.kvm-login-wrap{max-width:1080px}.kvm-login-visual{min-width:0}@media(max-width:940px){.kvm-login-wrap .kvm-login-visual{order:2;flex-basis:100%!important;width:100%}.kvm-login-wrap>.kvm-login-rij+div{position:static!important;flex-wrap:wrap;gap:8px;margin-top:24px}}</style><div class="kvm-login-visual" role="img" aria-label="Overzicht van het platform: partijen, dataroom en fases, analyse en waardering, documenten" style="flex:1 1 380px;max-width:520px;background:linear-gradient(160deg,#0a1b33,#0d2a4d);border:1px solid rgba(34,211,238,.35);border-radius:14px;padding:1.25rem">'
     +'<div style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#22d3ee;margin-bottom:.35rem">Koers voor Morgen</div>'
     +'<div style="font-family:Playfair Display,serif;font-size:1.25rem;color:#e6f1ff;font-weight:600;margin-bottom:.9rem">Eén omgeving voor het hele overnametraject</div>'
     +'<svg viewBox="0 0 420 250" width="100%" style="display:block" font-family="IBM Plex Sans,sans-serif">'
@@ -1707,7 +1707,7 @@ function kvmLoginVisual(){
 }
 
 function renderLogin(){
-  return '<div class="wrap narrow anim" style="padding-top:3rem">'
+  return '<div class="wrap narrow kvm-login-wrap anim" style="padding-top:3rem">'
     +'<div class="hdr"><div class="brand">'+brandMerkHtml()+BRAND.platform+'</div>'
     +'<a href="index.html" style="font-size:11px;color:var(--muted);text-decoration:none">&#8592; Terug naar home</a></div>'
     +'<div class="kvm-login-rij" style="min-height:60vh;display:flex;align-items:center;justify-content:center;gap:2rem;flex-wrap:wrap">'
