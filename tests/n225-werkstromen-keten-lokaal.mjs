@@ -115,6 +115,13 @@ try {
   ck('gesimuleerde volgende dag: server meldt exact de nieuwe cijfers', g.j.snapshot.werkstromen.kpi.open_eisen === verwacht - 1 && g.j.snapshot.werkstromen.delta.open_eisen === -1 && g.j.werkstromen_actualiteit.status === 'actueel');
   // Regie en budget blijft werken
   await p.click('[data-cockpit-deel="regie"]'); ck('Regie en budget blijft bereikbaar', /Voortgang per categorie|Regie Engine/.test(await p.locator('#tc').innerText()));
+  // review R1: zoeken werkt ook op het overzicht; dashboard-ingang opent Werkstromen (ook na Regie en budget)
+  await p.click('.dash-klik[data-tab="cockpit"]').catch(() => {});
+  await p.click('#t-dashboard, [data-tab="dashboard"]').catch(() => {}); await p.waitForSelector('.dash-kop'); await p.click('.dash-klik[data-deel="werkstromen"]'); await p.waitForSelector('.wsx-kaart, #cockpit-ws h3');
+  ck('dashboard-ingang opent Werkstromen na eerder Regie en budget', (await p.locator('#cockpit-ws').count()) === 1 && (await p.locator('[data-cockpit-deel="werkstromen"][aria-pressed="true"]').count()) === 1);
+  if (await p.locator('[data-wsx-terug]').count()) await p.click('[data-wsx-terug]');
+  const t2 = bron.streams[4].items[0].i; await p.fill('[data-wsx-zoek]', t2); const open2 = await p.$$eval('.wsx-kaart .wsx-ch span b', (n) => n.map((x) => Number(x.textContent)));
+  ck('zoeken op het overzicht filtert de kaarten', open2.reduce((a, b) => a + b, 0) >= 1 && open2.reduce((a, b) => a + b, 0) < verwacht, open2.join(',')); await p.fill('[data-wsx-zoek]', '');
   ck('geen externe verzoeken', extern.length === 0, extern.join(',')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
 } catch (e) { console.log('FAIL onverwacht: ' + e.message); mis++; try { await foto(laatste, 'ws-fout'); console.log(String(await laatste.locator('#tc').innerText()).slice(0, 500)); } catch (x) {} } finally { await browser.close(); server.kill(); }
 console.log(`\nN-225 keten: ${goed} geslaagd, ${mis} mislukt`); process.exit(mis ? 1 : 0);

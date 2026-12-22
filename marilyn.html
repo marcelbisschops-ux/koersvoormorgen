@@ -547,7 +547,7 @@ function renderManagementDashboard(el){
   ];
   var h='<div class="dash-kop"><h1 class="dash-titel">Dashboard</h1><div class="dash-sub">Kerncijfers en openstaande acties. Klik op een tegel of regel om het onderdeel te openen.</div></div>'
     +(gebruikerInfo?'<div class="stat-card" style="max-width:260px;margin-bottom:1rem"><div style="font-size:12px;color:var(--muted)">Ingelogd als</div><div style="font-size:14px;font-weight:600;color:var(--head)">'+esc(gebruikerInfo.naam)+'</div><div style="font-size:11px;color:var(--muted)">'+esc(gebruikerInfo.bedrijf||'')+'</div></div>':'')
-    +(isSuperAdmin?'<button type="button" class="dash-klik" data-tab="cockpit" style="display:flex;align-items:center;gap:10px;width:100%;margin-bottom:12px;padding:.9rem 1.1rem;border:1px solid var(--teal);border-radius:var(--r2);background:var(--teal-bg);color:var(--head);font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left"><span aria-hidden="true">&#129517;</span>Werkstromen: alle 10 stromen met voortgang en doorklik<span class="mar-pijl" aria-hidden="true" style="margin-left:auto">&#8250;</span></button>':'')
+    +(isSuperAdmin?'<button type="button" class="dash-klik" data-tab="cockpit" data-deel="werkstromen" style="display:flex;align-items:center;gap:10px;width:100%;margin-bottom:12px;padding:.9rem 1.1rem;border:1px solid var(--teal);border-radius:var(--r2);background:var(--teal-bg);color:var(--head);font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left"><span aria-hidden="true">&#129517;</span>Werkstromen: alle 10 stromen met voortgang en doorklik<span class="mar-pijl" aria-hidden="true" style="margin-left:auto">&#8250;</span></button>':'')
     +'<div class="dash-tegels">';
   tegels.forEach(function(t){
     var g=MENU_GROEPEN.filter(function(y){return y.id===t.g;})[0];
@@ -559,7 +559,7 @@ function renderManagementDashboard(el){
   });
   el.innerHTML=h+'</div>';
   var knoppen=document.querySelectorAll('.dash-klik');
-  for(var i=0;i<knoppen.length;i++)(function(b){b.addEventListener('click',function(){menuGa(b.getAttribute('data-tab'));});})(knoppen[i]);
+  for(var i=0;i<knoppen.length;i++)(function(b){b.addEventListener('click',function(){if(b.getAttribute('data-deel'))cockpitDeel=b.getAttribute('data-deel');menuGa(b.getAttribute('data-tab'));});})(knoppen[i]);
   if(dashExtra===null&&isSuperAdmin)laadDashExtra();
 }
 async function laadDashExtra(){
@@ -5927,8 +5927,8 @@ function koppelBeheertoegang() {
 // Worker bepaalt de actualiteit. Groen alleen bij een actuele snapshot en bewezen LIVE-aantallen; verouderd of onbekend wordt nooit groen getoond.
 var cockpitTimer = null, cockpitToken = 0;
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && activeTab === 'cockpit') cockpitOpnieuw(); });
-var cockpitEl = null, cockpitLaatste = null, cockpitVerval = null, cockpitDeel = 'werkstromen', cockpitWsHost = null;
-function cockpitKoppelDelen(el){ Array.prototype.forEach.call(el.querySelectorAll('[data-cockpit-deel]'), function(b){ b.addEventListener('click', function(){ cockpitDeel = b.getAttribute('data-cockpit-deel'); if (cockpitLaatste) tekenCockpit(el, cockpitLaatste.d, cockpitLaatste.d.actualiteit || { status: 'onbekend' }); }); }); }
+var cockpitEl = null, cockpitLaatste = null, cockpitVerval = null, cockpitDeel = 'werkstromen', cockpitWsHost = null, cockpitActHuidig = null;
+function cockpitKoppelDelen(el){ Array.prototype.forEach.call(el.querySelectorAll('[data-cockpit-deel]'), function(b){ b.addEventListener('click', function(){ cockpitDeel = b.getAttribute('data-cockpit-deel'); if (cockpitLaatste) tekenCockpit(el, cockpitLaatste.d, cockpitActHuidig || cockpitLaatste.d.actualiteit || { status: 'onbekend' }); }); }); }
 // Lokale controle op verouderen, onafhankelijk van het ophalen: de weergave gaat zelf naar verouderd zodra de laatst geziene snapshot de grens passeert.
 function cockpitVervalControle() {
   if (cockpitVerval) { clearTimeout(cockpitVerval); cockpitVerval = null; }
@@ -5942,21 +5942,26 @@ function cockpitVervalControle() {
 }
 function cockpitOpnieuw() { if (cockpitEl && activeTab === 'cockpit') { cockpitVervalControle(); renderCockpitTab(cockpitEl); } }
 function tekenCockpit(el, d, act) {
+  cockpitActHuidig = act;
   var snap = d.snapshot;
   var kleur = act.status === 'actueel' ? '#15803d' : (act.status === 'verouderd' ? '#b45309' : '#6b7280');
   var statusTekst = act.status === 'actueel' ? 'Actueel (' + act.leeftijd_min + ' min geleden bijgewerkt)' : (act.status === 'verouderd' ? 'Verouderd (' + act.leeftijd_min + ' min geleden); cijfers niet meer als actueel beschouwen' : (snap ? 'Tijdstip van de laatste update onbekend; cijfers niet als actueel beschouwen' : 'Nog geen gegevens ontvangen'));
+  var kopBinnen = '<h2 style="margin:0;font-size:1.2rem">Cockpit</h2>'
+    + '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + kleur + ';color:' + kleur + '">' + esc(statusTekst) + '</span>';
   var h = '<div style="padding:1rem">'
-    + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem"><h2 style="margin:0;font-size:1.2rem">Cockpit</h2>'
-    + '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + kleur + ';color:' + kleur + '">' + esc(statusTekst) + '</span></div>';
+    + '<div id="cockpit-kop" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem">' + kopBinnen + '</div>';
   if (!snap) { el.innerHTML = h + '<div style="font-size:13px;color:var(--muted)">De Regie Engine heeft nog geen snapshot aangeleverd.</div></div>'; return; }
   // N-225: Werkstromen is het eerste, prominente onderdeel van de cockpit; Regie en budget is het tweede.
   var deelKnop = function(id, label){ return '<button type="button" class="btn-ghost" data-cockpit-deel="' + id + '" aria-pressed="' + (cockpitDeel === id) + '" style="font-size:13px;padding:6px 14px' + (cockpitDeel === id ? ';border-color:var(--teal);color:var(--teal);font-weight:700' : '') + '">' + label + '</button>'; };
   h += '<div style="display:flex;gap:8px;margin-bottom:1rem">' + deelKnop('werkstromen', 'Werkstromen') + deelKnop('regie', 'Regie en budget') + '</div>';
   if (cockpitDeel === 'werkstromen') {
+    // Ververst de cockpit (elke minuut) terwijl de werkstromen al getekend staan: alleen de statuskop bijwerken, zodat focus en scrollpositie behouden blijven.
+    var kopEl = cockpitWsHost && el.contains(cockpitWsHost) ? el.querySelector('#cockpit-kop') : null;
+    if (kopEl && window.KVM_WERKSTROMEN) { kopEl.innerHTML = kopBinnen; KVM_WERKSTROMEN.toon(cockpitWsHost, d, { act: act }); return; }
     el.innerHTML = h + '</div>';
     if (!cockpitWsHost) { cockpitWsHost = document.createElement('div'); cockpitWsHost.id = 'cockpit-ws'; }
     el.firstChild.appendChild(cockpitWsHost);
-    if (window.KVM_WERKSTROMEN) KVM_WERKSTROMEN.toon(cockpitWsHost, d); else cockpitWsHost.textContent = 'De werkstromenweergave kon niet worden geladen.';
+    if (window.KVM_WERKSTROMEN) KVM_WERKSTROMEN.toon(cockpitWsHost, d, { act: act }); else cockpitWsHost.textContent = 'De werkstromenweergave kon niet worden geladen.';
     cockpitKoppelDelen(el);
     return;
   }

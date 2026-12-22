@@ -74,6 +74,8 @@ var KVM_WERKSTROMEN = (function () {
     if (!st.prio[it.p]) return false;
     if (st.fase !== '' && String(it.f) !== st.fase) return false;
     if (st.alleenGebl && it.b !== 1) return false;
+    var z = st.zoek.trim().toLowerCase();
+    if (z && (it.i + ' ' + it.t).toLowerCase().indexOf(z) < 0) return false;
     return true;
   }
   function tel(items, fasen) { var t = new Array(fasen.length).fill(0), p = { M: 0, S: 0, C: 0 }; items.forEach(function (i) { t[i.f]++; p[i.p]++; }); return { f: t, p: p }; }
@@ -92,6 +94,7 @@ var KVM_WERKSTROMEN = (function () {
     return m ? '<b>' + esc(m.i) + ':</b> ' + esc(m.a) : 'Geen eerstvolgende actie vastgelegd in de planningslaag.';
   }
 
+  function selTekst(v) { return v === 'wacht_op_afstemming_Marcel' || v === 'wacht_op_afstemming_Marcel_en_ChatGPT' ? 'wacht op afstemming Marcel en ChatGPT' : String(v || 'onbekend'); }
   function filterBalk() {
     return '<div class="wsx-filter" role="group" aria-label="Filters">'
       + ['M', 'S', 'C'].map(function (p) { return '<label><input type="checkbox" data-wsx-prio="' + p + '"' + (st.prio[p] ? ' checked' : '') + '> ' + PRIO[p] + '</label>'; }).join('')
@@ -105,12 +108,12 @@ var KVM_WERKSTROMEN = (function () {
     var k = w.kpi || {}, fasen = w.fasen;
     var h = '<div class="wsx-kpis">'
       + '<div class="wsx-kpi"><b>' + (k.must_live === null || k.must_live === undefined ? 'onbekend' : k.must_live + ' / ' + k.must_totaal) + '</b><span>MUST live of afgerond (MASTER-status; niet gelijk aan gebruikersacceptatie)</span></div>'
-      + '<div class="wsx-kpi"><b>' + esc(k.open_eisen) + '</b><span>Open eisen (MUST, SHOULD, COULD) in 10 werkstromen</span></div>'
+      + '<div class="wsx-kpi"><b>' + esc(k.open_eisen) + '</b><span>Open eisen (MUST, SHOULD, COULD) in ' + w.streams.length + ' werkstromen</span></div>'
       + '<div class="wsx-kpi"><b>' + esc(k.geblokkeerd) + '</b><span>Geblokkeerd (wacht op besluit of akkoord)</span></div>'
       + '<div class="wsx-kpi"><b>' + (w.delta ? (w.delta.open_eisen > 0 ? '+' : '') + w.delta.open_eisen : 'n.v.t.') + '</b><span>' + (w.delta ? 'Open eisen sinds ' + esc(w.delta.sinds) + '; MUST live ' + (w.delta.must_live > 0 ? '+' : '') + w.delta.must_live : 'Eerste dagstand: nog geen vergelijking') + '</span></div>'
-      + '<div class="wsx-kpi"><b>' + esc(k.roadmap === null ? 'onbekend' : k.roadmap) + '</b><span>ROADMAP, apart gehouden en niet gestart</span></div></div>';
+      + '<div class="wsx-kpi"><b>' + esc(k.roadmap == null ? 'onbekend' : k.roadmap) + '</b><span>ROADMAP, apart gehouden en niet gestart</span></div></div>';
     h += filterBalk();
-    h += '<div class="wsx-melding">De balk toont de verdeling van het <b>open</b> werk per fase; afgerond werk zit er niet in. Selectie van de eerste werkstroom: <b>wacht op afstemming Marcel en ChatGPT</b>; deze pagina kiest niet.</div>';
+    h += '<div class="wsx-melding">De balk toont de verdeling van het <b>open</b> werk per fase; afgerond werk zit er niet in. Selectie van de eerste werkstroom: <b>' + esc(selTekst(w.selectiestatus)) + '</b>; deze pagina kiest niet.</div>';
     h += '<div class="wsx-grid">' + w.streams.map(function (s) {
       var items = s.items.filter(zichtbaar), t = tel(items, fasen);
       var gebl = items.filter(function (i) { return i.b === 1; }).length;
@@ -120,7 +123,7 @@ var KVM_WERKSTROMEN = (function () {
         + '<div class="wsx-ch"><span>MUST ' + t.p.M + '</span><span>SHOULD ' + t.p.S + '</span><span>COULD ' + t.p.C + '</span><span><b>' + items.length + '</b> open</span>' + (gebl ? '<span style="color:#dc2626;border-color:#dc2626">' + gebl + ' geblokkeerd</span>' : '') + '</div>'
         + balk(t.f, fasen, items.length) + legenda(t.f, fasen)
         + '<div class="wsx-act"><b>Eerstvolgende actie</b><br>' + eerstvolgende(items.length ? items : s.items) + '</div>'
-        + '<div class="wsx-act">Selectie: wacht op afstemming</div></button>';
+        + '<div class="wsx-act">Selectie: ' + esc(selTekst(s.selectie)) + '</div></button>';
     }).join('') + '</div>';
     if (w.niet_ingedeeld && w.niet_ingedeeld.length) h += '<div class="wsx-melding" style="border-color:#b45309">Let op: ' + w.niet_ingedeeld.length + ' open eis(en) staan nog in geen werkstroom (nieuw in de MASTER): ' + w.niet_ingedeeld.map(function (i) { return esc(i.i); }).join(', ') + '.</div>';
     return h;
@@ -130,8 +133,6 @@ var KVM_WERKSTROMEN = (function () {
     var s = w.streams.filter(function (x) { return x.id === id; })[0];
     if (!s) return '<button type="button" class="wsx-terug" data-wsx-terug>&larr; Terug naar het overzicht</button><div class="wsx-melding" style="margin-top:1rem">Werkstroom <b>' + esc(id) + '</b> bestaat niet in de huidige gegevens.</div>';
     var fasen = w.fasen, items = s.items.filter(zichtbaar);
-    var zoek = st.zoek.trim().toLowerCase();
-    if (zoek) items = items.filter(function (i) { return (i.i + ' ' + i.t).toLowerCase().indexOf(zoek) >= 0; });
     var t = tel(items, fasen);
     var h = '<div style="margin-bottom:1rem"><button type="button" class="wsx-terug" data-wsx-terug>&larr; Terug naar het overzicht</button></div>'
       + '<h3 style="margin:.2rem 0 .3rem;font-size:1.15rem;color:var(--head)">' + (ICOON[s.id] || '') + ' ' + esc(s.id + ' ' + s.naam) + '</h3>'
@@ -145,8 +146,8 @@ var KVM_WERKSTROMEN = (function () {
     var gebl = s.items.filter(function (i) { return i.b === 1; });
     h += '<div class="wsx-blok"><h4>Blokkades</h4>' + (gebl.length ? '<ul style="margin:0;padding-left:1.1rem;font-size:13px">' + gebl.map(function (i) { return '<li><b>' + esc(i.i) + '</b> ' + esc(i.t) + ': ' + esc(i.s) + '</li>'; }).join('') + '</ul>' : '<div style="font-size:13px">Geen geblokkeerde eisen in deze werkstroom.</div>') + '</div>';
     // clusters (een cluster is een planningsgroepering, geen duplicaat: elk ID staat één keer in de lijst hieronder)
-    var cl = {}; s.items.forEach(function (i) { if (i.c) cl[i.c] = (cl[i.c] || 0) + 1; });
-    var namen = {}; (w.clusters || []).forEach(function (c) { namen[c.id] = c.naam; });
+    var cl = Object.create(null); s.items.forEach(function (i) { if (i.c) cl[i.c] = (cl[i.c] || 0) + 1; });
+    var namen = Object.create(null); (w.clusters || []).forEach(function (c) { namen[c.id] = c.naam; });
     var cids = Object.keys(cl);
     if (cids.length) h += '<div class="wsx-blok"><h4>Clusters (gedeelde uitvoering, eigen criteria blijven)</h4><div style="font-size:13px">' + cids.map(function (c) { return esc(c) + ' ' + esc(namen[c] || '') + ' (' + cl[c] + ' in deze werkstroom)'; }).join(' &middot; ') + '</div></div>';
     h += '<div class="wsx-blok"><h4>Alle eisen in deze werkstroom (' + items.length + ')</h4><div class="wsx-scroll"><table class="wsx-tabel"><thead><tr><th>ID</th><th>Titel</th><th>Prioriteit</th><th>Fase</th><th class="wsx-kol-s">Status volgens MASTER</th><th class="wsx-kol-a">Eerstvolgende actie</th><th>Cluster</th></tr></thead><tbody>'
@@ -156,6 +157,12 @@ var KVM_WERKSTROMEN = (function () {
     return h;
   }
 
+  function effectief(d, opts) {
+    var a = d.werkstromen_actualiteit || { status: 'onbekend' };
+    var push = opts && opts.act && opts.act.status;
+    if (push && push !== 'actueel' && a.status === 'actueel') return { status: 'verouderd', leeftijd_min: a.leeftijd_min };
+    return a;
+  }
   function teken(el, d) {
     var w = d && d.snapshot && d.snapshot.werkstromen;
     if (!w || !Array.isArray(w.streams) || !w.streams.length) {
@@ -164,7 +171,7 @@ var KVM_WERKSTROMEN = (function () {
     }
     stijl();
     FASEN_OPTIES = w.fasen.map(function (f, k) { return '<option value="' + k + '"' + (st.fase === String(k) ? ' selected' : '') + '>' + esc(f) + '</option>'; }).join('');
-    var act = d.werkstromen_actualiteit || { status: 'onbekend' };
+    var act = effectief(d, st.opts);
     var id = hashStroom();
     var stale = act.status !== 'actueel';
     var gen = w.gegenereerd_ms ? new Date(w.gegenereerd_ms).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'onbekend';
@@ -185,14 +192,22 @@ var KVM_WERKSTROMEN = (function () {
   }
 
   // Publieke ingang: wordt bij elke (her)tekening van de cockpit aangeroepen. Ongewijzigde gegevens tekenen niet opnieuw (behoudt focus en scrollpositie).
-  function toon(el, d) {
-    st.laatste = d;
+  function sigVan(d) {
     var w = d && d.snapshot && d.snapshot.werkstromen;
-    var sig = w ? [w.gegenereerd_ms, (d.werkstromen_actualiteit || {}).status, hashStroom()].join('|') : 'leeg';
+    if (!w) return 'leeg';
+    return [w.gegenereerd_ms, effectief(d, st.opts).status, Math.floor((((d.werkstromen_actualiteit || {}).leeftijd_min) || 0) / 5), hashStroom()].join('|');
+  }
+  // Publieke ingang: wordt bij elke (her)tekening van de cockpit aangeroepen (opts.act = actualiteit van de pushketen).
+  // Ongewijzigde gegevens tekenen niet opnieuw (behoudt focus en scrollpositie).
+  function toon(el, d, opts) {
+    st.laatste = d; st.opts = opts || null;
+    var sig = sigVan(d);
     if (st.el === el && st.sig === sig && el.firstChild) return;
+    // Tijdens typen of kiezen (focus in een veld van deze weergave) niet hertekenen: de gebruiker verliest anders focus en positie.
+    if (st.el === el && el.firstChild && el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
     st.el = el; st.sig = sig;
     teken(el, d);
-    if (!el.__wsxHash) { el.__wsxHash = true; window.addEventListener('hashchange', function () { if (st.el && document.body.contains(st.el) && st.laatste) { st.sig = ''; teken(st.el, st.laatste); } }); }
+    if (!st.hashGebonden) { st.hashGebonden = true; window.addEventListener('hashchange', function () { if (st.el && document.body.contains(st.el) && st.laatste) { teken(st.el, st.laatste); st.sig = sigVan(st.laatste); } }); }
   }
   return { toon: toon, _teken: teken };
 })();
