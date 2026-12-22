@@ -4,7 +4,7 @@
 // geen eigen telling, geen percentages, geen ETA of eigenaar die niet in de bron staat, geen schrijf- of deployacties.
 var KVM_WERKSTROMEN = (function () {
   var FASE_KLEUR = ['#94a3b8', '#2563eb', '#6366f1', '#8b5cf6', '#0d9488', '#d97706', '#16a34a', '#dc2626', '#64748b'];
-  var ICOON = { W01: '&#129514;', W02: '&#128736;', W03: '&#128737;', W04: '&#128182;', W05: '&#128196;', W06: '&#129309;', W07: '&#128269;', W08: '&#127912;', W09: '&#129517;', W10: '&#9993;' };
+  var ICOON = Object.assign(Object.create(null), { W01: '&#129514;', W02: '&#128736;', W03: '&#128737;', W04: '&#128182;', W05: '&#128196;', W06: '&#129309;', W07: '&#128269;', W08: '&#127912;', W09: '&#129517;', W10: '&#9993;' });
   var PRIO = { M: 'MUST', S: 'SHOULD', C: 'COULD' };
   // Weergavestand overleeft verversen van de cockpit (tijdgestuurd herladen) en wordt in de URL-hash bewaard (terug-knop, herladen).
   var st = { prio: { M: true, S: true, C: true }, fase: '', alleenGebl: false, zoek: '', sig: '', el: null };
@@ -160,9 +160,15 @@ var KVM_WERKSTROMEN = (function () {
   function effectief(d, opts) {
     var a = d.werkstromen_actualiteit || { status: 'onbekend' };
     var push = opts && opts.act && opts.act.status;
-    if (push && push !== 'actueel' && a.status === 'actueel') return { status: 'verouderd', leeftijd_min: a.leeftijd_min };
+    if (push && push !== 'actueel' && a.status === 'actueel') return { status: 'verouderd', leeftijd_min: Math.max(a.leeftijd_min || 0, (opts.act.leeftijd_min || 0)) };
     return a;
   }
+  function kopBinnen(d) {
+    var w = d.snapshot.werkstromen, act = effectief(d, st.opts);
+    var gen = w.gegenereerd_ms ? new Date(w.gegenereerd_ms).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'onbekend';
+    return '<h2>Werkstromen</h2>' + actueelChip(act) + '<span style="font-size:12px;color:var(--muted)">Bron: ' + esc(w.bron) + '; stand ' + esc(gen) + '</span>';
+  }
+  function kopHtml(d) { return kopBinnen(d); }
   function teken(el, d) {
     var w = d && d.snapshot && d.snapshot.werkstromen;
     if (!w || !Array.isArray(w.streams) || !w.streams.length) {
@@ -175,13 +181,12 @@ var KVM_WERKSTROMEN = (function () {
     var id = hashStroom();
     var stale = act.status !== 'actueel';
     var gen = w.gegenereerd_ms ? new Date(w.gegenereerd_ms).toLocaleString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'onbekend';
-    var kop = '<div class="wsx-kop"><h2>Werkstromen</h2>' + actueelChip(act) + '<span style="font-size:12px;color:var(--muted)">Bron: ' + esc(w.bron) + '; stand ' + esc(gen) + '</span></div>';
-    el.innerHTML = '<div class="wsx' + (stale ? ' wsx-stale-w' : '') + '">' + kop + '<div class="' + (stale ? 'wsx-stale' : '') + '">' + (id ? detail(w, id) : overzicht(w)) + '</div></div>';
+    el.innerHTML = '<div class="wsx"><div class="wsx-kop">' + kopBinnen(d) + '</div><div class="wsx-inh' + (stale ? ' wsx-stale' : '') + '">' + (id ? detail(w, id) : overzicht(w)) + '</div></div>';
     koppel(el, d);
   }
 
   function koppel(el, d) {
-    function opnieuw() { teken(el, d); }
+    function opnieuw() { teken(el, st.laatste || d); }
     Array.prototype.forEach.call(el.querySelectorAll('[data-wsx-open]'), function (b) { b.addEventListener('click', function () { location.hash = '#ws=' + b.getAttribute('data-wsx-open'); }); });
     Array.prototype.forEach.call(el.querySelectorAll('[data-wsx-terug]'), function (b) { b.addEventListener('click', function () { location.hash = '#ws='; }); });
     Array.prototype.forEach.call(el.querySelectorAll('[data-wsx-prio]'), function (c) { c.addEventListener('change', function () { st.prio[c.getAttribute('data-wsx-prio')] = c.checked; opnieuw(); }); });
@@ -204,9 +209,15 @@ var KVM_WERKSTROMEN = (function () {
     var sig = sigVan(d);
     if (st.el === el && st.sig === sig && el.firstChild) return;
     // Tijdens typen of kiezen (focus in een veld van deze weergave) niet hertekenen: de gebruiker verliest anders focus en positie.
-    if (st.el === el && el.firstChild && el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
-    st.el = el; st.sig = sig;
+    if (st.el === el && el.firstChild && el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) {
+      // Alleen de statuskop en de dempklasse worden ter plekke bijgewerkt (verouderd blijft nooit groen); de rest volgt zodra de focus het veld verlaat.
+      var kopEl = el.querySelector('.wsx-kop'), inh = el.querySelector('.wsx-inh');
+      if (kopEl) kopEl.innerHTML = kopHtml(d); if (inh) inh.className = 'wsx-inh' + (effectief(d, st.opts).status !== 'actueel' ? ' wsx-stale' : '');
+      st.uitgesteld = true; return;
+    }
+    st.el = el; st.sig = sig; st.uitgesteld = false;
     teken(el, d);
+    if (!el.__wsxFocus) { el.__wsxFocus = true; el.addEventListener('focusout', function () { setTimeout(function () { if (st.uitgesteld && st.laatste && st.el === el && !(el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { st.sig = ''; toon(el, st.laatste, st.opts); } }, 0); }); }
     if (!st.hashGebonden) { st.hashGebonden = true; window.addEventListener('hashchange', function () { if (st.el && document.body.contains(st.el) && st.laatste) { teken(st.el, st.laatste); st.sig = sigVan(st.laatste); } }); }
   }
   return { toon: toon, _teken: teken };

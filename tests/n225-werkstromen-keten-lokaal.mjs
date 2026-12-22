@@ -122,6 +122,12 @@ try {
   if (await p.locator('[data-wsx-terug]').count()) await p.click('[data-wsx-terug]');
   const t2 = bron.streams[4].items[0].i; await p.fill('[data-wsx-zoek]', t2); const open2 = await p.$$eval('.wsx-kaart .wsx-ch span b', (n) => n.map((x) => Number(x.textContent)));
   ck('zoeken op het overzicht filtert de kaarten', open2.reduce((a, b) => a + b, 0) >= 1 && open2.reduce((a, b) => a + b, 0) < verwacht, open2.join(',')); await p.fill('[data-wsx-zoek]', '');
+  // review R2: verouderd tijdens focus in het zoekveld blijft niet groen; focus en getypte tekst blijven behouden
+  await p.focus('[data-wsx-zoek]'); await p.fill('[data-wsx-zoek]', 'abc');
+  await p.evaluate(() => { const d = JSON.parse(JSON.stringify(cockpitLaatste.d)); d.werkstromen_actualiteit = { status: 'verouderd', leeftijd_min: 2000 }; KVM_WERKSTROMEN.toon(cockpitWsHost, d, { act: { status: 'actueel' } }); });
+  ck('verouderd tijdens typen: kop wordt direct Verouderd, dempklasse aan', /Verouderd/.test(await p.locator('.wsx-kop').innerText()) && (await p.locator('.wsx-inh.wsx-stale').count()) === 1);
+  ck('focus en getypte tekst blijven behouden', (await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-wsx-zoek'))) && (await p.inputValue('[data-wsx-zoek]')) === 'abc');
+  await p.fill('[data-wsx-zoek]', '');
   ck('geen externe verzoeken', extern.length === 0, extern.join(',')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
 } catch (e) { console.log('FAIL onverwacht: ' + e.message); mis++; try { await foto(laatste, 'ws-fout'); console.log(String(await laatste.locator('#tc').innerText()).slice(0, 500)); } catch (x) {} } finally { await browser.close(); server.kill(); }
 console.log(`\nN-225 keten: ${goed} geslaagd, ${mis} mislukt`); process.exit(mis ? 1 : 0);
