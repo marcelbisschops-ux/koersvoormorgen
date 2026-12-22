@@ -6,6 +6,7 @@
 <script src="/assets/kvm-omgeving.js"></script>
 <link rel="stylesheet" href="/assets/kvm-testcentrum.css">
 <script src="/assets/kvm-testcentrum-beheer.js" defer></script>
+<script src="/assets/kvm-werkstromen.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light dark">
 <title>Koers voor Morgen · Beheer</title>
@@ -26,6 +27,7 @@ html{color-scheme:light dark}
 body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--void);color:var(--sub);min-height:100vh;font-size:14px;line-height:1.6}
 .mono{font-family:'IBM Plex Mono',monospace}
 .wrap{max-width:1400px;margin:0 auto;padding:2rem}
+html body.ws-breed .wrap{max-width:none!important}
 .hdr{display:flex;align-items:center;justify-content:space-between;padding:1.25rem 0;border-bottom:1px solid var(--border);margin-bottom:2rem}
 .brand{font-size:11px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
 .wdot{width:6px;height:6px;border-radius:50%;background:var(--teal)}
@@ -545,6 +547,7 @@ function renderManagementDashboard(el){
   ];
   var h='<div class="dash-kop"><h1 class="dash-titel">Dashboard</h1><div class="dash-sub">Kerncijfers en openstaande acties. Klik op een tegel of regel om het onderdeel te openen.</div></div>'
     +(gebruikerInfo?'<div class="stat-card" style="max-width:260px;margin-bottom:1rem"><div style="font-size:12px;color:var(--muted)">Ingelogd als</div><div style="font-size:14px;font-weight:600;color:var(--head)">'+esc(gebruikerInfo.naam)+'</div><div style="font-size:11px;color:var(--muted)">'+esc(gebruikerInfo.bedrijf||'')+'</div></div>':'')
+    +(isSuperAdmin?'<button type="button" class="dash-klik" data-tab="cockpit" style="display:flex;align-items:center;gap:10px;width:100%;margin-bottom:12px;padding:.9rem 1.1rem;border:1px solid var(--teal);border-radius:var(--r2);background:var(--teal-bg);color:var(--head);font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-align:left"><span aria-hidden="true">&#129517;</span>Werkstromen: alle 10 stromen met voortgang en doorklik<span class="mar-pijl" aria-hidden="true" style="margin-left:auto">&#8250;</span></button>':'')
     +'<div class="dash-tegels">';
   tegels.forEach(function(t){
     var g=MENU_GROEPEN.filter(function(y){return y.id===t.g;})[0];
@@ -580,6 +583,7 @@ async function laadDashExtra(){
 function renderTestcentrumTab(el){KVM_TC_BEHEER.toon(el,adminKey);} // KVM-055, zie assets/kvm-testcentrum-beheer.js
 function renderTab(){
   var el=document.getElementById('tc');
+  if(document.body&&document.body.classList&&typeof document.body.classList.toggle==='function')document.body.classList.toggle('ws-breed',activeTab==='cockpit'); // N-225: Werkstromen gebruikt de volle breedte
   if(activeTab==='dashboard')renderManagementDashboard(el);
   else if(activeTab==='scans')renderScansTab(el);
   else if(activeTab==='callbacks')renderCallbacksTab(el);
@@ -5923,7 +5927,8 @@ function koppelBeheertoegang() {
 // Worker bepaalt de actualiteit. Groen alleen bij een actuele snapshot en bewezen LIVE-aantallen; verouderd of onbekend wordt nooit groen getoond.
 var cockpitTimer = null, cockpitToken = 0;
 document.addEventListener('visibilitychange', function(){ if (!document.hidden && activeTab === 'cockpit') cockpitOpnieuw(); });
-var cockpitEl = null, cockpitLaatste = null, cockpitVerval = null;
+var cockpitEl = null, cockpitLaatste = null, cockpitVerval = null, cockpitDeel = 'werkstromen', cockpitWsHost = null;
+function cockpitKoppelDelen(el){ Array.prototype.forEach.call(el.querySelectorAll('[data-cockpit-deel]'), function(b){ b.addEventListener('click', function(){ cockpitDeel = b.getAttribute('data-cockpit-deel'); if (cockpitLaatste) tekenCockpit(el, cockpitLaatste.d, cockpitLaatste.d.actualiteit || { status: 'onbekend' }); }); }); }
 // Lokale controle op verouderen, onafhankelijk van het ophalen: de weergave gaat zelf naar verouderd zodra de laatst geziene snapshot de grens passeert.
 function cockpitVervalControle() {
   if (cockpitVerval) { clearTimeout(cockpitVerval); cockpitVerval = null; }
@@ -5944,6 +5949,17 @@ function tekenCockpit(el, d, act) {
     + '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:1rem"><h2 style="margin:0;font-size:1.2rem">Cockpit</h2>'
     + '<span style="font-size:12px;padding:3px 10px;border-radius:99px;border:1px solid ' + kleur + ';color:' + kleur + '">' + esc(statusTekst) + '</span></div>';
   if (!snap) { el.innerHTML = h + '<div style="font-size:13px;color:var(--muted)">De Regie Engine heeft nog geen snapshot aangeleverd.</div></div>'; return; }
+  // N-225: Werkstromen is het eerste, prominente onderdeel van de cockpit; Regie en budget is het tweede.
+  var deelKnop = function(id, label){ return '<button type="button" class="btn-ghost" data-cockpit-deel="' + id + '" aria-pressed="' + (cockpitDeel === id) + '" style="font-size:13px;padding:6px 14px' + (cockpitDeel === id ? ';border-color:var(--teal);color:var(--teal);font-weight:700' : '') + '">' + label + '</button>'; };
+  h += '<div style="display:flex;gap:8px;margin-bottom:1rem">' + deelKnop('werkstromen', 'Werkstromen') + deelKnop('regie', 'Regie en budget') + '</div>';
+  if (cockpitDeel === 'werkstromen') {
+    el.innerHTML = h + '</div>';
+    if (!cockpitWsHost) { cockpitWsHost = document.createElement('div'); cockpitWsHost.id = 'cockpit-ws'; }
+    el.firstChild.appendChild(cockpitWsHost);
+    if (window.KVM_WERKSTROMEN) KVM_WERKSTROMEN.toon(cockpitWsHost, d); else cockpitWsHost.textContent = 'De werkstromenweergave kon niet worden geladen.';
+    cockpitKoppelDelen(el);
+    return;
+  }
   function kaart(titel, inhoud) { return '<div style="background:var(--card,#fff);border:1px solid var(--border,#d9e2ec);border-radius:10px;padding:.9rem 1.1rem;min-width:260px;flex:1">'
     + '<div style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem">' + titel + '</div>' + inhoud + '</div>'; }
   var kaarten = '';
@@ -5968,6 +5984,7 @@ function tekenCockpit(el, d, act) {
   h += '<div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:stretch">' + kaarten + '</div>'
     + '<div style="font-size:11px;color:var(--muted);margin-top:1rem">Dit is een afgeleide weergave van de MASTER en de Regie Engine, alleen zichtbaar voor de eigenaar. Gemini-onderzoeksvoorstellen worden hier pas getoond zodra die koppeling aantoonbaar is vastgesteld.</div></div>';
   el.innerHTML = h;
+  cockpitKoppelDelen(el);
 }
 async function renderCockpitTab(el) {
   cockpitEl = el;
