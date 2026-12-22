@@ -1968,7 +1968,8 @@ async function wrPresentatie(knop){
     +'<p role="status" data-i style="margin:8px 0 0;font-size:13px">Slide wordt geladen.</p>'
     +'<img alt="" hidden style="display:block;width:100%;height:auto;max-height:calc(94dvh - 110px);object-fit:contain;margin-top:8px;border-radius:8px;background:#fff">';
   const vorige=venster.querySelector('[data-v]'), volgende=venster.querySelector('[data-n]'), vol=venster.querySelector('[data-f]'), dicht=venster.querySelector('[data-x]'), teller=venster.querySelector('[data-t]'), info=venster.querySelector('[data-i]'), img=venster.querySelector('img');
-  const geldig=()=>venster.open && sessie===G.token && !G.alleenLeads && knop.isConnected && !document.getElementById('l-code');
+  // De knop mag intussen opnieuw getekend zijn (de pagina ververst zichzelf); alleen een andere sessie of het loginscherm sluit de presentatie.
+  const geldig=()=>venster.open && sessie===G.token && !G.alleenLeads && !document.getElementById('l-code');
   const sluit=()=>venster.close();
   const haal=async(k)=>{
     if(urls[k]) return urls[k];

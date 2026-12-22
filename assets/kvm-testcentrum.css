@@ -28,3 +28,6 @@ body:has(#tc-dok){padding-bottom:72px}
 
 /* W01: startblok voor testers */
 .tc-start-knoppen{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}.tc-start-stappen{margin:6px 0 8px;padding-left:20px}.tc-start-stappen li{margin-bottom:4px}
+#wr-presentatie button{border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;border-radius:8px;padding:8px 14px;min-height:38px;font:600 13px/1.3 system-ui,-apple-system,sans-serif;cursor:pointer}
+#wr-presentatie button:hover:not(:disabled){background:rgba(255,255,255,.22)}#wr-presentatie button:disabled{opacity:.4;cursor:default}#wr-presentatie button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#wr-presentatie::backdrop{background:rgba(3,13,24,.8)}
