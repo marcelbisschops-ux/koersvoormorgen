@@ -160,7 +160,7 @@ var KVM_WERKSTROMEN = (function () {
   function effectief(d, opts) {
     var a = d.werkstromen_actualiteit || { status: 'onbekend' };
     var push = opts && opts.act && opts.act.status;
-    if (push && push !== 'actueel' && a.status === 'actueel') return { status: 'verouderd', leeftijd_min: Math.max(a.leeftijd_min || 0, (opts.act.leeftijd_min || 0)) };
+    if (push && push !== 'actueel' && a.status === 'actueel') return { status: 'verouderd', leeftijd_min: (a.leeftijd_min == null && opts.act.leeftijd_min == null) ? null : Math.max(a.leeftijd_min || 0, opts.act.leeftijd_min || 0) };
     return a;
   }
   function kopBinnen(d) {
@@ -200,7 +200,7 @@ var KVM_WERKSTROMEN = (function () {
   function sigVan(d) {
     var w = d && d.snapshot && d.snapshot.werkstromen;
     if (!w) return 'leeg';
-    return [w.gegenereerd_ms, effectief(d, st.opts).status, Math.floor((((d.werkstromen_actualiteit || {}).leeftijd_min) || 0) / 5), hashStroom()].join('|');
+    return [w.gegenereerd_ms, effectief(d, st.opts).status, Math.floor(((effectief(d, st.opts).leeftijd_min) || 0) / 5), hashStroom()].join('|');
   }
   // Publieke ingang: wordt bij elke (her)tekening van de cockpit aangeroepen (opts.act = actualiteit van de pushketen).
   // Ongewijzigde gegevens tekenen niet opnieuw (behoudt focus en scrollpositie).
@@ -208,16 +208,18 @@ var KVM_WERKSTROMEN = (function () {
     st.laatste = d; st.opts = opts || null;
     var sig = sigVan(d);
     if (st.el === el && st.sig === sig && el.firstChild) return;
-    // Tijdens typen of kiezen (focus in een veld van deze weergave) niet hertekenen: de gebruiker verliest anders focus en positie.
-    if (st.el === el && el.firstChild && el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName)) {
-      // Alleen de statuskop en de dempklasse worden ter plekke bijgewerkt (verouderd blijft nooit groen); de rest volgt zodra de focus het veld verlaat.
-      var kopEl = el.querySelector('.wsx-kop'), inh = el.querySelector('.wsx-inh');
-      if (kopEl) kopEl.innerHTML = kopHtml(d); if (inh) inh.className = 'wsx-inh' + (effectief(d, st.opts).status !== 'actueel' ? ' wsx-stale' : '');
-      st.uitgesteld = true; return;
+    st.el = el; st.sig = sig;
+    // Tijdens typen/kiezen: veld onthouden, hertekenen, focus + tekst + cursor herstellen (verouderd blijft zo altijd direct zichtbaar).
+    var ae = document.activeElement, bewaar = null;
+    if (el.firstChild && el.contains(ae) && /^(INPUT|SELECT)$/.test(ae.tagName)) {
+      var sleutel = ['data-wsx-zoek', 'data-wsx-fase'].filter(function (a) { return ae.hasAttribute(a); })[0];
+      if (sleutel) bewaar = { sleutel: sleutel, v: ae.value, a: ae.selectionStart, b: ae.selectionEnd };
     }
-    st.el = el; st.sig = sig; st.uitgesteld = false;
     teken(el, d);
-    if (!el.__wsxFocus) { el.__wsxFocus = true; el.addEventListener('focusout', function () { setTimeout(function () { if (st.uitgesteld && st.laatste && st.el === el && !(el.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName))) { st.sig = ''; toon(el, st.laatste, st.opts); } }, 0); }); }
+    if (bewaar) {
+      var nw = el.querySelector('[' + bewaar.sleutel + ']');
+      if (nw) { nw.focus(); try { if (bewaar.sleutel === 'data-wsx-zoek') { nw.value = bewaar.v; nw.setSelectionRange(bewaar.a, bewaar.b); } } catch (e) {} }
+    }
     if (!st.hashGebonden) { st.hashGebonden = true; window.addEventListener('hashchange', function () { if (st.el && document.body.contains(st.el) && st.laatste) { teken(st.el, st.laatste); st.sig = sigVan(st.laatste); } }); }
   }
   return { toon: toon, _teken: teken };
