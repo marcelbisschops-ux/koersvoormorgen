@@ -25,3 +25,6 @@
 /* Ruimte onderaan, zodat de vaste knoppen geen inhoud of knoppen afdekken. */
 body:has(#tc-dok){padding-bottom:72px}
 .tc-ai{border-left:3px solid var(--accent,#2a6f97)}
+
+/* W01: startblok voor testers */
+.tc-start-knoppen{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 10px}.tc-start-stappen{margin:6px 0 8px;padding-left:20px}.tc-start-stappen li{margin-bottom:4px}

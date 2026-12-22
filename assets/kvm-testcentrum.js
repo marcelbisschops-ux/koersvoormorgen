@@ -334,13 +334,26 @@
   function menu() { if (TC.data && typeof VIEW !== 'undefined' && /^(wr-|dashboard)/.test(VIEW) && d.querySelector('.wr-nav') && !d.querySelector('.tc-menu')) { var n = d.querySelector('.wr-nav .wr-wissel'); if (n) n.insertAdjacentHTML('afterend', menuHtml()); } }
   function menuHtml(actief) { return TC.data ? '<button type="button" class="wr-nav-knop tc-menu' + (actief ? ' wr-nav-actief' : '') + '"' + (actief ? ' aria-current="page"' : '') + ' onclick="KVM_TC.cockpit()">Testcentrum</button>' : ''; }
   function cockpit() { VIEW = 'wr-testcentrum'; TC.melding = null; cockpitTeken(); laad(); }
+  // W01: startblok voor testers, met doorklik naar presentatie, architectuurprent en handleiding.
+  function startHier(D) {
+    var knop = function (f) { return typeof w[f] === 'function' ? w[f]() : ''; };
+    var test = D.omgeving === 'Testomgeving';
+    return '<section class="card tc-start" aria-labelledby="tc-start-t"><h2 class="tc-h2" id="tc-start-t">Start hier</h2>'
+      + '<div class="tc-start-knoppen">' + knop('wrPresentatieKnop') + knop('wrArchitectuurKnop')
+      + (typeof w.renderAdvHandleiding === 'function' ? '<button type="button" class="btn-outline" data-start="handleiding">Handleiding</button>' : '') + '</div>'
+      + '<ol class="tc-start-stappen"><li>Loop de tests hieronder per onderdeel door. Elke test zegt wat je doet en wat je moet zien.</li>'
+      + '<li>Test daarnaast vrij: probeer wat jij in je werk zou doen, ook buiten de tests om.</li>'
+      + '<li>Zie je iets onverwachts of onhandigs? Kies op ieder scherm rechtsonder Meld een bevinding.</li>'
+      + '<li>Een opgeloste bevinding komt hieronder terug bij Klaar voor hertest. Jij beoordeelt of het nu goed is.</li></ol>'
+      + (test ? '<p class="tc-klein">Je werkt in een testomgeving met verzonnen gegevens. Er gaat geen echte e-mail uit en er wordt niets echt ondertekend.</p>' : '') + '</section>';
+  }
   function cockpitTeken() {
     if (MNA || typeof VIEW === 'undefined' || VIEW !== 'wr-testcentrum') return;
     if (!TC.data) { wrPagina('testcentrum', '<p>Er is geen testprogramma aan je toegewezen.</p>'); return; }
     var D = TC.data, v = D.voortgang, pct = v.uitvoerbaar ? Math.floor(v.uitgevoerd / v.uitvoerbaar * 100) : 0, her = D.bevindingen.filter(function (b) { return b.status === 'gereed_hertest'; }), openB = D.bevindingen.filter(function (b) { return ['afgesloten', 'hertest_geslaagd'].indexOf(b.status) < 0; });
     var open = {}; [].forEach.call(d.querySelectorAll('details[data-ond]'), function (x) { open[x.getAttribute('data-ond')] = x.open; });
     var tegel = function (n, l) { return '<div class="tc-tegel"><strong>' + n + '</strong><span>' + l + '</span></div>'; };
-    var h = (typeof wrArchitectuurKnop === 'function' ? wrArchitectuurKnop() : '') + '<div class="tc-omg">' + esc(D.omgeving) + (D.omgeving === 'Testomgeving' ? ': gebruik uitsluitend verzonnen gegevens' : '') + ' · versie ' + esc(D.versie.slice(0, 12)) + '</div><h1 class="tc-h1">' + esc(D.programma.naam) + '</h1><p>' + esc(D.programma.uitleg) + '</p>'
+    var h = startHier(D) + '<div class="tc-omg">' + esc(D.omgeving) + (D.omgeving === 'Testomgeving' ? ': gebruik uitsluitend verzonnen gegevens' : '') + ' · versie ' + esc(D.versie.slice(0, 12)) + '</div><h1 class="tc-h1">' + esc(D.programma.naam) + '</h1><p>' + esc(D.programma.uitleg) + '</p>'
       + '<div class="tc-tegels">' + tegel(v.uitgevoerd + ' van ' + v.uitvoerbaar, 'tests uitgevoerd') + tegel(v.geslaagd, 'geslaagd') + tegel(v.mislukt, 'mislukt') + tegel(v.geblokkeerd, 'geblokkeerd') + tegel(openB.length, 'open bevindingen') + tegel(her.length, 'hertesten voor jou') + '</div>'
       + '<div class="tc-balkje" role="progressbar" aria-label="Voortgang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>'
       + (her.length ? '<section class="card"><h2 class="tc-h2">Klaar voor hertest</h2>' + her.map(bevHtml).join('') + '</section>' : '');
@@ -351,7 +364,7 @@
     });
     h += '<section class="card"><h2 class="tc-h2">Mijn bevindingen</h2>' + (D.bevindingen.length ? D.bevindingen.filter(function (b) { return b.status !== 'gereed_hertest'; }).map(bevHtml).join('') || '<p>Alle bevindingen staan hierboven klaar voor hertest.</p>' : '<p>Je hebt nog niets gemeld. Rechtsonder staat op ieder scherm de knop Meld een bevinding.</p>') + '</section>';
     wrPagina('testcentrum', '<div id="tc-cockpit">' + h + '</div>');
-    var p = d.getElementById('tc-cockpit'); if (p) p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.hasAttribute('data-open')) kies(b.getAttribute('data-open')); else if (b.hasAttribute('data-hertest')) { TC.tab = 'test'; TC.open = true; hertest(b.getAttribute('data-hertest'), b.hasAttribute('data-goed')); } });
+    var p = d.getElementById('tc-cockpit'); if (p) p.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; if (b.getAttribute('data-start') === 'handleiding') { w.renderAdvHandleiding(); return; } if (b.hasAttribute('data-open')) kies(b.getAttribute('data-open')); else if (b.hasAttribute('data-hertest')) { TC.tab = 'test'; TC.open = true; hertest(b.getAttribute('data-hertest'), b.hasAttribute('data-goed')); } });
   }
   w.KVM_TC = { cockpit: cockpit, menuHtml: menuHtml, antwoord: antwoord, staat: TC, zoek: zoek };
 

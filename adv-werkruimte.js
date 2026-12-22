@@ -1952,3 +1952,54 @@ async function wrArchitectuur(knop){
     if(geldig()) info.textContent='De prent is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.';
   }finally{clearTimeout(timeout);}
 }
+// W01: presentatie in slideformaat (10 beelden, afgeschermd uitgeleverd, zelfde toegangscontrole als de architectuurprent).
+function wrPresentatieKnop(){
+  return G.token && !G.alleenLeads ? '<button type="button" class="btn-outline" onclick="wrPresentatie(this)">Presentatie</button>' : '';
+}
+async function wrPresentatie(knop){
+  if(!G.token || G.alleenLeads || document.getElementById('wr-presentatie')) return;
+  const AANTAL=10, sessie=G.token, venster=document.createElement('dialog'), stop=new AbortController(), urls={};
+  let nr=1;
+  venster.id='wr-presentatie';
+  venster.setAttribute('aria-labelledby','wr-pres-titel');
+  venster.style.cssText='width:min(96vw,1700px);max-width:96vw;max-height:94dvh;box-sizing:border-box;margin:auto;padding:14px;border:0;border-radius:14px;background:#0b1b2e;color:#fff';
+  venster.innerHTML='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong id="wr-pres-titel" style="margin-right:auto">Presentatie</strong>'
+    +'<button type="button" data-v>Vorige</button><span role="status" aria-live="polite" data-t style="min-width:64px;text-align:center"></span><button type="button" data-n>Volgende</button><button type="button" data-f>Volledig scherm</button><button type="button" data-x autofocus>Sluiten</button></div>'
+    +'<p role="status" data-i style="margin:8px 0 0;font-size:13px">Slide wordt geladen.</p>'
+    +'<img alt="" hidden style="display:block;width:100%;height:auto;max-height:calc(94dvh - 110px);object-fit:contain;margin-top:8px;border-radius:8px;background:#fff">';
+  const vorige=venster.querySelector('[data-v]'), volgende=venster.querySelector('[data-n]'), vol=venster.querySelector('[data-f]'), dicht=venster.querySelector('[data-x]'), teller=venster.querySelector('[data-t]'), info=venster.querySelector('[data-i]'), img=venster.querySelector('img');
+  const geldig=()=>venster.open && sessie===G.token && !G.alleenLeads && knop.isConnected && !document.getElementById('l-code');
+  const sluit=()=>venster.close();
+  const haal=async(k)=>{
+    if(urls[k]) return urls[k];
+    const resp=await fetch(WORKER+'/adviseur/presentatie/'+k,{headers:{'x-gebruiker-token':sessie},cache:'no-store',redirect:'error',signal:stop.signal});
+    if(!resp.ok || !/^image\/png(;|$)/i.test(resp.headers.get('Content-Type')||'')) throw Error();
+    return urls[k]=URL.createObjectURL(await resp.blob());
+  };
+  const toon=async(k)=>{
+    nr=Math.min(AANTAL,Math.max(1,k)); const mijn=nr;
+    teller.textContent=nr+' / '+AANTAL; vorige.disabled=nr<=1; volgende.disabled=nr>=AANTAL;
+    try{
+      const u=await haal(mijn);
+      if(!geldig()||mijn!==nr) return;
+      img.src=u; await img.decode().catch(()=>{});
+      if(!geldig()||mijn!==nr) return;
+      img.hidden=false; img.alt='Slide '+mijn+' van '+AANTAL; info.textContent='Pijltjestoetsen bladeren, Escape sluit.';
+      if(mijn<AANTAL) haal(mijn+1).catch(()=>{});
+    }catch(e){ if(geldig()) info.textContent='Deze slide is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.'; }
+  };
+  dicht.onclick=sluit; vorige.onclick=()=>toon(nr-1); volgende.onclick=()=>toon(nr+1);
+  vol.onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else if(venster.requestFullscreen) venster.requestFullscreen().catch(()=>{}); };
+  venster.addEventListener('keydown',(e)=>{ if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();toon(nr+1);} else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();toon(nr-1);} else if(e.key==='Home'){e.preventDefault();toon(1);} else if(e.key==='End'){e.preventDefault();toon(AANTAL);} });
+  document.body.appendChild(venster);
+  venster.showModal();
+  const controle=setInterval(()=>{if(!geldig()) sluit();},400);
+  window.addEventListener('pagehide',sluit);
+  venster.onclose=()=>{
+    stop.abort(); clearInterval(controle); window.removeEventListener('pagehide',sluit);
+    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    img.removeAttribute('src'); Object.keys(urls).forEach((k)=>URL.revokeObjectURL(urls[k]));
+    venster.remove(); if(knop.isConnected) knop.focus();
+  };
+  toon(1);
+}
