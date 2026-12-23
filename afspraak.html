@@ -197,7 +197,19 @@
       return { naam:val('af-naam'), email:val('af-mail'), bedrijf:val('af-bedrijf'), type:val('af-type'), website:val('af-web') };
     }
 
-    function render(){
+    // KVM-077-B1: wat de bezoeker al invulde blijft staan als het scherm opnieuw wordt getekend (andere dag of tijd kiezen,
+    // naar het voorstel en terug, een fout bij het versturen).
+    var INV_IDS = ['af-naam','af-mail','af-bedrijf','af-type','af-onderwerp','af-toel','af-vdat','af-vtijd'];
+    function bewaarInvoer(){
+      state.inv = state.inv || {};
+      INV_IDS.forEach(function(id){ var e=document.getElementById(id); if(e) state.inv[id]=e.value; });
+    }
+    function herstelInvoer(){
+      if(!state.inv) return;
+      INV_IDS.forEach(function(id){ var e=document.getElementById(id); if(e && state.inv[id]!=null && state.inv[id]!=='') e.value=state.inv[id]; });
+    }
+    function render(){ bewaarInvoer(); tekenScherm(); herstelInvoer(); }
+    function tekenScherm(){
       zetStap();
       if(state.modus==='voorstel'){ renderVoorstel(); return; }
       if(!state.slots.length){
@@ -302,6 +314,11 @@
       var toel = val('af-toel');
       if(!g.naam || !g.email || !toel){ melding('Vul je naam, e-mailadres en een korte toelichting in.', false); return; }
       if(!val('af-vdat')){ melding('Kies een voorkeursdatum.', false); return; }
+      var vd = val('af-vdat'), vtk = val('af-vtijd');
+      if(state.voorstel_min && vd < state.voorstel_min){ melding('Kies een datum vanaf '+langeDatum(state.voorstel_min)+'; eerder kan niet.', false); return; }
+      if(state.voorstel_max && vd > state.voorstel_max){ melding('Kies een datum uiterlijk '+langeDatum(state.voorstel_max)+'.', false); return; }
+      var kl = /^(\d{1,2})\s*[:.hu]\s*(\d{2})$/i.exec(vtk);
+      if(kl && (+kl[1] > 23 || +kl[2] > 59)){ melding('Vul een geldige tijd in, bijvoorbeeld 14:00 (Nederlandse tijd).', false); return; }
       var btn = document.getElementById('af-voorstel'); btn.disabled = true; btn.textContent = 'Bezig…';
       fetch(API + '/agenda/voorstel', { method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify(Object.assign(g, { toelichting: toel, voorstel_datum: val('af-vdat'), voorstel_tijd: val('af-vtijd') })) })
