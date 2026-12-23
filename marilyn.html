@@ -181,6 +181,7 @@ let adminKey='',scans=[],callbacks=[],mnaList=[],rapporten=[],leads=[],proefAanv
 let kmList=[],kmLoaded=false;
 let gebruikerToken='',gebruikerInfo=null,isSuperAdmin=false;
 let postvakOngelezen=0;
+let postvakWeergave='standaard'; // V-20261219-018: 'standaard' (zonder technische bewakingsberichten) of 'technisch' (archief)
 
 function toast(msg,type,dur){type=type||'ok';dur=dur||3500;var c=document.getElementById('toast-container');if(!c){c=document.createElement('div');c.id='toast-container';c.className='toast-container';c.setAttribute('role','status');c.setAttribute('aria-live','polite');document.body.appendChild(c);}var t=document.createElement('div');t.className='toast toast-'+type;var ico=type==='ok'?'✓':type==='err'?'✕':type==='warn'?'⚠':'ℹ';t.innerHTML='<span style="font-size:15px;flex-shrink:0;color:'+(type==='ok'?'var(--teal)':type==='err'?'var(--red)':type==='warn'?'var(--gold)':'#2a5ea0')+'">'+ico+'</span><span style="flex:1;line-height:1.5">'+String(msg).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</span><button onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;padding:0;line-height:1;flex-shrink:0">&times;</button>';c.appendChild(t);setTimeout(function(){t.classList.add('hide');setTimeout(function(){if(t.parentElement)t.parentElement.removeChild(t);},220);},dur);return t;}
 
@@ -638,27 +639,33 @@ function renderTab(){
 // POSTVAK TAB — alle interne/systeem-e-mail van het platform (backend: worker/29-postvak.js).
 // Uitgaand/archief: leads, proefaanvragen, contactformulier, scan-/verhuisscanresultaat,
 // admin-loginmelding, feedback, audit-alerts, bezoekers- en benchmark-reminder.
-var POSTVAK_LABELS={lead:'Lead',proefaanvraag:'Proefaanvraag',contact:'Contactformulier',terugbelverzoek:'Terugbelverzoek',feedback:'Feedback/melding',login:'Admin-login',audit:'Veiligheid',bezoekers:'Bezoekers',benchmark:'Benchmark-reminder',verhuisscan:'VerhuisScan',overig:'Overig'};
+var POSTVAK_LABELS={'bewaking-technisch':'Technisch (bewaking)','bewaking-kritiek':'Bewaking (kritiek)',bewaking:'Bewaking',lead:'Lead',proefaanvraag:'Proefaanvraag',contact:'Contactformulier',terugbelverzoek:'Terugbelverzoek',feedback:'Feedback/melding',login:'Admin-login',audit:'Veiligheid',bezoekers:'Bezoekers',benchmark:'Benchmark-reminder',verhuisscan:'VerhuisScan',overig:'Overig'};
+var postvakReqNr=0; // volgorde-guard: een tragere oudere respons mag een nieuwere weergave niet overschrijven
 async function renderPostvakTab(el){
+  var reqNr=++postvakReqNr;
   el.innerHTML='<p style="color:var(--muted)">Postvak laden...</p>';
   var d;
-  try{ d=await (await fetch(WORKER+'/mna/admin/postvak',{headers:{'x-admin-key':adminKey}})).json(); }
-  catch(e){ el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p><button class="btn btn-sm" id="pv-opnieuw">Opnieuw proberen</button>'; var ob=document.getElementById('pv-opnieuw'); if(ob)ob.addEventListener('click',function(){ renderPostvakTab(el); }); return; }
-  if(!d||!d.ok){ el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p><button class="btn btn-sm" id="pv-opnieuw">Opnieuw proberen</button>'; var ob=document.getElementById('pv-opnieuw'); if(ob)ob.addEventListener('click',function(){ renderPostvakTab(el); }); return; }
-  postvakOngelezen=d.ongelezen||0;
+  try{ d=await (await fetch(WORKER+'/mna/admin/postvak?weergave='+encodeURIComponent(postvakWeergave),{headers:{'x-admin-key':adminKey}})).json(); }
+  catch(e){ if(reqNr!==postvakReqNr)return; postvakWeergave='standaard'; el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p><button class="btn btn-sm" id="pv-opnieuw">Opnieuw proberen</button>'; var ob=document.getElementById('pv-opnieuw'); if(ob)ob.addEventListener('click',function(){ renderPostvakTab(el); }); return; }
+  if(reqNr!==postvakReqNr)return;
+  if(!d||!d.ok){ postvakWeergave='standaard'; el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p><button class="btn btn-sm" id="pv-opnieuw">Opnieuw proberen</button>'; var ob=document.getElementById('pv-opnieuw'); if(ob)ob.addEventListener('click',function(){ renderPostvakTab(el); }); return; }
+  postvakOngelezen=d.ongelezen||0; // de badge telt alleen de standaardweergave; technische bewakingsberichten staan in het archief
+  var techTotaal=d.technisch_totaal||0, techOngelezen=d.technisch_ongelezen||0;
+  var inTech=(postvakWeergave==='technisch');
   var berichten=d.berichten||[];
   function post(pad,body){ return fetch(WORKER+pad,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify(body||{})}).then(function(r){return r.json();}).catch(function(){return null;}); }
   function fmt(ts){ var dt=new Date(ts); return dt.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})+' '+dt.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}); }
   var h='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem">'
-    +'<div><strong>Postvak</strong> <span style="color:var(--muted);font-size:13px">&middot; alle platform-e-mail, ook per e-mail verstuurd &middot; '+berichten.length+' bericht(en), '+postvakOngelezen+' ongelezen</span></div>'
-    +'<div style="display:flex;gap:6px"><button class="btn btn-sm" id="pv-alles-gelezen"'+(postvakOngelezen?'':' disabled')+'>Alles als gelezen</button>'
+    +'<div><strong>Postvak</strong> <span style="color:var(--muted);font-size:13px">&middot; alle platform-e-mail, ook per e-mail verstuurd &middot; '+berichten.length+' bericht(en)'+(inTech?' &middot; routinemeldingen van de bewaking (wachtrij, nieuwe pogingen, herstel); ze blijven bewaard en tellen niet mee in de badge':', '+postvakOngelezen+' ongelezen')+'</span></div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn'+(inTech?'-ghost':'')+' btn-sm" id="pv-w-standaard">Postvak</button><button class="btn'+(inTech?'':'-ghost')+' btn-sm" id="pv-w-technisch">Technisch archief ('+techTotaal+(techOngelezen?', '+techOngelezen+' ongelezen':'')+')</button>'
+    +(inTech?'':'<button class="btn btn-sm" id="pv-alles-gelezen"'+(postvakOngelezen?'':' disabled')+'>Alles als gelezen</button>')
     // Bevinding 12 sep 2026 (Marcel, expliciet verzoek): "postvak kunnen legen" — bewust een aparte,
     // met confirm() beveiligde knop (onomkeerbaar, geen Postvak-eigen prullenbak).
-    +'<button class="btn-ghost btn-sm" id="pv-legen" style="color:var(--red)"'+(berichten.length?'':' disabled')+'>Postvak legen</button>'
+    +(inTech?'':'<button class="btn-ghost btn-sm" id="pv-legen" style="color:var(--red)"'+(berichten.length?'':' disabled')+'>Postvak legen</button>')
     +'</div></div>';
   if(!berichten.length){
-    h+='<p style="color:var(--muted)">Nog geen berichten.</p>';
-    el.innerHTML=h; var ag0=document.getElementById('pv-alles-gelezen'); if(ag0)ag0.addEventListener('click',function(){}); return;
+    h+='<p style="color:var(--muted)">'+(inTech?'Het technisch archief is leeg.':'Nog geen berichten.')+'</p>';
+    el.innerHTML=h; var w1=document.getElementById('pv-w-standaard'); if(w1)w1.addEventListener('click',function(){ postvakWeergave='standaard'; renderPostvakTab(el); }); var w2=document.getElementById('pv-w-technisch'); if(w2)w2.addEventListener('click',function(){ postvakWeergave='technisch'; renderPostvakTab(el); }); return;
   }
   h+='<div class="table-wrap"><table class="tbl lees-tbl" style="width:100%"><thead><tr><th style="width:110px">Wanneer</th><th style="width:150px">Soort</th><th>Onderwerp</th><th style="width:190px"></th></tr></thead><tbody>';
   berichten.forEach(function(b,i){
@@ -728,10 +735,12 @@ async function renderPostvakTab(el){
       });
     });
   });
+  var wsn=document.getElementById('pv-w-standaard'); if(wsn)wsn.addEventListener('click',function(){ postvakWeergave='standaard'; renderPostvakTab(el); });
+  var wtc=document.getElementById('pv-w-technisch'); if(wtc)wtc.addEventListener('click',function(){ postvakWeergave='technisch'; renderPostvakTab(el); });
   var ag=document.getElementById('pv-alles-gelezen');
   if(ag)ag.addEventListener('click',function(){
     ag.disabled=true;
-    post('/mna/admin/postvak/gelezen',{alles:true}).then(function(res){
+    post('/mna/admin/postvak/gelezen',{alles:true,weergave:'standaard'}).then(function(res){
       if(res&&res.ok){ renderPostvakTab(el); } else { toast('Kon niet bijwerken.','err'); ag.disabled=false; }
     });
   });
@@ -739,7 +748,7 @@ async function renderPostvakTab(el){
   if(lg)lg.addEventListener('click',function(){
     if(!confirm('Het VOLLEDIGE postvak ('+berichten.length+' bericht(en)) definitief legen? Dit kan niet ongedaan worden gemaakt.'))return;
     lg.disabled=true;
-    post('/mna/admin/postvak/verwijderen',{alles:true}).then(function(res){
+    post('/mna/admin/postvak/verwijderen',{alles:true,weergave:'standaard'}).then(function(res){
       if(res&&res.ok){ renderPostvakTab(el); } else { toast('Legen mislukt.','err'); lg.disabled=false; }
     });
   });
