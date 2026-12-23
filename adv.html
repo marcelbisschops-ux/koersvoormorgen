@@ -862,6 +862,7 @@ function toonZoekopdrachten() {
     if(knop.disabled) return;
     knop.disabled=true;
     try {
+      melding.textContent='';
       var inv=Object.fromEntries(new FormData(formulier));
       // omzet: hele euro's; duizendtalpunten (1.500.000) worden leesbaar gemaakt, al het andere (komma, punt als decimaal, letters) wordt geweigerd
       var omzetFout='';
