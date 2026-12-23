@@ -256,7 +256,7 @@
         + gegevensVelden()
         + '<div class="veld-2">'
         + '<div class="veld"><label for="af-vdat">Voorkeursdatum *</label><input id="af-vdat" type="date" min="'+esc(state.voorstel_min||'')+'" max="'+esc(state.voorstel_max||'')+'"></div>'
-        + '<div class="veld"><label for="af-vtijd">Voorkeurstijd</label><input id="af-vtijd" type="text" placeholder="bijv. 14:00 of in de ochtend"></div>'
+        + '<div class="veld"><label for="af-vtijd">Voorkeurstijd</label><input id="af-vtijd" type="text" maxlength="20" placeholder="bijv. 14:00 of in de ochtend"></div>'
         + '</div>'
         + '<div class="btn-row" style="margin-top:.5rem"><button class="btn btn-primary" id="af-voorstel">Voorstel versturen</button> '
         + '<button type="button" class="btn btn-secondary" id="af-terug">Terug naar de momenten</button></div>'
