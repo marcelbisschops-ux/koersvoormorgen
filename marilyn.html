@@ -62,6 +62,30 @@ th{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;c
 th:after{content:'';position:absolute;right:0;top:25%;height:50%;width:3px;background:var(--border2);cursor:col-resize;opacity:0;transition:opacity .15s}
 th:hover:after{opacity:1}
 td{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;color:var(--mid);vertical-align:middle;word-break:break-word}
+/* ACCEPT-007/#45: in de trajectenlijst en het Postvak breekt alleen een te lang woord, nooit midden in een gewoon woord; acties blijven bereikbaar */
+.mna-tbl{border-collapse:separate;border-spacing:0}
+.mna-tbl td,.lees-tbl td{word-break:normal;overflow-wrap:break-word;hyphens:none}
+.lees-tbl .pv-body td{word-break:break-word}
+.mna-tbl td.mna-nw,.mna-tbl th{white-space:nowrap}
+.mna-tbl td.mna-klant{min-width:150px}
+.mna-acties{display:flex;flex-wrap:wrap;gap:4px;max-width:230px;min-width:190px;justify-content:flex-start}
+.mna-tbl td.mna-actie-td,.mna-tbl th.mna-actie-th{position:sticky;right:0;background:var(--panel);box-shadow:-6px 0 8px -6px rgba(0,0,0,.18);z-index:1;max-width:260px}
+.mna-tbl th.mna-actie-th{resize:none;overflow:visible}
+.mna-tbl th.mna-actie-th:after{display:none}
+.mna-tbl tr:hover td.mna-actie-td{background:var(--panel)}
+@media (max-width:768px){
+  .mna-tbl,.mna-tbl tbody,.mna-tbl tr,.mna-tbl td{display:block;width:auto}
+  .mna-tbl thead{display:none}
+  .mna-tbl tr{border-bottom:2px solid var(--border);padding:8px 0}
+  .mna-tbl td{border-bottom:none;padding:6px 14px;white-space:normal}
+  .mna-tbl td.mna-nw,.mna-tbl td.mna-klant{white-space:normal;min-width:0}
+  .mna-tbl td:before{display:block;font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .mna-tbl td:nth-child(2):before{content:"Klant"}.mna-tbl td:nth-child(3):before{content:"Type"}.mna-tbl td:nth-child(4):before{content:"Status"}
+  .mna-tbl td:nth-child(5):before{content:"Verkoperscode"}.mna-tbl td:nth-child(6):before{content:"Koperscode"}.mna-tbl td:nth-child(7):before{content:"Koper"}
+  .mna-tbl td:nth-child(8):before{content:"Adviseur en kantoor"}.mna-tbl td:nth-child(9):before{content:"Aangemaakt en laatste activiteit"}.mna-tbl td:nth-child(10):before{content:"Acties"}
+  .mna-tbl td.mna-actie-td{position:static;box-shadow:none;max-width:none}
+  .mna-acties{max-width:none;min-width:0}
+}
 tr:last-child td{border-bottom:none}
 tr:hover td{background:rgba(61,107,99,.04)}
 .table-wrap{overflow-x:auto}
@@ -619,11 +643,11 @@ async function renderPostvakTab(el){
   el.innerHTML='<p style="color:var(--muted)">Postvak laden...</p>';
   var d;
   try{ d=await (await fetch(WORKER+'/mna/admin/postvak',{headers:{'x-admin-key':adminKey}})).json(); }
-  catch(e){ el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p>'; return; }
-  if(!d||!d.ok){ el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p>'; return; }
+  catch(e){ el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p><button class="btn btn-sm" id="pv-opnieuw">Opnieuw proberen</button>'; var ob=document.getElementById('pv-opnieuw'); if(ob)ob.addEventListener('click',function(){ renderPostvakTab(el); }); return; }
+  if(!d||!d.ok){ el.innerHTML='<p style="color:var(--red)">Kon het postvak niet laden.</p><button class="btn btn-sm" id="pv-opnieuw">Opnieuw proberen</button>'; var ob=document.getElementById('pv-opnieuw'); if(ob)ob.addEventListener('click',function(){ renderPostvakTab(el); }); return; }
   postvakOngelezen=d.ongelezen||0;
   var berichten=d.berichten||[];
-  function post(pad,body){ return fetch(WORKER+pad,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify(body||{})}).then(function(r){return r.json();}); }
+  function post(pad,body){ return fetch(WORKER+pad,{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify(body||{})}).then(function(r){return r.json();}).catch(function(){return null;}); }
   function fmt(ts){ var dt=new Date(ts); return dt.toLocaleDateString('nl-NL',{day:'numeric',month:'short'})+' '+dt.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'}); }
   var h='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem">'
     +'<div><strong>Postvak</strong> <span style="color:var(--muted);font-size:13px">&middot; alle platform-e-mail, ook per e-mail verstuurd &middot; '+berichten.length+' bericht(en), '+postvakOngelezen+' ongelezen</span></div>'
@@ -636,12 +660,12 @@ async function renderPostvakTab(el){
     h+='<p style="color:var(--muted)">Nog geen berichten.</p>';
     el.innerHTML=h; var ag0=document.getElementById('pv-alles-gelezen'); if(ag0)ag0.addEventListener('click',function(){}); return;
   }
-  h+='<table class="tbl" style="width:100%"><thead><tr><th style="width:110px">Wanneer</th><th style="width:150px">Soort</th><th>Onderwerp</th><th style="width:190px"></th></tr></thead><tbody>';
+  h+='<div class="table-wrap"><table class="tbl lees-tbl" style="width:100%"><thead><tr><th style="width:110px">Wanneer</th><th style="width:150px">Soort</th><th>Onderwerp</th><th style="width:190px"></th></tr></thead><tbody>';
   berichten.forEach(function(b,i){
     var lbl=POSTVAK_LABELS[b.categorie]||b.categorie||'Overig';
     h+='<tr class="pv-row" data-i="'+i+'" style="cursor:pointer'+(b.gelezen?'':';font-weight:600')+'">'
       +'<td style="color:var(--muted);font-size:12px">'+fmt(b.ts)+'</td>'
-      +'<td><span style="font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--border)">'+esc(lbl)+'</span></td>'
+      +'<td style="white-space:nowrap"><span style="font-size:11px;padding:2px 8px;border-radius:10px;border:1px solid var(--border)">'+esc(lbl)+'</span></td>'
       +'<td>'+(b.gelezen?'':'<span style="color:var(--teal)">&#9679;</span> ')+esc(b.onderwerp||'(geen onderwerp)')+'</td>'
       +'<td style="text-align:right;white-space:nowrap">'+(b.gelezen?'':'<button class="btn btn-sm pv-lees" data-id="'+b.id+'">gelezen</button> ')
       +'<button class="btn-ghost btn-sm pv-beantwoorden" data-id="'+b.id+'" title="Beantwoorden">&#8617;</button> '
@@ -649,7 +673,7 @@ async function renderPostvakTab(el){
       +'<button class="btn-ghost btn-sm pv-verwijderen" data-id="'+b.id+'" style="color:var(--red)" title="Verwijderen">&#128465;</button></td></tr>'
       +'<tr class="pv-body" data-i="'+i+'" hidden><td colspan="4" style="background:var(--bg2,#faf9f7);padding:1rem"><div style="font-size:12px;color:var(--muted);margin-bottom:.5rem">Aan: '+esc(b.ontvanger||'-')+(b.meta?' &middot; '+esc(JSON.stringify(b.meta)):'')+'</div>'+(b.body_html?pvVeiligeWeergave(b.body_html):'<em>geen inhoud</em>')+'</td></tr>';
   });
-  h+='</tbody></table>';
+  h+='</tbody></table></div>';
   el.innerHTML=h;
   Array.prototype.forEach.call(el.querySelectorAll('.pv-row'),function(r){
     r.addEventListener('click',function(ev){
@@ -1519,7 +1543,7 @@ function renderMnaTab(el){
   if(!mnaList.length){
     html+='<div class="empty">Geen trajecten.</div>';
   } else {
-    html+='<table><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-mna" title="Alles"></th><th>Klant</th><th>Type</th><th>Status</th><th>Verkoperscode</th><th>Koperscode</th><th>Koper</th><th>Adviseur en kantoor</th><th>Aangemaakt en laatste activiteit</th><th>Acties</th></tr></thead><tbody>';
+    html+='<table class="mna-tbl"><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-mna" title="Alles"></th><th>Klant</th><th>Type</th><th>Status</th><th>Verkoperscode</th><th>Koperscode</th><th>Koper</th><th>Adviseur en kantoor</th><th>Aangemaakt en laatste activiteit</th><th class="mna-actie-th">Acties</th></tr></thead><tbody>';
     mnaList.forEach(function(t,i){
       var beh=t.beheer||{};
       // ACCEPT-007: verwijzing (geen code) voor het gevolgenvenster bij een traject van een andere adviseur.
@@ -1537,9 +1561,9 @@ function renderMnaTab(el){
             ?'<input type="checkbox" class="mna-cb" data-id="'+esc(extRef)+'" data-extern="1" title="'+esc(extTitel)+'" style="cursor:pointer">'
             :'<span style="opacity:.5" title="Traject van een andere adviseur: openen via Beheer">&#128274;</span>')
           :'<input type="checkbox" class="mna-cb" data-id="'+esc(t.id)+'"'+(verg?' disabled title="Vergrendeld"':'')+' style="cursor:pointer">')+'</td>'
-        +'<td style="font-weight:500;color:'+(t.inhoud_afgeschermd?'var(--muted)':'var(--head)')+'" title="'+(t.inhoud_afgeschermd?'Traject van een andere adviseur: dossierinhoud, codes en koper zijn afgeschermd':'')+'">'+esc(beh.klant||t.kantoor_naam||'—')+(afg?'<br><span class="tag" style="font-size:10px">Andere adviseur</span>':'')+(beh.test?'<br><span class="tag" style="font-size:10px;background:var(--gold-bg);color:var(--gold);border-color:var(--gold)">'+(beh.test==='testaccount'?'Testaccount':'Testadres')+'</span>':'')+'</td>'
+        +'<td class="mna-klant" style="font-weight:500;color:'+(t.inhoud_afgeschermd?'var(--muted)':'var(--head)')+'" title="'+(t.inhoud_afgeschermd?'Traject van een andere adviseur: dossierinhoud, codes en koper zijn afgeschermd':'')+'">'+esc(beh.klant||t.kantoor_naam||'—')+(afg?'<br><span class="tag" style="font-size:10px">Andere adviseur</span>':'')+(beh.test?'<br><span class="tag" style="font-size:10px;background:var(--gold-bg);color:var(--gold);border-color:var(--gold)">'+(beh.test==='testaccount'?'Testaccount':'Testadres')+'</span>':'')+'</td>'
         +'<td>'+esc(t.traject_type||'—')+(t.opdrachtgever_rol==='koper'?'<br><span class="tag" style="font-size:10px;background:var(--gold-bg);color:var(--gold);border-color:var(--gold)">Kooptraject</span>':'')+(t.sector&&t.sector!=='accountancy'?'<br><span style="font-size:10px;background:var(--teal-bg);color:var(--teal-dim);border:1px solid var(--teal-dark);border-radius:3px;padding:1px 5px">'+esc({mkb:'MKB',zorg:'Zorg',itsoftware:'IT/SW',bouw:'Bouw',transport:'Transport',handel:'Handel',consultancy:'Consultancy',verhuizingen:'Verhuizingen'}[t.sector]||t.sector)+'</span>':'')+'</td>'
-        +'<td><span class="tag" style="'+(verg?'background:var(--red-bg);color:var(--red);border-color:var(--red)':'')+'">'+esc(t.status||'actief')+'</span></td>'
+        +'<td class="mna-nw"><span class="tag" style="'+(verg?'background:var(--red-bg);color:var(--red);border-color:var(--red)':'')+'">'+esc(t.status||'actief')+'</span></td>'
         +(t.inhoud_afgeschermd
           ?'<td><span class="code-chip" style="opacity:.5" title="Afgeschermd — traject van externe adviseur">&#128274;</span></td>'
           :(verkoperInlogcodeVan(t)?'<td><span class="code-chip">'+esc(verkoperInlogcodeVan(t))+'</span><button class="copy-btn" data-copy="'+esc(verkoperInlogcodeVan(t))+'">⎘</button></td>':'<td><span class="code-chip" style="opacity:.6" title="Nog geen werkende verkopercode; ververs de lijst">—</span></td>'))
@@ -1557,8 +1581,8 @@ function renderMnaTab(el){
 
         +'</div></td>'
         +'<td class="mono" style="font-size:11px">'+formatDate(t.created_at)+(beh.laatste_activiteit?'<div style="color:var(--muted);font-size:10px" title="Laatste activiteit">Laatst: '+formatDate(beh.laatste_activiteit)+'</div>':'')+'</td>'
-        +(behRef?'<td><button class="btn-ghost btn-beheer-ext" data-ref="'+esc(behRef)+'" style="font-size:11px;padding:4px 10px;color:var(--red);border-color:var(--red);white-space:nowrap" title="'+esc(beh.uitleg||'')+'">Beheer en verwijderen</button><div style="font-size:10px;color:var(--muted);margin-top:4px;max-width:200px;line-height:1.4">'+esc(beh.mag?'Verwijderen kan. ':'')+esc(beh.uitleg||'')+'</div><span title="Afgeschermd — traject van externe adviseur" style="font-size:10px;color:var(--muted)">&#128274; Wis data, export en inhoud afgeschermd</span></td></tr>'
-        :'<td style="white-space:nowrap;display:flex;gap:4px;flex-wrap:wrap">'
+        +(behRef?'<td class="mna-actie-td"><button class="btn-ghost btn-beheer-ext" data-ref="'+esc(behRef)+'" style="font-size:11px;padding:4px 10px;color:var(--red);border-color:var(--red);white-space:nowrap" title="'+esc(beh.uitleg||'')+'">Beheer en verwijderen</button><div style="font-size:10px;color:var(--muted);margin-top:4px;max-width:200px;line-height:1.4">'+esc(beh.mag?'Verwijderen kan. ':'')+esc(beh.uitleg||'')+'</div><span title="Afgeschermd — traject van externe adviseur" style="font-size:10px;color:var(--muted)">&#128274; Wis data, export en inhoud afgeschermd</span></td></tr>'
+        :'<td class="mna-actie-td"><div class="mna-acties">'
         +(t.inhoud_afgeschermd
           ?'<span class="btn-ghost" style="font-size:11px;padding:3px 10px;opacity:.5;cursor:not-allowed" title="Afgeschermd — traject van externe adviseur">&#128231; Begeleider</span>'
           :'<button class="btn btn-uitnodigen" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" data-tcode="'+esc(t.tussen_code||'')+'" style="font-size:11px;padding:3px 10px;background:var(--info)">&#128231; Begeleider</button>')
@@ -1579,14 +1603,14 @@ function renderMnaTab(el){
           ?afgSlot(verg?'&#128275; Ontgrendel':'&#128274; Vergrendel')
             +afgSlot('&#129529; Wis data')
             +afgSlot('&#128279; Koppel')
-            +afgSlot('&#128465;')
+            +'<button type="button" class="btn-ghost btn-niet-weg" aria-label="Waarom kan dit traject niet worden verwijderd?" data-uitleg="Verwijderen kan hier niet: dit is een lopend dossier van een andere adviseur, of de verwijderstand is niet vast te stellen. Alleen testaccounts, gereserveerde testadressen en dossiers na de bewaartermijn zijn te verwijderen; dan staat er een knop Beheer en verwijderen of een vinkje." style="font-size:11px;padding:3px 8px;opacity:.75"><span aria-hidden="true">&#128465;</span> Waarom niet?</button>'
           :(verg
             ?'<button class="btn-ghost btn-ontv" data-id="'+esc(t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--teal)">&#128275; Ontgrendel</button>'
             :'<button class="btn-ghost btn-verg" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--gold)">&#128274; Vergrendel</button>')
           +'<button class="btn-ghost btn-wis-data" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--red);border-color:var(--red)" title="Data wissen (traject blijft)">&#129529; Wis data</button>'
           +'<button class="btn-ghost btn-koppel-geb" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px" title="Koppel dit traject aan een adviseursaccount, zodat die het via adv.html ziet">&#128279; Koppel</button>'
-          +'<button class="btn-red btn-del-mna" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:13px;padding:3px 8px;color:var(--red)" title="Traject permanent verwijderen">&#128465;</button>')
-        +'</td></tr>');
+          +'<button class="btn-red btn-del-mna" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'"'+(verg?' aria-disabled="true" data-uitleg="Vergrendeld: ontgrendel het traject eerst, daarna kun je het verwijderen."':'')+' style="font-size:11px;padding:3px 8px;color:var(--red)'+(verg?';opacity:.5;cursor:not-allowed':'')+'" title="'+(verg?'Vergrendeld: ontgrendel het traject eerst.':'Traject permanent verwijderen (bij een weigering lees je waarom)')+'"><span aria-hidden="true">&#128465;</span> Verwijderen</button>')
+        +'</div></td></tr>');
     });
     html+='</tbody></table>';
   }
@@ -1616,7 +1640,8 @@ function renderMnaTab(el){
   var mz=document.getElementById('mna-zoek'),ms=document.getElementById('mna-soort');
   if(mz)mz.addEventListener('input',function(){mnaFilter.zoek=mz.value;pasFilter();});
   if(ms)ms.addEventListener('change',function(){mnaFilter.soort=ms.value;pasFilter();});
-  el.querySelectorAll('.btn-del-mna').forEach(function(b){b.addEventListener('click',function(){deleteMna(b.dataset.id,b.dataset.naam);});});
+  el.querySelectorAll('.btn-niet-weg').forEach(function(b){b.addEventListener('click',function(){toast(b.dataset.uitleg,'warn',10000);});});
+  el.querySelectorAll('.btn-del-mna').forEach(function(b){b.addEventListener('click',function(){if(b.getAttribute('aria-disabled')==='true'){toast(b.dataset.uitleg,'warn',8000);return;}deleteMna(b.dataset.id,b.dataset.naam);});});
   el.querySelectorAll('.btn-wis-data').forEach(function(b){b.addEventListener('click',function(){wisTrajectData(b.dataset.id,b.dataset.naam);});});
   el.querySelectorAll('.btn-koppel-geb').forEach(function(b){b.addEventListener('click',function(){koppelTrajectAanGebruiker(b.dataset.id,b.dataset.naam);});});
   function updSelMna(){var n=el.querySelectorAll('.mna-cb:checked').length;var btn=document.getElementById('btn-del-sel-mna');var cnt=document.getElementById('sel-cnt-mna');if(btn)btn.style.display=n>0?'inline-block':'none';if(cnt)cnt.textContent=n;}
@@ -3000,12 +3025,19 @@ async function toonExternBeheer(ref,knop){
 
 async function deleteMna(id,naam){
   if(!confirm('Traject '+naam+' en alle data permanent verwijderen?'))return;
+  var r=null,d=null;
   try{
-    var r=await fetch(WORKER+'/admin/delete/mna/'+id,{headers:{'x-admin-key':adminKey},method:'POST'});
-    var d=await r.json();
-    if(d.ok){mnaList=mnaList.filter(function(t){return t.id!==id;});renderDashboard();}
-    else toast('Fout: '+(d.error||'onbekend'),'err');
-  }catch(e){toast('Verbindingsfout.','err');}
+    r=await fetch(WORKER+'/admin/delete/mna/'+id,{headers:{'x-admin-key':adminKey},method:'POST'});
+  }catch(e){toast('Geen verbinding met de server. Het traject is niet verwijderd.','err');return;}
+  d=await r.json().catch(function(){return {};});
+  if(!d||typeof d!=='object')d={};
+  if(r.ok&&d.ok){mnaList=mnaList.filter(function(t){return t.id!==id;});renderDashboard();return;}
+  // De server beslist; hier alleen een begrijpelijke reden (geen versoepeling van de autorisatie). Een servertekst tonen we alleen bij een
+  // gewone weigering (403/404/409); bij een storing (5xx) of onverwacht antwoord nooit.
+  var err=typeof d.error==='string'?d.error.trim().replace(/[.\s]+$/,''):'';
+  var weigering=(r.status===403||r.status===404||r.status===409)&&err&&err!=='Unauthorized'&&err.length<200;
+  var algemeen=r.status===401?'Je bent niet ingelogd als beheerder.':(r.status===403?'Verwijderen is niet toegestaan.':(r.status===404?'Dit traject bestaat niet meer; ververs de lijst.':(r.status===409?'Dit traject kan nu niet worden verwijderd.':'Verwijderen is niet gelukt; probeer het later opnieuw.')));
+  toast('Traject '+naam+' niet verwijderd. '+(weigering?err+'.':algemeen),'err',8000);
 }
 
 // MNA DETAIL
