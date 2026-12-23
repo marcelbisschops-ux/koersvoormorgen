@@ -95,14 +95,11 @@ try {
   ck('extern testtraject verwijderd (alleen aangevinkt, fictief)', sql(`SELECT COUNT(*) n FROM mna_trajecten WHERE id='${extTest}'`)[0].n === 0);
   ck('niets anders verwijderd: lopend extern dossier staat er nog', sql(`SELECT COUNT(*) n FROM mna_trajecten WHERE id='${extEcht}'`)[0].n === 1);
 
-  // Vergrendeld eigen traject: verwijderknop uitgeschakeld met uitleg (belooft niets wat de server weigert)
+  // Vergrendeld eigen traject: verwijderen blijft gewoon mogelijk (gedrag van main, backend weigert dit niet)
   const eigen2 = await mkTraject('Synth Vergrendeld Eigen ' + ts + ' BV', 'v' + ts + '@lokaal.invalid', null);
   sql(`UPDATE mna_trajecten SET status='vergrendeld' WHERE id='${eigen2}'`);
   await p.evaluate(() => refreshData()); await p.waitForSelector('.btn-del-mna[data-id="' + eigen2 + '"]');
-  let delPosts = 0; p.on('request', (q) => { if (/\/admin\/delete\/mna\//.test(q.url())) delPosts++; });
-  await p.locator('.btn-del-mna[data-id="' + eigen2 + '"]').click({ force: true });
-  await p.waitForFunction(() => /ontgrendel het traject eerst/i.test(document.body.innerText));
-  ck('vergrendeld eigen traject: klik toont uitleg, verstuurt niets', (await p.locator('.btn-del-mna[data-id="' + eigen2 + '"]').getAttribute('aria-disabled')) === 'true' && delPosts === 0);
+  ck('vergrendeld eigen traject: verwijderknop niet uitgeschakeld', (await p.locator('.btn-del-mna[data-id="' + eigen2 + '"]').getAttribute('aria-disabled')) === null);
   // 5xx/niet-JSON: geen servertekst in de melding
   await p.route('**/admin/delete/mna/**', (r) => r.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': FE }, body: JSON.stringify({ error: 'Verwijderen mislukt: SQLITE_ERROR geheim detail' }) }));
   await p.evaluate(([id]) => deleteMna(id, 'Synth Vergrendeld'), [eigen2]);

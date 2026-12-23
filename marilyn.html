@@ -1609,7 +1609,7 @@ function renderMnaTab(el){
             :'<button class="btn-ghost btn-verg" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--gold)">&#128274; Vergrendel</button>')
           +'<button class="btn-ghost btn-wis-data" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px;color:var(--red);border-color:var(--red)" title="Data wissen (traject blijft)">&#129529; Wis data</button>'
           +'<button class="btn-ghost btn-koppel-geb" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'" style="font-size:11px;padding:3px 8px" title="Koppel dit traject aan een adviseursaccount, zodat die het via adv.html ziet">&#128279; Koppel</button>'
-          +'<button class="btn-red btn-del-mna" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'"'+(verg?' aria-disabled="true" data-uitleg="Vergrendeld: ontgrendel het traject eerst, daarna kun je het verwijderen."':'')+' style="font-size:11px;padding:3px 8px;color:var(--red)'+(verg?';opacity:.5;cursor:not-allowed':'')+'" title="'+(verg?'Vergrendeld: ontgrendel het traject eerst.':'Traject permanent verwijderen (bij een weigering lees je waarom)')+'"><span aria-hidden="true">&#128465;</span> Verwijderen</button>')
+          +'<button class="btn-red btn-del-mna" data-id="'+esc(t.id)+'" data-naam="'+esc(t.kantoor_naam||t.id)+'"'+' style="font-size:11px;padding:3px 8px;color:var(--red)" title="Traject permanent verwijderen (bij een weigering lees je waarom)"><span aria-hidden="true">&#128465;</span> Verwijderen</button>')
         +'</div></td></tr>');
     });
     html+='</tbody></table>';
