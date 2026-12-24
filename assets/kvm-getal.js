@@ -17,14 +17,26 @@
   w.kvmLeesBedrag = function (v) {
     if (v === null || v === undefined) return null;
     if (typeof v === 'number') return isFinite(v) ? v : NaN;
-    var t = String(v).replace(/[\s  ]/g, '').replace(/[−–—‑－]/g, '-').replace(/€|euro|eur/gi, '');
+    var t = String(v).replace(/[  ]/g, ' ').replace(/[−–—‑－]/g, '-').trim();
+    /* Valutateken of -woord alleen vooraan of achteraan ("€ 1.500", "1.500 euro"), nooit midden in het getal ("1€2"). */
+    t = t.replace(/^(€|euro|eur)\s*/i, '').replace(/\s*(€|euro|eur)$/i, '').trim();
+    if (/€|euro|eur/i.test(t)) return NaN;
     if (t === '') return null;
+    /* Spaties: alleen als duizendtalgroepering ("1 500 000") of vóór een schaalwoord ("1,5 miljoen"); "12 34" blijft onleesbaar. */
+    t = t.replace(/\s*([-+()])\s*/g, '$1').replace(/(\d)\s+(k|mln|miljoen|mio)\.?$/i, '$1$2');
+    if (/\s/.test(t)) {
+      var kern = t.replace(/^[-+(]+/, '').replace(/[-)]+$/, '').replace(/,-{1,2}$/, '').replace(/(k|mln|miljoen|mio)\.?$/i, '');
+      if (!/^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(kern)) return NaN;
+      t = t.replace(/\s/g, '');
+    }
     var neg = false, m;
     if ((m = t.match(/^\((.+)\)$/))) { neg = true; t = m[1]; }
     t = t.replace(/,-{1,2}$/, '');
     if (/^[-+]/.test(t)) { if (neg) return NaN; neg = t.charAt(0) === '-'; t = t.slice(1); } else if (/\d-$/.test(t)) { if (neg) return NaN; neg = true; t = t.slice(0, -1); }
     var schaal = 1;
     if ((m = t.match(/^([\d.,]+)(k|mln|miljoen|mio)\.?$/i))) { schaal = SCHAAL[m[2].toLowerCase()]; t = m[1]; }
+    /* Eén komma met precies drie cijfers ('1,500'): duizendtal (Engels) of decimaal (Nederlands)? Nooit raden. Met schaalwoord ('1,500 miljoen') is het wel een decimaal. */
+    if (schaal === 1 && /^\d{1,3},\d{3}$/.test(t)) return NaN;
     var n = getallichaam(t);
     if (!isFinite(n)) return NaN;
     if (schaal !== 1) n = Math.round(n * schaal * 100) / 100;

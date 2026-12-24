@@ -1,0 +1,23 @@
+// KVM-060 herstel na onafhankelijke review R-KVM060-ZONEA (FAIL: P1 scan-regressie, P2 samenvoegen van losse getallen).
+import fs from 'node:fs'; import vm from 'node:vm'; import assert from 'node:assert/strict';
+const ctx = {}; ctx.globalThis = ctx; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('../assets/kvm-getal.js', import.meta.url), 'utf8'), ctx);
+const html = fs.readFileSync(new URL('../bedrijfsscan-start.html', import.meta.url), 'utf8');
+const i = html.indexOf('function leesBedrag(v){'); assert(i > 0); const scanSrc = html.slice(i, html.indexOf('\n', i));
+vm.runInContext(scanSrc, ctx);
+const les = (t) => ctx.kvmLeesBedrag(t), uit = (t) => ctx.kvmBedragUitTekst(t), scan = (t) => vm.runInContext('leesBedrag(' + JSON.stringify(t) + ')', ctx);
+let ok = 0; const is = (n, g, v) => { assert(Object.is(g, v) || (Number.isNaN(g) && Number.isNaN(v)), n + ': ' + g + ' ≠ ' + v); ok++; };
+console.log('P1: scan houdt bestaande betekenis (oud: komma-groepering met drie cijfers = duizendtal)');
+[['750,000', 750000], ['1,500', 1500], ['1,500,000', 1500000], ['750.000', 750000], ['1.500.000,-', 1500000], ['€ 1.500.000,00', 1500000], ['1 500 000', 1500000], ['1500000', 1500000], ['1,5 miljoen', 1500000], ['1.5 mln', 1500000], ['12,5', 13], ['0,5', 1]].forEach(([t, v]) => is('scan ' + t, scan(t), v));
+[['', null], ['abc', null], ['-5', null], ['12 34', null], ['1€2', null]].forEach(([t, v]) => is('scan weigert ' + JSON.stringify(t), scan(t), v));
+console.log('P1: centrale lezer raadt de dubbelzinnige vorm nooit');
+['1,500', '750,000', '0,500'].forEach((t) => { is('lezer weigert ' + t, les(t), NaN); is('uitTekst weigert ' + t, uit(t), NaN); });
+is('maar mét schaalwoord is het decimaal: 1,500 miljoen', les('1,500 miljoen'), 1500000);
+console.log('P2: losse getallen en valutateken midden in het getal worden niet samengevoegd');
+['12 34', '1€2', '1 5', '12 345 6', '1 500 00', '€1€2', '1 euro 2', '12 34 miljoen', '1.500 2', '12  34'].forEach((t) => { is('lezer weigert ' + t, les(t), NaN); is('uitTekst weigert ' + t, uit(t), NaN); });
+console.log('P2: geldige spatiegroepering en valutaposities blijven werken');
+[['1 500 000', 1500000], ['1 500 000,50', 1500000.5], ['€ 1 500 000', 1500000], ['€1.500', 1500], ['1.500 euro', 1500], ['1.500,- euro', 1500], ['1.500 EUR', 1500], ['- 1 500', -1500], ['(1 500)', -1500], ['1 500-', -1500], ['1,5 miljoen', 1500000], ['1,5miljoen', 1500000], ['750 k', 750000], ['750k', 750000], ['12 345', 12345], [' 1.500 ', 1500], ['', null], ['   ', null]].forEach(([t, v]) => is('lezer ' + JSON.stringify(t), les(t), v));
+console.log('Roundtrip en machinegetallen');
+[1500000.5, 0, 12.5, 438000.5, -1500, 1234567.89].forEach((n) => is('roundtrip ' + n, les(ctx.kvmBedragTekst(n)), n));
+is('machinegetal 438000.50', les('438000.50'), 438000.5); is('getal 1500000.5', les(1500000.5), 1500000.5);
+console.log('✅ KVM-060 herstel: ' + ok + ' controles groen');
