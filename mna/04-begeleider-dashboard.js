@@ -519,8 +519,8 @@ var KM_TF_VELDEN=[
   {k:'eerste_benadering_kanaal',label:'Kanaal eerste benadering',max:100,groep:'benadering',placeholder:'bijv. telefoon, e-mail, netwerkevent'},
   // KVM-044: longlist/shortlist-laag (alleen intern; nooit zichtbaar voor de koper). Zelfde veldnamen en maxima als de backend.
   {k:'lijst',label:'Lijst',max:20,groep:'kandidatenlijst',opties:[['','Nog niet ingedeeld'],['longlist','Longlist'],['shortlist','Shortlist']]},
-  {k:'beoordeling',label:'Beoordeling',max:1000,groep:'kandidatenlijst',placeholder:'Waarom past deze kandidaat bij het zoekprofiel?'},
-  {k:'selectie_reden',label:'Reden voor selectie of afwijzing',max:1000,groep:'kandidatenlijst',hint:'Verplicht zodra de kandidaat op de shortlist staat.'},
+  {k:'beoordeling',label:'Beoordeling',max:1000,groep:'kandidatenlijst',meerregelig:true,placeholder:'Waarom past deze kandidaat bij het zoekprofiel?'},
+  {k:'selectie_reden',label:'Reden voor selectie of afwijzing',max:1000,groep:'kandidatenlijst',meerregelig:true,hint:'Verplicht zodra de kandidaat op de shortlist staat.'},
   {k:'verantwoordelijke',label:'Verantwoordelijke',max:100,groep:'kandidatenlijst'},
   {k:'volgende_actie',label:'Eerstvolgende actie',max:300,groep:'kandidatenlijst'},
   {k:'volgende_actie_op',label:'Datum eerstvolgende actie',max:10,groep:'kandidatenlijst',type:'date'}
@@ -659,6 +659,7 @@ function kmTfHuidig(t){
   Object.keys(w).forEach(function(k){w[k]=typeof w[k]==='string'?w[k].trim():'';});
   return w;
 }
+function kmTfDatumOngeldig(d){var x=new Date(d+'T00:00:00Z');return isNaN(x.getTime())||x.toISOString().slice(0,10)!==d;}
 function kmTfValideer(w){
   w=w||{};
   for(var i=0;i<KM_TF_VELDEN.length;i++){
@@ -672,7 +673,7 @@ function kmTfValideer(w){
   if(w.contact_telefoon&&!w.contact_naam&&!w.contact_email)return 'Een telefoonnummer wordt alleen vastgelegd bij een contactnaam of e-mailadres.';
   if(w.eerste_benadering_op&&!/^\d{4}-\d{2}-\d{2}$/.test(w.eerste_benadering_op))return 'Datum eerste benadering moet een geldige datum zijn.';
   if(w.lijst&&w.lijst!=='longlist'&&w.lijst!=='shortlist')return 'Kies longlist of shortlist.';
-  if(w.volgende_actie_op&&!/^\d{4}-\d{2}-\d{2}$/.test(w.volgende_actie_op))return 'Datum eerstvolgende actie moet een geldige datum zijn.';
+  if(w.volgende_actie_op&&(!/^\d{4}-\d{2}-\d{2}$/.test(w.volgende_actie_op)||kmTfDatumOngeldig(w.volgende_actie_op)))return 'Datum eerstvolgende actie moet een geldige datum zijn.';
   if(w.lijst==='shortlist'&&!w.selectie_reden)return 'Leg eerst de reden voor selectie vast voordat je een kandidaat op de shortlist zet.';
   return '';
 }
@@ -709,7 +710,7 @@ function kmTfGegevensHtml(t){
   if(t.bedrijfsadres)r.push('<b>Adres:</b> '+esc(t.bedrijfsadres));
   if(eb.op||eb.kanaal)r.push('<b>Eerste benadering:</b> '+esc([kmTfDatum(eb.op),eb.kanaal].filter(Boolean).join(', ')));
   var kl=t.kandidatenlijst||{};
-  if(kl.lijst)r.push('<b>Lijst:</b> '+esc(kl.lijst==='shortlist'?'Shortlist':'Longlist'));
+  if(kl.lijst)r.push('<b>Lijst:</b> '+esc(({longlist:'Longlist',shortlist:'Shortlist'})[kl.lijst]||kl.lijst));
   if(kl.beoordeling)r.push('<b>Beoordeling:</b> '+esc(kl.beoordeling));
   if(kl.selectie_reden)r.push('<b>Reden:</b> '+esc(kl.selectie_reden));
   if(kl.verantwoordelijke)r.push('<b>Verantwoordelijke:</b> '+esc(kl.verantwoordelijke));
@@ -1632,6 +1633,7 @@ function toonKmTargetFormulier(t){
   var kop='font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:1rem 0 .4rem';
   var veld=function(v){
     if(v.opties)return '<div class="f" style="margin-bottom:.6rem"><label for="kmt-'+v.k+'">'+esc(v.label)+'</label><select id="kmt-'+v.k+'">'+v.opties.map(function(o){return '<option value="'+esc(o[0])+'"'+((huidig[v.k]||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></div>';
+    if(v.meerregelig)return '<div class="f" style="margin-bottom:.6rem"><label for="kmt-'+v.k+'">'+esc(v.label)+'</label><textarea id="kmt-'+v.k+'" rows="2" maxlength="'+v.max+'"'+(v.placeholder?' placeholder="'+esc(v.placeholder)+'"':'')+' style="width:100%;font-family:inherit">'+esc(huidig[v.k]||'')+'</textarea>'+(v.hint?'<div style="font-size:11px;color:var(--muted);margin-top:2px">'+esc(v.hint)+'</div>':'')+'</div>';
     return '<div class="f" style="margin-bottom:.6rem"><label for="kmt-'+v.k+'">'+esc(v.label)+(v.verplicht?' <span style="color:var(--red)">*</span>':'')+'</label>'
       +'<input type="'+(v.type||'text')+'" id="kmt-'+v.k+'" maxlength="'+v.max+'"'+(v.placeholder?' placeholder="'+esc(v.placeholder)+'"':'')+' value="'+esc(huidig[v.k]||'')+'">'
       +(v.hint?'<div style="font-size:11px;color:var(--muted);margin-top:2px">'+esc(v.hint)+'</div>':'')+'</div>';
