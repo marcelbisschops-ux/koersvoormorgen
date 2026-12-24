@@ -2095,7 +2095,7 @@ async function renderBenchmarksTab(el){
     mo.innerHTML='<div class="modal-title">Benchmark handmatig toevoegen</div>'
       +'<div class="field"><label for="bm-id">Sleutel (uniek ID) <span style="color:var(--red)">*</span></label><input type="text" id="bm-id" placeholder="Sleutel (key)"></div>'
       +'<div class="field"><label for="bm-omschr">Omschrijving</label><input type="text" id="bm-omschr" placeholder="Omschrijving"></div>'
-      +'<div class="field"><label for="bm-val">Waarde (getal) <span style="color:var(--red)">*</span></label><input '+kvmBedragVeld('')+' id="bm-val"></div>'
+      +'<div class="field"><label for="bm-val">Waarde (getal) <span style="color:var(--red)">*</span></label><input type="number" id="bm-val" step="0.1"></div>'
       +'<div class="field"><label for="bm-cat">Categorie</label><select id="bm-cat"><option value="productiviteit">Productiviteit</option><option value="winstgevendheid">Winstgevendheid</option><option value="waardering">Waardering</option><option value="tarieven">Tarieven</option><option value="algemeen">Algemeen</option></select></div>'
       +'<div class="field"><label for="bm-bron">Bron</label><input type="text" id="bm-bron" placeholder="Bron"></div>'
       +'<div class="field"><label for="bm-url">Bron URL (optioneel)</label><input type="text" id="bm-url" placeholder="URL"></div>'
@@ -2107,7 +2107,7 @@ async function renderBenchmarksTab(el){
     document.getElementById('bm-ann').addEventListener('click',function(){document.body.removeChild(ov);});
     document.getElementById('bm-ok').addEventListener('click',async function(){
       var id=document.getElementById('bm-id').value.trim();
-      var val=kvmLeesBedrag(document.getElementById('bm-val').value);if(val===null)val=NaN;
+      var val=parseFloat(document.getElementById('bm-val').value);
       var err=document.getElementById('bm-err');
       if(!id||isNaN(val)){err.style.display='block';err.textContent='Sleutel en waarde zijn verplicht.';return;}
       var btn=document.getElementById('bm-ok');

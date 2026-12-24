@@ -17,6 +17,26 @@ console.log('P2: losse getallen en valutateken midden in het getal worden niet s
 ['12 34', '1€2', '1 5', '12 345 6', '1 500 00', '€1€2', '1 euro 2', '12 34 miljoen', '1.500 2', '12  34'].forEach((t) => { is('lezer weigert ' + t, les(t), NaN); is('uitTekst weigert ' + t, uit(t), NaN); });
 console.log('P2: geldige spatiegroepering en valutaposities blijven werken');
 [['1 500 000', 1500000], ['1 500 000,50', 1500000.5], ['€ 1 500 000', 1500000], ['€1.500', 1500], ['1.500 euro', 1500], ['1.500,- euro', 1500], ['1.500 EUR', 1500], ['- 1 500', -1500], ['(1 500)', -1500], ['1 500-', -1500], ['1,5 miljoen', 1500000], ['1,5miljoen', 1500000], ['750 k', 750000], ['750k', 750000], ['12 345', 12345], ['-€1.500', -1500], ['(€1.500)', -1500], ['(1.500 €)', -1500], ['€ -1.500', -1500], ['EUR 1.500', 1500], ['1 500,00 EUR', 1500], [' 1.500 ', 1500], ['', null], ['   ', null]].forEach(([t, v]) => is('lezer ' + JSON.stringify(t), les(t), v));
+
+console.log('B3-1: scan-voorbewerking omzeilt P2 niet meer');
+['1€2,345', '1 2,345', '1 euro 2,345', '1 2,345,678', '1 5,000'].forEach((t) => is('scan weigert ' + JSON.stringify(t), scan(t), null));
+[['750,000', 750000], ['€ 1,500', 1500], ['1,500 euro', 1500], ['1.500,- euro', 1500], ['€ 1 500 000', 1500000], ['1,500,000', 1500000]].forEach(([t, v]) => is('scan ' + t, scan(t), v));
+console.log('B3-2: onleesbaar of dubbelzinnig is onbekend (null) in de waardering, nooit een ingevulde nul');
+const s03 = fs.readFileSync(new URL('../mna/03-rekenkern-waardering.js', import.meta.url), 'utf8');
+const grab = (naam) => { const a = s03.indexOf('function ' + naam + '('); return s03.slice(a, s03.indexOf('\n}', a) + 2); };
+ctx.S = { data: {}, _groepData: {} };
+vm.runInContext(grab('parseGeld') + grab('dvGeldOfNull') + grab('dvLeesFte'), ctx);
+const geld = (w) => { ctx.S.data.k = w; return vm.runInContext("dvGeldOfNull('k')", ctx); };
+['750,000', '12 34', '1€2', '1,500', 'onbekend', '', '   ', 'n.v.t.'].forEach((t) => is('dvGeldOfNull ' + JSON.stringify(t) + ' = onbekend', geld(t), null));
+[['0', 0], ['0,00', 0], ['300.000', 300000], ['€ 438.000,50', 438000.5], ['-1.500', -1500], ['1,5 miljoen', 1500000]].forEach(([t, v]) => is('dvGeldOfNull ' + JSON.stringify(t), geld(t), v));
+console.log('B3-2: FTE blijft decimaal');
+const fte = (w) => vm.runInContext('dvLeesFte(' + JSON.stringify(w) + ')', ctx);
+[['2,5', 2.5], ['2.5', 2.5], ['12', 12], ['0,75', 0.75], ['', 0], [undefined, 0], ['abc', 0]].forEach(([t, v]) => is('FTE ' + JSON.stringify(t), fte(t), v));
+is('groeps-FTE gebruikt dvLeesFte, geen bedraglezer', s03.includes("var fteGroep=dvLeesFte(") && !/fteGroep=parseGeld/.test(s03), true);
+console.log('B3-3: benchmarkwaarde in marilyn is geen bedrag (bestaand numeriek veld)');
+const mar = fs.readFileSync(new URL('../marilyn.html', import.meta.url), 'utf8');
+is('bm-val type=number met parseFloat', mar.includes('<input type="number" id="bm-val" step="0.1">') && mar.includes("var val=parseFloat(document.getElementById('bm-val').value);") && !/kvmBedragVeld\([^)]*\)\+' id="bm-val"/.test(mar), true);
+[['0.125', 0.125], ['3.125', 3.125], ['1.500', 1.5]].forEach(([t, v]) => is('benchmark ' + t + ' blijft ' + v, parseFloat(t), v));
 console.log('Roundtrip en machinegetallen');
 [1500000.5, 0, 12.5, 438000.5, -1500, 1234567.89].forEach((n) => is('roundtrip ' + n, les(ctx.kvmBedragTekst(n)), n));
 is('machinegetal 438000.50', les('438000.50'), 438000.5); is('getal 1500000.5', les(1500000.5), 1500000.5);
