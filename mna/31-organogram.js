@@ -11,30 +11,38 @@ function kvmOrgOpen() {
   if (typeof isTussen === 'function' && !isTussen()) return;
   var el = document.getElementById('kvm-org-overlay');
   if (!el) { el = document.createElement('div'); el.id = 'kvm-org-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px'; document.body.appendChild(el); }
-  KVM_ORG.fout = ''; KVM_ORG.melding = ''; KVM_ORG.kSel = {}; KVM_ORG.rSel = {};
+  KVM_ORG = { data: null, fout: '', bezig: false, kSel: {}, rSel: {}, melding: '', code: S.code };
   kvmOrgLaad();
 }
 function kvmOrgSluit() { var el = document.getElementById('kvm-org-overlay'); if (el && !KVM_ORG.bezig) el.remove(); }
+// Antwoorden en acties horen bij het dossier waarvoor het scherm is geopend.
+function kvmOrgGeldig(o) { return KVM_ORG === o && !!o.code && S.code === o.code; }
+function kvmOrgStop() { KVM_ORG = { data: null, fout: '', bezig: false, kSel: {}, rSel: {}, melding: '' }; var el = document.getElementById('kvm-org-overlay'); if (el) el.remove(); }
 function kvmOrgLaad() {
+  var o = KVM_ORG;
+  if (!kvmOrgGeldig(o)) { kvmOrgStop(); return; }
   KVM_ORG.bezig = true; kvmOrgRender();
-  kvmOrgApi().then(function (x) { KVM_ORG.bezig = false; if (x.ok) KVM_ORG.data = x.d; else KVM_ORG.fout = (x.d && x.d.error) || 'Laden mislukt.'; kvmOrgRender(); })
-    .catch(function () { KVM_ORG.bezig = false; KVM_ORG.fout = 'Geen verbinding.'; kvmOrgRender(); });
+  kvmOrgApi().then(function (x) { if (!kvmOrgGeldig(o)) { if (KVM_ORG === o) kvmOrgStop(); return; } KVM_ORG.bezig = false; if (x.ok) KVM_ORG.data = x.d; else KVM_ORG.fout = (x.d && x.d.error) || 'Laden mislukt.'; kvmOrgRender(); })
+    .catch(function () { if (!kvmOrgGeldig(o)) { if (KVM_ORG === o) kvmOrgStop(); return; } KVM_ORG.bezig = false; KVM_ORG.fout = 'Geen verbinding.'; kvmOrgRender(); });
 }
 function kvmOrgActie(body, okTekst) {
+  var o = KVM_ORG;
+  if (!kvmOrgGeldig(o)) { kvmOrgStop(); return Promise.resolve(); }
   KVM_ORG.bezig = true; KVM_ORG.fout = ''; KVM_ORG.melding = ''; kvmOrgRender();
   return kvmOrgApi(body).then(function (x) {
+    if (!kvmOrgGeldig(o)) { if (KVM_ORG === o) kvmOrgStop(); return; }
     KVM_ORG.bezig = false;
     if (x.d && x.d.knopen) KVM_ORG.data = x.d;
     if (x.ok) { KVM_ORG.melding = typeof okTekst === 'function' ? okTekst(x.d) : (okTekst || ''); } else KVM_ORG.fout = (x.d && (x.d.error === 'REV_CONFLICT' || x.d.code === 'REV_CONFLICT') ? 'Intussen gewijzigd; het overzicht is ververst.' : (x.d && (x.d.message || x.d.error))) || 'Niet gelukt.';
     kvmOrgRender();
-  }).catch(function () { KVM_ORG.bezig = false; KVM_ORG.fout = 'Geen verbinding; er is niets gewijzigd.'; kvmOrgRender(); });
+  }).catch(function () { if (!kvmOrgGeldig(o)) { if (KVM_ORG === o) kvmOrgStop(); return; } KVM_ORG.bezig = false; KVM_ORG.fout = 'Geen verbinding; er is niets gewijzigd.'; kvmOrgRender(); });
 }
 function kvmOrgPer(w) { return w === 1 ? 'binnen' : w === 0 ? 'buiten' : 'onbekend'; }
 function kvmOrgRender() {
   var el = document.getElementById('kvm-org-overlay'); if (!el) return;
   var d = KVM_ORG.data, e = esc, h = '<div style="background:var(--card,#fff);color:var(--text,#222);max-width:1100px;width:100%;border-radius:12px;padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.4)">';
   h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:18px">Groepsstructuur en organogram</h2><button type="button" class="btn btn-ghost btn-sm" data-testid="org-sluit" onclick="kvmOrgSluit()">Sluiten</button></div>';
-  h += '<p style="font-size:12px;color:var(--sub,#666);margin:.4rem 0 .8rem">Wat uit documenten komt is een voorstel; het wordt pas een gegeven nadat jij het bevestigt. Het organogram bepaalt welke onderdelen meetellen in de consolidatie en in de transactie.</p>';
+  h += '<p style="font-size:12px;color:var(--sub,#666);margin:.4rem 0 .8rem">Wat uit documenten komt is een voorstel; het wordt pas een gegeven nadat jij het bevestigt. De keuze bij Consolidatie bepaalt welke onderdelen meetellen in de groepscijfers. De keuze bij Transactie is een vastlegging en past waardering of dealvoorstel niet automatisch aan.</p>';
   if (KVM_ORG.fout) h += '<div data-testid="org-fout" style="background:#fdecea;color:#7a1c14;padding:8px 10px;border-radius:8px;font-size:12px;margin-bottom:8px">' + e(KVM_ORG.fout) + '</div>';
   if (KVM_ORG.melding) h += '<div data-testid="org-melding" style="background:#e6f4ef;color:#14503d;padding:8px 10px;border-radius:8px;font-size:12px;margin-bottom:8px">' + e(KVM_ORG.melding) + '</div>';
   if (!d) { el.innerHTML = h + '<p>' + (KVM_ORG.bezig ? 'Laden…' : '') + '</p></div>'; return; }

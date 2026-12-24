@@ -6,6 +6,10 @@
 var KVM_INTAKE = { bestanden: [], plan: null, bezig: false };
 var KVM_INTAKE_FASES = [['financieel', 'Financieel'], ['commercieel', 'Commercieel'], ['partner', 'Partners en personeel'], ['compliance', 'Compliance'], ['it', 'IT'], ['juridisch', 'Juridisch en fiscaal'], ['strategisch', 'Strategisch']];
 
+// Selectie, voorstel en verwerking horen bij precies één dossier en één geopende intake. Verandert een van beide, dan stopt alles.
+function kvmIntakeGeldig(I, code) { return KVM_INTAKE === I && !!code && S.code === code && isTussen(); }
+function kvmIntakeStop() { KVM_INTAKE = { bestanden: [], plan: null, bezig: false }; var el = document.getElementById('kvm-intake-overlay'); if (el) el.remove(); toast('De dossierintake is gestopt: u werkt niet meer in hetzelfde dossier.', 'warn'); }
+
 function kvmIntakeHex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 async function kvmIntakeSha(file) { return kvmIntakeHex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())); }
 
@@ -38,7 +42,7 @@ async function kvmIntakeZipUitpakken(zipFile) {
 function kvmIntakeOpen() {
   if (typeof isKoper === 'function' && isKoper()) return;
   if (!S.code || !isTussen()) { toast('Slimme dossierintake is voor de adviseur.', 'warn'); return; }
-  KVM_INTAKE = { bestanden: [], plan: null, bezig: false };
+  KVM_INTAKE = { bestanden: [], plan: null, bezig: false, code: S.code };
   var el = document.getElementById('kvm-intake-overlay');
   if (!el) { el = document.createElement('div'); el.id = 'kvm-intake-overlay'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:2rem 1rem'; document.body.appendChild(el); }
   kvmIntakeRender();
@@ -92,6 +96,9 @@ function kvmIntakeRender() {
 
 async function kvmIntakeKies(lijst, uitMap) {
   var st = function (t) { var e = document.getElementById('kvm-intake-status'); if (e) e.textContent = t; };
+  var I = KVM_INTAKE, code = I.code, ronde = I.ronde = (I.ronde || 0) + 1;
+  var actueel = function () { return kvmIntakeGeldig(I, code) && I.ronde === ronde; };
+  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
   try {
     var items = [], bron = Array.prototype.slice.call(lijst || []);
     for (var i = 0; i < bron.length; i++) {
@@ -110,9 +117,11 @@ async function kvmIntakeKies(lijst, uitMap) {
     st('Controlegetallen berekenen (' + items.length + ' bestanden)…');
     for (var j = 0; j < items.length; j++) if (items[j].file) { items[j].grootte = items[j].file.size; items[j].sha256 = await kvmIntakeSha(items[j].file); } else { items[j].grootte = 0; items[j].sha256 = '0'.repeat(64); }
     var vormEl = document.getElementById('kvm-intake-vorm'), vorm = vormEl && vormEl.value ? vormEl.value : null;
+    if (!actueel()) { if (!kvmIntakeGeldig(I, code)) kvmIntakeStop(); return; }
     st('Voorstel opvragen…');
-    var res = await fetchMetTimeout(WORKER + '/mna/intake/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': S.code }, body: JSON.stringify({ code: S.code, transactievorm: vorm, bestanden: items.map(function (x) { return { naam: x.naam, pad: x.pad, grootte: x.grootte, sha256: x.sha256 }; }) }) }, 60000);
+    var res = await fetchMetTimeout(WORKER + '/mna/intake/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': code }, body: JSON.stringify({ code: code, transactievorm: vorm, bestanden: items.map(function (x) { return { naam: x.naam, pad: x.pad, grootte: x.grootte, sha256: x.sha256 }; }) }) }, 60000);
     var j2 = await res.json().catch(function () { return {}; });
+    if (!actueel()) { if (!kvmIntakeGeldig(I, code)) kvmIntakeStop(); return; }
     if (!res.ok || !j2.ok) { st(j2.error || 'Het voorstel kon niet worden opgehaald (' + res.status + ').'); return; }
     KVM_INTAKE.plan = j2;
     KVM_INTAKE.alleenBewaren = !j2.ai.toegestaan; // AI uit: alleen bewaren en koppelen
@@ -127,6 +136,8 @@ async function kvmIntakeKies(lijst, uitMap) {
 
 async function kvmIntakeVerwerk() {
   if (KVM_INTAKE.bezig) return;
+  var I = KVM_INTAKE, code = I.code;
+  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
   var cb = document.getElementById('kvm-intake-alleenbewaren'); if (cb) KVM_INTAKE.alleenBewaren = cb.checked;
   var kies = [];
   KVM_INTAKE.bestanden.forEach(function (b, i) { if (b.aan && b.file && b.fase) kies.push(i); });
@@ -135,12 +146,12 @@ async function kvmIntakeVerwerk() {
   if (zonderFase) { st('Kies eerst een onderdeel voor ' + zonderFase + ' geselecteerd(e) bestand(en), of vink ze uit.'); return; }
   if (!kies.length) { st('Niets geselecteerd.'); return; }
   KVM_INTAKE.bezig = true; kvmIntakeRender();
-  var ok = 0, mis = 0, fases = {};
+  var ok = 0, mis = 0, fases = {}, alleenBewaren = !!I.alleenBewaren; // de keuze bij het starten geldt voor de hele reeks
   for (var n = 0; n < kies.length; n++) {
     var b = KVM_INTAKE.bestanden[kies[n]], r = KVM_INTAKE.plan.regels[kies[n]];
     st('Verwerken ' + (n + 1) + ' van ' + kies.length + ': ' + b.naam);
     try {
-      var keuzes = { entiteitId: b.entiteit && b.entiteit !== '__GROEP__' ? b.entiteit : '', dubbeleCheck: false, alleenBewijsstuk: !!KVM_INTAKE.alleenBewaren };
+      var keuzes = { entiteitId: b.entiteit && b.entiteit !== '__GROEP__' ? b.entiteit : '', dubbeleCheck: false, alleenBewijsstuk: alleenBewaren };
       if (b.entiteit === '__GROEP__') keuzes.groepsdocument = true;
       var vervangt = b.vervang && r.versie && r.versie.mogelijk_nieuwe_versie_van ? r.versie.mogelijk_nieuwe_versie_van : undefined;
       // De server begrenst uploads (kostenbescherming, 15 per minuut per verbinding): maximaal 12 per minuut starten, en bij
@@ -149,6 +160,7 @@ async function kvmIntakeVerwerk() {
       for (var poging = 0; poging < 2; poging++) {
         var nu = Date.now(); KVM_INTAKE.starts = (KVM_INTAKE.starts || []).filter(function (t) { return nu - t < 60000; });
         if (KVM_INTAKE.starts.length >= 12) { var wacht = 61000 - (nu - KVM_INTAKE.starts[0]); st('Even wachten (' + Math.ceil(wacht / 1000) + ' s) vanwege de uploadlimiet… ' + (n + 1) + ' van ' + kies.length); await new Promise(function (rs) { setTimeout(rs, wacht); }); }
+        if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
         KVM_INTAKE.starts.push(Date.now());
         uit = await uploadDocument(b.fase, b.file, null, vervangt, keuzes);
         if (uit && /Te veel/.test(uit.tekst || '') && poging === 0) { st('Uploadlimiet bereikt, een minuut wachten en opnieuw proberen: ' + b.naam); await new Promise(function (rs) { setTimeout(rs, 62000); }); continue; }
@@ -158,10 +170,12 @@ async function kvmIntakeVerwerk() {
       if (uit && (uit.soort === 'niet_aangeboden' || uit.soort === 'onbekend' || uit.soort === 'mislukt' || uit.soort === 'fout')) { mis++; b.fout = uit.tekst || 'Niet verwerkt'; } else ok++;
     } catch (e) { mis++; b.fout = String(e && e.message || e); }
     b.aan = false;
+    if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
   }
   KVM_INTAKE.bezig = false;
   Object.keys(fases).forEach(function (f) { if (typeof loadDocsForFase === 'function') loadDocsForFase(f); });
-  var lijst = null; try { var rr = await fetchMetTimeout(WORKER + '/mna/intake/beoordelen?code=' + encodeURIComponent(S.code), { headers: { 'x-tussen-key': S.code } }, 30000); lijst = await rr.json(); } catch (e) { lijst = null; }
+  var lijst = null; try { var rr = await fetchMetTimeout(WORKER + '/mna/intake/beoordelen?code=' + encodeURIComponent(code), { headers: { 'x-tussen-key': code } }, 30000); lijst = await rr.json(); } catch (e) { lijst = null; }
+  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
   kvmIntakeRender();
   st(ok + ' bestand(en) verwerkt' + (mis ? ', ' + mis + ' niet gelukt (zie de opmerkingen)' : '') + (lijst && typeof lijst.aantal === 'number' ? '. Nog te beoordelen in het dossier: ' + lijst.aantal + '.' : '.'));
   if (typeof renderApp === 'function') renderApp();
