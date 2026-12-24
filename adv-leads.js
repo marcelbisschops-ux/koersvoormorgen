@@ -43,6 +43,8 @@ function ldOpdrachtAanmaken() {
   var x = LD.det && LD.det.lead; if (!x || !x.kans_id || !x.organisatie_id || typeof wrTrajectVoorKans !== 'function') return;
   wrTrajectVoorKans({ id: x.organisatie_id, naam: x.naam, plaats: x.plaats, sector: x.sector }, { id: x.kans_id, type: x.kans_type }, (LD.det.contactpersonen || [])[0]);
 }
+// Na het aanmaken van de opdracht blijft de adviseur in de lead; lead en lijst worden opnieuw geladen (opdracht geworden, geen tweede knop).
+function ldNaOpdracht() { if (LD.open) ldLaadDetail(); ldLaad(); }
 function ldTerug() { LD.open = LD.det = null; WR.melding = null; ldTeken(); var y = LD.scroll; ldLaad().then(function () { window.scrollTo(0, y); }); }
 function ldTab(t) { LD.tab = t; LD.nieuw = false; LD.bestaat = null; WR.melding = null; ldTeken(); if (t === 'cijfers') ldLaadCijfers(); }
 function ldMeldPlek() {

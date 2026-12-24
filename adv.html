@@ -1724,7 +1724,7 @@ function nieuwTraject(kans){
       ge('n-ok').innerHTML='<strong>✓ Aangemaakt</strong> &nbsp;Verkoperscode: <strong>'+(esc(verkoperInlogcodeVan(d))||'niet beschikbaar')+'</strong> &nbsp;Koperscode: <strong>'+esc(d.koper_code)+'</strong>'+uitnHtml+esFeeHtml;
       ge('n-ok').style.display='block';
       ge('n-ann').textContent='Sluiten';btn.textContent='Aangemaakt ✓';
-      if(ov._kans&&typeof wrOpenRelatie==='function'){try{wrOpenRelatie(ov._kans.organisatie_id);}catch(e){}}
+      if(ov._kans&&typeof ldOpScherm==='function'&&ldOpScherm()&&typeof ldNaOpdracht==='function'){try{ldNaOpdracht();}catch(e){}}else if(ov._kans&&typeof wrOpenRelatie==='function'){try{wrOpenRelatie(ov._kans.organisatie_id);}catch(e){}}
       G.trajecten.unshift({id:d.code,kantoor_naam:naam,traject_type:ge('n-type').value,sector:ge('n-sector').value,structuur_type:ge('n-structuur')?ge('n-structuur').value:'bv',status:'actief',koper_code:d.koper_code,tussen_code:d.tussen_code,verkoper_inlogcode:verkoperInlogcodeVan(d)||null,created_at:Date.now()});
     }catch(e){err.textContent=e.message;err.style.display='block';btn.disabled=false;btn.textContent='Aanmaken';}
   };
