@@ -516,9 +516,16 @@ var KM_TF_VELDEN=[
   {k:'contact_email',label:'E-mailadres contactpersoon',max:200,groep:'contact',type:'email'},
   {k:'contact_telefoon',label:'Telefoonnummer contactpersoon',max:30,groep:'contact',type:'tel',hint:'Alleen samen met een contactnaam of e-mailadres (zelfde bewaartermijn).'},
   {k:'eerste_benadering_op',label:'Datum eerste benadering',max:10,groep:'benadering',type:'date'},
-  {k:'eerste_benadering_kanaal',label:'Kanaal eerste benadering',max:100,groep:'benadering',placeholder:'bijv. telefoon, e-mail, netwerkevent'}
+  {k:'eerste_benadering_kanaal',label:'Kanaal eerste benadering',max:100,groep:'benadering',placeholder:'bijv. telefoon, e-mail, netwerkevent'},
+  // KVM-044: longlist/shortlist-laag (alleen intern; nooit zichtbaar voor de koper). Zelfde veldnamen en maxima als de backend.
+  {k:'lijst',label:'Lijst',max:20,groep:'kandidatenlijst',opties:[['','Nog niet ingedeeld'],['longlist','Longlist'],['shortlist','Shortlist']]},
+  {k:'beoordeling',label:'Beoordeling',max:1000,groep:'kandidatenlijst',placeholder:'Waarom past deze kandidaat bij het zoekprofiel?'},
+  {k:'selectie_reden',label:'Reden voor selectie of afwijzing',max:1000,groep:'kandidatenlijst',hint:'Verplicht zodra de kandidaat op de shortlist staat.'},
+  {k:'verantwoordelijke',label:'Verantwoordelijke',max:100,groep:'kandidatenlijst'},
+  {k:'volgende_actie',label:'Eerstvolgende actie',max:300,groep:'kandidatenlijst'},
+  {k:'volgende_actie_op',label:'Datum eerstvolgende actie',max:10,groep:'kandidatenlijst',type:'date'}
 ];
-var KM_TF_VELD_LABEL={naam:'bedrijfsnaam',anonieme_naam:'interne anonieme naam',sector:'sector',bron:'bron',kvk_nummer:'KvK-nummer',rechtsvorm:'rechtsvorm',bedrijfsadres:'bedrijfsadres',contact_naam:'contactnaam',contact_email:'e-mailadres contactpersoon',contact_telefoon:'telefoonnummer',eerste_benadering_op:'datum eerste benadering',eerste_benadering_kanaal:'kanaal eerste benadering',notities:'notitie'};
+var KM_TF_VELD_LABEL={naam:'bedrijfsnaam',anonieme_naam:'interne anonieme naam',sector:'sector',bron:'bron',kvk_nummer:'KvK-nummer',rechtsvorm:'rechtsvorm',bedrijfsadres:'bedrijfsadres',contact_naam:'contactnaam',contact_email:'e-mailadres contactpersoon',contact_telefoon:'telefoonnummer',eerste_benadering_op:'datum eerste benadering',eerste_benadering_kanaal:'kanaal eerste benadering',notities:'notitie',lijst:'lijst',beoordeling:'beoordeling',selectie_reden:'reden voor selectie',verantwoordelijke:'verantwoordelijke',volgende_actie:'eerstvolgende actie',volgende_actie_op:'datum eerstvolgende actie'};
 var KM_TF_HIST_LABEL={aangemaakt:'Target aangemaakt',gewijzigd:'Gegevens gewijzigd',status:'Status gewijzigd',gearchiveerd:'Gearchiveerd',hersteld:'Hersteld uit het archief',targetflow_generiek:'Overgezet naar de generieke targetflow',voorgesteld:'Voorgesteld aan de koper (anonieme teaser)',interesse:'Interessekeuze van de koper vastgelegd',match:'Match vastgelegd',match_ingetrokken:'Match ingetrokken',gepromoveerd:'Gepromoveerd naar traject'};
 // Vaste tekst van het contactmoment waarmee de begeleider vastlegt dat hij de link zelf heeft verstuurd.
 var KM_TF_VERZEND_TOELICHTING=' — door de begeleider zelf verstuurd vanuit het eigen mailprogramma en hier vastgelegd; het platform heeft geen bezorgbevestiging.';
@@ -645,9 +652,10 @@ function kmTfHistorieTekst(h){
 // Formulierwaarden uit de begeleider-DTO (contactnaam/-e-mail = de N-115-contactbron).
 function kmTfHuidig(t){
   t=t||{};
-  var c=t.contact||{},eb=t.eerste_benadering||{};
+  var c=t.contact||{},eb=t.eerste_benadering||{},kl=t.kandidatenlijst||{};
   var w={naam:t.naam,anonieme_naam:t.anonieme_naam,sector:t.sector,bron:t.bron,kvk_nummer:t.kvk_nummer,rechtsvorm:t.rechtsvorm,bedrijfsadres:t.bedrijfsadres,
-    contact_naam:c.naam,contact_email:c.email,contact_telefoon:c.telefoon,eerste_benadering_op:eb.op,eerste_benadering_kanaal:eb.kanaal};
+    contact_naam:c.naam,contact_email:c.email,contact_telefoon:c.telefoon,eerste_benadering_op:eb.op,eerste_benadering_kanaal:eb.kanaal,
+    lijst:kl.lijst,beoordeling:kl.beoordeling,selectie_reden:kl.selectie_reden,verantwoordelijke:kl.verantwoordelijke,volgende_actie:kl.volgende_actie,volgende_actie_op:kl.volgende_actie_op};
   Object.keys(w).forEach(function(k){w[k]=typeof w[k]==='string'?w[k].trim():'';});
   return w;
 }
@@ -663,6 +671,9 @@ function kmTfValideer(w){
   if(w.contact_telefoon&&!/^\+?[0-9() -]{6,30}$/.test(w.contact_telefoon))return 'Ongeldig telefoonnummer.';
   if(w.contact_telefoon&&!w.contact_naam&&!w.contact_email)return 'Een telefoonnummer wordt alleen vastgelegd bij een contactnaam of e-mailadres.';
   if(w.eerste_benadering_op&&!/^\d{4}-\d{2}-\d{2}$/.test(w.eerste_benadering_op))return 'Datum eerste benadering moet een geldige datum zijn.';
+  if(w.lijst&&w.lijst!=='longlist'&&w.lijst!=='shortlist')return 'Kies longlist of shortlist.';
+  if(w.volgende_actie_op&&!/^\d{4}-\d{2}-\d{2}$/.test(w.volgende_actie_op))return 'Datum eerstvolgende actie moet een geldige datum zijn.';
+  if(w.lijst==='shortlist'&&!w.selectie_reden)return 'Leg eerst de reden voor selectie vast voordat je een kandidaat op de shortlist zet.';
   return '';
 }
 // Nieuwe target: altijd de generieke targetflow; alleen ingevulde velden.
@@ -697,6 +708,12 @@ function kmTfGegevensHtml(t){
   if(t.rechtsvorm)r.push('<b>Rechtsvorm:</b> '+esc(t.rechtsvorm));
   if(t.bedrijfsadres)r.push('<b>Adres:</b> '+esc(t.bedrijfsadres));
   if(eb.op||eb.kanaal)r.push('<b>Eerste benadering:</b> '+esc([kmTfDatum(eb.op),eb.kanaal].filter(Boolean).join(', ')));
+  var kl=t.kandidatenlijst||{};
+  if(kl.lijst)r.push('<b>Lijst:</b> '+esc(kl.lijst==='shortlist'?'Shortlist':'Longlist'));
+  if(kl.beoordeling)r.push('<b>Beoordeling:</b> '+esc(kl.beoordeling));
+  if(kl.selectie_reden)r.push('<b>Reden:</b> '+esc(kl.selectie_reden));
+  if(kl.verantwoordelijke)r.push('<b>Verantwoordelijke:</b> '+esc(kl.verantwoordelijke));
+  if(kl.volgende_actie||kl.volgende_actie_op)r.push('<b>Eerstvolgende actie:</b> '+esc([kl.volgende_actie,kmTfDatum(kl.volgende_actie_op)].filter(Boolean).join(', ')));
   if(!r.length)return kmTfIsGeneriek(t)?'<div class="km-tf-gegevens" style="margin-top:.5rem;font-size:11px;color:var(--muted)">Nog geen contactpersoon of bedrijfsgegevens vastgelegd.</div>':'';
   return '<div class="km-tf-gegevens" style="margin-top:.5rem;font-size:11px;color:var(--sub);line-height:1.7">'+r.join('<br>')+'</div>';
 }
@@ -1614,6 +1631,7 @@ function toonKmTargetFormulier(t){
   var mo=document.createElement('div');mo.id='km-target-modal';mo.setAttribute('role','dialog');mo.setAttribute('aria-modal','true');mo.setAttribute('aria-labelledby','km-target-modal-titel');mo.style.cssText='background:var(--panel);border-radius:10px;padding:1.75rem;max-width:560px;width:100%;max-height:90vh;overflow-y:auto';
   var kop='font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:1rem 0 .4rem';
   var veld=function(v){
+    if(v.opties)return '<div class="f" style="margin-bottom:.6rem"><label for="kmt-'+v.k+'">'+esc(v.label)+'</label><select id="kmt-'+v.k+'">'+v.opties.map(function(o){return '<option value="'+esc(o[0])+'"'+((huidig[v.k]||'')===o[0]?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select></div>';
     return '<div class="f" style="margin-bottom:.6rem"><label for="kmt-'+v.k+'">'+esc(v.label)+(v.verplicht?' <span style="color:var(--red)">*</span>':'')+'</label>'
       +'<input type="'+(v.type||'text')+'" id="kmt-'+v.k+'" maxlength="'+v.max+'"'+(v.placeholder?' placeholder="'+esc(v.placeholder)+'"':'')+' value="'+esc(huidig[v.k]||'')+'">'
       +(v.hint?'<div style="font-size:11px;color:var(--muted);margin-top:2px">'+esc(v.hint)+'</div>':'')+'</div>';
@@ -1625,6 +1643,8 @@ function toonKmTargetFormulier(t){
     +'<div style="'+kop+'">Contactpersoon bij de onderneming</div>'
     +'<div style="font-size:11px;color:var(--muted);margin-bottom:.4rem">Dezelfde contactpersoon als voor de link naar de bevestiging (één bron). Nooit zichtbaar voor de koper, ook niet na vrijgave.</div>'+groep('contact')
     +'<div style="'+kop+'">Eerste benadering</div>'+groep('benadering')
+    +'<div style="'+kop+'">Longlist en shortlist</div>'
+    +'<div style="font-size:11px;color:var(--muted);margin-bottom:.4rem">Alleen intern: de koper ziet deze gegevens niet. Het platform benadert nooit automatisch een kandidaat.</div>'+groep('kandidatenlijst')
     +(nieuw?'<div style="'+kop+'">Start</div>'
       +'<div class="f" style="margin-bottom:.6rem"><label for="kmt-status">Startstatus</label><select id="kmt-status">'+KM_TF_START_STATUS.map(function(s){return '<option value="'+s+'">'+esc(KM_STATUS_LABEL[s])+'</option>';}).join('')+'</select></div>'
       +'<div class="f" style="margin-bottom:.6rem"><label for="kmt-notities">Eerste notitie (optioneel, nooit zichtbaar voor de koper)</label><textarea id="kmt-notities" rows="2" maxlength="5000" style="width:100%;font-family:inherit"></textarea></div>':'')

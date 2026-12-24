@@ -392,6 +392,18 @@ export async function draaiKoopmandaatTargetflowUiChecks(root = process.cwd()) {
     const b = o.posts(tfPad('tf_a'));
     check(b.length === 1 && JSON.stringify(b[0].body) === JSON.stringify({ actie: 'bewerken', rechtsvorm: '', contact_telefoon: '+31 6 9999 0000' }) && !o.posts(tfPad('tf_c')).length,
       'bewerken: actie "bewerken" met alleen de gewijzigde velden (leeg = wissen), uitsluitend op de eigen target');
+
+    // KVM-044: longlist/shortlist-laag in hetzelfde formulier
+    await o.klik(o.knop('tf_a', 'bewerk_formulier'));
+    check(!!o.byId('kmt-lijst') && !!o.byId('kmt-selectie_reden') && !!o.byId('kmt-verantwoordelijke') && !!o.byId('kmt-volgende_actie') && !!o.byId('kmt-volgende_actie_op'), 'KVM-044: formulier toont lijst, beoordeling, reden, verantwoordelijke en eerstvolgende actie');
+    o.byId('kmt-lijst').value = 'shortlist';
+    await o.klik(o.byId('kmt-ok'));
+    check(o.byId('kmt-err').textContent.includes('reden voor selectie') && !o.posts(tfPad('tf_a')).filter((c) => c.body && c.body.lijst).length, 'KVM-044: shortlist zonder reden wordt vooraf geweigerd, niets verstuurd');
+    o.byId('kmt-selectie_reden').value = 'Sterke strategische fit'; o.byId('kmt-verantwoordelijke').value = 'Synth Consultant'; o.byId('kmt-volgende_actie_op').value = '2026-12-30';
+    o.api = (m, pad) => (m === 'POST' && pad === tfPad('tf_a') ? { status: 200, json: { ok: true, target: ALFA() } } : null);
+    await o.klik(o.byId('kmt-ok'));
+    const kb = o.posts(tfPad('tf_a')).filter((c) => c.body && c.body.lijst);
+    check(kb.length === 1 && kb[0].body.actie === 'bewerken' && kb[0].body.lijst === 'shortlist' && kb[0].body.selectie_reden === 'Sterke strategische fit' && kb[0].body.volgende_actie_op === '2026-12-30' && Object.keys(kb[0].body).sort().join() === 'actie,lijst,selectie_reden,verantwoordelijke,volgende_actie_op', 'KVM-044: POST bewerken met uitsluitend de gewijzigde lijstvelden');
   });
 
   // ── D. Targetflow-acties: bevestiging, isolatie per target, 409/netwerk zonder vals succes ──
