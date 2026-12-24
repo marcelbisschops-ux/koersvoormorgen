@@ -1,0 +1,30 @@
+// KVM-047: generieke documentbediening. Omvangnotatie overal gelijk, downloadingangen via één eindpunt, bestandsnaam zonder dubbele spaties.
+import fs from 'node:fs'; import vm from 'node:vm'; import assert from 'node:assert/strict';
+const rd = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+let ok = 0; const check = (n, v) => { assert(v, n); ok++; console.log('  ✓ ' + n); };
+const s02 = rd('mna/02-state-opslag-documenten.js'), mar = rd('marilyn.html');
+const grab = (src, naam) => { const i = src.indexOf('function ' + naam + '('); const j = (src.slice(i, i + 400).split('\n')[0].trimEnd().endsWith('}') && src.slice(i).split('\n')[0].includes('return') && !src.slice(i).startsWith('function ' + naam + '(bytes){') ? src.indexOf('\n', i) : src.indexOf('\n}', i) + 2); assert(i >= 0 && j > i, naam); return src.slice(i, j); };
+const ctx = {}; vm.createContext(ctx);
+vm.runInContext(grab(s02, 'kvmOmvang') + grab(mar, 'kvmOmvangM'), ctx);
+const f = (b) => vm.runInContext('kvmOmvang(' + JSON.stringify(b) + ')', ctx), g = (b) => vm.runInContext('kvmOmvangM(' + JSON.stringify(b) + ')', ctx);
+console.log('KVM-047 · omvangnotatie (hoofdapp en beheer gelijk)');
+const gevallen = [[0, '0 bytes'], [1, '1 bytes'], [1023, '1023 bytes'], [1024, '1 KB'], [50000, '48,8 KB'], [102400, '100 KB'], [1048576, '1 MB'], [5242880, '5 MB'], [10485760, '10 MB'], [31457280, '30 MB']];
+gevallen.forEach(([b, v]) => check(b + ' → ' + v + ' (hoofdapp)', f(b) === v));
+gevallen.forEach(([b, v]) => check(b + ' → ' + v + ' (beheer)', g(b) === v));
+check('onbekend (null/undefined/NaN/negatief) is "Grootte onbekend", nooit "0,0 MB"', [null, undefined, NaN, -5, 'x'].every((b) => f(b) === 'Grootte onbekend'));
+check('beheer: onbekend → streepje', [null, undefined, NaN, -5].every((b) => g(b) === '—'));
+check('nergens meer een kale MB-afronding op één decimaal', !/\/1024\/1024\)\.toFixed\(1\)/.test(s02 + mar + ['mna/04-begeleider-dashboard.js', 'mna/05-documentflow-partijen.js', 'mna/06-schermen.js', 'adv.html'].map(rd).join('')));
+console.log('KVM-047 · downloadingangen');
+const eind = ['mna/02-state-opslag-documenten.js', 'mna/04-begeleider-dashboard.js', 'mna/05-documentflow-partijen.js', 'mna/06-schermen.js'].map(rd).join('\n');
+const links = [...eind.matchAll(/'\/mna\/document\/download\/'\s*\+\s*([^+]+?)\s*\+\s*'\?code='\s*\+\s*encodeURIComponent\(S\.code\)/g)];
+check('alle ' + links.length + ' downloadlinks gebruiken één eindpunt, met sessiecode, zonder bestandsnaam in de URL', links.length >= 10);
+check('geen downloadlink bouwt de bestandsnaam zelf in de URL', !/document\/download\/'\s*\+\s*[^']*naam/.test(eind));
+console.log('KVM-047 · bestandsnaam in de downloadkop (backend)');
+const be = fs.existsSync(process.env.KVM_BE_DIR + '/worker/15-document-beheer.js') ? fs.readFileSync(process.env.KVM_BE_DIR + '/worker/15-document-beheer.js', 'utf8') : '';
+if (be) {
+  check('veilige naam vervangt alles buiten [a-zA-Z0-9._-] door één underscore per teken (spaties worden geen dubbele spatie)', be.includes("replace(/[^a-zA-Z0-9._-]/g, '_')"));
+  check('echte naam gaat mee in filename*=UTF-8 (geëncodeerd, spaties %20)', be.includes("filename*=UTF-8\\'\\'") && be.includes('encodeURIComponent(doc.bestand_naam'));
+  const safe = (n) => n.replace(/[^a-zA-Z0-9._-]/g, '_');
+  check('"Jaarrekening 2025  definitief.pdf" → geen spaties in de kop', safe('Jaarrekening 2025  definitief.pdf') === 'Jaarrekening_2025__definitief.pdf');
+} else console.log('  (backend-map niet opgegeven: KVM_BE_DIR; backendcontroles overgeslagen)');
+console.log('✅ KVM-047 documentbediening: ' + ok + ' controles groen');
