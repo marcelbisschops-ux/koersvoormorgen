@@ -1762,7 +1762,7 @@ function bindAll(){
         try{
           var r3=await fetchMetTimeout(WORKER+'/mna/teken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,document:type,naam:naam.trim()})},12000);
           var d3=await r3.json();
-          if(d3.ok){ if(type==='nda')S.ndaGetekend=naam.trim(); else S.loiGetekend=naam.trim(); toast(profielPrefix+' getekend. De adviseur is op de hoogte gesteld.','ok'); laadComposerPartijPaneel(type); }
+          if(d3.ok){ if(type==='nda')S.ndaGetekend=naam.trim(); else S.loiGetekend=naam.trim(); toast(profielPrefix+' getekend. De adviseur is op de hoogte gesteld.','ok'); laadComposerPartijPaneel(type); laadMijnOvereenkomsten(); }
           else toast('Fout: '+(d3.error||'onbekend'),'err');
         }catch(e){toast('Verbindingsfout.','err');}
       };
@@ -1810,6 +1810,7 @@ function bindAll(){
         var gezien={};
         (d.documenten||[]).forEach(function(x){
           var pf=(x.profiel||'').split('@')[0]; if(!titels[pf]||gezien[pf])return; gezien[pf]=1; // nieuwste per soort (server sorteert)
+          if(!(S.traject&&S.traject.koper_vrijgegeven)&&pf!=='NDA')return; // vóór vrijgave bestaat alleen het NDA-paneel; andere soorten zouden een dode Bekijk-knop geven
           if((pf==='NDA'&&S.ndaTekst)||(pf==='LOI'&&S.loiTekst))return;
           var st=statusTekst[x.status]||'In behandeling';
           if((pf==='NDA'&&S.ndaGetekend)||(pf==='LOI'&&S.loiGetekend))st='Getekend';
