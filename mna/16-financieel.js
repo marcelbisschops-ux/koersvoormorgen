@@ -654,16 +654,18 @@ function finEaRapportHtml(res) {
   var meld = function (x) { return knop + '<div id="fin-ea-rapport" style="font-size:12px;color:var(--muted);margin-top:.3rem">' + x + '</div>'; };
   if (FIN_EA.gewijzigd || !FIN_EA.data.rev) return meld('Sla de analyse eerst op; het overzicht toont alleen de opgeslagen uitkomst.');
   var o = res.ontvangsten || {}, d = FIN_EA.data.data || {};
+  if ((o.onbekend || []).length || o.directe_ontvangst === null || o.directe_ontvangst === undefined) return meld('Nog niet compleet, dus nog geen overzicht. Ontbreekt of klopt niet: ' + (o.onbekend || []).concat(o.meldingen || []).map(finEsc).join('; ') + '.');
+  var saldo = Math.round((o.totaal_toekomend - o.equity) * 100) / 100;
   var rij = function (l, v) { return '<tr><td style="padding:2px 6px">' + l + '</td><td style="text-align:right;padding:2px 6px">' + v + '</td></tr>'; };
-  var bedragen = function () { return rij('Aandelenwaarde', finEaBedragTekst(o.equity)) + rij('Escrow', finEaBedragTekst(o.escrow)) + rij('Uitgestelde betaling', finEaBedragTekst(o.uitgesteld)) + (o.earnout ? rij('Earn-out (voorwaardelijk)', finEaBedragTekst(o.earnout)) : '') + rij('Directe ontvangst bij closing', finEaBedragTekst(o.directe_ontvangst)); };
+  var bedragen = function () { return rij('Aandelenwaarde', finEaBedragTekst(o.equity)) + (saldo ? rij('Afwikkeling leningen en rekening-courant', (saldo > 0 ? '+' : '') + finGeld(saldo)) + rij('Totaal dat de verkoper toekomt', finEaBedragTekst(o.totaal_toekomend)) : '') + rij('Escrow', finEaBedragTekst(o.escrow)) + rij(o.earnout ? 'Uitgestelde betaling' : 'Uitgestelde betaling of earn-out', finEaBedragTekst(o.uitgesteld)) + (o.earnout ? rij('Earn-out (voorwaardelijk)', finEaBedragTekst(o.earnout)) : '') + rij('Directe ontvangst bij closing', finEaBedragTekst(o.directe_ontvangst)); };
   var blok = function (titel, rijen, extra) { return '<div style="border:1px solid var(--border);border-radius:var(--r);padding:.5rem .6rem;margin-top:.4rem"><strong style="font-size:12px">' + titel + '</strong><table style="border-collapse:collapse;font-size:12px;margin-top:.3rem">' + rijen + '</table>' + (extra || '') + '</div>'; };
   var def = '<div style="font-size:12px;margin-top:.3rem"><strong>Definities:</strong> ' + (d.definities ? finEsc(d.definities) : 'nog niet vastgelegd') + '</div>';
   var spa = (d.twistpunten || []).filter(function (x) { return x.spa_definitie; }).map(function (x) { return '<li>' + finEsc(x.onderwerp) + ': ' + finEsc(x.spa_definitie) + '</li>'; }).join('');
-  return knop + '<div id="fin-ea-rapport"><div style="font-size:11px;color:var(--muted);margin-top:.3rem">Concept, versie ' + finEsc(FIN_EA.data.rev) + ', op basis van het ' + finEsc(finLabel(FIN_EA_SCEN, o.scenario || 'adviseur')).toLowerCase() + '. Alleen op dit scherm; er wordt niets verstuurd.</div>'
-    + ((o.meldingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00)">' + o.meldingen.map(finEsc).join('<br>') + '</div>' : '')
+  return knop + '<div id="fin-ea-rapport"><div style="font-size:11px;color:var(--muted);margin-top:.3rem">Concept, versie ' + finEsc(FIN_EA.data.rev) + '. Alleen op dit scherm; er wordt niets verstuurd.</div>'
     + blok('Klantrapport', rij('Ondernemingswaarde', finEaBedragTekst(res.ondernemingswaarde)) + bedragen())
     + blok('LoI-registratie', bedragen(), def)
     + blok('SPA-registratie', bedragen(), def + (spa ? '<ul style="font-size:12px;margin:.3rem 0 0 1.1rem">' + spa + '</ul>' : ''))
+    + ((o.meldingen || []).length ? '<div style="font-size:11px;color:var(--amber,#8a5a00);margin-top:.3rem">Aandachtspunten voor jou, niet voor de klant: ' + o.meldingen.map(finEsc).join(' ') + '</div>' : '')
     + '</div>';
 }
 function finEaHtml() {
