@@ -1610,7 +1610,7 @@ function nieuwTraject(kans){
   ov._kans=kansOk?{organisatie_id:String(kans.organisatie_id),crm_opportunity_id:kans.crm_opportunity_id?String(kans.crm_opportunity_id):null}:null;
   ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="nieuwtraject-adv-modal-titel">
     <div class="modal-title" id="nieuwtraject-adv-modal-titel">Nieuw traject aanmaken</div>
-    ${ov._kans?'<div class="field" id="n-kans" data-testid="n-kans">Wordt gekoppeld aan '+(ov._kans.crm_opportunity_id?'de kans van ':'de relatie ')+'<strong>'+esc(kans.naam||'deze relatie')+'</strong>'+(kans.type?' ('+(kans.type==='buy-side'?'koopzijde':'verkoopzijde')+')':'')+(kans.waarde!==null&&kans.waarde!==undefined&&kans.waarde!==''?'. Verwachte waarde uit de lead: '+esc(wrEuro(kans.waarde)):'')+'. <button type="button" class="btn-outline sm" id="n-kans-los">Niet koppelen</button></div>':''}
+    ${ov._kans?'<div class="field" id="n-kans" data-testid="n-kans">Wordt gekoppeld aan '+(ov._kans.crm_opportunity_id?'de kans van ':'de relatie ')+'<strong>'+esc(kans.naam||'deze relatie')+'</strong>'+(kans.type?' ('+(kans.type==='buy-side'?'koopzijde':'verkoopzijde')+')':'')+(kans.waarde!==null&&kans.waarde!==undefined&&kans.waarde!==''?'. Verwachte waarde van de kans: '+esc(wrEuro(kans.waarde)):'')+'. <button type="button" class="btn-outline sm" id="n-kans-los">Niet koppelen</button></div>':''}
     <div class="row2">
       <div class="field"><label for="n-type">Type *</label><select id="n-type">
         <option value="Verkoop">Verkoop</option><option value="Fusie">Fusie</option>
