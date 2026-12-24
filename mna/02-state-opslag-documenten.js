@@ -311,8 +311,21 @@ function kvmOmvang(bytes){
   if(bytes<1024)return Number(bytes)+' bytes';
   return (bytes<1048576?bytes/1024:bytes/1048576).toLocaleString('nl-NL',{maximumFractionDigits:1})+(bytes<1048576?' KB':' MB');
 }
-function fillPct(id,dataBron){var f=FASES.find(function(x){return x.id===id;});if(!f)return 0;var bron=dataBron||S.data;var getekend=loiIsGetekend();var req=f.dataFields.filter(function(df){return df.req&&!df.header&&(getekend||df.fase!=='2');});var done=req.filter(function(df){var b=df.groepsniveau?S._groepData:bron;return !!(b[id+'_'+df.id]||'').trim();}).length;return req.length?Math.round(done/req.length*100):100;}
-function totalFillPct(dataBron,metAantal){var bron=dataBron||S.data;var getekend=loiIsGetekend();var t=0,d=0;FASES.forEach(function(f){var req=f.dataFields.filter(function(df){return df.req&&!df.header&&(getekend||df.fase!=='2');});t+=req.length;d+=req.filter(function(df){var b=df.groepsniveau?S._groepData:bron;return !!(b[f.id+'_'+df.id]||'').trim();}).length;});return metAantal?d+' van '+t:(t?Math.round(d/t*100):0);}
+// KVM-049: één telling van "ingevuld" voor alle rollen en schermen. Een verplicht veld telt als ingevuld als het een niet-lege
+// waarde heeft; controle (checklist) en goedkeuring zijn een ander getal en worden nooit hiermee vermengd. valueOf(sleutel) geeft
+// de waarde van f.id+'_'+df.id; groepsniveau-velden komen altijd uit de groepsdata.
+function ddFaseTelling(f,valueOf,groepOf,getekend){
+  var req=f.dataFields.filter(function(df){return df.req&&!df.header&&(getekend||df.fase!=='2');});
+  var done=req.filter(function(df){var v=df.groepsniveau&&groepOf?groepOf(f.id+'_'+df.id):valueOf(f.id+'_'+df.id);return !!String(v==null?'':v).trim();}).length;
+  return {ingevuld:done,totaal:req.length};
+}
+function ddTelling(dataBron,groepBron){
+  var bron=dataBron||S.data,groep=groepBron||S._groepData,getekend=loiIsGetekend(),fases={},d=0,t=0;
+  FASES.forEach(function(f){var x=ddFaseTelling(f,function(k){return bron[k];},function(k){return (groep||{})[k];},getekend);fases[f.id]=x;d+=x.ingevuld;t+=x.totaal;});
+  return {ingevuld:d,totaal:t,fases:fases};
+}
+function fillPct(id,dataBron){var f=FASES.find(function(x){return x.id===id;});if(!f)return 0;var x=ddTelling(dataBron).fases[id];return x.totaal?Math.round(x.ingevuld/x.totaal*100):100;}
+function totalFillPct(dataBron,metAantal){var x=ddTelling(dataBron);return metAantal?x.ingevuld+' van '+x.totaal:(x.totaal?Math.round(x.ingevuld/x.totaal*100):0);}
 // Uitsluitend fase-1-velden checken (los van of de LoI al getekend is) — nodig om bij het inloggen
 // te bepalen of "deel 1" af is, ook nadat fase 2 al is ontgrendeld en dus meetelt in fillPct/totalFillPct.
 function fase1Compleet(){

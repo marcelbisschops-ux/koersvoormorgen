@@ -2577,13 +2577,18 @@ function renderBegeleiderDashboard(app){
     var row=(S._mnaData||[]).find(function(r){return r.fase_id===faseId;});
     var items=[];
     if(row){try{var dj=typeof row.data_json==='string'?JSON.parse(row.data_json):row.data_json;items=Object.values(dj||{}).filter(function(v){return v&&v.value;});}catch(e){}}
-    var pct=row?Math.round(items.length/Math.max(1,Object.keys(row.data_json&&typeof row.data_json==='string'?JSON.parse(row.data_json||'{}'):row.data_json||{}).length)*100):0;
+    // KVM-049: dezelfde telling als verkoper en samenvatting: ingevulde VERPLICHTE velden van deze fase (ddFaseTelling), geen kale veldtelling.
+    var rij={};try{var dj2=row?(typeof row.data_json==='string'?JSON.parse(row.data_json):row.data_json):null;Object.keys(dj2||{}).forEach(function(k){rij[k]=dj2[k]&&dj2[k].value;});}catch(e){}
+    var fz=FASES.find(function(x){return x.id===faseId;});
+    var tel=fz?ddFaseTelling(fz,function(k){return rij[k];},function(k){return rij[k];},loiIsGetekend()):{ingevuld:items.length,totaal:0};
+    var telTekst=tel.ingevuld+' van '+tel.totaal+' verplichte velden ingevuld';
+    var pct=tel.totaal?Math.round(tel.ingevuld/tel.totaal*100):(row?100:0);
     var kleur=pct>=80?'var(--teal)':pct>=40?'var(--gold)':'var(--red)';
     html+='<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);margin-bottom:.5rem;overflow:hidden">'
       +'<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;cursor:pointer;background:var(--card)" class="bg-fase-hdr" data-fase="'+faseId+'">'
       +'<span style="font-size:13px;font-weight:500;color:var(--head)">'+faseLabels[faseId]+'</span>'
       +'<div style="display:flex;align-items:center;gap:10px">'
-      +'<span style="font-size:11px;font-weight:600;color:'+kleur+'">'+items.length+' velden ingevuld</span>'
+      +'<span style="font-size:11px;font-weight:600;color:'+kleur+'">'+telTekst+'</span>'
       +'<span id="bg-risico-badge-'+faseId+'"></span>'
       +'<button class="btn-outline btn-sm" style="font-size:10px;padding:2px 8px" onclick="event.stopPropagation();openBegeleiderFase(\''+faseId+'\')">&#128065; Openen</button>'
       +'<button class="btn-outline btn-sm" style="font-size:10px;padding:2px 8px;border-color:var(--gold);color:var(--gold)" onclick="event.stopPropagation();toonRisicoModal(\''+faseId+'\')">&#128681; Risico</button>'
