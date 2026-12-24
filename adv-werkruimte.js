@@ -1729,7 +1729,11 @@ function wrMedUitnodigen(e) {
 function wrMedWijzig(e, id) {
   e.preventDefault(); if (WR.bezig) return false;
   var f = e.target; WR.bezig = true; f.querySelector('button').disabled = true;
-  wrApi('POST', '/mna/kantoor/medewerkers/' + encodeURIComponent(id) + '/wijzig', Object.assign({ naam: f.naam.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value }, f.financien ? { financien: f.financien.value } : {})).then(function (r) { wrMedNa(r, 'Medewerker bijgewerkt.'); });
+  // KVM-040 (review R-KVM040-zonec P2-2): alleen wat deze keer echt is gewijzigd gaat mee. Een formulier dat al even openstaat, zet zo geen recht terug dat intussen door een andere eigenaar is ingetrokken.
+  var oud = wrMedVan(id) || {}, nieuw = { naam: f.naam.value.trim(), rol: f.rol.value, relatietoegang: f.relatietoegang.value }, b = {};
+  if (f.financien) nieuw.financien = f.financien.value;
+  Object.keys(nieuw).forEach(function (k) { if (nieuw[k] !== oud[k]) b[k] = nieuw[k]; });
+  wrApi('POST', '/mna/kantoor/medewerkers/' + encodeURIComponent(id) + '/wijzig', b).then(function (r) { wrMedNa(r, 'Medewerker bijgewerkt.'); });
   return false;
 }
 function wrMedDeactiveer(e, id) {
