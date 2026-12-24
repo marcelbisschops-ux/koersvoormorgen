@@ -79,13 +79,13 @@ function kvmIntakeRender() {
       if (r.versie) opm.push('Mogelijk een nieuwe versie van een bestaand document');
       if (r.zekerheid === 'laag') opm.push(esc(r.label));
       // Twijfel wordt nooit stilzwijgend overgenomen: bij lage zekerheid staat het voorstel er zichtbaar bij, met een knop om het te bevestigen.
-      if (r.entiteit_zekerheid === 'laag' && r.entiteit_id && !(KVM_INTAKE.bestanden[i] || {}).entiteit) {
+      if (r.leesbaar && !r.duplicaat && !(KVM_INTAKE.bestanden[i] || {}).fout && r.entiteit_zekerheid === 'laag' && r.entiteit_id && !(KVM_INTAKE.bestanden[i] || {}).entiteit) {
         var en = ((typeof S !== 'undefined' && S._entiteiten) || []).filter(function (e) { return e.id === r.entiteit_id; })[0];
-        if (en) opm.push('Voorstel entiteit: <strong>' + esc(en.naam) + '</strong> (controleer) <button type="button" class="btn btn-ghost btn-sm" data-intake-bevestig-ent="' + i + '" onclick="kvmIntakeBevestigEntiteit(' + i + ')">Bevestig</button>');
+        if (en) opm.push('Voorstel entiteit: <strong>' + esc(en.naam) + '</strong> (controleer) <button type="button" class="btn btn-ghost btn-sm" data-intake-bevestig-ent="' + i + '" onclick="kvmIntakeBevestigEntiteit(' + i + ')">Bevestigen</button>');
       }
-      if (r.zekerheid === 'laag' && r.fase_id && !(KVM_INTAKE.bestanden[i] || {}).fase) {
+      if (r.leesbaar && !r.duplicaat && !(KVM_INTAKE.bestanden[i] || {}).fout && r.zekerheid === 'laag' && r.fase_id && !(KVM_INTAKE.bestanden[i] || {}).fase) {
         var fn = (KVM_INTAKE_FASES.filter(function (f) { return f[0] === r.fase_id; })[0] || [])[1];
-        if (fn) opm.push('Voorstel onderdeel: <strong>' + esc(fn) + '</strong> (controleer) <button type="button" class="btn btn-ghost btn-sm" data-intake-bevestig-fase="' + i + '" onclick="kvmIntakeBevestigFase(' + i + ')">Bevestig</button>');
+        if (fn) opm.push('Voorstel onderdeel: <strong>' + esc(fn) + '</strong> (controleer) <button type="button" class="btn btn-ghost btn-sm" data-intake-bevestig-fase="' + i + '" onclick="kvmIntakeBevestigFase(' + i + ')">Bevestigen</button>');
       }
       if (r.zekerheid === 'geen') opm.push('Niet herkend: kies zelf een onderdeel');
       if (b.fout) opm.push(esc(b.fout));

@@ -222,7 +222,7 @@ function ckaStatus(id, status) {
     CKA.bezig = false; CKA.open = null; CKA.melding = { soort: 'ok', tekst: status === 'klaar' ? 'Actie afgerond.' : 'Actie heropend.' }; ckLaadActies();
   });
 }
-function ckaNaarLead(id) { if (typeof ldToon !== 'function') return; ldToon(true); var p = typeof ldLaad === 'function' ? ldLaad() : null; Promise.resolve(p).then(function () { if (VIEW === 'wr-leads' && typeof ldOpen === 'function') ldOpen(id); }); }
+function ckaNaarLead(id) { if (typeof ldToon !== 'function' || typeof ldOpen !== 'function') return; ldToon(!!G.alleenLeads); ldOpen(id); }
 function ckTekenActies() {
   var d = CK.data, vandaag = wrVandaagIso(), inhoud;
   if (!d) inhoud = '<div class="wr-leeg">Laden…</div>';
@@ -245,7 +245,7 @@ function ckTekenActies() {
   }
   var nieuw = CKA.nieuw ? '<form class="wr-form" data-testid="actie-nieuw" onsubmit="return ckaNieuwOpslaan(event)">' + ckaVelden({}) + '<button class="btn" type="submit">Vastleggen</button><button class="btn-outline" type="button" onclick="ckaNieuwToggle()">Annuleren</button></form>' : '';
   var meld = CKA.melding ? '<div class="wr-melding ' + (CKA.melding.soort === 'fout' ? 'wr-rood-bg' : 'wr-groen-bg') + '" role="status">' + wrEsc(CKA.melding.tekst) + '</div>' : '';
-  wrPagina('macties', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Mijn acties en agenda</h1><div class="wr-sub">Open acties op jouw naam, acties die je aan een collega hebt toegewezen en acties die collega’s met het kantoor delen, de vroegste deadline eerst. Klik op een eigen actie om hem te wijzigen, te koppelen, toe te wijzen, te delen of af te ronden.</div></div><div class="ck-snel">'
+  wrPagina('macties', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Mijn acties en agenda</h1><div class="wr-sub">' + (G.alleenLeads ? 'Open acties op jouw naam bij jouw leads, de vroegste deadline eerst.' : 'Open acties op jouw naam, acties die je aan een collega hebt toegewezen en acties die collega’s met het kantoor delen, de vroegste deadline eerst.') + ' ' + (G.alleenLeads ? 'Klik op een actie om de lead te openen.' : 'Klik op een eigen actie om hem te wijzigen, te koppelen, toe te wijzen, te delen of af te ronden.') + '</div></div><div class="ck-snel">'
     + (G.alleenLeads ? '' : '<button type="button" class="btn ck-snel-knop" data-testid="ck-eigen-actie" onclick="ckaNieuwToggle()">+ Eigen actie</button>'
     + '<button type="button" class="btn-outline ck-snel-knop" onclick="wrToon(\'dashboard\');setTimeout(ckActieToggle,0)">+ Actie bij traject</button>'
     + '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" onchange="ckaAfgerondToggle()"' + (CKA.afgerond ? ' checked' : '') + '> Toon afgeronde</label>')

@@ -40,11 +40,11 @@ function ldLaadDetail() {
 }
 // H-22: van kans naar opdracht met het bestaande formulier Nieuwe opdracht, vooraf ingevuld met de gegevens van de lead en gekoppeld aan de kans.
 function ldOpdrachtAanmaken() {
-  var x = LD.det && LD.det.lead; if (!x || !x.kans_id || !x.organisatie_id || typeof wrTrajectVoorKans !== 'function') return;
+  var x = LD.det && LD.det.lead; if (!x || x.opdracht || x.kans_fase === 'verloren' || !x.kans_id || !x.organisatie_id || typeof wrTrajectVoorKans !== 'function') return;
   wrTrajectVoorKans({ id: x.organisatie_id, naam: x.naam, plaats: x.plaats, sector: x.sector }, { id: x.kans_id, type: x.kans_type }, (LD.det.contactpersonen || [])[0]);
 }
 // Na het aanmaken van de opdracht blijft de adviseur in de lead; lead en lijst worden opnieuw geladen (opdracht geworden, geen tweede knop).
-function ldNaOpdracht() { if (LD.open) ldLaadDetail(); ldLaad(); }
+function ldNaOpdracht() { if (LD.det && LD.det.lead) { LD.det.lead.opdracht = true; ldTeken(); } if (LD.open) ldLaadDetail(); ldLaad(); }
 function ldTerug() { LD.open = LD.det = null; WR.melding = null; ldTeken(); var y = LD.scroll; ldLaad().then(function () { window.scrollTo(0, y); }); }
 function ldTab(t) { LD.tab = t; LD.nieuw = false; LD.bestaat = null; WR.melding = null; ldTeken(); if (t === 'cijfers') ldLaadCijfers(); }
 function ldMeldPlek() {
@@ -154,7 +154,7 @@ function ldDetail() {
   var h = terug + '<div class="wr-kop" style="margin-top:.6rem"><h1 class="wr-titel">' + wrEsc(x.naam) + ' ' + ldStatus(x) + '</h1><div class="wr-sub">' + wrEsc([x.plaats, x.sector, x.kvk_nummer ? 'KvK ' + x.kvk_nummer : '', x.bron ? 'herkomst: ' + x.bron : '', 'beller: ' + (x.beller_naam || 'niet toegewezen'), x.consultant_naam ? 'consultant: ' + x.consultant_naam : ''].filter(Boolean).join(' · ')) + '</div></div>';
   if (!x.bewerkbaar) return h + '<div class="wr-paneel">Deze lead is overgedragen aan ' + wrEsc(x.consultant_naam || 'een collega') + '. ' + (x.opdracht ? 'Het is een opdracht geworden.' : x.status === 'kans' ? 'Er is een commerciële kans uit voortgekomen.' : 'De collega gaat ermee verder.') + '</div>';
   if (x.status === 'afgewezen' || x.status === 'uitgesteld') h += '<div class="wr-melding wr-oranje-bg">' + (x.status === 'afgewezen' ? 'Afgewezen: ' : 'Uitgesteld: ') + wrEsc(ldL('reden', x.reden)) + (x.toelichting ? '. ' + wrEsc(x.toelichting) : '') + (x.herbenaderen_op ? '. Opnieuw benaderen op ' + wrEsc(ldDatum(x.herbenaderen_op)) : '') + (x.reden !== 'niet_benaderen' ? ' <button type="button" class="btn-outline wr-klein" onclick="ldDoe(\'heropenen\',{})">Heropenen</button>' : '') + '</div>';
-  if (x.status === 'kans') h += '<div class="wr-melding wr-groen-bg">' + (x.opdracht ? 'Deze lead is een opdracht geworden.' : 'Er loopt een commerciële kans (' + wrEsc((typeof WR_FASE !== 'undefined' && WR_FASE[x.kans_fase]) || x.kans_fase || '') + ').') + ' De kans beheer je bij de relatie.' + (!x.opdracht && x.kans_id && x.organisatie_id && !d.beller ? ' <button type="button" class="btn wr-klein" data-testid="lead-opdracht" onclick="ldOpdrachtAanmaken()">Opdracht aanmaken</button>' : '') + '</div>';
+  if (x.status === 'kans') h += '<div class="wr-melding wr-groen-bg">' + (x.opdracht ? 'Deze lead is een opdracht geworden.' : 'Er loopt een commerciële kans (' + wrEsc((typeof WR_FASE !== 'undefined' && WR_FASE[x.kans_fase]) || x.kans_fase || '') + ').') + ' De kans beheer je bij de relatie.' + (!x.opdracht && x.kans_fase !== 'verloren' && x.kans_id && x.organisatie_id && !d.beller ? ' <button type="button" class="btn wr-klein" data-testid="lead-opdracht" onclick="ldOpdrachtAanmaken()">Opdracht aanmaken</button>' : '') + '</div>';
   if (x.organisatie_id && !d.beller) h += '<div class="wr-balk"><button type="button" class="btn-outline wr-klein" onclick="ldNaarRelatie(\'' + wrEsc(x.organisatie_id) + '\')">Relatie openen</button></div>';
   h += '<div class="wr-grid2 ld-grid"><div>';
   if (bew) {
