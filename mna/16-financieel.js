@@ -522,9 +522,9 @@ function finWsHtml(d) {
 // en koper, drie scenario's, cash-opbouw, closing accounts vs locked box, ontvangsten, waterfall en controles. Alle
 // bedragen rekent de backend (worker/76 via de bestaande bridge); hier alleen invoer (concept) en weergave. Leeg = onbekend.
 var FIN_EA = { scope: null, status: 'idle', data: null, concept: null, gewijzigd: false, bezig: false, melding: null, nieuwSoort: 'debt_like' };
-var FIN_EA_BEDRAG = { cash: ['operationeel', 'restricted', 'excess'], tp: ['bedrag', 'historisch', 'target_verkoper', 'target_koper', 'normalisatie', 'huur_verkoper', 'huur_koper', 'vastgoed_verkoper', 'vastgoed_koper', 'latente_belasting'],
+var FIN_EA_BEDRAG = { cash: ['operationeel', 'restricted', 'excess'], tp: ['bedrag', 'bedrag_verkoper', 'bedrag_koper', 'bedrag_adviseur', 'historisch', 'target_verkoper', 'target_koper', 'normalisatie', 'huur_verkoper', 'huur_koper', 'vastgoed_verkoper', 'vastgoed_koper', 'latente_belasting'],
   mechanisme: ['cash_lockedbox', 'nwc_lockedbox', 'schuld_lockedbox', 'debtlike_lockedbox', 'leakage', 'ticking_fee'], ontvangsten: ['escrow', 'uitgesteld'] };
-var FIN_EA_KEUZE = [['open', 'Nog open'], ['verkoper', 'Standpunt verkoper'], ['koper', 'Standpunt koper'], ['beide', 'Beide correcties (normalisatie én debt-like)']];
+var FIN_EA_KEUZE = [['open', 'Nog open'], ['verkoper', 'Standpunt verkoper'], ['koper', 'Standpunt koper'], ['beide', 'Beide correcties (normalisatie én debt-like)'], ['eigen', 'Eigen bedrag adviseur']];
 var FIN_EA_MECH = [['', '(nog niet gekozen)'], ['closing_accounts', 'Closing accounts'], ['locked_box', 'Locked box'], ['nader_te_bepalen', 'Nader te bepalen']];
 var FIN_EA_RC = [['nader_te_bepalen', 'Nader te bepalen'], ['aflossing_voor_closing', 'DGA lost af vóór closing'], ['verrekening_met_koopprijs', 'Verrekenen met de koopprijs']];
 var FIN_EA_LEN = [['nader_te_bepalen', 'Nader te bepalen'], ['aflossing', 'Aflossing bij closing'], ['omzetting_eigen_vermogen', 'Omzetting in eigen vermogen']];
@@ -614,7 +614,8 @@ function finEaTwistpuntHtml(t, i, res) {
       + (t.basis === 'post' ? finEaKies(p + 'gekoppelde_post_id', 'Goedgekeurde post', opties, true) : '');
   };
   if (t.soort === 'werkkapitaal_target') h += finEaRij(finEaVeld(p + 'target_verkoper', 'Target volgens verkoper') + finEaVeld(p + 'target_koper', 'Target volgens koper'));
-  else if (t.soort === 'debt_like' || t.soort === 'cash_like') h += finEaRij(finEaVeld(p + 'bedrag', 'Bedrag') + post(t.soort));
+  else if (t.soort === 'debt_like' || t.soort === 'cash_like') h += finEaRij(finEaVeld(p + 'bedrag', 'Bedrag (één bedrag voor beide partijen)') + post(t.soort))
+    + finEaRij(finEaVeld(p + 'bedrag_verkoper', 'Of per partij: bedrag verkoper') + finEaVeld(p + 'bedrag_koper', 'Bedrag koper') + finEaVeld(p + 'bedrag_adviseur', 'Bedrag adviseur'));
   else if (t.soort === 'debt_like_vs_werkkapitaal') h += finEaRij(finEaVeld(p + 'bedrag', 'Saldo bij closing') + finEaVeld(p + 'historisch', 'Historisch normaal saldo (in het target)') + post('debt_like'));
   else if (t.soort === 'cash_classificatie') h += '<div style="font-size:11px;color:var(--muted);margin-top:.3rem">Gebruikt de opbouw van de liquide middelen hierboven: de verkoper telt alle cash, de koper alleen excess cash.</div>';
   else if (t.soort === 'ebitda_vs_debt_like') h += finEaRij(finEaVeld(p + 'normalisatie', 'EBITDA-normalisatie (eenmalige kosten)') + finEaVeld(p + 'bedrag', 'Nog te betalen (debt-like)') + post('debt_like'))
@@ -623,7 +624,7 @@ function finEaTwistpuntHtml(t, i, res) {
     + finEaRij(finEaVeld(p + 'vastgoed_verkoper', 'Vastgoedwaarde (verkoper)') + finEaVeld(p + 'vastgoed_koper', 'Vastgoedwaarde (koper)') + finEaVeld(p + 'latente_belasting', 'Latente belasting (standpunt koper, optioneel)'));
   h += finEaRij(finEaVeld(p + 'standpunt_verkoper', 'Standpunt verkoper', 'tekst') + finEaVeld(p + 'standpunt_koper', 'Standpunt koper', 'tekst'))
     + finEaRij(finEaVeld(p + 'spa_definitie', 'Vast te leggen definitie (LoI/SPA)', 'tekst') + finEaVeld(p + 'bron', 'Bron', 'regel'))
-    + finEaRij(finEaKies(p + 'keuze', 'Keuze adviseur', FIN_EA_KEUZE.filter(function (k) { return k[0] !== 'beide' || t.soort === 'ebitda_vs_debt_like'; }), false) + finEaVeld(p + 'motivering', 'Motivering keuze (verplicht bij een keuze)', 'tekst'));
+    + finEaRij(finEaKies(p + 'keuze', 'Keuze adviseur', FIN_EA_KEUZE.filter(function (k) { return k[0] === 'beide' ? t.soort === 'ebitda_vs_debt_like' : k[0] === 'eigen' ? t.soort === 'debt_like' || t.soort === 'cash_like' : true; }), false) + finEaVeld(p + 'motivering', 'Motivering keuze (verplicht bij een keuze)', 'tekst'));
   if (r) {
     var sp = r.standpunten || {}, cel = function (k, label) { var x = sp[k]; return x ? '<td style="padding:2px 6px">' + label + '</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(x.equity, x.onbekend) + '</td><td style="text-align:right;padding:2px 6px">' + (x.effect === null || x.effect === undefined ? '' : (x.effect > 0 ? '+' : '') + finGeld(x.effect)) + '</td>' : ''; };
     h += '<table style="border-collapse:collapse;font-size:12px;margin-top:.4rem"><tr style="color:var(--muted)"><td style="padding:2px 6px">Opgeslagen uitkomst</td><td style="text-align:right;padding:2px 6px">Equity value</td><td style="text-align:right;padding:2px 6px">Effect</td></tr>'
