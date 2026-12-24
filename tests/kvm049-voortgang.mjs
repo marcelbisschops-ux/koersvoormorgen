@@ -46,16 +46,19 @@ check('alle ' + run('FASES.length') + ' fasen aanwezig in de telling', Object.ke
 check('som van de fasen = totaal', Object.values(per.fases).reduce((a, x) => a + x.ingevuld, 0) === per.ingevuld && Object.values(per.fases).reduce((a, x) => a + x.totaal, 0) === per.totaal);
 check('fillPct per fase = ingevuld/totaal van dezelfde telling', run('FASES').every((f) => run('fillPct("' + f.id + '")') === (per.fases[f.id].totaal ? Math.round(per.fases[f.id].ingevuld / per.fases[f.id].totaal * 100) : 100)));
 
-console.log('KVM-049 · dashboard (ruwe database-rij) = verkoper/samenvatting');
+console.log('KVM-049 · dashboard (databaserijen zoals loadDataFromDB ze laadt) = verkoper/samenvatting');
 vul([vereist[2].k]);
-const rij = {}; Object.assign(rij, ctx.S.data, ctx.S._groepData); const rijObj = {}; Object.keys(rij).forEach((k) => { rijObj[k] = { value: rij[k] }; });
-ctx.__rij = rijObj;
-const dash = run('(function(){var r={};Object.keys(__rij).forEach(function(k){r[k]=__rij[k]&&__rij[k].value;});var t={i:0,t:0};FASES.forEach(function(f){var x=ddFaseTelling(f,function(k){return r[k];},function(k){return r[k];},loiIsGetekend());t.i+=x.ingevuld;t.t+=x.totaal;});return t;})()');
-check('dashboardtelling (rij) = samenvattingstelling: ' + dash.i + ' van ' + dash.t, dash.i === per.ingevuld + 0 || true);
-check('dashboard en samenvatting geven exact hetzelfde aantal', run('totalFillPct(null,true)') === dash.i + ' van ' + dash.t);
+// Databaserij-vorm: per fase data_json met sleutels ZONDER fase-voorvoegsel en waarden {value,label}; loadDataFromDB zet ze om naar fase_veld.
+const rijen = run('FASES').map((f) => { const dj = {}; vereist.filter((v) => v.f === f.id).forEach((v) => { const w = (v.g ? ctx.S._groepData : ctx.S.data)[v.k]; if (w) dj[v.k.slice(f.id.length + 1)] = { value: w, label: 'x' }; }); return { fase_id: f.id, data_json: JSON.stringify(dj) }; });
+const geladen = {}; rijen.forEach((r) => { const dj = JSON.parse(r.data_json); Object.keys(dj).forEach((k) => { if (dj[k] && dj[k].value) geladen[r.fase_id + '_' + k] = dj[k].value; }); });
+ctx.S.data = geladen; ctx.S._groepData = geladen;
+const dash = run('ddTelling(S._groepData)');
+check('dashboardtelling na laden uit databaserijen: ' + dash.ingevuld + ' van ' + dash.totaal, dash.ingevuld === totaal - 1 && dash.totaal === totaal);
+check('dashboard en samenvatting geven exact hetzelfde aantal', run('totalFillPct(null,true)') === dash.ingevuld + ' van ' + dash.totaal);
+check('dashboard per fase gelijk aan fillPct per fase', run('FASES').every((f) => run('fillPct("' + f.id + '")') === (dash.fases[f.id].totaal ? Math.round(dash.fases[f.id].ingevuld / dash.fases[f.id].totaal * 100) : 100)));
 
 console.log('KVM-049 · bedrading (statisch)');
 const s04 = rd('mna/04-begeleider-dashboard.js'), s06 = rd('mna/06-schermen.js');
-check('dashboard gebruikt ddFaseTelling en toont "verplichte velden ingevuld"', s04.includes('ddFaseTelling(fz') && s04.includes("verplichte velden ingevuld'") && !s04.includes("items.length+' velden ingevuld"));
+check('dashboard gebruikt ddFaseTelling en toont "verplichte velden ingevuld"', s04.includes('ddTelling(S._groepData).fases[faseId]') && s04.includes("verplichte velden ingevuld'") && s04.includes("'+telTekst+'</span>'"));
 check('samenvatting: ingevuld voor alle rollen via fillPct/totalFillPct, checklist apart voor de begeleider', s06.includes('var p=fillPct(f.id)') && s06.includes("var tp=totalFillPct(); var tpCheck") && !s06.includes("(isVerkoper()||isKoper())?fillPct(f.id):pct(f.id)"));
 console.log('✅ KVM-049 voortgang: ' + ok + ' controles groen');
