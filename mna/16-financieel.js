@@ -628,7 +628,7 @@ function finEaTwistpuntHtml(t, i, res) {
   if (r) {
     var sp = r.standpunten || {}, cel = function (k, label) { var x = sp[k]; return x ? '<td style="padding:2px 6px">' + label + '</td><td style="text-align:right;padding:2px 6px">' + finEaBedragTekst(x.equity, x.onbekend) + '</td><td style="text-align:right;padding:2px 6px">' + (x.effect === null || x.effect === undefined ? '' : (x.effect > 0 ? '+' : '') + finGeld(x.effect)) + '</td>' : ''; };
     h += '<table style="border-collapse:collapse;font-size:12px;margin-top:.4rem"><tr style="color:var(--muted)"><td style="padding:2px 6px">Opgeslagen uitkomst</td><td style="text-align:right;padding:2px 6px">Equity value</td><td style="text-align:right;padding:2px 6px">Effect</td></tr>'
-      + '<tr>' + cel('verkoper', 'Verkoper') + '</tr><tr>' + cel('koper', 'Koper') + '</tr>' + (sp.beide ? '<tr>' + cel('beide', 'Beide') + '</tr>' : '') + '</table>'
+      + '<tr>' + cel('verkoper', 'Verkoper') + '</tr><tr>' + cel('koper', 'Koper') + '</tr>' + (sp.beide ? '<tr>' + cel('beide', 'Beide') + '</tr>' : '') + (sp.eigen ? '<tr>' + cel('eigen', 'Adviseur (eigen bedrag)') + '</tr>' : '') + '</table>'
       + (r.verschil !== null && r.verschil !== undefined ? '<div style="font-size:11px;margin-top:.2rem">Verschil tussen de standpunten: <strong>' + finGeld(Math.abs(r.verschil)) + '</strong></div>' : '');
   } else h += '<div style="font-size:11px;color:var(--muted);margin-top:.3rem">Nog niet opgeslagen: sla de analyse op om de uitkomst te zien.</div>';
   return h + '</div>';
