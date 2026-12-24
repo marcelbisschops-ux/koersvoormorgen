@@ -16,7 +16,7 @@ is('maar mét schaalwoord is het decimaal: 1,500 miljoen', les('1,500 miljoen'),
 console.log('P2: losse getallen en valutateken midden in het getal worden niet samengevoegd');
 ['12 34', '1€2', '1 5', '12 345 6', '1 500 00', '€1€2', '1 euro 2', '12 34 miljoen', '1.500 2', '12  34'].forEach((t) => { is('lezer weigert ' + t, les(t), NaN); is('uitTekst weigert ' + t, uit(t), NaN); });
 console.log('P2: geldige spatiegroepering en valutaposities blijven werken');
-[['1 500 000', 1500000], ['1 500 000,50', 1500000.5], ['€ 1 500 000', 1500000], ['€1.500', 1500], ['1.500 euro', 1500], ['1.500,- euro', 1500], ['1.500 EUR', 1500], ['- 1 500', -1500], ['(1 500)', -1500], ['1 500-', -1500], ['1,5 miljoen', 1500000], ['1,5miljoen', 1500000], ['750 k', 750000], ['750k', 750000], ['12 345', 12345], [' 1.500 ', 1500], ['', null], ['   ', null]].forEach(([t, v]) => is('lezer ' + JSON.stringify(t), les(t), v));
+[['1 500 000', 1500000], ['1 500 000,50', 1500000.5], ['€ 1 500 000', 1500000], ['€1.500', 1500], ['1.500 euro', 1500], ['1.500,- euro', 1500], ['1.500 EUR', 1500], ['- 1 500', -1500], ['(1 500)', -1500], ['1 500-', -1500], ['1,5 miljoen', 1500000], ['1,5miljoen', 1500000], ['750 k', 750000], ['750k', 750000], ['12 345', 12345], ['-€1.500', -1500], ['(€1.500)', -1500], ['(1.500 €)', -1500], ['€ -1.500', -1500], ['EUR 1.500', 1500], ['1 500,00 EUR', 1500], [' 1.500 ', 1500], ['', null], ['   ', null]].forEach(([t, v]) => is('lezer ' + JSON.stringify(t), les(t), v));
 console.log('Roundtrip en machinegetallen');
 [1500000.5, 0, 12.5, 438000.5, -1500, 1234567.89].forEach((n) => is('roundtrip ' + n, les(ctx.kvmBedragTekst(n)), n));
 is('machinegetal 438000.50', les('438000.50'), 438000.5); is('getal 1500000.5', les(1500000.5), 1500000.5);

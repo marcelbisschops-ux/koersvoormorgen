@@ -19,7 +19,7 @@
     if (typeof v === 'number') return isFinite(v) ? v : NaN;
     var t = String(v).replace(/[  ]/g, ' ').replace(/[−–—‑－]/g, '-').trim();
     /* Valutateken of -woord alleen vooraan of achteraan ("€ 1.500", "1.500 euro"), nooit midden in het getal ("1€2"). */
-    t = t.replace(/^(€|euro|eur)\s*/i, '').replace(/\s*(€|euro|eur)$/i, '').trim();
+    t = t.replace(/^([-+(]*)\s*(€|euro|eur)\s*/i, '$1').replace(/\s*(€|euro|eur)(\)?)$/i, '$2').trim();
     if (/€|euro|eur/i.test(t)) return NaN;
     if (t === '') return null;
     /* Spaties: alleen als duizendtalgroepering ("1 500 000") of vóór een schaalwoord ("1,5 miljoen"); "12 34" blijft onleesbaar. */
