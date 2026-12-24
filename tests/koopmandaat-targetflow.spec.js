@@ -400,6 +400,20 @@ async function doorloopFlow({ browser, baseURL, omg }) {
       waar(bew.length === 1 && JSON.stringify(body(bew[0])) === JSON.stringify({ actie: 'bewerken', rechtsvorm: 'V.O.F.', contact_telefoon: '+31 6 0000 0002' }) && posts(tPad(idA) + '/targetflow').length === 0,
         'bewerken van B: actie "bewerken" met uitsluitend de gewijzigde velden, niets op A');
 
+      // KVM-044: longlist/shortlist in het echte formulier (echte backendhandler, echte browser)
+      await tfKnop(bPage, idB, 'bewerk_formulier').click();
+      await bPage.selectOption('#kmt-lijst', 'shortlist');
+      await bPage.click('#kmt-ok');
+      await expect(bPage.locator('#kmt-err')).toContainText('reden voor selectie');
+      await bPage.fill('#kmt-selectie_reden', 'Synthetische reden: sterke strategische fit');
+      await bPage.fill('#kmt-verantwoordelijke', 'Synth Consultant');
+      await bPage.fill('#kmt-volgende_actie_op', '2026-12-30');
+      await bPage.click('#kmt-ok');
+      await expect(bPage.locator('#km-target-modal')).toHaveCount(0);
+      await expect(kaart(bPage, idB)).toContainText('Shortlist');
+      await expect(kaart(bPage, idB)).toContainText('Synth Consultant');
+      await expect(kaart(bPage, idA)).not.toContainText('Shortlist');
+
       // C: eigen status en contactmoment
       await bPage.selectOption('#km-status-' + idC, 'geparkeerd');
       await expect(tag(bPage, idC)).toHaveText('Geparkeerd');

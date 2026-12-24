@@ -14,7 +14,8 @@
 
 import { randomBytes } from 'node:crypto';
 
-const BACKEND_37 = new URL('../../backend/backend/worker/37-koopmandaat.js', import.meta.url);
+// KVM_BE_DIR (map backend/ van de te testen backend) gaat voor op de gekoppelde standaardmap, zodat een kandidaat-backend lokaal getest kan worden.
+const BACKEND_37 = process.env.KVM_BE_DIR ? new URL('file://' + process.env.KVM_BE_DIR.replace(/\/+$/, '') + '/worker/37-koopmandaat.js') : new URL('../../backend/backend/worker/37-koopmandaat.js', import.meta.url);
 // Alleen de bestaande koopmandaatroutes gaan naar de handler; al het andere is voor de aanroeper "onbekend".
 const KM_ROUTE = /^\/mna\/koopmandaat\//;
 // De browser mag uitsluitend deze headers doorgeven (nooit een beheerderssleutel).
