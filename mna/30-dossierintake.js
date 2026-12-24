@@ -8,7 +8,7 @@ var KVM_INTAKE_FASES = [['financieel', 'Financieel'], ['commercieel', 'Commercie
 
 // Selectie, voorstel en verwerking horen bij precies één dossier en één geopende intake. Verandert een van beide, dan stopt alles.
 function kvmIntakeGeldig(I, code) { return KVM_INTAKE === I && !!code && S.code === code && isTussen(); }
-function kvmIntakeStop() { KVM_INTAKE = { bestanden: [], plan: null, bezig: false }; var el = document.getElementById('kvm-intake-overlay'); if (el) el.remove(); toast('De dossierintake is gestopt: u werkt niet meer in hetzelfde dossier.', 'warn'); }
+function kvmIntakeStop(I) { if (I && KVM_INTAKE !== I) return; KVM_INTAKE = { bestanden: [], plan: null, bezig: false }; var el = document.getElementById('kvm-intake-overlay'); if (el) el.remove(); toast('De dossierintake is gestopt: u werkt niet meer in hetzelfde dossier.', 'warn'); }
 
 function kvmIntakeHex(buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 async function kvmIntakeSha(file) { return kvmIntakeHex(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())); }
@@ -80,10 +80,10 @@ function kvmIntakeRender() {
       if (r.zekerheid === 'laag') opm.push(esc(r.label));
       if (r.zekerheid === 'geen') opm.push('Niet herkend: kies zelf een onderdeel');
       if (b.fout) opm.push(esc(b.fout));
-      var aan = b.aan, fase = b.fase || '';
-      h += '<tr style="border-top:1px solid var(--border)"><td><input type="checkbox" ' + (aan ? 'checked ' : '') + (!r.leesbaar || b.fout ? 'disabled ' : '') + 'onchange="KVM_INTAKE.bestanden[' + i + '].aan=this.checked"></td>'
+      var aan = b.aan, fase = b.fase || '', kan = r.leesbaar && !b.fout;
+      h += '<tr style="border-top:1px solid var(--border)"><td><input type="checkbox" ' + (aan ? 'checked ' : '') + (kan ? '' : 'disabled ') + 'onchange="KVM_INTAKE.bestanden[' + i + '].aan=this.checked"></td>'
         + '<td title="' + esc(r.pad) + '">' + esc(r.naam) + (r.pad ? '<div style="color:var(--muted);font-size:11px">' + esc(r.pad) + '</div>' : '') + '</td>'
-        + '<td><select onchange="KVM_INTAKE.bestanden[' + i + '].fase=this.value;if(this.value)KVM_INTAKE.bestanden[' + i + '].aan=true;kvmIntakeRender()"><option value="">Kies…</option>' + KVM_INTAKE_FASES.map(function (f) { return '<option value="' + f[0] + '"' + (fase === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select>' + (r.zekerheid === 'hoog' ? '<div style="color:var(--muted);font-size:11px">' + esc(r.label) + (r.boekjaar_hint ? ' ' + r.boekjaar_hint : '') + '</div>' : '') + '</td>'
+        + '<td><select' + (kan ? '' : ' disabled') + ' onchange="KVM_INTAKE.bestanden[' + i + '].fase=this.value;KVM_INTAKE.bestanden[' + i + '].aan=!!this.value;kvmIntakeRender()"><option value="">Kies…</option>' + KVM_INTAKE_FASES.map(function (f) { return '<option value="' + f[0] + '"' + (fase === f[0] ? ' selected' : '') + '>' + f[1] + '</option>'; }).join('') + '</select>' + (r.zekerheid === 'hoog' ? '<div style="color:var(--muted);font-size:11px">' + esc(r.label) + (r.boekjaar_hint ? ' ' + r.boekjaar_hint : '') + '</div>' : '') + '</td>'
         + '<td><select onchange="KVM_INTAKE.bestanden[' + i + '].entiteit=this.value"><option value="">Automatisch herkennen</option><option value="__GROEP__"' + (b.entiteit === '__GROEP__' ? ' selected' : '') + '>Groep (geconsolideerd)</option>' + (S._entiteiten || []).map(function (e) { return '<option value="' + esc(e.id) + '"' + (b.entiteit === e.id ? ' selected' : '') + '>' + esc(e.naam) + '</option>'; }).join('') + '</select></td>'
         + '<td style="color:var(--muted)">' + opm.join('. ') + (r.versie && r.versie.mogelijk_nieuwe_versie_van ? '<br><label style="cursor:pointer"><input type="checkbox" ' + (b.vervang ? 'checked ' : '') + 'onchange="KVM_INTAKE.bestanden[' + i + '].vervang=this.checked"> Vervangt het bestaande document (oude versie blijft bewaard)</label>' : '') + '</td></tr>';
     });
@@ -95,10 +95,10 @@ function kvmIntakeRender() {
 }
 
 async function kvmIntakeKies(lijst, uitMap) {
-  var st = function (t) { var e = document.getElementById('kvm-intake-status'); if (e) e.textContent = t; };
   var I = KVM_INTAKE, code = I.code, ronde = I.ronde = (I.ronde || 0) + 1;
   var actueel = function () { return kvmIntakeGeldig(I, code) && I.ronde === ronde; };
-  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
+  var st = function (t) { if (!actueel()) return; var e = document.getElementById('kvm-intake-status'); if (e) e.textContent = t; };
+  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(I); return; }
   try {
     var items = [], bron = Array.prototype.slice.call(lijst || []);
     for (var i = 0; i < bron.length; i++) {
@@ -117,11 +117,11 @@ async function kvmIntakeKies(lijst, uitMap) {
     st('Controlegetallen berekenen (' + items.length + ' bestanden)…');
     for (var j = 0; j < items.length; j++) if (items[j].file) { items[j].grootte = items[j].file.size; items[j].sha256 = await kvmIntakeSha(items[j].file); } else { items[j].grootte = 0; items[j].sha256 = '0'.repeat(64); }
     var vormEl = document.getElementById('kvm-intake-vorm'), vorm = vormEl && vormEl.value ? vormEl.value : null;
-    if (!actueel()) { if (!kvmIntakeGeldig(I, code)) kvmIntakeStop(); return; }
+    if (!actueel()) { if (!kvmIntakeGeldig(I, code)) kvmIntakeStop(I); return; }
     st('Voorstel opvragen…');
     var res = await fetchMetTimeout(WORKER + '/mna/intake/plan', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tussen-key': code }, body: JSON.stringify({ code: code, transactievorm: vorm, bestanden: items.map(function (x) { return { naam: x.naam, pad: x.pad, grootte: x.grootte, sha256: x.sha256 }; }) }) }, 60000);
     var j2 = await res.json().catch(function () { return {}; });
-    if (!actueel()) { if (!kvmIntakeGeldig(I, code)) kvmIntakeStop(); return; }
+    if (!actueel()) { if (!kvmIntakeGeldig(I, code)) kvmIntakeStop(I); return; }
     if (!res.ok || !j2.ok) { st(j2.error || 'Het voorstel kon niet worden opgehaald (' + res.status + ').'); return; }
     KVM_INTAKE.plan = j2;
     KVM_INTAKE.alleenBewaren = !j2.ai.toegestaan; // AI uit: alleen bewaren en koppelen
@@ -137,10 +137,10 @@ async function kvmIntakeKies(lijst, uitMap) {
 async function kvmIntakeVerwerk() {
   if (KVM_INTAKE.bezig) return;
   var I = KVM_INTAKE, code = I.code;
-  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
+  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(I); return; }
   var cb = document.getElementById('kvm-intake-alleenbewaren'); if (cb) KVM_INTAKE.alleenBewaren = cb.checked;
   var kies = [];
-  KVM_INTAKE.bestanden.forEach(function (b, i) { if (b.aan && b.file && b.fase) kies.push(i); });
+  KVM_INTAKE.bestanden.forEach(function (b, i) { if (b.aan && b.file && b.fase && (KVM_INTAKE.plan.regels[i] || {}).leesbaar !== false && !b.fout) kies.push(i); });
   var zonderFase = KVM_INTAKE.bestanden.filter(function (b) { return b.aan && !b.fase; }).length;
   var st = function (t) { var e = document.getElementById('kvm-intake-status'); if (e) e.textContent = t; };
   if (zonderFase) { st('Kies eerst een onderdeel voor ' + zonderFase + ' geselecteerd(e) bestand(en), of vink ze uit.'); return; }
@@ -160,7 +160,7 @@ async function kvmIntakeVerwerk() {
       for (var poging = 0; poging < 2; poging++) {
         var nu = Date.now(); KVM_INTAKE.starts = (KVM_INTAKE.starts || []).filter(function (t) { return nu - t < 60000; });
         if (KVM_INTAKE.starts.length >= 12) { var wacht = 61000 - (nu - KVM_INTAKE.starts[0]); st('Even wachten (' + Math.ceil(wacht / 1000) + ' s) vanwege de uploadlimiet… ' + (n + 1) + ' van ' + kies.length); await new Promise(function (rs) { setTimeout(rs, wacht); }); }
-        if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
+        if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(I); return; }
         KVM_INTAKE.starts.push(Date.now());
         uit = await uploadDocument(b.fase, b.file, null, vervangt, keuzes);
         if (uit && /Te veel/.test(uit.tekst || '') && poging === 0) { st('Uploadlimiet bereikt, een minuut wachten en opnieuw proberen: ' + b.naam); await new Promise(function (rs) { setTimeout(rs, 62000); }); continue; }
@@ -170,12 +170,12 @@ async function kvmIntakeVerwerk() {
       if (uit && (uit.soort === 'niet_aangeboden' || uit.soort === 'onbekend' || uit.soort === 'mislukt' || uit.soort === 'fout')) { mis++; b.fout = uit.tekst || 'Niet verwerkt'; } else ok++;
     } catch (e) { mis++; b.fout = String(e && e.message || e); }
     b.aan = false;
-    if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
+    if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(I); return; }
   }
   KVM_INTAKE.bezig = false;
   Object.keys(fases).forEach(function (f) { if (typeof loadDocsForFase === 'function') loadDocsForFase(f); });
   var lijst = null; try { var rr = await fetchMetTimeout(WORKER + '/mna/intake/beoordelen?code=' + encodeURIComponent(code), { headers: { 'x-tussen-key': code } }, 30000); lijst = await rr.json(); } catch (e) { lijst = null; }
-  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(); return; }
+  if (!kvmIntakeGeldig(I, code)) { kvmIntakeStop(I); return; }
   kvmIntakeRender();
   st(ok + ' bestand(en) verwerkt' + (mis ? ', ' + mis + ' niet gelukt (zie de opmerkingen)' : '') + (lijst && typeof lijst.aantal === 'number' ? '. Nog te beoordelen in het dossier: ' + lijst.aantal + '.' : '.'));
   if (typeof renderApp === 'function') renderApp();

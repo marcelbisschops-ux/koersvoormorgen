@@ -28,6 +28,7 @@ function kvmOrgLaad() {
 function kvmOrgActie(body, okTekst) {
   var o = KVM_ORG;
   if (!kvmOrgGeldig(o)) { kvmOrgStop(); return Promise.resolve(); }
+  if (o.bezig) { o.melding = 'Even wachten: de vorige wijziging wordt nog verwerkt.'; kvmOrgRender(); return Promise.resolve(); }
   KVM_ORG.bezig = true; KVM_ORG.fout = ''; KVM_ORG.melding = ''; kvmOrgRender();
   return kvmOrgApi(body).then(function (x) {
     if (!kvmOrgGeldig(o)) { if (KVM_ORG === o) kvmOrgStop(); return; }
@@ -95,6 +96,7 @@ function kvmOrgRender() {
     + '<label>Percentage<br><input id="org-r-pct" type="number" min="0" max="100" step="0.01" style="width:80px;font-size:12px;padding:3px 6px"></label>'
     + '<button type="button" class="btn btn-secondary btn-sm" data-testid="org-relatie-toevoegen"' + dis + ' onclick="kvmOrgRelatieToevoegen()">Relatie toevoegen</button></div></details>';
   el.innerHTML = h + '</div>';
+  if (KVM_ORG.bezig && el.querySelectorAll) el.querySelectorAll('select, input, button:not([data-testid="org-sluit"])').forEach(function (x) { x.disabled = true; });
 }
 function kvmOrgBevestig() {
   var k = Object.keys(KVM_ORG.kSel).filter(function (x) { return KVM_ORG.kSel[x]; }), r = Object.keys(KVM_ORG.rSel).filter(function (x) { return KVM_ORG.rSel[x]; });
