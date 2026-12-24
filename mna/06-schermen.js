@@ -1800,9 +1800,12 @@ function bindAll(){
       plek.innerHTML=h;
       plek.querySelectorAll('.mo-bekijk').forEach(function(b){ b.onclick=function(){ var el=ge(b.getAttribute('data-mo-doel')); if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'}); }; });
     }
+    // Zelfde voorwaarde als renderCover: pas als het traject bekend is én de koper nog niet is vrijgegeven, staat er alleen het NDA-paneel.
+    // Een dossier zonder S.traject blijft dus alle soorten tonen.
+    var voorVrijgave=!!(S.traject&&!S.traject.koper_vrijgegeven);
     var rijen=[];
-    if(S.ndaTekst) rijen.push({titel:titels.NDA,status:S.ndaGetekend?'Getekend':'Ter ondertekening',doel:'nda-sjabloon-blok'});
-    if(S.loiTekst) rijen.push({titel:titels.LOI,status:S.loiGetekend?'Getekend':'Ter ondertekening',doel:'loi-sjabloon-blok'});
+    if(S.ndaTekst) rijen.push({titel:titels.NDA,status:S.ndaGetekend?'Getekend':'Ter ondertekening',doel:voorVrijgave?'':'nda-sjabloon-blok'});
+    if(S.loiTekst&&!voorVrijgave) rijen.push({titel:titels.LOI,status:S.loiGetekend?'Getekend':'Ter ondertekening',doel:'loi-sjabloon-blok'});
     fetchMetTimeout(WORKER+'/mna/tos/documenten/'+encodeURIComponent(S.code)+'?code='+encodeURIComponent(S.code),{},12000)
       .then(function(r){return r.json();})
       .then(function(d){
@@ -1810,7 +1813,7 @@ function bindAll(){
         var gezien={};
         (d.documenten||[]).forEach(function(x){
           var pf=(x.profiel||'').split('@')[0]; if(!titels[pf]||gezien[pf])return; gezien[pf]=1; // nieuwste per soort (server sorteert)
-          if(!(S.traject&&S.traject.koper_vrijgegeven)&&pf!=='NDA')return; // vóór vrijgave bestaat alleen het NDA-paneel; andere soorten zouden een dode Bekijk-knop geven
+          if(voorVrijgave&&pf!=='NDA')return; // vóór vrijgave bestaat alleen het NDA-paneel; andere soorten zouden een dode Bekijk-knop geven
           if((pf==='NDA'&&S.ndaTekst)||(pf==='LOI'&&S.loiTekst))return;
           var st=statusTekst[x.status]||'In behandeling';
           if((pf==='NDA'&&S.ndaGetekend)||(pf==='LOI'&&S.loiGetekend))st='Getekend';
