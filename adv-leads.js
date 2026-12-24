@@ -199,9 +199,10 @@ function ldContact(e) { e.preventDefault(); var f = e.target; ldDoe('contact', {
 function ldNaarRelatie(id) { wrToon(LD.mijn ? 'mijnrel' : 'relaties'); wrOpenRelatie(id); }
 
 // ── Resultaten: activiteit en resultaat nadrukkelijk apart ──
-var LD_PERIODE = { maand: 'Deze maand', vorige: 'Vorige maand', kwartaal: 'Dit kwartaal', jaar: 'Dit jaar' };
+var LD_PERIODE = { week: 'Deze week', vorige_week: 'Vorige week', maand: 'Deze maand', vorige: 'Vorige maand', kwartaal: 'Dit kwartaal', jaar: 'Dit jaar' };
 function ldPeriode(p, vandaag) {
-  var j = Number(vandaag.slice(0, 4)), m = Number(vandaag.slice(5, 7)) - 1, iso = function (y, mm, dd) { return new Date(Date.UTC(y, mm, dd)).toISOString().slice(0, 10); };
+  var j = Number(vandaag.slice(0, 4)), m = Number(vandaag.slice(5, 7)) - 1, d = Number(vandaag.slice(8, 10)), iso = function (y, mm, dd) { return new Date(Date.UTC(y, mm, dd)).toISOString().slice(0, 10); };
+  if (p === 'week' || p === 'vorige_week') { var ma = d - (new Date(Date.UTC(j, m, d)).getUTCDay() + 6) % 7 - (p === 'vorige_week' ? 7 : 0); return [iso(j, m, ma), iso(j, m, ma + 6)]; }
   if (p === 'vorige') return [iso(j, m - 1, 1), iso(j, m, 0)];
   if (p === 'kwartaal') return [iso(j, m - m % 3, 1), iso(j, m - m % 3 + 3, 0)];
   if (p === 'jaar') return [iso(j, 0, 1), iso(j, 12, 0)];
@@ -229,5 +230,5 @@ function ldCijfers() {
     + tabel('ld-activiteit', ['Benaderde leads', 'Contactpogingen', 'Gevoerde gesprekken', 'Geplande afspraken', 'Open acties', 'Waarvan te laat'], function (m) { var a = m.activiteit, o = m.opvolging; return rij(m, cel(a.benaderde_leads) + cel(a.pogingen) + cel(a.gesprekken) + cel(a.afspraken) + cel(o.open) + '<td>' + (o.achterstallig ? '<span class="wr-label wr-rood">' + o.achterstallig + '</span>' : '0') + '</td>'); })
     + '<h2 class="wr-h" style="margin-top:1.2rem">Commercieel resultaat</h2><div class="wr-sub">Wat er tot nu toe is geworden van de leads die in deze periode zijn toegewezen.</div>'
     + tabel('ld-resultaat', ['Toegewezen', 'Benaderd', 'Gesproken', 'Gekwalificeerd', 'Afspraak', 'Kans', 'Opdracht', 'Overgedragen', 'Van lead naar opdracht'], function (m) { var r = m.resultaat, p = m.conversie; return rij(m, cel(r.toegewezen) + cel(r.benaderd, p.benaderd) + cel(r.gesproken, p.gesproken) + cel(r.gekwalificeerd, p.gekwalificeerd) + cel(r.afspraak, p.afspraak) + cel(r.kansen, p.kans) + cel(r.opdrachten, p.opdracht) + cel(r.overgedragen === undefined ? 'onbekend' : r.overgedragen) + '<td>' + (p.totaal === null ? '' : String(p.totaal).replace('.', ',') + '%') + '</td>'); })
-    + '<div class="wr-sub">Percentages: benaderd en kans als deel van de toegewezen leads, gesproken als deel van benaderd, gekwalificeerd als deel van gesproken, afspraak als deel van gekwalificeerd, opdracht als deel van de kansen. Overgedragen: leads die zijn overgedragen aan een consultant (niet meer overgedragen na heropenen).</div>';
+    + '<div class="wr-sub">Percentages: benaderd als deel van toegewezen, gesproken als deel van benaderd, gekwalificeerd als deel van gesproken, afspraak (gekwalificeerde leads met een afspraak) als deel van gekwalificeerd, kans als deel van toegewezen, opdracht als deel van kansen en van lead naar opdracht (opdrachten) als deel van toegewezen. Is de noemer 0, dan blijft het percentage leeg. Overgedragen: leads die zijn overgedragen aan een consultant (niet meer overgedragen na heropenen).</div>';
 }
