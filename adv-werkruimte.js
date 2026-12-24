@@ -63,7 +63,7 @@ function wrNav(actief) {
   // KVM-055: het testcentrum staat alleen in het menu als er een testprogramma is toegewezen.
   if (typeof KVM_TC !== 'undefined') h += KVM_TC.menuHtml(actief === 'testcentrum');
   // KVM-041: wie alleen leads mag doen, ziet alleen dat onderdeel (de backend weigert al het andere).
-  (G.alleenLeads ? [[null, [['mijnleads', 'Mijn leads']]]] : WR_MENU[modus]).forEach(function (g) {
+  (G.alleenLeads ? [[null, [['mijnleads', 'Mijn leads'], ['macties', 'Mijn acties en agenda']]]] : WR_MENU[modus]).forEach(function (g) {
     if (!g[0]) { h += g[1].map(knop).join(''); return; }
     // Op een smal scherm zijn de groepen standaard ingeklapt (behalve die van het actieve scherm); wat je zelf open- of
     // dichtklapt blijft zo staan.
@@ -1449,7 +1449,13 @@ function wrKansWegingOpslaan(e) {
 // gekoppeld aan de kans (besluit Marcel 04-12-2026, optie A: geen pakketkeuze, gewone trajectfee-regels).
 function wrKansNaarTraject(oppId) {
   var d = WR.rel.org || {}, o = d.organisatie || {}, x = (d.opportunities || []).filter(function (k) { return k.id === oppId; })[0];
-  if (!x || typeof nieuwTraject !== 'function') return;
+  if (!x) return;
+  wrTrajectVoorKans(o, x, (d.contactpersonen || [])[0]);
+}
+// Gedeelde opzet voor 'Traject starten' (relatie) en 'Opdracht aanmaken' (lead): het bestaande formulier Nieuw traject, vooraf ingevuld
+// en gekoppeld aan de kans. Geen automatische facturatie of communicatie; de adviseur bevestigt zelf in het formulier.
+function wrTrajectVoorKans(o, x, c) {
+  if (typeof nieuwTraject !== 'function') return;
   nieuwTraject({ organisatie_id: o.id, crm_opportunity_id: x.id, naam: o.naam, type: x.type });
   var zet = function (id, w) { var el = document.getElementById(id); if (el && w) el.value = w; };
   zet('n-naam', o.naam); zet('n-adres', o.plaats);
@@ -1457,7 +1463,6 @@ function wrKansNaarTraject(oppId) {
   zet('n-type', x.type === 'buy-side' ? 'Overname' : 'Verkoop');
   var sec = document.getElementById('n-sector'), sl = String(o.sector || '').toLowerCase();
   if (sec && sl) [].slice.call(sec.options).forEach(function (op) { if (op.value === sl || op.text.toLowerCase() === sl) sec.value = op.value; });
-  var c = (d.contactpersonen || [])[0];
   if (c) { zet('n-contact', c.naam); zet('n-email', c.email); }
 }
 function wrMatchesLaden(id) {

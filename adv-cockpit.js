@@ -222,6 +222,7 @@ function ckaStatus(id, status) {
     CKA.bezig = false; CKA.open = null; CKA.melding = { soort: 'ok', tekst: status === 'klaar' ? 'Actie afgerond.' : 'Actie heropend.' }; ckLaadActies();
   });
 }
+function ckaNaarLead(id) { if (typeof ldToon !== 'function') return; ldToon(true); var p = typeof ldLaad === 'function' ? ldLaad() : null; Promise.resolve(p).then(function () { if (VIEW === 'wr-leads' && typeof ldOpen === 'function') ldOpen(id); }); }
 function ckTekenActies() {
   var d = CK.data, vandaag = wrVandaagIso(), inhoud;
   if (!d) inhoud = '<div class="wr-leeg">Laden…</div>';
@@ -231,6 +232,7 @@ function ckTekenActies() {
         var bron = t.bewerkbaar === false ? 'Gedeeld door ' + (t.houder_naam || 'collega') : t.door_mij_toegewezen ? 'Bij ' + (t.houder_naam || 'collega') : (t.zelfstandig ? 'Eigen actie' : 'Relatie');
         return { id: t.id, taak: t, titel: t.titel, waar: t.organisatie_naam || '', deadline: t.deadline, klaar: t.status === 'klaar', alleenLezen: t.bewerkbaar === false,
           bron: bron, prio: ckaPrioLabel(t.prioriteit), prive: t.zichtbaarheid !== 'kantoor', klik: t.bewerkbaar === false ? '' : "ckaOpen('" + wrEsc(t.id) + "')" }; }))
+      .concat((d.leadTaken || []).map(function (t) { return { id: t.id, leadTaak: t, titel: t.titel, waar: t.lead_naam, deadline: t.deadline, klaar: false, bron: 'Lead', prio: 'Normaal', klik: "ckaNaarLead('" + wrEsc(t.lead_id) + "')" }; }))
       .sort(function (a, b) { return (a.klaar ? 1 : 0) - (b.klaar ? 1 : 0) || ((a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1); });
     inhoud = l.length ? '<div class="wr-tabel-wrap"><table class="wr-tabel" data-testid="mijn-acties"><thead><tr><th>Actie</th><th>Traject of relatie</th><th>Bron</th><th>Prioriteit</th><th>Deadline</th></tr></thead><tbody>'
       + l.map(function (a) {
@@ -244,17 +246,21 @@ function ckTekenActies() {
   var nieuw = CKA.nieuw ? '<form class="wr-form" data-testid="actie-nieuw" onsubmit="return ckaNieuwOpslaan(event)">' + ckaVelden({}) + '<button class="btn" type="submit">Vastleggen</button><button class="btn-outline" type="button" onclick="ckaNieuwToggle()">Annuleren</button></form>' : '';
   var meld = CKA.melding ? '<div class="wr-melding ' + (CKA.melding.soort === 'fout' ? 'wr-rood-bg' : 'wr-groen-bg') + '" role="status">' + wrEsc(CKA.melding.tekst) + '</div>' : '';
   wrPagina('macties', '<div class="wr-kop ck-kop"><div><h1 class="wr-titel">Mijn acties en agenda</h1><div class="wr-sub">Open acties op jouw naam, acties die je aan een collega hebt toegewezen en acties die collega’s met het kantoor delen, de vroegste deadline eerst. Klik op een eigen actie om hem te wijzigen, te koppelen, toe te wijzen, te delen of af te ronden.</div></div><div class="ck-snel">'
-    + '<button type="button" class="btn ck-snel-knop" data-testid="ck-eigen-actie" onclick="ckaNieuwToggle()">+ Eigen actie</button>'
+    + (G.alleenLeads ? '' : '<button type="button" class="btn ck-snel-knop" data-testid="ck-eigen-actie" onclick="ckaNieuwToggle()">+ Eigen actie</button>'
     + '<button type="button" class="btn-outline ck-snel-knop" onclick="wrToon(\'dashboard\');setTimeout(ckActieToggle,0)">+ Actie bij traject</button>'
-    + '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" onchange="ckaAfgerondToggle()"' + (CKA.afgerond ? ' checked' : '') + '> Toon afgeronde</label>'
+    + '<label style="display:flex;align-items:center;gap:6px;font-size:12px"><input type="checkbox" onchange="ckaAfgerondToggle()"' + (CKA.afgerond ? ' checked' : '') + '> Toon afgeronde</label>')
     + '<button type="button" class="btn-outline ck-snel-knop" data-testid="cka-print" onclick="window.print()">Actielijst printen</button></div></div>' + meld + nieuw + inhoud
     + '<style>@media print{.hdr,.wr-nav,.ck-snel-knop,.wr-melding,form,button,input{display:none!important}.wr-main{margin:0!important;padding:0!important}table{font-size:10pt}}</style>');
 }
 function ckLaadActies() {
   var tok = G.token;
-  Promise.all([wrApi('GET', '/mna/werkruimte/mijn-acties'), wrApi('GET', '/gebruikers/crm/taken' + (CKA.afgerond ? '?afgerond=1' : ''))]).then(function (r) {
+  // H-21: een medewerker met alleen leads (beller) heeft geen toegang tot de gewone takenlijst; leadtaken komen uit een eigen route.
+  var beller = !!G.alleenLeads;
+  Promise.all([beller ? Promise.resolve({ status: 0 }) : wrApi('GET', '/mna/werkruimte/mijn-acties'), beller ? Promise.resolve({ status: 0 }) : wrApi('GET', '/gebruikers/crm/taken' + (CKA.afgerond ? '?afgerond=1' : '')), wrApi('GET', '/gebruikers/crm/leads/taken')]).then(function (r) {
     if (!wrZelfdeSessie(tok) || VIEW !== 'wr-macties') return;
-    CK.data = Object.assign({}, CK.data || {}, { acties: r[0].status === 200 ? r[0].json.acties || [] : [], taken: r[1].status === 200 ? r[1].json.taken || [] : [] });
+    var gezien = {}; ((r[1].status === 200 && r[1].json.taken) || []).forEach(function (t) { gezien[t.id] = true; });
+    var leadTaken = r[2].status === 200 ? (r[2].json.taken || []).filter(function (t) { return !gezien[t.id]; }) : [];
+    CK.data = Object.assign({}, CK.data || {}, { acties: r[0].status === 200 ? r[0].json.acties || [] : [], taken: r[1].status === 200 ? r[1].json.taken || [] : [], leadTaken: leadTaken });
     if (r[1].status === 200) CKA.collegas = r[1].json.collegas || [];
     ckTekenActies();
   });
