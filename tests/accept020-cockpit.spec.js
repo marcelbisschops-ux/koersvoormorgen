@@ -919,7 +919,7 @@ test('A20-MED kantoorbeheer: eigenaar nodigt uit, wijzigt rol en relatietoegang,
   await beheer.locator('select[name=relatietoegang]').selectOption('team');
   await beheer.locator('button', { hasText: 'Opslaan' }).click();
   await expect(page.locator('#wr-melding-plek')).toContainText('Medewerker bijgewerkt.');
-  expect(be.st.posts.find((p) => p[0] === 'med-wijzig')).toEqual(['med-wijzig', 'u2', { naam: 'Synth Collega', rol: 'eigenaar', relatietoegang: 'team', financien: 'mutatie' }]);
+  expect(be.st.posts.find((p) => p[0] === 'med-wijzig')).toEqual(['med-wijzig', 'u2', { rol: 'eigenaar', relatietoegang: 'team', financien: 'mutatie' }]); // KVM-040 herstel P2-2: alleen gewijzigde velden gaan mee (naam ongewijzigd)
   // Deactiveren: overzicht van het werk, ontvanger verplicht, bevestiging verplicht.
   if (!(await page.locator('.wr-med-beheer[data-id="u2"]').count())) await page.locator('#wr-medewerkers tr[data-lid="u2"] button', { hasText: 'Beheren' }).click();
   await expect(beheer).toContainText('2 lopende opdrachten, 1 koopmandaat, 3 relaties, 1 kans, 2 open acties');
