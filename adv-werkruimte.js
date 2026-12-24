@@ -1456,7 +1456,7 @@ function wrKansNaarTraject(oppId) {
 // en gekoppeld aan de kans. Geen automatische facturatie of communicatie; de adviseur bevestigt zelf in het formulier.
 function wrTrajectVoorKans(o, x, c) {
   if (typeof nieuwTraject !== 'function') return;
-  nieuwTraject({ organisatie_id: o.id, crm_opportunity_id: x.id, naam: o.naam, type: x.type });
+  nieuwTraject({ organisatie_id: o.id, crm_opportunity_id: x.id, naam: o.naam, type: x.type, waarde: x.waarde });
   var zet = function (id, w) { var el = document.getElementById(id); if (el && w) el.value = w; };
   zet('n-naam', o.naam); zet('n-adres', o.plaats);
   zet('n-opdrgever', x.type === 'buy-side' ? 'koper' : 'verkoper');
