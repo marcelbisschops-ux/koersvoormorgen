@@ -74,6 +74,11 @@ function renderCover(){
     +'<button class="btn-ghost btn-sm" onclick="uitloggen()">&#8592; Uitloggen</button>'
     +'</div></div>'
       +'<div id="jr-portaal" class="jr-plek" style="margin-bottom:1rem"></div>' // #97 M&A Journey (koper vóór vrijgave: alleen fasen + eigen NDA-stap)
+      // Koper vóór vrijgave: de NDA-stap in de Journey (Uitvoeren/Nu doen) scrolt naar composer-nda-slot en het overzicht
+      // Mijn overeenkomsten staat in koper-overeenkomsten; beide bestonden alleen in het scherm ná vrijgave, waardoor de knop
+      // niets deed en de koper de verstuurde NDA niet kon bekijken of akkoord geven. Zelfde plekken, zelfde laders.
+      +(isKoper()&&!isAdmin()?'<div id="koper-overeenkomsten" class="mo-plek" style="margin-bottom:1rem"></div>':'')
+      +(isKoper()&&!isAdmin()&&!S.ndaTekst?'<div id="composer-nda-slot"></div>':'')
       +'<div class="cover-letter" style="text-align:center;padding:3rem 2rem">'
       +'<div style="font-size:2rem;margin-bottom:1rem">&#128274;</div>'
       +'<div style="font-family:Playfair Display,serif;font-size:1.3rem;color:var(--head);font-weight:600;margin-bottom:.75rem">Informatie nog niet beschikbaar</div>'
@@ -1733,7 +1738,7 @@ function bindAll(){
         try{
           var rr=await fetchMetTimeout(WORKER+'/mna/tos/document/'+encodeURIComponent(doc.id)+'/reageren?code='+encodeURIComponent(S.code),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actie:'akkoord'})},12000);
           var dr=await rr.json();
-          if(dr.ok){ toast('Akkoord geregistreerd.','ok'); laadComposerPartijPaneel(type); }
+          if(dr.ok){ toast('Akkoord geregistreerd.','ok'); laadComposerPartijPaneel(type); laadMijnOvereenkomsten(); }
           else { akkoordBtn.disabled=false; toast('Fout: '+(dr.error||'onbekend'),'err'); }
         }catch(e){ akkoordBtn.disabled=false; toast('Verbindingsfout.','err'); }
       };
@@ -1745,7 +1750,7 @@ function bindAll(){
         try{
           var rr2=await fetchMetTimeout(WORKER+'/mna/tos/document/'+encodeURIComponent(doc.id)+'/reageren?code='+encodeURIComponent(S.code),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actie:'wijziging_gevraagd',toelichting:toelichting.trim()})},12000);
           var dr2=await rr2.json();
-          if(dr2.ok){ toast('Wijziging aangevraagd. De begeleider is op de hoogte.','ok'); laadComposerPartijPaneel(type); }
+          if(dr2.ok){ toast('Wijziging aangevraagd. De begeleider is op de hoogte.','ok'); laadComposerPartijPaneel(type); laadMijnOvereenkomsten(); }
           else { wijzigingBtn.disabled=false; toast('Fout: '+(dr2.error||'onbekend'),'err'); }
         }catch(e){ wijzigingBtn.disabled=false; toast('Verbindingsfout.','err'); }
       };
@@ -1773,7 +1778,7 @@ function bindAll(){
   // die aan de koper zijn verstuurd, met status en een knop naar het bestaande document hieronder. Bron is
   // dezelfde lijst als de panelen (server filtert al op verstuurd + koper als adressaat, veld-allowlist);
   // geen nieuwe gegevens, geen andere partijen.
-  (function laadMijnOvereenkomsten(){
+  function laadMijnOvereenkomsten(){
     var plek=ge('koper-overeenkomsten'); if(!plek||!isKoper())return;
     var overeenkomstSessie=S, overeenkomstCode=S.code;
     var titels={NDA:'Geheimhoudingsovereenkomst (NDA)',LOI:'Letter of Intent',MOU:'Memorandum of Understanding',BEM:'Bemiddelingsovereenkomst',EXCL:'Exclusiviteitsovereenkomst'};
@@ -1812,7 +1817,8 @@ function bindAll(){
         });
         render(rijen);
       }).catch(function(){ render(rijen,true); });
-  })();
+  }
+  laadMijnOvereenkomsten();
 
   // LoI knoppen op cover
   var loiLees=ge('loi-lees-btn');
