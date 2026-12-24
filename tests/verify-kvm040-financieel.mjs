@@ -87,6 +87,20 @@ try {
   const h = d1("SELECT veld, oude_waarde, nieuwe_waarde FROM kantoor_module_audit WHERE kantoor_id='" + KA + "' AND veld='financien' ORDER BY ts");
   const naar = (h || []).map((r) => String(r.oude_waarde).split(': ')[1] + '>' + String(r.nieuwe_waarde).split(': ')[1]).join(' ');
   check('historie: geen>inzage inzage>mutatie mutatie>geen geen>inzage', /geen>inzage/.test(naar) && /inzage>mutatie/.test(naar) && /mutatie>geen/.test(naar), naar);
+
+  kop('HERSTEL ZONE C (24-12) · eigenaar, deactiveren, gedeactiveerd wijzigen');
+  const eRij = (id) => (d1("SELECT fin_toegang, status FROM bf_gebruikers WHERE id='" + id + "'") || [])[0] || {};
+  const we = await api('POST', '/mna/kantoor/medewerkers/' + eig.id + '/wijzig', { ...H(eig.token), body: { financien: 'inzage' } });
+  check('recht meesturen voor een eigenaar wordt genegeerd (effectief mutatie, niets opgeslagen)', we.status === 200 && we.json.medewerker.financien === 'mutatie' && eRij(eig.id).fin_toegang === 'geen');
+  await recht('mutatie');
+  const dd = await api('POST', '/mna/kantoor/medewerkers/' + lid.id + '/deactiveer', { ...H(eig.token), body: {} });
+  check('deactiveren trekt het financiële recht in', dd.status === 200 && eRij(lid.id).fin_toegang === 'geen', 'HTTP ' + dd.status);
+  const wd = await api('POST', '/mna/kantoor/medewerkers/' + lid.id + '/wijzig', { ...H(eig.token), body: { naam: 'DAILY_QA K040 Lid2' } });
+  check('gedeactiveerde medewerker wijzigen → 409 INACTIEF', wd.status === 409 && wd.json.code === 'INACTIEF');
+  const hr = await api('POST', '/mna/kantoor/medewerkers/' + lid.id + '/heractiveer', { ...H(eig.token), body: {} });
+  check('heractiveren geeft het recht niet terug', hr.status === 200 && hr.json.medewerker.financien === 'geen');
+  const h2 = d1("SELECT oude_waarde, nieuwe_waarde FROM kantoor_module_audit WHERE kantoor_id='" + KA + "' AND veld='financien' ORDER BY ts");
+  check('historie bevat de intrekking bij deactiveren (mutatie>geen)', (h2 || []).some((r) => /: mutatie$/.test(r.oude_waarde) && /: geen$/.test(r.nieuwe_waarde)));
 } finally {
   kop('OPRUIMEN (alleen zelf aangemaakte testgegevens)');
   for (const g of [eig, lid, vreemd]) if (g && g.id) await api('POST', '/gebruikers/deactiveer/' + g.id, { adminKey: ADMIN });
