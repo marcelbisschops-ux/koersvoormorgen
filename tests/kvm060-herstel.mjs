@@ -32,6 +32,13 @@ const geld = (w) => { ctx.S.data.k = w; return vm.runInContext("dvGeldOfNull('k'
 console.log('B3-2: FTE blijft decimaal');
 const fte = (w) => vm.runInContext('dvLeesFte(' + JSON.stringify(w) + ')', ctx);
 [['2,5', 2.5], ['2.5', 2.5], ['12', 12], ['0,75', 0.75], ['', 0], [undefined, 0], ['abc', 0]].forEach(([t, v]) => is('FTE ' + JSON.stringify(t), fte(t), v));
+['12-34', '1,2,3', '2,5,', 'abc', '', '12abc'].forEach((t) => is('B3-review: dvLeesFte ' + JSON.stringify(t) + ' = geen deelwaarde (0)', fte(t), 0));
+[['2,500', 2.5], ['2.5', 2.5], ['3', 3], [' 1,5 ', 1.5], ['-1', -1]].forEach(([t, v]) => is('B3-review: dvLeesFte ' + JSON.stringify(t), fte(t), v));
+is('B3-review: numeriek FTE 2.5 uit opgeslagen waarde', fte(2.5), 2.5);
+ctx.S.data.k = 0; is('B3-review: echt numeriek 0 in dvGeldOfNull = ingevulde nul (0)', vm.runInContext("dvGeldOfNull('k')", ctx), 0);
+ctx.S.data.k = 1500; is('B3-review: numeriek 1500 blijft 1500', vm.runInContext("dvGeldOfNull('k')", ctx), 1500);
+ctx.S.data.k = NaN; is('B3-review: numeriek NaN = onbekend', vm.runInContext("dvGeldOfNull('k')", ctx), null);
+ctx.S.data.k = undefined; is('B3-review: ontbrekend = onbekend', vm.runInContext("dvGeldOfNull('k')", ctx), null);
 is('groeps-FTE gebruikt dvLeesFte, geen bedraglezer', s03.includes("var fteGroep=dvLeesFte(") && !/fteGroep=parseGeld/.test(s03), true);
 console.log('B3-3: benchmarkwaarde in marilyn is geen bedrag (bestaand numeriek veld)');
 const mar = fs.readFileSync(new URL('../marilyn.html', import.meta.url), 'utf8');

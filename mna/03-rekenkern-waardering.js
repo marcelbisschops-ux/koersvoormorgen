@@ -51,9 +51,11 @@ function fmtMultiple(n,decimalen){if(n===null||n===undefined||n===''||isNaN(n))r
 // én bij niet-lege maar cijferloze invoer ("onbekend", "zie bijlage", "n.v.t.") — dan blijft de
 // betreffende ratio weg i.p.v. een misleidend cijfer te tonen.
 // FTE is geen bedrag: een expliciete decimale waarde ("2,5" of "2.5") blijft decimaal; geen duizendtalinterpretatie. Leeg of onleesbaar = 0 (zoals voorheen).
-function dvLeesFte(v){var n=parseFloat(String(v==null?'':v).trim().replace(',','.'));return isFinite(n)?n:0;}
+// Decimale FTE ("2,5", "2.5", "3"). Strikt: een cijferprefix in onleesbare invoer ("12-34", "1,2,3") telt niet, dat is onbekend (0), geen deelwaarde.
+function dvLeesFte(v){var t=String(v==null?'':v).trim();if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(t))return 0;var n=parseFloat(t.replace(',','.'));return isFinite(n)?n:0;}
 function dvGeldOfNull(key){
   var v=S.data[key];
+  if(typeof v==='number')return isFinite(v)?v:null;   // een echt numeriek 0 is een ingevulde nul (review R-KVM060-ZONEA-B3), geen onbekend
   if(!v||!String(v).trim())return null;
   if(!/[0-9]/.test(String(v)))return null;   // niet-lege invoer zonder enig cijfer → onbekend, geen 0
   // KVM-060 (B3): rechtstreeks de centrale lezer. parseGeld geeft bij onleesbaar of dubbelzinnig ("750,000", "12 34") 0; dat mag hier nooit
