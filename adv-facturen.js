@@ -194,12 +194,14 @@ function fcActieForm() {
     + '<label>Bedrag incl. btw<input name="bedrag" type="number" step="0.01" min="0.01" required inputmode="decimal" value="' + (f.openstaand > 0 ? f.openstaand : '') + '"></label><label>Datum<input name="datum" type="date" required max="' + vandaag + '" value="' + vandaag + '"></label><label>Referentie<input name="referentie" maxlength="80"></label> <button class="btn btn-sm" type="submit">Vastleggen</button> ' + stop + '</form>';
   return '';
 }
-// Verzendingen op tijd (niet op volgorde van aanlevering). Een onzekere poging blijft open, tenzij er aantoonbaar LATER een geslaagde was:
-// gelijke of ontbrekende tijd telt als onzeker.
-function fcOpTijd(lijst, status) { return (lijst || []).filter(function (v) { return v.status === status; }).sort(function (a, b) { return (a.aangemaakt_op || 0) - (b.aangemaakt_op || 0); }); }
+// Verzendingen op tijd, niet op volgorde van aanleveren. De server levert per verzending `op` (afgerond, anders aangemaakt).
+// Een onzekere poging blijft open, tenzij er aantoonbaar LATER een geslaagde was: alleen eindige getallen tellen als tijd;
+// gelijk, ontbrekend of iets anders telt als onzeker.
+function fcTijd(v) { return Number.isFinite(v.op) && v.op > 0 ? v.op : null; }
+function fcOpTijd(lijst, status) { return (lijst || []).filter(function (v) { return v.status === status; }).sort(function (a, b) { return (fcTijd(a) || 0) - (fcTijd(b) || 0); }); }
 function fcOnzekerOpen(lijst) {
   var ok = fcOpTijd(lijst, 'verzonden');
-  return fcOpTijd(lijst, 'onbekend').filter(function (v) { return !v.aangemaakt_op || !ok.some(function (s) { return s.aangemaakt_op > v.aangemaakt_op; }); });
+  return fcOpTijd(lijst, 'onbekend').filter(function (v) { var t = fcTijd(v); return t === null || !ok.some(function (s) { return fcTijd(s) !== null && fcTijd(s) > t; }); });
 }
 function fcPost(actie, b, ev) {
   if (ev) ev.preventDefault(); if (FC.bezig) return false;

@@ -87,7 +87,7 @@ try {
     }
     if (q.method() === 'POST' && /\/verstuur$/.test(u.pathname)) {
       const b = q.postDataJSON(); posts.push(b);
-      verzonden.push({ id: 'ofv-synth-' + posts.length, ontvanger: b.email, status: 'verzonden', door: 'Synth Eigenaar', aangemaakt_op: Date.now() });
+      verzonden.push({ id: 'ofv-synth-' + posts.length, ontvanger: b.email, status: 'verzonden', door: 'Synth Eigenaar', op: Date.now() });
       return r.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': FE }, body: JSON.stringify({ ok: true, verstuurd: true, factuur: { ...laatste, verzendingen: verzonden.slice() } }) });
     }
     return r.fallback();
@@ -119,13 +119,13 @@ try {
     const q = r.request(), u = new URL(q.url()), kop = { 'content-type': 'application/json', 'access-control-allow-origin': FE };
     if (q.method() === 'GET' && !/\/pdf$/.test(u.pathname)) {
       const a = await fetch(L + u.pathname + u.search, { headers: { ...q.headers(), origin: 'http://localhost:8799' } }); const j = await a.json();
-      if (j.factuur) { j.factuur.mag = { ...j.factuur.mag, versturen: true }; j.factuur.verzendingen = verzonden.slice(); laatste = j.factuur; }
+      if (j.factuur) { j.factuur.mag = { ...j.factuur.mag, versturen: true }; if (verzonden) j.factuur.verzendingen = verzonden.slice(); laatste = j.factuur; }
       return r.fulfill({ status: a.status, headers: kop, body: JSON.stringify(j) });
     }
     if (q.method() === 'POST' && /\/verstuur$/.test(u.pathname)) {
       const b = q.postDataJSON(); posts.push(b);
-      if (posts.length === 1) { verzonden.push({ id: 'ofv-onz', ontvanger: b.email, status: 'onbekend', door: 'Synth Eigenaar', aangemaakt_op: Date.now() }); return r.fulfill({ status: 502, headers: kop, body: JSON.stringify({ error: 'Het is niet zeker of de factuur is aangekomen: de uitkomst van de mailprovider ontbreekt. Controleer eerst bij de ontvanger voordat je hem opnieuw verstuurt.', code: 'ONBEKEND' }) }); }
-      verzonden.push({ id: 'ofv-onz2', ontvanger: b.email, status: 'verzonden', door: 'Synth Eigenaar', aangemaakt_op: Date.now() });
+      if (posts.length === 1) { verzonden.push({ id: 'ofv-onz', ontvanger: b.email, status: 'onbekend', door: 'Synth Eigenaar', op: Date.now() }); return r.fulfill({ status: 502, headers: kop, body: JSON.stringify({ error: 'Het is niet zeker of de factuur is aangekomen: de uitkomst van de mailprovider ontbreekt. Controleer eerst bij de ontvanger voordat je hem opnieuw verstuurt.', code: 'ONBEKEND' }) }); }
+      verzonden.push({ id: 'ofv-onz2', ontvanger: b.email, status: 'verzonden', door: 'Synth Eigenaar', op: Date.now() });
       return r.fulfill({ status: 200, headers: kop, body: JSON.stringify({ ok: true, verstuurd: true, factuur: { ...laatste, verzendingen: verzonden.slice() } }) });
     }
     return r.fallback();
@@ -148,7 +148,7 @@ try {
   await e.getByTestId('fc-opnieuw-onbekend').check(); await e.getByTestId('fc-verstuur').click(); await e.waitForTimeout(600);
   ck('onzeker: na bevestiging één aanroep met opnieuw=true', posts.length === 2 && posts[1].opnieuw === true && posts[1].bevestigd === true, JSON.stringify(posts));
   // Regressie (herreview 3): eerder geslaagd en daarna onzeker moet de onzekerheid tonen; andersom niet.
-  let klok = 1000; const rij = (status, ontvanger, tijd = ++klok) => ({ id: 'ofv-' + status + ontvanger, ontvanger, status, door: 'Synth Eigenaar', aangemaakt_op: tijd });
+  let klok = 1000; const rij = (status, ontvanger, tijd = ++klok) => ({ id: 'ofv-' + status + ontvanger, ontvanger, status, door: 'Synth Eigenaar', op: tijd });
   posts = []; verzonden = [rij('verzonden', 'eerst@voorbeeld.invalid'), rij('onbekend', 'later@voorbeeld.invalid')];
   await e.setViewportSize({ width: 1440, height: 900 }); await heropen(); await e.getByTestId('fc-versturen').click();
   ck('eerder verstuurd, later onzeker: waarschuwing met de latere ontvanger', /niet zeker[\s\S]*later@voorbeeld\.invalid/.test(await e.getByTestId('fc-onbekend').innerText().catch(() => '')));
@@ -159,10 +159,19 @@ try {
   await heropen(); await e.getByTestId('fc-versturen').click();
   ck('eerder onzeker, later verstuurd: alleen de melding al verstuurd', (await e.getByTestId('fc-onbekend').count()) === 0 && /al verstuurd naar nieuw@voorbeeld\.invalid/.test(await e.locator('.fc-actie').innerText()));
   // Onafhankelijk van de volgorde van aanleveren; gelijke of ontbrekende tijd telt als onzeker.
-  for (const [naam, lijst] of [['omgekeerd aangeleverd', [rij('onbekend', 'u@voorbeeld.invalid', 5000), rij('verzonden', 'v@voorbeeld.invalid', 4000)]], ['gelijke tijd', [rij('onbekend', 'u@voorbeeld.invalid', 6000), rij('verzonden', 'v@voorbeeld.invalid', 6000)]], ['ontbrekende tijd', [rij('onbekend', 'u@voorbeeld.invalid', null), rij('verzonden', 'v@voorbeeld.invalid', 7000)]]]) {
+  for (const [naam, lijst] of [['omgekeerd aangeleverd', [rij('onbekend', 'u@voorbeeld.invalid', 5000), rij('verzonden', 'v@voorbeeld.invalid', 4000)]], ['gelijke tijd', [rij('onbekend', 'u@voorbeeld.invalid', 6000), rij('verzonden', 'v@voorbeeld.invalid', 6000)]], ['ontbrekende tijd', [rij('onbekend', 'u@voorbeeld.invalid', null), rij('verzonden', 'v@voorbeeld.invalid', 7000)]], ['tijd als tekst', [rij('onbekend', 'u@voorbeeld.invalid', '8000'), rij('verzonden', 'v@voorbeeld.invalid', '9000')]]]) {
     verzonden = lijst; await heropen(); await e.getByTestId('fc-versturen').click();
     ck(naam + ': onzeker blijft zichtbaar met één bevestiging', /u@voorbeeld\.invalid/.test(await e.getByTestId('fc-onbekend').innerText().catch(() => '')) && (await e.locator('.fc-actie input[name=opnieuw]').count()) === 1);
   }
+  // Echte server en database, geschiedenis niet nagebootst: zo volgt de test de werkelijke antwoordvorm van de API.
+  const fid = laatste.id, eig = sql(`SELECT eigenaar FROM opdracht_facturen WHERE id='${fid}'`)[0].eigenaar, T0 = Date.now() - 100000;
+  const zet = (rijen) => { sql(`DELETE FROM opdracht_factuur_verzendingen WHERE factuur_id='${fid}'`); for (const [n, status, adres, t] of rijen) sql(`INSERT INTO opdracht_factuur_verzendingen (id, eigenaar, factuur_id, ontvanger, onderwerp, status, door_id, door_naam, aangemaakt_op, afgerond_op) VALUES ('ofv-echt-${n}','${eig}','${fid}','${adres}','Synth','${status}','synth','Synth Eigenaar',${t},${t})`); };
+  verzonden = null; zet([[1, 'onbekend', 'u@voorbeeld.invalid', T0], [2, 'verzonden', 'v@voorbeeld.invalid', T0 + 5000]]);
+  await heropen(); await e.getByTestId('fc-versturen').click();
+  ck('echte server: onzeker en daarna verstuurd: alleen al verstuurd', (await e.getByTestId('fc-onbekend').count()) === 0 && /al verstuurd naar v@voorbeeld\.invalid/.test(await e.locator('.fc-actie').innerText()));
+  zet([[3, 'verzonden', 'v@voorbeeld.invalid', T0], [4, 'onbekend', 'u@voorbeeld.invalid', T0 + 5000]]);
+  await heropen(); await e.getByTestId('fc-versturen').click();
+  ck('echte server: verstuurd en daarna onzeker: waarschuwing', /u@voorbeeld\.invalid/.test(await e.getByTestId('fc-onbekend').innerText().catch(() => '')) && (await e.locator('.fc-actie input[name=opnieuw]').count()) === 1);
   await e.unroute('**/mna/opdrachtfactuur/ofk-**');
   ck('geen verzoek buiten de lokale omgeving', extern.length === 0, extern.join(', ')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
 } catch (e) { mis++; console.log('FAIL keten afgebroken: ' + (e && e.stack || e)); }
