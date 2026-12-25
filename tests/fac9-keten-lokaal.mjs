@@ -75,7 +75,8 @@ try {
   ck('definitief: openstaand 6.050,00, niet meer te wijzigen', eur(await e.getByTestId('fc-open').innerText()) === '€ 6.050,00' && (await e.locator('button', { hasText: 'Wijzigen' }).count()) === 0); await foto(e, '3-definitief');
   // ── FAC-9: versturen. Lokaal is er geen pdf-dienst en geen mailkanaal; de backend-kant is offline bewezen (tests/bill1-opdrachtfactuur.mjs).
   // Hier: het scherm (knop alleen bij recht, uitdrukkelijke bevestiging, juiste aanroep, verzendlijst, tweede keer vraagt om aparte bevestiging).
-  ck('zonder mailkanaal of recht: geen Versturen-knop', (await e.getByTestId('fc-versturen').count()) === 0);
+  // Met de echte backend staat de staging-instelling 'geen verzending' aan: de knop heet dan 'Versturen (testmodus)'; zonder die instelling en zonder mailsleutel ontbreekt hij.
+  { const kn = e.getByTestId('fc-versturen'); ck('geen echte verzendknop: ontbreekt of is de testmodus-variant', (await kn.count()) === 0 || /testmodus/i.test(await kn.first().innerText())); }
   let laatste = null, verzonden = [], posts = [];
   await e.route('**/mna/opdrachtfactuur/ofk-**', async (r) => {
     const q = r.request(), u = new URL(q.url());
