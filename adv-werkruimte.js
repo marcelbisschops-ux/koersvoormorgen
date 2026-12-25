@@ -1990,28 +1990,42 @@ async function wrPresentatieVideo(knop){
     return j.url;
   };
   // Vernieuwen zonder de voortgang te verliezen: dezelfde plek, dezelfde pauze- of afspeelstand.
+  let laatst=Date.now();
   const vernieuw=async()=>{
-    if(bezig || !geldig()) return; bezig=true;
+    if(bezig || !geldig()) return false; bezig=true;
     try{
-      const url=await haalKoppeling(); if(!geldig()) return;
+      const url=await haalKoppeling(); if(!geldig()) return false;
       const t=vid.currentTime, speelt=!vid.paused && !vid.ended;
-      vid.src=WORKER+url; await new Promise((ok)=>{ vid.addEventListener('loadedmetadata',ok,{once:true}); vid.addEventListener('error',ok,{once:true}); vid.load(); });
+      vid.src=WORKER+url;
+      await new Promise((ok)=>{ const klaar=()=>{ clearTimeout(w); vid.removeEventListener('loadedmetadata',klaar); vid.removeEventListener('error',klaar); ok(); }; const w=setTimeout(klaar,15000); vid.addEventListener('loadedmetadata',klaar); vid.addEventListener('error',klaar); vid.load(); });
+      if(!geldig()) return false;
+      if(vid.error) throw Error('laden');
       if(t>0 && isFinite(t)) vid.currentTime=t;
       if(speelt) vid.play().catch(()=>{});
-    }catch(e){ if(geldig()) info.textContent='De video kon niet worden vernieuwd. Sluit dit venster en open de video opnieuw.'; }
+      laatst=Date.now(); return true;
+    }catch(e){ if(geldig()) info.textContent='De video kon niet worden vernieuwd. Sluit dit venster en open de video opnieuw.'; return false; }
     finally{ bezig=false; }
   };
+  // Na een lange pauze, slaapstand of verlopen koppeling: eerst eenmaal stilletjes vernieuwen voordat er een foutmelding komt.
+  let herstel=false;
+  const herstelOfMeld=async()=>{
+    if(!geldig() || bezig) return;
+    if(!herstel){ herstel=true; if(await vernieuw()) return; }
+    if(geldig()) info.textContent='De video kan nu niet worden afgespeeld. Controleer je sessie of probeer het later opnieuw.';
+  };
+  const zichtbaar=()=>{ if(!document.hidden && geldig() && Date.now()-laatst>20*60*1000) vernieuw(); };
+  document.addEventListener('visibilitychange',zichtbaar);
   dicht.onclick=sluit;
   vol.onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else if(vid.requestFullscreen) vid.requestFullscreen().catch(()=>{}); else if(venster.requestFullscreen) venster.requestFullscreen().catch(()=>{}); };
-  vid.addEventListener('error',()=>{ if(geldig() && !bezig) info.textContent='De video kan nu niet worden afgespeeld. Controleer je sessie of probeer het later opnieuw.'; });
+  vid.addEventListener('error',herstelOfMeld);
   vid.addEventListener('ended',()=>{ if(geldig()) info.textContent='Einde van de video. Je kunt nu verder met de tests.'; });
-  vid.addEventListener('playing',()=>{ if(geldig()) info.textContent='Je kunt spoelen en volledig scherm gebruiken. Escape sluit dit venster.'; });
+  vid.addEventListener('playing',()=>{ herstel=false; if(geldig()) info.textContent='Je kunt spoelen en volledig scherm gebruiken. Escape sluit dit venster.'; });
   document.body.appendChild(venster);
   venster.showModal();
   const controle=setInterval(()=>{if(!geldig()) sluit();},400);
   window.addEventListener('pagehide',sluit);
   venster.onclose=()=>{
-    stop.abort(); clearInterval(controle); clearInterval(timer); window.removeEventListener('pagehide',sluit);
+    stop.abort(); clearInterval(controle); clearInterval(timer); window.removeEventListener('pagehide',sluit); document.removeEventListener('visibilitychange',zichtbaar);
     if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
     try{ vid.pause(); }catch(e){}
     vid.removeAttribute('src'); try{ vid.load(); }catch(e){}
@@ -2019,7 +2033,7 @@ async function wrPresentatieVideo(knop){
   };
   try{
     const url=await haalKoppeling(); if(!geldig()) return;
-    vid.src=WORKER+url; vid.hidden=false; info.textContent='Druk op afspelen. Je kunt spoelen en volledig scherm gebruiken.';
+    vid.src=WORKER+url; laatst=Date.now(); vid.hidden=false; info.textContent='Druk op afspelen. Je kunt spoelen en volledig scherm gebruiken.';
     timer=setInterval(vernieuw,20*60*1000);
   }catch(e){ if(geldig()) info.textContent=(e && e.message==='niet-beschikbaar')?'De video staat nog niet klaar in deze omgeving.':'De video is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.'; }
 }
