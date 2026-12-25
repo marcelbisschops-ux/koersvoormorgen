@@ -999,10 +999,11 @@ window.finDealvoorstelHint = function (doelEl) {
 function finEqHintHtml(d) {
   var b = d && d.equity_bridge;
   if (!b || !b.aantal_goedgekeurd) return '<br><span style="color:var(--red)">Geen goedgekeurde equity bridge: netto schuld, debt-like posten en werkkapitaalcorrectie hieronder zijn handmatige aannames. Keur de equity bridge goed in de fase Financieel.</span>';
-  var wc = b.werkkapitaal_correctie === null ? 0 : -b.werkkapitaal_correctie; // dealvoorstelveld: + verlaagt de opbrengst
+  var onvolledig = b.werkkapitaal_correctie == null || (b.ontbreekt && b.ontbreekt.length > 0);
+  var wc = onvolledig ? 0 : -b.werkkapitaal_correctie; // dealvoorstelveld: + verlaagt de opbrengst
   return '<br>Goedgekeurde equity bridge: netto schuld <strong>' + finGeld(b.netto_schuld) + '</strong>, debt-like ' + finGeld(b.debt_like) + ', werkkapitaalcorrectie ' + (b.werkkapitaal_correctie === null ? 'niet compleet' : finGeld(b.werkkapitaal_correctie))
-    + (b.ontbreekt && b.ontbreekt.length ? ' <span style="color:var(--red)">(onvolledig)</span>' : '')
-    + ' <button type="button" class="btn-ghost btn-sm" style="font-size:11px" data-ns="' + Math.round(b.netto_schuld) + '" data-dl="' + Math.round(b.debt_like) + '" data-wc="' + Math.round(wc) + '" onclick="finEqNeemOver(this)">Overnemen in het dealvoorstel</button>';
+    + (onvolledig ? ' <span style="color:var(--red)">(onvolledig: leg eerst de ontbrekende posten vast in de fase Financieel; daarna kun je de bridge overnemen)</span>'
+      : ' <button type="button" class="btn-ghost btn-sm" style="font-size:11px" data-ns="' + Math.round(b.netto_schuld) + '" data-dl="' + Math.round(b.debt_like) + '" data-wc="' + Math.round(wc) + '" onclick="finEqNeemOver(this)">Overnemen in het dealvoorstel</button>');
 }
 window.finEqNeemOver = function (el) {
   var zet = function (id, v) { var e = document.getElementById(id); if (e) { e.value = v; e.setAttribute('data-bron', 'equitybridge'); e.setAttribute('data-bron-waarde', v); } };
