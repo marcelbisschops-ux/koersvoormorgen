@@ -53,7 +53,7 @@ try {
 
   // ── Miriam: alleen leads, contact, beoordelen, afspraak, overdragen ──
   const m = await inlog(M); await m.locator('[data-testid=leads]').waitFor();
-  ck('Miriam ziet alleen Mijn leads in het menu', JSON.stringify(await m.locator('.wr-nav-knop').allTextContents()) === '["Mijn leads"]' && !(await m.locator('.wr-wissel').isVisible()) && !(await m.getByRole('button', { name: /Huisstijl|Kosten/ }).count()), JSON.stringify(await m.locator('.wr-nav-knop').allTextContents()));
+  ck('Miriam ziet alleen Mijn leads en Mijn acties en agenda in het menu', JSON.stringify(await m.locator('.wr-nav-knop').allTextContents()) === '["Mijn leads","Mijn acties en agenda"]' && !(await m.locator('.wr-wissel').isVisible()) && !(await m.getByRole('button', { name: /Huisstijl|Kosten/ }).count()), JSON.stringify(await m.locator('.wr-nav-knop').allTextContents()));
   const dicht = await m.evaluate(async () => { const uit = {}; for (const p of ['/gebruikers/crm/organisaties', '/gebruikers/crm/opportunities', '/gebruikers/crm/taken', '/mna/werkruimte/overleg', '/mna/werkruimte/cockpit', '/mna/kantoor/medewerkers', '/gebruikers/mna/lijst', '/mna/persoonlijk/opbrengst', '/mna/koopmandaat/lijst']) uit[p] = (await wrApi('GET', p)).status; return uit; });
   ck('alle andere onderdelen weigeren Miriam ook rechtstreeks', Object.values(dicht).every((s) => [401, 403, 404].includes(s)), JSON.stringify(dicht));
   await foto(m, '2-mijn-leads'); await m.locator('[data-testid=leads] .wr-link').click(); const lc = m.getByTestId('lead-contact'); await lc.waitFor();
@@ -85,6 +85,16 @@ try {
   await api('POST', '/gebruikers/crm/leads', { headers: { 'x-gebruiker-token': await e.evaluate(() => G.token) }, body: { naam: 'Synth Mobiel BV', beller_id: M.id, idem: 'mobiel-' + ts, contact: { naam: 'Mo Biel', telefoon: '06 00000000' } } });
   const mob = await inlog(M, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); await mob.locator('[data-testid=leads] .wr-link').click(); await mob.getByTestId('lead-contact').waitFor();
   ck('mobiel: geen horizontale scroll van de pagina', await mob.evaluate(() => document.documentElement.scrollWidth <= 391), await mob.evaluate(() => document.documentElement.scrollWidth)); await foto(mob, '8-mobiel');
+  // ── LEAD-1 grensproeven (besluit Marcel 25-12): alleen eigen acties binnen eigen rol en kantoor ──
+  const B2 = await mk('Synth Beller Twee', 'b2'); sql(`UPDATE bf_gebruikers SET kantoor_id='${K}', kantoor_rol='lid', crm_toegang='leads' WHERE id='${B2.id}'`);
+  const X = await mk('Synth Ander Kantoor', 'x'); sql(`UPDATE bf_gebruikers SET crm_toegang='leads' WHERE id='${X.id}'`);
+  const L1 = sql(`SELECT l.id, l.organisatie_id o FROM crm_leads l JOIN crm_organisaties g ON g.id=l.organisatie_id WHERE l.kantoor_id='${K}' AND g.naam='Synth Mobiel BV'`)[0];
+  sql(`INSERT INTO crm_activiteiten (id,kantoor_id,organisatie_id,type,tekst,taak_status,eigenaar_id,lead_id,gebruiker_id,created_at,updated_at) VALUES ('grens-${ts}','${K}','${L1.o}','taak','Synth grenstaak','open','${M.id}','${L1.id}','${M.id}',${Date.now()},${Date.now()})`);
+  const taken = async (u) => { const ip = await nieuwePagina(); await ip.goto(FE + '/adv.html?worker=' + encodeURIComponent(STAGING)); await ip.fill('#l-e', u.email); await ip.fill('#l-w', WW); await ip.click('#l-btn'); await ip.locator('.wr-nav').waitFor(); const t = await ip.evaluate(() => G.token); const h = { headers: { 'x-gebruiker-token': t } }; const r = await api('GET', '/gebruikers/crm/leads/taken', h); const d = await api('GET', '/gebruikers/crm/leads/' + L1.id, h); await ip.context().close(); return { s: r.status, heeft: JSON.stringify(r.json || {}).includes('Synth grenstaak'), det: d.status }; };
+  const eigen = await taken(M), tweede = await taken(B2), ander = await taken(X);
+  ck('LEAD-1 beller ziet de eigen actie', eigen.s === 200 && eigen.heeft, JSON.stringify(eigen));
+  ck('LEAD-1 andere beller van hetzelfde kantoor ziet haar niet en kan de lead niet openen', !tweede.heeft && [401, 403, 404].includes(tweede.det), JSON.stringify(tweede));
+  ck('LEAD-1 beller van een ander kantoor ziet haar niet en kan de lead niet openen', !ander.heeft && [401, 403, 404].includes(ander.det), JSON.stringify(ander));
   // ── Uitloggen wist de gegevens ──
   await mob.evaluate(() => doLogout()); ck('na uitloggen geen leadgegevens in het geheugen', await mob.evaluate(() => LD.data === null && LD.det === null));
   ck('geen verzoek buiten de lokale omgeving', extern.length === 0, extern.join(', ')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
