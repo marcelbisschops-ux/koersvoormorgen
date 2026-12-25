@@ -205,7 +205,9 @@
     if (!t.gereed) return '<h3>' + esc(t.id + ' ' + t.titel) + '</h3>' + badge('niet_gereed') + '<p>' + esc(t.niet_gereed) + '</p>';
     var r = resultaat(t.id), vu = TC.vuil[t.id] || {}, tekst = function (k) { return esc(vu[k] !== undefined ? vu[k] : r[k]); }, bev = TC.data.bevindingen.filter(function (b) { return b.test_id === t.id; });
     var blok = function (k, v) { return v ? '<p class="tc-blok"><b>' + k + '</b>' + esc(v) + '</p>' : ''; };
+    var oud = r.softwareversie && TC.data.versie && r.softwareversie !== TC.data.versie && ['geslaagd', 'mislukt', 'geblokkeerd'].indexOf(r.status) >= 0;
     return '<h3>' + esc(t.id + ' ' + t.titel) + '</h3><p>' + badge(r.status) + ' <span class="tc-klein">Rol: ' + esc(t.rol) + (t.verplicht ? ' · nodig voor ingebruikname' : '') + '</span></p>'
+      + (oud ? '<p class="tc-blok"><b>Let op</b>Dit resultaat is op een eerdere versie vastgelegd (' + esc(r.softwareversie.slice(0, 12)) + '); nu staat versie ' + esc(TC.data.versie.slice(0, 12)) + ' in de testomgeving. Een hertest kan nodig zijn.</p>' : '')
       + blok('Doel', t.doel) + blok('Beginsituatie', t.begin) + blok('Testgegevens', t.gegevens)
       + (!MNA && t.scherm ? '<p><button type="button" class="tc-knop tc-vol" data-tc="ga">' + (t.scherm.plek === 'adv' ? 'Ga naar het scherm' : 'Ga naar je trajecten') + '</button></p>' : '')
       + '<b class="tc-kop">Stappen</b><ol class="tc-stappen">' + t.stappen.map(function (s, i) { return '<li><label><input type="checkbox" id="tc-s' + i + '" data-stap="' + i + '"' + (r.stappen.indexOf(i) >= 0 ? ' checked' : '') + '> <span>' + esc(s) + '</span></label></li>'; }).join('') + '</ol>'

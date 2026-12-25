@@ -117,3 +117,50 @@ test('tester: opdracht, voortgang, hulp, melding met afbeelding, hertest; beheer
   await page.setViewportSize({ width: 1280, height: 800 }); await page.locator('[data-tc=sluit]').click(); await page.getByRole('button', { name: 'Uitloggen' }).click(); await expect(page.locator('#tc-dok')).toHaveCount(0, { timeout: 5000 });
   expect(await page.evaluate(() => localStorage.getItem('kvm_testcentrum'))).toBeNull(); expect(f).toEqual([]);
 });
+
+// W01 (25-12-2026): pakketeisen VRIJ-6 en TC-8. Een melding zonder testnummer is in beheer zichtbaar als vrij testen; een resultaat dat op een
+// eerdere softwareversie is vastgelegd toont dat een hertest nodig kan zijn (tester en beheer).
+test('vrij testen gemarkeerd; eerder geteste versie wijst op mogelijke hertest', async ({ page }, info) => {
+  test.setTimeout(90000);
+  const o = await omgeving(), f = []; await o.beheer('/toewijzen', { programma: 'maes-acceptatie', gebruiker_id: 'G1' });
+  const tw = o.db.prepare('SELECT id FROM test_toewijzing').get().id;
+  o.db.prepare("INSERT INTO test_resultaat (id,toewijzing_id,test_id,status,stappen_json,notitie,werkelijk,softwareversie,updated_at,rev) VALUES ('TRX',?,'B1','geslaagd','[0,1]','','','oude-versie-1',1,1)").run(tw);
+  // Een melding mét testnummer (SQL, alleen als negatieve controle) en een echte vrije melding via het scherm.
+  o.db.prepare("INSERT INTO test_bevinding (id,volgnr,toewijzing_id,programma,gebruiker_id,kantoor_id,test_id,soort,status,titel,toelichting,scherm,rol,softwareversie,omgeving,idem,created_at,updated_at,rev) VALUES ('TBX',1,?,'maes-acceptatie','G1','K1','B1','functioneel','nieuw','Met testnummer','Hoort bij test B1','Relaties','adviseur','abc123def456','Testomgeving','idemx',1,1,1)").run(tw);
+  await leid(page, o, f); await login(page);
+  await page.locator('.tc-balk [data-tc=meld]').click();
+  await page.selectOption('#tc-soort', 'gebruiksgemak'); await page.fill('#tc-titel', 'Vrij gemeld zonder testnummer'); await page.fill('#tc-toel', 'Vrij getest op dit scherm');
+  await page.locator('.tc-paneel button[type=submit]').click(); await expect(page.locator('.tc-melding')).toContainText('B-0002');
+  const vr = o.db.prepare("SELECT test_id, scherm, created_at FROM test_bevinding WHERE titel='Vrij gemeld zonder testnummer'").get();
+  expect(vr.test_id).toBeNull(); expect(String(vr.scherm).length).toBeGreaterThan(0); expect(vr.created_at).toBeGreaterThan(1000000000000);
+  await page.locator('[data-tc=sluit]').click();
+  await page.locator('.tc-menu').click(); await page.locator('#tc-cockpit [data-open="B1"]').click();
+  await expect(page.locator('.tc-paneel')).toContainText('Een hertest kan nodig zijn');
+  await expect(page.locator('.tc-paneel')).toContainText('oude-versie-');
+  // dezelfde versie: geen melding
+  o.db.prepare("UPDATE test_resultaat SET softwareversie='abc123def456'").run();
+  await login(page); await page.locator('.tc-menu').click(); await page.locator('#tc-cockpit [data-open="B1"]').click();
+  await expect(page.locator('.tc-paneel')).not.toContainText('Een hertest kan nodig zijn');
+  o.db.prepare("UPDATE test_resultaat SET softwareversie='oude-versie-1'").run();
+  const m = await page.context().newPage(); m.on('pageerror', (e) => f.push(String(e)));
+  await m.goto('/marilyn.html?worker=' + W); await m.evaluate(() => { adminKey = 'synth-beheer'; isSuperAdmin = true; activeTab = 'testcentrum'; renderDashboard(); });
+  const tb = m.locator('#tc-beheer'); await expect(tb).toContainText('Synth Tester');
+  const rijen = m.locator('#tcb-bev tbody tr');
+  const vrijRij = rijen.filter({ hasText: 'Vrij gemeld zonder testnummer' }), metRij = rijen.filter({ hasText: 'Met testnummer' });
+  await expect(vrijRij).toContainText('vrij testen'); await expect(vrijRij).toContainText(vr.scherm); const tijd = (await vrijRij.locator('td').last().innerText()).trim(); expect(tijd.length).toBeGreaterThan(3); expect(tijd).not.toContain('1970');
+  await expect(metRij).not.toContainText('vrij testen'); await expect(metRij).toContainText('Relaties');
+  await metRij.locator('[data-bev]').click(); await expect(tb).not.toContainText('Vrij testen (zonder testnummer)'); await expect(tb).toContainText('B1');
+  await m.locator('[data-a=terug]').click();
+  await vrijRij.locator('[data-bev]').click(); await expect(tb).toContainText('Vrij testen (zonder testnummer)');
+  await m.locator('[data-a=terug]').click(); await m.locator('[data-tester]').first().click();
+  await expect(tb).toContainText('oude-versie-'); await expect(tb).toContainText('Getest op een eerdere versie; een hertest kan nodig zijn');
+  // gelijke versie en open resultaat: geen hertestmelding in beheer
+  o.db.prepare("UPDATE test_resultaat SET softwareversie='abc123def456'").run(); await m.reload(); await m.evaluate(() => { adminKey = 'synth-beheer'; isSuperAdmin = true; activeTab = 'testcentrum'; renderDashboard(); });
+  await m.locator('[data-tester]').first().click(); await expect(tb).not.toContainText('hertest kan nodig');
+  o.db.prepare("UPDATE test_resultaat SET softwareversie='oude-versie-1', status='open'").run(); await m.reload(); await m.evaluate(() => { adminKey = 'synth-beheer'; isSuperAdmin = true; activeTab = 'testcentrum'; renderDashboard(); });
+  await m.locator('[data-tester]').first().click(); await expect(tb).not.toContainText('hertest kan nodig');
+  o.db.prepare("UPDATE test_resultaat SET status='geslaagd'").run(); await m.reload(); await m.evaluate(() => { adminKey = 'synth-beheer'; isSuperAdmin = true; activeTab = 'testcentrum'; renderDashboard(); });
+  await m.locator('[data-tester]').first().click();
+  await m.screenshot({ path: info.outputPath('beheer-versie.png'), fullPage: true });
+  expect(f).toEqual([]);
+});
