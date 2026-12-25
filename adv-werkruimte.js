@@ -1999,7 +1999,7 @@ async function wrPresentatieVideo(knop){
       vid.src=WORKER+url;
       await new Promise((ok)=>{ const klaar=()=>{ clearTimeout(w); vid.removeEventListener('loadedmetadata',klaar); vid.removeEventListener('error',klaar); ok(); }; const w=setTimeout(klaar,15000); vid.addEventListener('loadedmetadata',klaar); vid.addEventListener('error',klaar); vid.load(); });
       if(!geldig()) return false;
-      if(vid.error) throw Error('laden');
+      if(vid.error || vid.readyState<1) throw Error('laden');
       if(t>0 && isFinite(t)) vid.currentTime=t;
       if(speelt) vid.play().catch(()=>{});
       laatst=Date.now(); return true;
