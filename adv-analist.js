@@ -1,11 +1,11 @@
 // adv-analist.js — V104 (GO Marcel 25-12-2026): beperkte dossiergebonden analistentoegang in de bestaande werkruimte.
 // De server bepaalt de rechten (worker/88-analist.js). Dit scherm toont alleen wat de server geeft en krijgt van
 // toegewezen dossiers nooit een dossiernummer of code.
-var AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {} };
+var AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {}, im: {} };
 var AN_EIGENAAR = null;
 
 function anSchoon() {
-  if (AN_EIGENAAR !== G.token) { AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {} }; AN_EIGENAAR = G.token; }
+  if (AN_EIGENAAR !== G.token) { AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {}, im: {} }; AN_EIGENAAR = G.token; }
 }
 function anToon() {
   anSchoon();
@@ -114,6 +114,39 @@ function anInzage(toegangId) {
   }).join('') || '<div class="wr-leeg">Nog geen documenten.</div>';
   return '<div data-testid="an-inzage"><h3>Intake</h3>' + velden + '<h3>Documenten</h3>' + docs + '</div>';
 }
+// Verstrekken van een vastgesteld informatiememorandum (correctie Marcel 25-12). De server kiest ontvanger en voorwaarden.
+function anIm(toegangId) {
+  if (AN.im[toegangId]) { delete AN.im[toegangId]; anTeken(); return; }
+  anLaadIm(toegangId);
+}
+function anLaadIm(toegangId) {
+  var tok = G.token;
+  AN.im[toegangId] = { laden: true };
+  anTeken();
+  wrApi('GET', '/mna/analist/im?toegang_id=' + encodeURIComponent(toegangId)).then(function (r) {
+    if (!wrZelfdeSessie(tok) || VIEW !== 'wr-analist' || !AN.im[toegangId]) return;
+    AN.im[toegangId] = r.status === 200 ? r.json : { fout: r.json.error || 'Kon niet worden geladen.' };
+    anTeken();
+  });
+}
+function anVerstrek(ev, toegangId, kandidaatId) {
+  ev.preventDefault();
+  if (!ev.target.bevestigd.checked) { anMeld('fout', 'Vink eerst de bevestiging aan.'); anTeken(); return false; }
+  anDoe('/mna/analist/im/verstrekken', { toegang_id: toegangId, kandidaat_id: kandidaatId, bevestigd: true }, 'Verstrekking vastgelegd. De adviseur ziet haar in het verstrekregister, met de status van de verzending.', function () { delete AN.im[toegangId]; });
+  return false;
+}
+function anImBlok(toegangId) {
+  var d = AN.im[toegangId];
+  if (!d) return '';
+  if (d.laden) return '<div class="wr-leeg">Laden…</div>';
+  if (d.fout) return '<div class="wr-leeg">' + wrEsc(d.fout) + '</div>';
+  if (!d.im.gereed) return '<div class="wr-leeg" data-testid="an-im">' + wrEsc(d.im.reden) + ' Vaststellen doet de adviseur.</div>';
+  return '<div data-testid="an-im"><div class="wr-sub">Vastgestelde versie ' + wrEsc(d.im.versie) + '. Alleen contactpersonen met een vastgelegde NDA staan hieronder.</div>'
+    + ((d.ontvangers || []).map(function (o) {
+      return '<form class="wr-form" onsubmit="return anVerstrek(event,\'' + wrEsc(toegangId) + '\',\'' + wrEsc(o.kandidaat_id) + '\')"><span>' + wrEsc(o.kandidaat) + ': ' + wrEsc(o.contact) + ' (' + wrEsc(o.email) + ')</span>'
+        + '<label><input type="checkbox" name="bevestigd"> Ik bevestig deze verstrekking</label><button class="btn" type="submit"' + (AN.bezig ? ' disabled' : '') + '>Verstrekken</button></form>';
+    }).join('') || '<div class="wr-leeg">Er is nog geen kandidaat met een vastgelegde NDA.</div>') + '</div>';
+}
 function anMijnBlok() {
   if (AN.mijn === null || AN.acties === null) return '<div class="wr-leeg">Laden…</div>';
   if (AN.mijn === false) return '<div class="wr-leeg">Kon niet worden geladen. Ververs de pagina.</div>';
@@ -125,7 +158,7 @@ function anMijnBlok() {
         + '<button type="button" class="btn-outline"' + (AN.bezig ? ' disabled' : '') + ' onclick="anActieKlaar(\'' + wrEsc(d.toegang_id) + '\',\'' + wrEsc(a.id) + '\',' + Number(a.rev) + ')">Afronden</button></div>';
     }).join('') : '<div class="wr-leeg">Geen open acties op jouw naam.</div>');
     return '<div class="wr-paneel" data-testid="an-dossier"><h2 class="wr-titel" style="font-size:1.05rem">' + wrEsc(d.naam) + '</h2><div class="wr-sub">Adviseur: ' + wrEsc(d.adviseur) + '</div>'
-      + '<p><button type="button" class="btn-outline" onclick="anBekijk(\'' + wrEsc(d.toegang_id) + '\')">' + (AN.inzage[d.toegang_id] ? 'Dossier sluiten' : 'Dossier bekijken') + '</button></p>' + anInzage(d.toegang_id) + lijst
+      + '<p><button type="button" class="btn-outline" onclick="anBekijk(\'' + wrEsc(d.toegang_id) + '\')">' + (AN.inzage[d.toegang_id] ? 'Dossier sluiten' : 'Dossier bekijken') + '</button> <button type="button" class="btn-outline" onclick="anIm(\'' + wrEsc(d.toegang_id) + '\')">' + (AN.im[d.toegang_id] ? 'Verstrekken sluiten' : 'Memorandum verstrekken') + '</button></p>' + anInzage(d.toegang_id) + anImBlok(d.toegang_id) + lijst
       + '<form class="wr-form" onsubmit="return anOverdragen(event,\'' + wrEsc(d.toegang_id) + '\')"><label>Intern overdragen aan de adviseur<input name="titel" maxlength="200" value="' + wrEsc(AN.tekst[d.toegang_id] || '') + '" oninput="AN.tekst[\'' + wrEsc(d.toegang_id) + '\']=this.value"></label>'
       + '<button class="btn" type="submit"' + (AN.bezig ? ' disabled' : '') + '>Overdragen</button></form></div>';
   }).join('');
@@ -133,7 +166,7 @@ function anMijnBlok() {
 function anBeheerBlok() {
   if (!Array.isArray(AN.eigen) || !AN.eigen.length) return '';
   var h = '<div class="wr-paneel" data-testid="an-beheer"><h2 class="wr-titel" style="font-size:1.05rem">Toegang geven aan een medewerker</h2>'
-    + '<div class="wr-sub">Per dossier. De medewerker ziet de eigen acties van dit dossier en kan intern overdragen. Vrijgeven, verzenden, tekenen en financiën horen er niet bij.</div>'
+    + '<div class="wr-sub">Per dossier. De medewerker ziet de eigen acties van dit dossier en kan intern overdragen. Een door jou vastgesteld memorandum kan de medewerker verstrekken aan een contactpersoon met een vastgelegde NDA. Vrijgeven, tekenen en financiën horen er niet bij.</div>'
     + '<div class="wr-form"><label>Dossier<select onchange="anKies(this.value)"><option value="">Kies een dossier</option>' + AN.eigen.map(function (m) {
       return '<option value="' + wrEsc(m.id) + '"' + (m.id === AN.gekozen ? ' selected' : '') + '>' + wrEsc(m.naam) + '</option>';
     }).join('') + '</select></label></div>';
