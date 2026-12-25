@@ -57,9 +57,11 @@ test('akkoordlink: begeleider maakt link, ontvanger geeft akkoord zonder in te l
   await p2.locator('#ak-mail').fill('iemand@anders.test');
   await p2.locator('#ak-ja').check();
   await p2.locator('#ak-knop').click();
+  await p2.locator('#kvm-testondertekening #kvm-tond-simuleren').click(); // KVM-066: testomgeving toont eerst het simulatievenster
   await expect(p2.locator('#ak-m')).toContainText('hoort niet bij deze link', { timeout: 15000 });
   await p2.locator('#ak-mail').fill('ontvanger@synth.test');
   await p2.locator('#ak-knop').click();
+  await p2.locator('#kvm-testondertekening #kvm-tond-simuleren').click(); // KVM-066: testomgeving toont eerst het simulatievenster
   await expect(p2.locator('#ak')).toContainText('Je akkoord is vastgelegd', { timeout: 15000 });
   // 3. Vastgelegd zoals een ingelogde reactie; status afgeleid; tweede gebruik geweigerd.
   const pr = d1("SELECT response, party_role, responded_by FROM tos_party_response WHERE document_id='" + DOC + "'");
