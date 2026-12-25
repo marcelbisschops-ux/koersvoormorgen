@@ -35,8 +35,13 @@ function kbLaad() {
     kbHerteken();
   });
 }
+// Zolang de bestaande kolommenbalansen nog niet binnen zijn (status 'laden', nog geen KB.data) mag er niets worden ingelezen of gewijzigd:
+// de uitkomst kon anders door het late antwoord van het laden worden overschreven en de eerste inlezing leek verloren (FIN-1).
+function kbNogNietKlaar() { return !KB.data || KB.status === 'laden'; }
+function kbWachtMelding() { KB.melding = { soort: 'fout', tekst: 'De kolommenbalansen worden nog geladen. Probeer het over enkele seconden opnieuw; er is niets gewijzigd.' }; kbHerteken(); }
 function kbPost(pad, body, okTekst, naSucces) {
   if (KB.bezig) return;
+  if (kbNogNietKlaar()) { kbWachtMelding(); return; }
   KB.bezig = true; KB.melding = null; kbHerteken();
   body.code = S.code;
   kbAntwoord(fetchMetTimeout(WORKER + '/mna/kolommenbalans/' + pad, { method: 'POST', headers: kbHeaders(), body: JSON.stringify(body) }, 60000)).then(function (x) {
@@ -53,6 +58,7 @@ function kbPost(pad, body, okTekst, naSucces) {
 window.kbUpload = function () {
   var inp = ge('kb-bestand'), jr = ge('kb-jaar');
   var bestand = inp && inp.files && inp.files[0], jaar = jr ? parseInt(jr.value, 10) : NaN;
+  if (kbNogNietKlaar()) { kbWachtMelding(); return; }
   if (isFinite(jaar)) KB.jaar = jaar;
   if (!bestand) { KB.melding = { soort: 'fout', tekst: 'Kies eerst een bestand (CSV of XLSX).' }; kbHerteken(); return; }
   if (!isFinite(jaar)) { KB.melding = { soort: 'fout', tekst: 'Kies het boekjaar.' }; kbHerteken(); return; }
@@ -72,6 +78,7 @@ window.kbVerwijder = function (jaar) { var j = (KB.data.jaren || []).filter(func
 // Het boekjaar is een voorstel uit de bestandsnaam; zonder eenduidig voorstel kiest de gebruiker het zelf.
 window.kbKiesKandidaatJaar = function (docId, v) { var j = parseInt(v, 10); KB.kj[docId] = isFinite(j) ? j : null; };
 window.kbUitDocument = function (docId) {
+  if (kbNogNietKlaar()) { kbWachtMelding(); return; }
   var k = ((KB.data && KB.data.kandidaten) || []).filter(function (x) { return x.doc_id === docId; })[0];
   if (!k) return;
   var jaar = KB.kj[docId] !== undefined ? KB.kj[docId] : k.jaar_voorstel;
