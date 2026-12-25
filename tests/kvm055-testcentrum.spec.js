@@ -49,6 +49,8 @@ test('tester: opdracht, voortgang, hulp, melding met afbeelding, hertest; beheer
   test.setTimeout(90000);
   const o = await omgeving(), f = []; await o.beheer('/toewijzen', { programma: 'maes-acceptatie', gebruiker_id: 'G1' });
   await leid(page, o, f); await login(page);
+  // V106: een toegewezen tester landt na het inloggen direct in het Testcentrum (Start hier); het menu blijft bereikbaar.
+  await expect(page.locator('#tc-start-t')).toBeVisible({ timeout: 8000 });
   await page.locator('.tc-menu').click();
   const c = page.locator('#tc-cockpit');
   await expect(c).toContainText('Testomgeving: gebruik uitsluitend verzonnen gegevens'); await expect(c).toContainText('0 van'); await expect(c).toContainText('NOT READY');
