@@ -63,7 +63,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #c49a4a;outline-offse
       knop.disabled = true;
       // KVM-066: in de testomgeving (backend niet productie) eerst het eigen venster; Annuleren legt niets vast. Productie: direct door.
       (window.KVM_TESTONDERTEKENEN ? window.KVM_TESTONDERTEKENEN.vraag() : Promise.resolve(true)).then(function (door) {
-        if (!door) { knop.disabled = false; return null; }
+        if (!door) { knop.disabled = false; knop.focus(); return null; }
         return api('/mna/akkoordlink/bevestig', { token: t, email: document.getElementById('ak-mail').value, bevestiging: true }).then(function (x) {
           if (x.s === 200) { el.innerHTML = '<h1>Bedankt</h1><div class="ak-melding ak-ok" role="status">Je akkoord is vastgelegd. Je adviseur ziet dit direct in het dossier.</div>'; return; }
           knop.disabled = false; m.className = 'ak-melding ak-fout'; m.textContent = x.j.error || 'Dat lukte niet. Probeer het opnieuw.';

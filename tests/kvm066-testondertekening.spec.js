@@ -78,3 +78,15 @@ test('venster is een no-op zonder omgevingsobject of met isProductie ontbrekend 
   });
   expect(r).toEqual({ undef: false, nul: false, prod: false, prodVraag: true, test: true });
 });
+
+test('tweede gelijktijdige aanroep legt niets vast', async ({ page }) => {
+  await page.goto('/akkoord.html');
+  const r = await page.evaluate(async () => {
+    window.KVM_OMGEVING = { isProductie: false };
+    const eerste = KVM_TESTONDERTEKENEN.vraag();
+    const tweede = await KVM_TESTONDERTEKENEN.vraag();
+    document.getElementById('kvm-tond-simuleren').click();
+    return { tweede, eerste: await eerste };
+  });
+  expect(r).toEqual({ tweede: false, eerste: true });
+});

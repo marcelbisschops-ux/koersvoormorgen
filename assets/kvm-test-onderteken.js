@@ -11,7 +11,7 @@
   var open = null;
   function vraag() {
     if (!actief()) return Promise.resolve(true);
-    if (open) return open; // één venster tegelijk; een tweede aanroep deelt de uitkomst
+    if (open) return Promise.resolve(false); // één venster tegelijk; een tweede gelijktijdige aanroep legt niets vast (fail-closed)
     open = new Promise(function (klaar) {
       var d = w.document, vorigeFocus = d.activeElement;
       var ov = d.createElement('div');
@@ -33,24 +33,24 @@
       rij.appendChild(ann); rij.appendChild(ok);
       dlg.appendChild(h); dlg.appendChild(t); dlg.appendChild(rij); ov.appendChild(dlg); d.body.appendChild(ov);
       function sluit(uitkomst) {
-        d.removeEventListener('keydown', toets, true);
+        w.removeEventListener('keydown', toets, true);
         if (ov.parentNode) ov.parentNode.removeChild(ov);
         open = null;
         try { if (vorigeFocus && vorigeFocus.focus) vorigeFocus.focus(); } catch (e) {}
         klaar(uitkomst);
       }
       function toets(e) {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sluit(false); return; }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); sluit(false); return; }
         if (e.key === 'Tab') { // focus blijft in het venster
           var knoppen = [ann, ok], i = knoppen.indexOf(d.activeElement);
-          e.preventDefault();
+          e.preventDefault(); e.stopImmediatePropagation();
           knoppen[(i + (e.shiftKey ? -1 : 1) + 2) % 2].focus();
         }
       }
       ann.addEventListener('click', function (e) { e.stopPropagation(); sluit(false); });
       ok.addEventListener('click', function (e) { e.stopPropagation(); sluit(true); });
-      ov.addEventListener('mousedown', function (e) { if (e.target === ov) sluit(false); });
-      d.addEventListener('keydown', toets, true);
+      ov.addEventListener('mousedown', function (e) { e.stopPropagation(); if (e.target === ov) sluit(false); });
+      w.addEventListener('keydown', toets, true);
       ann.focus(); // veilige standaard: niets vastleggen
     });
     return open;
