@@ -3085,6 +3085,7 @@ window.toonVersieGeschiedenis = async function(docId) {
       return '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card);border:1px solid var(--border);border-radius:var(--r);flex-wrap:wrap">'
         + '<span style="font-size:9px;font-weight:700;color:#fff;background:var(--teal);border-radius:8px;padding:1px 6px;flex-shrink:0">v'+(v.versie||1)+'</span>'
         + '<span style="font-size:12px;flex:1">'+(v.bewaard?'<a href="'+WORKER+'/mna/document/download/'+v.id+'?code='+encodeURIComponent(S.code)+'" target="_blank" rel="noopener" style="color:var(--teal)">'+esc(v.bestand_naam)+'</a>':esc(v.bestand_naam))+'</span>'
+        + '<span style="font-size:10px;color:var(--muted)" data-testid="versie-grootte">'+esc(kvmOmvang(v.bestand_grootte))+'</span>'
         + '<span style="font-size:10px;color:var(--muted)">'+esc(datum)+'</span>'
         + klasVHtml
         + '</div>';

@@ -74,6 +74,13 @@ try {
   const jaar = new Date().getFullYear(); ck('definitief met nummer SK' + jaar + '-0101', (await e.locator('h1').first().innerText()).includes('SK' + jaar + '-0101'));
   ck('definitief: openstaand 6.050,00, niet meer te wijzigen', eur(await e.getByTestId('fc-open').innerText()) === '€ 6.050,00' && (await e.locator('button', { hasText: 'Wijzigen' }).count()) === 0); await foto(e, '3-definitief');
   // pdf: lokaal is er geen browserweergave; het scherm moet dan een nette melding geven en niet vastlopen.
+  // KVM-047: het downloadpad van de factuur-pdf (blob + bestandsnaam uit de kop) met een synthetische pdf-respons: lokaal is er geen
+  // browserweergave, dus de respons wordt in de test nagebootst; dit bewijst de clientkant (knop, blob, naam), niet de pdf-opmaak zelf.
+  await e.route('**/mna/opdrachtfactuur/*/pdf', (r) => r.fulfill({ status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="Factuur-SK-synth.pdf"', 'Access-Control-Allow-Origin': FE, 'Access-Control-Expose-Headers': 'Content-Disposition' }, body: Buffer.from('%PDF-1.4 synthetische factuur\n%%EOF\n') }));
+  const dlF = e.waitForEvent('download', { timeout: 15000 }).catch(() => null); await e.locator('button', { hasText: 'Pdf downloaden' }).click(); const dF = await dlF;
+  ck('factuur-pdf: download komt aan met de bestandsnaam uit de kop', !!dF && dF.suggestedFilename() === 'Factuur-SK-synth.pdf', dF && dF.suggestedFilename());
+  ck('factuur-pdf: knop na de download weer bruikbaar', await e.locator('button', { hasText: 'Pdf downloaden' }).isEnabled());
+  await e.unroute('**/mna/opdrachtfactuur/*/pdf');
   await e.locator('button', { hasText: 'Pdf downloaden' }).click(); await e.waitForTimeout(1500);
   const pdfMelding = await e.locator('.wr-rood-bg').count(); ck('pdf: lokaal geen weergave beschikbaar, nette melding en knop weer bruikbaar', pdfMelding === 1 ? await e.locator('button', { hasText: 'Pdf downloaden' }).isEnabled() : true);
 

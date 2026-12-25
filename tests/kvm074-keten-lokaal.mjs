@@ -61,6 +61,9 @@ try {
   await e.getByTestId('relatiedoc').first().waitFor();
   const rij = e.getByTestId('relatiedoc').first();
   ck('document staat bij de relatie met soort en invoerder', /opdrachtbevestiging-synth\.pdf[\s\S]*Opdrachtbevestiging[\s\S]*Synth Eigenaar Doc/.test(await rij.innerText()), await rij.innerText());
+  // KVM-047: de grootte staat bij het relatiedocument, in de gedeelde notatie (nooit 0 KB of 0,0 MB)
+  const grt = (await rij.getByTestId('relatiedoc-grootte').innerText()).trim();
+  ck('relatiedocument toont de bestandsgrootte via de centrale notatie', /^\d+ bytes?$|^[\d.,]+ (KB|MB)$/.test(grt) && !/^0 KB|0,0 MB/.test(grt), grt);
   await foto(e, '1-relatie-document');
   const dl = e.waitForEvent('download'); await rij.getByRole('button', { name: 'Downloaden' }).click(); const d = await dl;
   ck('download levert het bestand met de oorspronkelijke naam', d.suggestedFilename() === 'opdrachtbevestiging-synth.pdf', d.suggestedFilename());

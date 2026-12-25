@@ -33,5 +33,7 @@ check('Marilyn bijlagenlijst gebruikt kvmOmvangM, geen eigen KB-afronding (0KB-f
 check('één definitie van kvmOmvang: alleen in assets/kvm-omvang.js, niet meer in mna/02', /function kvmOmvang\(/.test(asset) && !/function kvmOmvang\(/.test(s02) && !/function kvmOmvang\(/.test(mar));
 for (const h of ['mna.html', 'adv.html', 'marilyn.html']) check(h + ' laadt assets/kvm-omvang.js (vóór de modules)', rd(h).indexOf('/assets/kvm-omvang.js') > 0 && rd(h).indexOf('/assets/kvm-omvang.js') < rd(h).indexOf('<script', rd(h).indexOf('/assets/kvm-omvang.js') + 10));
 check('adviseursportaal toont de grootte van relatiedocumenten via kvmOmvang', advW.includes("kvmOmvang(d.grootte)") && advW.includes('relatiedoc-grootte'));
+check('adviseursportaal: documentlijst van een traject toont de grootte (kolom Grootte, kvmOmvang)', rd('adv.html').includes('<th>Grootte</th>') && /data-testid="doc-grootte">'\+esc\(kvmOmvang\(doc\.bestand_grootte\)\)/.test(rd('adv.html')));
+check('versiegeschiedenis toont per versie de grootte (kvmOmvang)', /data-testid="versie-grootte">'\+esc\(kvmOmvang\(v\.bestand_grootte\)\)/.test(s02));
 check('marilyn kvmOmvangM delegeert aan kvmOmvang (één notatie)', /function kvmOmvangM\(b\)\{[^\n]*return kvmOmvang\(b\)/.test(mar));
 console.log('✅ KVM-047 documentbediening: ' + ok + ' controles groen');
