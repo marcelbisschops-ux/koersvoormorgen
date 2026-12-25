@@ -1,11 +1,11 @@
 // adv-analist.js — V104 (GO Marcel 25-12-2026): beperkte dossiergebonden analistentoegang in de bestaande werkruimte.
 // De server bepaalt de rechten (worker/88-analist.js). Dit scherm toont alleen wat de server geeft en krijgt van
 // toegewezen dossiers nooit een dossiernummer of code.
-var AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {}, im: {} };
+var AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, docs: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {}, im: {} };
 var AN_EIGENAAR = null;
 
 function anSchoon() {
-  if (AN_EIGENAAR !== G.token) { AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {}, im: {} }; AN_EIGENAAR = G.token; }
+  if (AN_EIGENAAR !== G.token) { AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, docs: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {}, im: {} }; AN_EIGENAAR = G.token; }
 }
 function anToon() {
   anSchoon();
@@ -25,7 +25,7 @@ function anLaad() {
 }
 function anLaadBeheer() {
   var tok = G.token, id = AN.gekozen;
-  AN.beheer = null;
+  AN.beheer = null; AN.docs = null;
   anTeken();
   if (!id) return;
   wrApi('GET', '/mna/analist/toewijzingen?traject_id=' + encodeURIComponent(id)).then(function (r) {
@@ -33,6 +33,24 @@ function anLaadBeheer() {
     AN.beheer = r.status === 200 ? r.json : { fout: r.json.error || 'Kon niet worden geladen.' };
     anTeken();
   });
+  wrApi('GET', '/mna/analist/documenten?traject_id=' + encodeURIComponent(id)).then(function (r) {
+    if (!wrZelfdeSessie(tok) || VIEW !== 'wr-analist' || AN.gekozen !== id) return;
+    AN.docs = r.status === 200 ? r.json.documenten || [] : false;
+    anTeken();
+  });
+}
+// Documenten voor de medewerker: standaard niets; jij geeft per document vrij en trekt weer in (de server bepaalt wat vrij te geven is).
+function anVrij(docId, vrij) {
+  anDoe('/mna/analist/document-vrij', { traject_id: AN.gekozen, doc_id: docId, vrij: !!vrij }, vrij ? 'Document vrijgegeven voor de medewerker.' : 'Vrijgave ingetrokken.');
+}
+function anDocBlok() {
+  if (AN.docs === null) return '<div class="wr-leeg">Documenten laden…</div>';
+  if (AN.docs === false) return '<div class="wr-leeg">De documenten konden niet worden geladen.</div>';
+  return '<h3>Documenten voor de medewerker</h3><div class="wr-sub">Standaard ziet de medewerker geen documenten. Geef hier per document vrij wat de medewerker mag inzien en downloaden. Een nieuwe versie moet je opnieuw vrijgeven.</div>'
+    + (AN.docs.map(function (x) {
+      return '<div class="wr-regel" data-testid="an-vrijgave"><span>' + wrEsc(x.naam) + ' <span class="wr-sub">' + wrEsc(AN_FASEN[x.fase_id] || x.fase_id) + (x.vrij ? ', vrijgegeven' : '') + '</span></span> '
+        + '<button type="button" class="btn-outline"' + (AN.bezig ? ' disabled' : '') + ' onclick="anVrij(\'' + wrEsc(x.doc_id) + '\',' + (x.vrij ? 'false' : 'true') + ')">' + (x.vrij ? 'Intrekken' : 'Vrijgeven') + '</button></div>';
+    }).join('') || '<div class="wr-leeg">Er zijn geen documenten die vrijgegeven kunnen worden.</div>');
 }
 function anMeld(soort, tekst) { AN.melding = { soort: soort, tekst: tekst }; }
 // Eén schrijfactie tegelijk; bij een fout blijft de invoer staan.
@@ -111,7 +129,7 @@ function anInzage(toegangId) {
     return '<div class="wr-regel" data-testid="an-document"><span>' + wrEsc(x.naam) + ' <span class="wr-sub">' + wrEsc(AN_FASEN[x.fase_id] || x.fase_id) + '</span></span> '
       + '<button type="button" class="btn-outline" onclick="anDownload(\'' + wrEsc(toegangId) + '\',\'' + wrEsc(x.doc_id) + '\')">Downloaden</button>'
       + (x.analyse ? '<details><summary>Documentanalyse</summary><div style="white-space:pre-wrap">' + wrEsc(x.analyse) + '</div></details>' : '') + '</div>';
-  }).join('') || '<div class="wr-leeg">Nog geen documenten.</div>';
+  }).join('') || '<div class="wr-leeg">Nog geen documenten vrijgegeven door de adviseur.</div>';
   return '<div data-testid="an-inzage"><h3>Intake</h3>' + velden + '<h3>Documenten</h3>' + docs + '</div>';
 }
 // Verstrekken van een vastgesteld informatiememorandum (correctie Marcel 25-12). De server kiest ontvanger en voorwaarden.
@@ -182,6 +200,7 @@ function anBeheerBlok() {
       var vrij = (b.leden || []).filter(function (l) { return !(b.toegang || []).some(function (t) { return t.gebruiker_id === l.id; }); });
       h += vrij.length ? '<form class="wr-form" onsubmit="return anGeef(event)"><label>Medewerker<select name="gebruiker"><option value="">Kies een medewerker</option>' + vrij.map(function (l) { return '<option value="' + wrEsc(l.id) + '">' + wrEsc(l.naam) + '</option>'; }).join('')
         + '</select></label><button class="btn" type="submit"' + (AN.bezig ? ' disabled' : '') + '>Toegang geven</button></form>' : '<div class="wr-sub">Geen andere medewerkers om toe te voegen.</div>';
+      h += anDocBlok();
     }
   }
   return h + '</div>';
