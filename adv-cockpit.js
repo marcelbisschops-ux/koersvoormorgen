@@ -70,7 +70,7 @@ function ckTeken() {
   }).join('') : ckLeeg('Nog geen kandidaten bij je mandaten.'));
 
   // 3. Eerstvolgende acties en afspraken: mandaatacties (te laat eerst) en open taken uit gesprekken.
-  var acties = (d.acties || []).map(function (a) { return { titel: a.titel, sub: a.naam, deadline: a.deadline, klik: "wrNaarOverleg('" + wrEsc(a.traject_id) + "')" }; })
+  var acties = (d.acties || []).map(function (a) { return { titel: a.titel, sub: a.naam, deadline: a.deadline, klik: a.toegang_id ? "wrToon('analist')" : "wrNaarOverleg('" + wrEsc(a.traject_id) + "')" }; })
     // ZA-DELEN: in de cockpit alleen acties op jouw naam (niet de door jou toegewezen of door collega's gedeelde).
     .concat((d.taken || []).filter(function (t) { return t.van_mij !== false; }).map(function (t) { return { titel: t.titel, sub: t.organisatie_naam || 'Eigen actie', deadline: t.deadline, klik: "wrToon('macties')" }; }))
     .sort(function (a, b) { return (a.deadline || '9999') < (b.deadline || '9999') ? -1 : 1; });
@@ -227,7 +227,7 @@ function ckTekenActies() {
   var d = CK.data, vandaag = wrVandaagIso(), inhoud;
   if (!d) inhoud = '<div class="wr-leeg">Laden…</div>';
   else {
-    var l = (d.acties || []).map(function (a) { return { titel: a.titel, waar: a.naam, deadline: a.deadline, bron: 'Traject', prio: '', klik: "wrNaarOverleg('" + wrEsc(a.traject_id) + "')" }; })
+    var l = (d.acties || []).map(function (a) { return { titel: a.titel, waar: a.naam, deadline: a.deadline, bron: 'Traject', prio: '', klik: a.toegang_id ? "wrToon('analist')" : "wrNaarOverleg('" + wrEsc(a.traject_id) + "')" }; })
       .concat((d.taken || []).filter(function (t) { return CKA.afgerond || t.status !== 'klaar'; }).map(function (t) {
         var bron = t.bewerkbaar === false ? 'Gedeeld door ' + (t.houder_naam || 'collega') : t.door_mij_toegewezen ? 'Bij ' + (t.houder_naam || 'collega') : (t.zelfstandig ? 'Eigen actie' : 'Relatie');
         return { id: t.id, taak: t, titel: t.titel, waar: t.organisatie_naam || '', deadline: t.deadline, klaar: t.status === 'klaar', alleenLezen: t.bewerkbaar === false,

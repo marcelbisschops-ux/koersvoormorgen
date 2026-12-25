@@ -46,10 +46,10 @@ var WR_MENU = {
   // ACCEPT-019 (adv-persoonlijk.js): persoonlijke onderdelen als eigen menu-items (p-<tab>).
   // ACCEPT-UX-0412 (04-12-2026): persoonlijke navigatie vanuit het dagelijkse werk; notities, script en landkaart ondersteunend,
   // kennisbank alleen in de kantoorwerkruimte.
-  mijn: [[null, [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnleads', 'Mijn leads'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst']]],
+  mijn: [[null, [['dashboard', 'Vandaag'], ['gesprekken', 'Gesprekken'], ['mijnleads', 'Mijn leads'], ['mijnrel', 'Relaties'], ['p-matches', 'Matching'], ['mtrajecten', 'Mijn trajecten'], ['analist', 'Toegewezen dossiers'], ['macties', 'Mijn acties en agenda'], ['p-opbrengst', 'Mijn opbrengst']]],
     ['Hulpmiddelen', [['p-kaart', 'Landkaart'], ['p-notities', 'Notities (privé)'], ['p-script', 'Gespreksscript']]]]
 };
-function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnrel' || actief === 'mijnleads' || actief === 'gesprekken' || actief === 'mtrajecten' || actief === 'macties' || /^p-/.test(actief) ? 'mijn' : 'kantoor'; }
+function wrModusVan(actief) { return actief === 'dashboard' || actief === 'mijnrel' || actief === 'mijnleads' || actief === 'gesprekken' || actief === 'mtrajecten' || actief === 'macties' || actief === 'analist' || /^p-/.test(actief) ? 'mijn' : 'kantoor'; }
 function wrNav(actief) {
   var modus = WR.modus = wrModusVan(actief);
   var knop = function (i) { return '<button type="button" class="wr-nav-knop' + (i[0] === actief ? ' wr-nav-actief' : '') + '"' + (i[0] === actief ? ' aria-current="page"' : '') + ' onclick="wrToon(\'' + i[0] + '\')">' + i[1] + '</button>'; };
@@ -96,6 +96,7 @@ function wrToon(v) {
   if (v === 'macties' && typeof ckTekenActies === 'function') { VIEW = 'wr-macties'; ckTekenActies(); ckLaadActies(); return; }
   if (v === 'gesprekken' && typeof gsToon === 'function') { gsToon(); return; }
   if (/^p-/.test(v) && typeof psToon === 'function') { psToon(v.slice(2)); return; }
+  if (v === 'analist' && typeof anToon === 'function') { anToon(); return; } // V104, adv-analist.js
   VIEW = 'wr-' + v;
   if (v === 'overleg') { wrTekenOverleg(); wrLaadOverleg(); }
   else if (v === 'cockpit') { wrTekenCockpit(); wrLaadCockpit(); }
