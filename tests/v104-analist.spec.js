@@ -114,7 +114,7 @@ test.describe('V104 analistentoegang op het scherm', () => {
     expect([reg[0].ontvanger_email, reg[0].door]).toEqual(['koper-' + ts + '@v104.invalid', 'Synth Analist (analist)']);
     // Eigen adres of eigen voorwaarden meesturen heeft geen effect; dezelfde versie gaat niet twee keer.
     const nog = await api('POST', '/mna/analist/im/verstrekken', { headers: AH, body: { toegang_id: tg, kandidaat_id: 'v104k' + ts, bevestigd: true, ontvanger_email: 'x@elders.invalid', voorwaarden: { domein: false } } });
-    expect([nog.status, nog.json.code]).toEqual([409, 'AL_VERSTREKT']);
+    expect([nog.status, nog.json.code, nog.json.id]).toEqual([409, 'AL_VERSTREKT', undefined]);
     await dossier.locator('input[name=titel]').fill('Synth analyse staat klaar');
     await dossier.getByRole('button', { name: 'Overdragen' }).click();
     await expect(an.getByText('Overgedragen aan de adviseur.')).toBeVisible({ timeout: 20000 });
