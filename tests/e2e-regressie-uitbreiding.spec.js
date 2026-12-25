@@ -129,10 +129,12 @@ test('1. Verkoper tekent NDA via cover-scherm — status + D1 geverifieerd', asy
       else { await d.dismiss(); }
     });
     await page.locator('#nda-teken-btn').click();
+    // KVM-066: in de testomgeving vervangt het eigen simulatievenster de browser-confirm.
+    await page.locator('#kvm-testondertekening #kvm-tond-simuleren').click({ timeout: 10000 }).then(() => { confirmGezien = true; });
     await page.waitForTimeout(1000);
 
     expect(promptGezien, 'naam-prompt verscheen').toBe(true);
-    expect(confirmGezien, 'akkoord-confirm verscheen').toBe(true);
+    expect(confirmGezien, 'akkoord-bevestiging (simulatievenster) verscheen').toBe(true);
     await expect(page.getByText('Getekend door E2E Test Verkoper')).toBeVisible({ timeout: 10000 });
 
     // /mna/teken voegt een rolsuffix toe (bv. "(verkoper)") aan de opgeslagen naam — bevestigd
