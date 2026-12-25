@@ -35,7 +35,7 @@ try {
   const dJr = await up('financieel', 'jaarrekening-2025-synth.txt', 'Synthetische jaarrekening 2025. Omzet 1.250.000.');
   const jrId = dJr.json.doc_id || dJr.json.id;
   ck('adviseur importeert een financieel bewijsstuk (zonder AI)', dJr.status === 200 && !!jrId, dJr.status + ' ' + dJr.tekst);
-  const vf = await api('POST', '/mna/financieel/verifieer/' + T, { tussen: T, body: { fase_id: 'financieel', veld_label: 'Omzet laatste boekjaar', document_id: jrId } });
+  const vf = await api('POST', '/mna/financieel/verifieer/' + T, { tussen: T, body: { fase_id: 'financieel', veld_label: 'Omzet laatste boekjaar', document_id: jrId, bevestigde_waarde: '1250000' } });
   ck('adviseur verifieert op eigen naam met bewijsstuk', vf.status === 200 && vf.json.status === 'geverifieerd', vf.status + ' ' + vf.tekst);
   const hk = await api('GET', '/mna/financieel/herkomst/' + T + '?fase=financieel', { tussen: T });
   const veld = (hk.json.velden || []).find((x) => x.veld_label === 'Omzet laatste boekjaar') || (hk.json.velden && hk.json.velden['Omzet laatste boekjaar']);
