@@ -343,7 +343,7 @@
     var knop = function (f) { return typeof w[f] === 'function' ? w[f]() : ''; };
     var test = D.omgeving === 'Testomgeving';
     return '<section class="card tc-start" aria-labelledby="tc-start-t"><h2 class="tc-h2" id="tc-start-t">Start hier</h2>'
-      + '<div class="tc-start-knoppen">' + knop('wrPresentatieKnop') + knop('wrArchitectuurKnop')
+      + '<div class="tc-start-knoppen">' + knop('wrPresentatieVideoKnop') + knop('wrPresentatieKnop') + knop('wrArchitectuurKnop')
       + (typeof w.renderAdvHandleiding === 'function' ? '<button type="button" class="btn-outline" data-start="handleiding">Handleiding</button>' : '') + '</div>'
       + '<ol class="tc-start-stappen"><li>Loop de tests hieronder per onderdeel door. Elke test zegt wat je doet en wat je moet zien.</li>'
       + '<li>Test daarnaast vrij: probeer wat jij in je werk zou doen, ook buiten de tests om.</li>'
