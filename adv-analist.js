@@ -1,11 +1,11 @@
 // adv-analist.js — V104 (GO Marcel 25-12-2026): beperkte dossiergebonden analistentoegang in de bestaande werkruimte.
 // De server bepaalt de rechten (worker/88-analist.js). Dit scherm toont alleen wat de server geeft en krijgt van
 // toegewezen dossiers nooit een dossiernummer of code.
-var AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {} };
+var AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {} };
 var AN_EIGENAAR = null;
 
 function anSchoon() {
-  if (AN_EIGENAAR !== G.token) { AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {} }; AN_EIGENAAR = G.token; }
+  if (AN_EIGENAAR !== G.token) { AN = { mijn: null, acties: null, eigen: null, gekozen: '', beheer: null, melding: null, bezig: false, idem: {}, tekst: {}, inzage: {} }; AN_EIGENAAR = G.token; }
 }
 function anToon() {
   anSchoon();
@@ -69,6 +69,51 @@ function anGeef(ev) {
 }
 function anTrekIn(toegangId) { anDoe('/mna/analist/intrekken', { toegang_id: toegangId }, 'Toegang ingetrokken.'); }
 
+var AN_FASEN = { financieel: 'Financieel', commercieel: 'Commercieel', partner: 'Partners en personeel', compliance: 'Compliance', it: 'IT', juridisch: 'Juridisch en fiscaal', strategisch: 'Strategisch' };
+// Intake en documenten van een toegewezen dossier: alleen lezen. Elke keer vers van de server, zodat intrekken direct werkt.
+function anBekijk(toegangId) {
+  if (AN.inzage[toegangId]) { delete AN.inzage[toegangId]; anTeken(); return; }
+  var tok = G.token;
+  AN.inzage[toegangId] = { laden: true };
+  anTeken();
+  wrApi('GET', '/mna/analist/dossier?toegang_id=' + encodeURIComponent(toegangId)).then(function (r) {
+    if (!wrZelfdeSessie(tok) || VIEW !== 'wr-analist' || !AN.inzage[toegangId]) return;
+    AN.inzage[toegangId] = r.status === 200 ? r.json : { fout: r.json.error || 'Kon niet worden geladen.' };
+    anTeken();
+  });
+}
+function anDownload(toegangId, docId) {
+  var tok = G.token;
+  fetchMetTimeout(WORKER + '/mna/analist/document?toegang_id=' + encodeURIComponent(toegangId) + '&doc_id=' + encodeURIComponent(docId), { headers: { 'x-gebruiker-token': G.token }, cache: 'no-store' }, 60000).then(function (r) {
+    if (!r.ok) throw new Error('geweigerd');
+    var cd = r.headers.get('Content-Disposition') || '', d = AN.inzage[toegangId];
+    var doc = d && (d.documenten || []).filter(function (x) { return x.doc_id === docId; })[0];
+    return r.blob().then(function (b) {
+      if (!wrZelfdeSessie(tok)) return;
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(b);
+      a.download = (doc && doc.naam) || (/filename="([^"]+)"/.exec(cd) || [])[1] || 'document';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    });
+  }).catch(function () { if (wrZelfdeSessie(tok)) { anMeld('fout', 'Downloaden is niet gelukt. Ververs de pagina; de toegang kan zijn ingetrokken.'); anTeken(); } });
+}
+function anInzage(toegangId) {
+  var d = AN.inzage[toegangId];
+  if (!d) return '';
+  if (d.laden) return '<div class="wr-leeg">Laden…</div>';
+  if (d.fout) return '<div class="wr-leeg">' + wrEsc(d.fout) + '</div>';
+  var velden = (d.fasen || []).map(function (f) {
+    return '<details data-testid="an-fase"><summary>' + wrEsc(AN_FASEN[f.fase_id] || f.fase_id) + ' (' + f.velden.length + ')</summary><div class="wr-tabel-wrap"><table class="wr-tabel"><tbody>' + f.velden.map(function (v) {
+      return '<tr><td>' + wrEsc(v.label) + '</td><td>' + wrEsc(v.waarde) + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+  }).join('') || '<div class="wr-leeg">Nog geen intakegegevens ingevuld.</div>';
+  var docs = (d.documenten || []).map(function (x) {
+    return '<div class="wr-regel" data-testid="an-document"><span>' + wrEsc(x.naam) + ' <span class="wr-sub">' + wrEsc(AN_FASEN[x.fase_id] || x.fase_id) + '</span></span> '
+      + '<button type="button" class="btn-outline" onclick="anDownload(\'' + wrEsc(toegangId) + '\',\'' + wrEsc(x.doc_id) + '\')">Downloaden</button>'
+      + (x.analyse ? '<details><summary>Documentanalyse</summary><div style="white-space:pre-wrap">' + wrEsc(x.analyse) + '</div></details>' : '') + '</div>';
+  }).join('') || '<div class="wr-leeg">Nog geen documenten.</div>';
+  return '<div data-testid="an-inzage"><h3>Intake</h3>' + velden + '<h3>Documenten</h3>' + docs + '</div>';
+}
 function anMijnBlok() {
   if (AN.mijn === null || AN.acties === null) return '<div class="wr-leeg">Laden…</div>';
   if (AN.mijn === false) return '<div class="wr-leeg">Kon niet worden geladen. Ververs de pagina.</div>';
@@ -79,7 +124,8 @@ function anMijnBlok() {
       return '<div class="wr-regel" data-testid="an-actie"><span>' + wrEsc(a.titel) + (a.deadline ? ' <span class="wr-sub">deadline ' + wrEsc(a.deadline) + '</span>' : '') + '</span> '
         + '<button type="button" class="btn-outline"' + (AN.bezig ? ' disabled' : '') + ' onclick="anActieKlaar(\'' + wrEsc(d.toegang_id) + '\',\'' + wrEsc(a.id) + '\',' + Number(a.rev) + ')">Afronden</button></div>';
     }).join('') : '<div class="wr-leeg">Geen open acties op jouw naam.</div>');
-    return '<div class="wr-paneel" data-testid="an-dossier"><h2 class="wr-titel" style="font-size:1.05rem">' + wrEsc(d.naam) + '</h2><div class="wr-sub">Adviseur: ' + wrEsc(d.adviseur) + '</div>' + lijst
+    return '<div class="wr-paneel" data-testid="an-dossier"><h2 class="wr-titel" style="font-size:1.05rem">' + wrEsc(d.naam) + '</h2><div class="wr-sub">Adviseur: ' + wrEsc(d.adviseur) + '</div>'
+      + '<p><button type="button" class="btn-outline" onclick="anBekijk(\'' + wrEsc(d.toegang_id) + '\')">' + (AN.inzage[d.toegang_id] ? 'Dossier sluiten' : 'Dossier bekijken') + '</button></p>' + anInzage(d.toegang_id) + lijst
       + '<form class="wr-form" onsubmit="return anOverdragen(event,\'' + wrEsc(d.toegang_id) + '\')"><label>Intern overdragen aan de adviseur<input name="titel" maxlength="200" value="' + wrEsc(AN.tekst[d.toegang_id] || '') + '" oninput="AN.tekst[\'' + wrEsc(d.toegang_id) + '\']=this.value"></label>'
       + '<button class="btn" type="submit"' + (AN.bezig ? ' disabled' : '') + '>Overdragen</button></form></div>';
   }).join('');

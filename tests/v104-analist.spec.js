@@ -1,7 +1,7 @@
 // V104 (GO Marcel 25-12-2026): beperkte dossiergebonden analistentoegang, schermproef adv.html tegen STAGING.
 // Uitsluitend synthetische accounts en dossiers; wordt na afloop verwijderd.
 import { test, expect } from '@playwright/test';
-import { api, d1, leesAdminKey, WORKER, IS_STAGING_WORKER, zetMfaUitVoorTest, accepteerPlatformvoorwaarden, ruimTrajectOp, verwijderTestGebruiker } from './lib.mjs';
+import { api, d1, leesAdminKey, WORKER, IS_STAGING_WORKER, zetMfaUitVoorTest, ruimTrajectOp, verwijderTestGebruiker } from './lib.mjs';
 
 const ADMIN = leesAdminKey(), WW = 'TestWachtwoord123!', ts = Date.now();
 
@@ -24,7 +24,10 @@ test.describe('V104 analistentoegang op het scherm', () => {
     const c = await api('POST', '/mna/create', { adminKey: ADMIN, body: { kantoor_naam: 'Synth V104 Dossier ' + ts, sector: 'mkb' } });
     T = c.json;
     d1(`UPDATE mna_trajecten SET gebruiker_id='${U.adv.id}' WHERE id='${T.code}'`);
-    await accepteerPlatformvoorwaarden([T.tussen_code]);
+    const pv = await api('POST', '/mna/platformvoorwaarden/accepteren', { headers: { 'x-tussen-key': T.tussen_code }, body: { code: T.tussen_code } });
+    expect(pv.status, 'voorwaarden van het dossier: ' + JSON.stringify(pv.json)).toBe(200);
+    const sv = await api('POST', '/mna/save', { headers: { 'x-tussen-key': T.tussen_code }, body: { code: T.tussen_code, fase_id: 'financieel', data_json: { omzet3: { value: '1250000', label: 'Omzet laatste boekjaar' } } } });
+    expect(sv.status, 'synthetisch intakeveld opgeslagen: ' + JSON.stringify(sv.json)).toBe(200);
   });
 
   test.afterAll(async () => {
@@ -62,6 +65,10 @@ test.describe('V104 analistentoegang op het scherm', () => {
     await expect(dossier).toContainText('Synth V104 Dossier', { timeout: 20000 });
     const html = await an.content();
     for (const code of [T.code, T.tussen_code, T.koper_code]) if (code) expect(html.includes(code), 'geen dossiercode in het analistscherm').toBe(false);
+    await dossier.getByRole('button', { name: 'Dossier bekijken' }).click();
+    await expect(dossier.getByTestId('an-inzage')).toContainText('1250000', { timeout: 20000 });
+    await expect(dossier.getByTestId('an-fase').first()).toContainText('Omzet laatste boekjaar');
+    for (const code of [T.code, T.tussen_code, T.koper_code]) if (code) expect((await an.content()).includes(code), 'geen dossiercode in de inzage').toBe(false);
     await dossier.locator('input[name=titel]').fill('Synth analyse staat klaar');
     await dossier.getByRole('button', { name: 'Overdragen' }).click();
     await expect(an.getByText('Overgedragen aan de adviseur.')).toBeVisible({ timeout: 20000 });
