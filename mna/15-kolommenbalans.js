@@ -13,7 +13,7 @@ function kbEsc(v) { return v === null || v === undefined ? '' : String(v).replac
 // Nederlandse notatie: een negatief bedrag als -€ 2.500 (niet € -2.500).
 function kbGeld(n) { if (typeof n !== 'number' || !isFinite(n)) return ''; var r = Math.round(n); return (r < 0 ? '-€ ' : '€ ') + Math.abs(r).toLocaleString('nl-NL'); }
 function kbScope() { var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null; return JSON.stringify([S.code || '', S.rol || '', f ? f.id : '']); }
-function kbSync() { var k = kbScope(); if (KB.scope !== k) { KB.scope = k; KB.status = 'idle'; KB.data = null; KB.bezig = false; KB.melding = null; } }
+function kbSync() { var k = kbScope(); if (KB.scope !== k) { KB.scope = k; KB.status = 'idle'; KB.data = null; KB.bezig = false; KB.melding = null; KB.mut = 0; } }
 function kbHeaders() { var h = { 'Content-Type': 'application/json' }; if (isTussen()) h['x-tussen-key'] = S._bgKey || ''; return h; }
 function kbHerteken() {
   var f = (typeof FASES !== 'undefined' && FASES[S.fase]) || null, bewaard = [];
@@ -27,20 +27,28 @@ function kbAntwoord(p) {
 function kbLaad() {
   kbSync();
   if (!S.code || !(isVerkoper() || isTussen()) || KB.status === 'laden') return;
-  var scope = KB.scope; KB.status = 'laden';
+  var scope = KB.scope, mutStart = KB.mut || 0; KB.status = 'laden';
   kbAntwoord(fetchMetTimeout(WORKER + '/mna/kolommenbalans?code=' + encodeURIComponent(S.code), { method: 'GET', headers: kbHeaders() }, 30000)).then(function (x) {
     if (KB.scope !== scope) return;
+    // Een wijziging (upload, toewijzing, verwijdering) die tijdens het laden is afgerond is nieuwer dan dit antwoord: niet overschrijven, opnieuw laden.
+    if ((KB.mut || 0) !== mutStart) { KB.status = KB.data ? 'ok' : 'idle'; setTimeout(kbLaad, 0); kbHerteken(); return; }
     if (x.s === 200 && x.d && x.d.ok === true && Array.isArray(x.d.jaren)) { KB.status = 'ok'; KB.data = x.d; }
     else { KB.status = 'fout'; KB.data = null; }
     kbHerteken();
   });
 }
+// Zolang de bestaande kolommenbalansen nog niet binnen zijn (status 'laden', nog geen KB.data) mag er niets worden ingelezen of gewijzigd:
+// de uitkomst kon anders door het late antwoord van het laden worden overschreven en de eerste inlezing leek verloren (FIN-1).
+function kbNogNietKlaar() { return !KB.data || KB.status === 'laden'; }
+function kbWachtMelding() { KB.melding = { soort: 'fout', tekst: KB.status === 'fout' ? 'De kolommenbalansen konden niet worden geladen, dus er is niets ingelezen of gewijzigd. Kies Opnieuw laden en probeer het daarna nog een keer.' : 'De kolommenbalansen worden nog geladen. Probeer het over enkele seconden opnieuw; er is niets gewijzigd.' }; kbHerteken(); }
+window.kbOpnieuwLaden = function () { if (KB.status === 'laden') return; KB.status = 'idle'; KB.melding = null; kbLaad(); kbHerteken(); };
 function kbPost(pad, body, okTekst, naSucces) {
   if (KB.bezig) return;
+  if (kbNogNietKlaar()) { kbWachtMelding(); return; }
   KB.bezig = true; KB.melding = null; kbHerteken();
   body.code = S.code;
   kbAntwoord(fetchMetTimeout(WORKER + '/mna/kolommenbalans/' + pad, { method: 'POST', headers: kbHeaders(), body: JSON.stringify(body) }, 60000)).then(function (x) {
-    KB.bezig = false;
+    KB.bezig = false; KB.mut = (KB.mut || 0) + 1;
     if (x.s === 200 && x.d && x.d.ok === true && Array.isArray(x.d.jaren)) { KB.data.jaren = x.d.jaren; KB.melding = { soort: 'ok', tekst: okTekst }; if (typeof finCentraalVervallen === 'function') finCentraalVervallen(); if (typeof FIN !== 'undefined' && FIN && !FIN.bezig) FIN.status = 'idle'; if (naSucces) naSucces(); }
     else {
       if (x.d && Array.isArray(x.d.jaren)) KB.data.jaren = x.d.jaren;
@@ -53,7 +61,8 @@ function kbPost(pad, body, okTekst, naSucces) {
 window.kbUpload = function () {
   var inp = ge('kb-bestand'), jr = ge('kb-jaar');
   var bestand = inp && inp.files && inp.files[0], jaar = jr ? parseInt(jr.value, 10) : NaN;
-  if (isFinite(jaar)) KB.jaar = jaar;
+  if (isFinite(jaar)) KB.jaar = jaar; // eerst onthouden: een melding tekent het scherm opnieuw
+  if (kbNogNietKlaar()) { kbWachtMelding(); return; }
   if (!bestand) { KB.melding = { soort: 'fout', tekst: 'Kies eerst een bestand (CSV of XLSX).' }; kbHerteken(); return; }
   if (!isFinite(jaar)) { KB.melding = { soort: 'fout', tekst: 'Kies het boekjaar.' }; kbHerteken(); return; }
   if (bestand.size > 5 * 1024 * 1024) { KB.melding = { soort: 'fout', tekst: 'Het bestand is groter dan 5 MB.' }; kbHerteken(); return; }
@@ -66,12 +75,13 @@ window.kbUpload = function () {
   };
   lezer.readAsDataURL(bestand);
 };
-window.kbToewijzen = function (jaar, el) { var rekening = el.getAttribute('data-rek'); var j = (KB.data.jaren || []).filter(function (x) { return x.jaar === jaar; })[0]; if (j) kbPost('toewijzen', { jaar: jaar, rekening: rekening, categorie: el.value, rev: j.rev }, 'Rekening ' + rekening + ' toegewezen.'); };
-window.kbVerwijder = function (jaar) { var j = (KB.data.jaren || []).filter(function (x) { return x.jaar === jaar; })[0]; if (j && confirm('Kolommenbalans ' + jaar + ' verwijderen?')) kbPost('verwijder', { jaar: jaar, rev: j.rev }, 'Kolommenbalans ' + jaar + ' verwijderd.'); };
+window.kbToewijzen = function (jaar, el) { if (kbNogNietKlaar()) { kbWachtMelding(); return; } var rekening = el.getAttribute('data-rek'); var j = (KB.data.jaren || []).filter(function (x) { return x.jaar === jaar; })[0]; if (j) kbPost('toewijzen', { jaar: jaar, rekening: rekening, categorie: el.value, rev: j.rev }, 'Rekening ' + rekening + ' toegewezen.'); };
+window.kbVerwijder = function (jaar) { if (kbNogNietKlaar()) { kbWachtMelding(); return; } var j = (KB.data.jaren || []).filter(function (x) { return x.jaar === jaar; })[0]; if (j && confirm('Kolommenbalans ' + jaar + ' verwijderen?')) kbPost('verwijder', { jaar: jaar, rev: j.rev }, 'Kolommenbalans ' + jaar + ' verwijderd.'); };
 // UAT-024.01: een kolommenbalans die al via de centrale upload in het dossier staat, inlezen zonder opnieuw te uploaden.
 // Het boekjaar is een voorstel uit de bestandsnaam; zonder eenduidig voorstel kiest de gebruiker het zelf.
 window.kbKiesKandidaatJaar = function (docId, v) { var j = parseInt(v, 10); KB.kj[docId] = isFinite(j) ? j : null; };
 window.kbUitDocument = function (docId) {
+  if (kbNogNietKlaar()) { kbWachtMelding(); return; }
   var k = ((KB.data && KB.data.kandidaten) || []).filter(function (x) { return x.doc_id === docId; })[0];
   if (!k) return;
   var jaar = KB.kj[docId] !== undefined ? KB.kj[docId] : k.jaar_voorstel;
@@ -141,7 +151,7 @@ function renderKolommenbalans(faseId) {
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><label for="kb-jaar" style="font-size:12px">Boekjaar</label><select id="kb-jaar" style="font-size:12px" onchange="kbKiesJaar(this.value)">' + jaren.map(function (y) { return '<option value="' + y + '"' + (y === (KB.jaar || dit - 1) ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>'
     + '<input type="file" id="kb-bestand" accept=".csv,.xlsx" style="font-size:12px"><button class="btn btn-sm" style="font-size:11px" onclick="kbUpload()"' + (KB.bezig ? ' disabled' : '') + '>' + (KB.bezig ? 'Bezig…' : 'Inlezen') + '</button></div>';
   if (KB.status === 'laden' || KB.status === 'idle') h += '<div style="font-size:12px;color:var(--muted);margin-top:.5rem">Laden…</div>';
-  else if (KB.status === 'fout') h += '<div style="font-size:12px;color:var(--red);margin-top:.5rem">De kolommenbalans kon niet worden geladen.</div>';
+  else if (KB.status === 'fout') h += '<div style="font-size:12px;color:var(--red);margin-top:.5rem">De kolommenbalans kon niet worden geladen. <button class="btn btn-sm btn-outline" style="font-size:11px" data-testid="kb-opnieuw" onclick="kbOpnieuwLaden()">Opnieuw laden</button></div>';
   else h += (KB.data.jaren.length ? KB.data.jaren.slice().reverse().map(kbJaarHtml).join('') : '<div style="font-size:12px;color:var(--muted);margin-top:.5rem">Nog geen kolommenbalans ingelezen.</div>');
   return h + '</div>';
 }
