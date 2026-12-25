@@ -3,7 +3,7 @@
 // alle regels, rechten, bedragen en nummers komen uit worker/82. Ingangen: Kantoor → Financiën → Facturen, en de knop
 // "Factuur maken" bij de honoraria van een opdracht. Verzenden vanuit KVM gebeurt nooit automatisch: alleen op uitdrukkelijke bevestiging van een bevoegde gebruiker; het kantoor kan de pdf ook zelf downloaden en versturen.
 var FC = fcBegin();
-function fcBegin() { return { data: null, fout: null, tab: 'te', filter: '', open: null, f: null, edit: null, actie: null, idem: {}, scroll: 0, bezig: false }; }
+function fcBegin() { return { data: null, fout: null, tab: 'te', filter: '', open: null, f: null, edit: null, actie: null, idem: {}, scroll: 0, bezig: false, ex: null }; }
 function fcReset() { FC = fcBegin(); }
 var FC_STATUS = { concept: ['Concept', 'wr-grijs'], ter_controle: ['Ter controle', 'wr-oranje'], definitief: ['Definitief', 'wr-blauw'] };
 var FC_BETAAL = { open: ['Open', 'wr-blauw'], deels_betaald: ['Deels betaald', 'wr-oranje'], betaald: ['Betaald', 'wr-groen'], vervallen: ['Vervallen', 'wr-rood'], gecrediteerd: ['Gecrediteerd', 'wr-grijs'], terug_te_betalen: ['Terug te betalen', 'wr-oranje'] };
@@ -42,8 +42,8 @@ function fcTeken() {
     + '<button type="button" class="wr-kpi wr-kpi-klik" style="text-align:left;font:inherit" onclick="FC.filter=\'ter_controle\';fcTab(\'lijst\')"><div class="wr-kpi-titel">Ter controle</div><div class="wr-kpi-waarde">' + t.ter_controle + '</div></button>'
     + '<button type="button" class="wr-kpi wr-kpi-klik" style="text-align:left;font:inherit" onclick="FC.filter=\'open\';fcTab(\'lijst\')"><div class="wr-kpi-titel">Openstaand</div><div class="wr-kpi-waarde">' + fcEur(t.openstaand) + '</div></button>'
     + '<button type="button" class="wr-kpi wr-kpi-klik" style="text-align:left;font:inherit" onclick="FC.filter=\'vervallen\';fcTab(\'lijst\')"><div class="wr-kpi-titel">Vervallen</div><div class="wr-kpi-waarde">' + fcEur(t.vervallen) + '</div></button></div>';
-  h += '<div class="kd-tabs" role="tablist">' + [['te', 'Te factureren'], ['lijst', 'Facturen']].concat(d.rechten.beheer ? [['inst', 'Instellingen']] : []).map(function (x) { return '<button type="button" role="tab" class="kd-tab' + (FC.tab === x[0] ? ' kd-actief' : '') + '" aria-selected="' + (FC.tab === x[0]) + '" onclick="fcTab(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
-  h += FC.tab === 'inst' ? fcInstelling() : FC.tab === 'lijst' ? fcLijst() : fcTe();
+  h += '<div class="kd-tabs" role="tablist">' + [['te', 'Te factureren'], ['lijst', 'Facturen']].concat(d.rechten.beheer ? [['boek', 'Boekhouding'], ['inst', 'Instellingen']] : []).map(function (x) { return '<button type="button" role="tab" class="kd-tab' + (FC.tab === x[0] ? ' kd-actief' : '') + '" aria-selected="' + (FC.tab === x[0]) + '" onclick="fcTab(\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('') + '</div>';
+  h += FC.tab === 'boek' ? fcBoek() : FC.tab === 'inst' ? fcInstelling() : FC.tab === 'lijst' ? fcLijst() : fcTe();
   wrPagina('facturen', h);
 }
 function fcTab(t) { FC.tab = t; WR.melding = null; fcTeken(); }
@@ -227,6 +227,59 @@ function fcPdf(btn) {
     });
   }).catch(function (e) { if (wrZelfdeSessie(tok)) fcFout((e && e.message) || 'De pdf kon niet worden gemaakt.'); })
     .then(function () { btn.disabled = false; btn.textContent = oud; });
+}
+
+// ── Boekhouding: export van definitieve facturen, creditnota's en betalingen (P1-BILL-3) ──
+function fcExBegin() { var j = new Date().getFullYear(); return { soort: 'facturen', van: j + '-01-01', tot: new Date().toLocaleDateString('sv-SE'), gb_omzet: '8000', gb_debiteuren: '1300', gb_btw: '1500', vb: null, fout: null, melding: null, bezig: false, dubbel: false }; }
+function fcBoek() {
+  var e = FC.ex = FC.ex || fcExBegin(), vb = e.vb;
+  var h = '<form class="wr-form fc-form" id="fc-ex" onsubmit="return fcExVoorbeeld(event)"><h3 class="wr-h3">Export voor je boekhouding</h3>'
+    + '<div class="wr-sub">Een csv-bestand met de definitieve documenten uit KVM, voor het boekhoudpakket van je kantoor. Je kiest zelf de grootboekrekeningen; er is geen koppeling met een bepaald pakket.</div>'
+    + '<div class="fc-velden"><label>Wat<select name="soort" onchange="fcExWijzig(this)"><option value="facturen"' + (e.soort === 'facturen' ? ' selected' : '') + '>Facturen en creditnota\u2019s</option><option value="betalingen"' + (e.soort === 'betalingen' ? ' selected' : '') + '>Betalingen</option></select></label>'
+    + '<label>Van<input name="van" type="date" required value="' + wrEsc(e.van) + '" onchange="fcExWijzig(this)"></label><label>Tot en met<input name="tot" type="date" required value="' + wrEsc(e.tot) + '" onchange="fcExWijzig(this)"></label></div>'
+    + '<div class="fc-velden"><label>Grootboek omzet<input name="gb_omzet" maxlength="20" value="' + wrEsc(e.gb_omzet) + '" style="max-width:8em" onchange="fcExWijzig(this)"></label><label>Grootboek debiteuren<input name="gb_debiteuren" maxlength="20" value="' + wrEsc(e.gb_debiteuren) + '" style="max-width:8em" onchange="fcExWijzig(this)"></label><label>Grootboek btw<input name="gb_btw" maxlength="20" value="' + wrEsc(e.gb_btw) + '" style="max-width:8em" onchange="fcExWijzig(this)"></label></div>'
+    + '<button class="btn btn-sm btn-outline" type="submit" data-testid="fc-ex-voorbeeld"' + (e.bezig ? ' disabled' : '') + '>Controleer de selectie</button></form>';
+  if (e.fout) h += '<div class="wr-melding wr-rood-bg" data-testid="fc-ex-fout">' + wrEsc(e.fout) + '</div>';
+  if (e.melding) h += '<div class="wr-melding wr-groen-bg" data-testid="fc-ex-melding">' + wrEsc(e.melding) + '</div>';
+  if (vb) {
+    h += '<div class="fc-blok" data-testid="fc-ex-vb"><div><strong>' + vb.aantal + (vb.soort === 'facturen' ? ' documenten' : ' betalingen') + '</strong> in deze periode</div>'
+      + '<div>Totaal ' + (vb.soort === 'facturen' ? 'incl. btw ' : '') + fcEur(vb.totaal) + (vb.soort === 'facturen' ? ' · grondslag ' + fcEur(vb.grondslag) + ' · btw ' + fcEur(vb.btw) : '') + '</div></div>';
+    if (vb.al_geexporteerd > 0) h += '<div class="wr-melding wr-oranje-bg" data-testid="fc-ex-dubbel">' + vb.al_geexporteerd + ' van de ' + vb.aantal + ' zijn al eerder geëxporteerd' + (vb.laatste_export ? ' (laatst op ' + wrEsc(new Date(vb.laatste_export.op).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' })) + (vb.laatste_export.door ? ' door ' + wrEsc(vb.laatste_export.door) : '') + ')' : '') + '. Exporteer je ze opnieuw, dan kunnen ze dubbel in je boekhouding komen.</div>';
+    h += '<form class="wr-form" onsubmit="return fcExDownload(event)">' + (vb.al_geexporteerd > 0 ? '<label><input type="checkbox" name="dubbel" required data-testid="fc-ex-dubbel-ok"> Ja, exporteer ze opnieuw</label> ' : '')
+      + '<button class="btn btn-sm" type="submit" data-testid="fc-ex-download"' + (!vb.aantal || e.bezig ? ' disabled' : '') + '>Csv downloaden</button></form>';
+  }
+  return h;
+}
+function fcExWijzig(el) { var e = FC.ex = FC.ex || fcExBegin(); e[el.name] = el.value; e.vb = null; e.fout = null; e.melding = null; if (el.name === 'soort') fcTeken(); }
+function fcExQuery(e) { return { soort: e.soort, van: e.van, tot: e.tot, gb_omzet: e.gb_omzet, gb_debiteuren: e.gb_debiteuren, gb_btw: e.gb_btw }; }
+function fcExVoorbeeld(ev) {
+  ev.preventDefault(); var e = FC.ex = FC.ex || fcExBegin(); if (e.bezig) return false; var fm = ev.target;
+  ['soort', 'van', 'tot', 'gb_omzet', 'gb_debiteuren', 'gb_btw'].forEach(function (k) { if (fm.elements[k]) e[k] = fm.elements[k].value; });
+  e.bezig = true; e.fout = null; e.melding = null; var tok = G.token;
+  wrApi('GET', '/mna/opdrachtfactuur/export/voorbeeld?' + new URLSearchParams(fcExQuery(e)).toString()).then(function (r) {
+    e.bezig = false; if (!wrZelfdeSessie(tok) || FC.ex !== e) return;
+    if (r.status === 200 && r.json && r.json.ok) { e.vb = r.json; if (r.json.laatste_export && r.json.grootboek) { /* eerder gekozen codes blijven staan, niets overschrijven */ } } else e.fout = (r.json && r.json.error) || 'Dat lukte niet.';
+    fcTeken();
+  });
+  fcTeken(); return false;
+}
+function fcExDownload(ev) {
+  ev.preventDefault(); var e = FC.ex; if (!e || !e.vb || e.bezig) return false; var tok = G.token, body = fcExQuery(e);
+  if (typeof e.vb.aantal === 'number') body.verwacht_aantal = e.vb.aantal; // de export is precies wat in het voorbeeld is gecontroleerd
+  if (e.vb.al_geexporteerd > 0) body.bevestigd_dubbel = !!(ev.target.elements.dubbel && ev.target.elements.dubbel.checked);
+  e.bezig = true; e.fout = null; e.melding = null; fcTeken();
+  fetchMetTimeout(WORKER + '/mna/opdrachtfactuur/export', { method: 'POST', headers: { 'x-gebruiker-token': G.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }, 60000).then(function (r) {
+    if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || 'De export kon niet worden gemaakt.'); });
+    var naam = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'export.csv';
+    return r.blob().then(function (blob) {
+      if (!wrZelfdeSessie(tok) || FC.ex !== e) return;
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = naam; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      e.melding = 'Export gedownload (' + naam + '). Controleer het bestand in je boekhouding.'; e.vb = null;
+    });
+  }).catch(function (x) { if (wrZelfdeSessie(tok) && FC.ex === e) e.fout = (x && x.message) || 'De export kon niet worden gemaakt.'; })
+    .then(function () { e.bezig = false; if (wrZelfdeSessie(tok) && FC.ex === e) fcTeken(); });
+  return false;
 }
 
 // ── Instellingen (eigenaar of financiële mutatierechten) ──
