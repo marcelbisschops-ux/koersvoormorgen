@@ -489,6 +489,12 @@ function reqLabel(df){ return df.req ? ' <span class="req-tag">verplicht</span>'
 // alleen S.loiGetekend/t.loi_getekend (echte handtekening via /mna/teken) mag fase 2 ontgrendelen.
 // Regressie juli 2026: loi_datum werd hier ten onrechte ook als "getekend" behandeld, waardoor
 // fase-2-velden al vrijkwamen zodra de begeleider een LoI verstuurde.
+// KVM-066 (ACC-4): in de testomgeving (backend niet productie) vervangt het eigen venster uit assets/kvm-test-onderteken.js de
+// browserbevestiging; in productie blijft exact de bestaande confirm() staan.
+async function ondertekenBevestigd(tekst){
+  if(window.KVM_TESTONDERTEKENEN&&KVM_TESTONDERTEKENEN.actief())return KVM_TESTONDERTEKENEN.vraag();
+  return confirm(tekst);
+}
 function isLoiGetekend(){
   return !!(S.loiGetekend || (S.traject && S.traject.loi_getekend));
 }
@@ -1733,7 +1739,7 @@ function bindAll(){
 
       var akkoordBtn=ge('composer-'+type+'-akkoord-btn');
       if(akkoordBtn)akkoordBtn.onclick=async function(){
-        if(!confirm('U geeft hiermee inhoudelijk akkoord op de '+titel+'. Bevestigen?'))return;
+        if(!(await ondertekenBevestigd('U geeft hiermee inhoudelijk akkoord op de '+titel+'. Bevestigen?')))return;
         akkoordBtn.disabled=true;
         try{
           var rr=await fetchMetTimeout(WORKER+'/mna/tos/document/'+encodeURIComponent(doc.id)+'/reageren?code='+encodeURIComponent(S.code),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({actie:'akkoord'})},12000);
@@ -1758,7 +1764,7 @@ function bindAll(){
       if(tekenBtn)tekenBtn.onclick=async function(){
         var naam=prompt('Voer uw volledige naam in ter bevestiging van akkoord:');
         if(!naam||!naam.trim())return;
-        if(!confirm('U gaat akkoord met de '+titel+' namens '+naam.trim()+'. Bevestigen?'))return;
+        if(!(await ondertekenBevestigd('U gaat akkoord met de '+titel+' namens '+naam.trim()+'. Bevestigen?')))return;
         try{
           var r3=await fetchMetTimeout(WORKER+'/mna/teken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,document:type,naam:naam.trim()})},12000);
           var d3=await r3.json();
@@ -1843,7 +1849,7 @@ function bindAll(){
   if(ndaTeken)ndaTeken.onclick=async function(){
     var naam=prompt('Voer uw volledige naam in ter bevestiging van akkoord:');
     if(!naam||!naam.trim())return;
-    if(!confirm('U gaat akkoord met de Non-Disclosure Agreement namens '+naam.trim()+'. Bevestigen?'))return;
+    if(!(await ondertekenBevestigd('U gaat akkoord met de Non-Disclosure Agreement namens '+naam.trim()+'. Bevestigen?')))return;
     try{
       var r=await fetch(WORKER+'/mna/teken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,document:'nda',naam:naam.trim()})});
       var d=await r.json();
@@ -1857,7 +1863,7 @@ function bindAll(){
   if(loiTeken)loiTeken.onclick=async function(){
     var naam=prompt('Voer uw volledige naam in ter bevestiging van akkoord:');
     if(!naam||!naam.trim())return;
-    if(!confirm('U gaat akkoord met de Letter of Intent namens '+naam.trim()+'. Bevestigen?'))return;
+    if(!(await ondertekenBevestigd('U gaat akkoord met de Letter of Intent namens '+naam.trim()+'. Bevestigen?')))return;
     try{
       var r=await fetch(WORKER+'/mna/teken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,document:'loi',naam:naam.trim()})});
       var d=await r.json();
@@ -1870,7 +1876,7 @@ function bindAll(){
   if(bemTeken)bemTeken.onclick=async function(){
     var naam=prompt('Voer uw volledige naam in ter bevestiging van akkoord:');
     if(!naam||!naam.trim())return;
-    if(!confirm('U gaat akkoord met de Bemiddelingsovereenkomst namens '+naam.trim()+'. Bevestigen?'))return;
+    if(!(await ondertekenBevestigd('U gaat akkoord met de Bemiddelingsovereenkomst namens '+naam.trim()+'. Bevestigen?')))return;
     try{
       var r=await fetch(WORKER+'/mna/teken',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,document:'bem',naam:naam.trim()})});
       var d=await r.json();

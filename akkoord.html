@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="/assets/kvm-omgeving.js"></script>
+<script src="/assets/kvm-test-onderteken.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
@@ -60,9 +61,13 @@ button:focus-visible,input:focus-visible{outline:2px solid #c49a4a;outline-offse
       var m = document.getElementById('ak-m'), knop = document.getElementById('ak-knop');
       if (!document.getElementById('ak-ja').checked) { m.className = 'ak-melding ak-fout'; m.textContent = 'Vink aan dat je akkoord gaat met deze versie.'; return; }
       knop.disabled = true;
-      api('/mna/akkoordlink/bevestig', { token: t, email: document.getElementById('ak-mail').value, bevestiging: true }).then(function (x) {
-        if (x.s === 200) { el.innerHTML = '<h1>Bedankt</h1><div class="ak-melding ak-ok" role="status">Je akkoord is vastgelegd. Je adviseur ziet dit direct in het dossier.</div>'; return; }
-        knop.disabled = false; m.className = 'ak-melding ak-fout'; m.textContent = x.j.error || 'Dat lukte niet. Probeer het opnieuw.';
+      // KVM-066: in de testomgeving (backend niet productie) eerst het eigen venster; Annuleren legt niets vast. Productie: direct door.
+      (window.KVM_TESTONDERTEKENEN ? window.KVM_TESTONDERTEKENEN.vraag() : Promise.resolve(true)).then(function (door) {
+        if (!door) { knop.disabled = false; return null; }
+        return api('/mna/akkoordlink/bevestig', { token: t, email: document.getElementById('ak-mail').value, bevestiging: true }).then(function (x) {
+          if (x.s === 200) { el.innerHTML = '<h1>Bedankt</h1><div class="ak-melding ak-ok" role="status">Je akkoord is vastgelegd. Je adviseur ziet dit direct in het dossier.</div>'; return; }
+          knop.disabled = false; m.className = 'ak-melding ak-fout'; m.textContent = x.j.error || 'Dat lukte niet. Probeer het opnieuw.';
+        });
       });
     });
   });

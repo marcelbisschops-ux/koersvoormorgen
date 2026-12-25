@@ -3047,6 +3047,7 @@ function renderBegeleiderDashboard(app){
         var naam=naamInput.value.trim();
         var errEl=document.getElementById('bg-hg-err');
         if(!naam){errEl.style.display='block';errEl.textContent='Naam verplicht';return;}
+        if(window.KVM_TESTONDERTEKENEN&&KVM_TESTONDERTEKENEN.actief()&&!(await KVM_TESTONDERTEKENEN.vraag()))return; // KVM-066: testomgeving, annuleren legt niets vast
         var btn=this;btn.disabled=true;btn.textContent='Vastleggen...';
         var hgPayload={code:S.code,document:type,naam:naam};
         if(hgBewijsStaat.base64){hgPayload.eigen_pdf_base64=hgBewijsStaat.base64;hgPayload.eigen_pdf_naam=hgBewijsStaat.naam;hgPayload.eigen_pdf_mime=hgBewijsStaat.mime;}
@@ -3385,6 +3386,7 @@ function renderBegeleiderDashboard(app){
         var naam=naamInput.value.trim();
         var errEl=document.getElementById('bg-hg-err');
         if(!naam){errEl.style.display='block';errEl.textContent='Naam verplicht';return;}
+        if(window.KVM_TESTONDERTEKENEN&&KVM_TESTONDERTEKENEN.actief()&&!(await KVM_TESTONDERTEKENEN.vraag()))return; // KVM-066: testomgeving, annuleren legt niets vast
         var btn=this;btn.disabled=true;btn.textContent='Vastleggen...';
         var hgPayload={code:S.code,document:type,naam:naam};
         if(hgBewijsStaat.base64){hgPayload.eigen_pdf_base64=hgBewijsStaat.base64;hgPayload.eigen_pdf_naam=hgBewijsStaat.naam;hgPayload.eigen_pdf_mime=hgBewijsStaat.mime;}
@@ -5355,6 +5357,7 @@ function renderBegeleiderDashboard(app){
           var naam=naamInput.value.trim();
           var errEl=document.getElementById('mou-hg-err');
           if(!naam){errEl.style.display='block';errEl.textContent='Naam verplicht';return;}
+          if(window.KVM_TESTONDERTEKENEN&&KVM_TESTONDERTEKENEN.actief()&&!(await KVM_TESTONDERTEKENEN.vraag()))return; // KVM-066: testomgeving, annuleren legt niets vast
           var btn=this;btn.disabled=true;btn.textContent='Vastleggen...';
           var mouHgPayload={code:S.code,document:_mouProfile.toLowerCase(),naam:naam};
           if(mouHgBewijsStaat.base64){mouHgPayload.eigen_pdf_base64=mouHgBewijsStaat.base64;mouHgPayload.eigen_pdf_naam=mouHgBewijsStaat.naam;mouHgPayload.eigen_pdf_mime=mouHgBewijsStaat.mime;}
