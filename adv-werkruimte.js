@@ -1963,6 +1963,66 @@ async function wrArchitectuur(knop){
     if(geldig()) info.textContent='De prent is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.';
   }finally{clearTimeout(timeout);}
 }
+// W01 (V106): de definitieve presentatievideo, afgeschermd uitgeleverd. Het element kan geen sessiekop meesturen; daarom vraagt de pagina
+// met de gewone sessie een kortlevende koppeling aan (30 minuten, alleen voor deze sessie en deze video) en vernieuwt die zolang het venster openstaat.
+function wrPresentatieVideoKnop(){
+  return G.token && !G.alleenLeads ? '<button type="button" class="btn-outline" onclick="wrPresentatieVideo(this)">Presentatievideo</button>' : '';
+}
+async function wrPresentatieVideo(knop){
+  if(!G.token || G.alleenLeads || document.getElementById('wr-pvideo')) return;
+  const sessie=G.token, venster=document.createElement('dialog'), stop=new AbortController();
+  let timer=null, bezig=false;
+  venster.id='wr-pvideo';
+  venster.setAttribute('aria-labelledby','wr-pvideo-titel');
+  venster.style.cssText='width:min(96vw,1500px);max-width:96vw;max-height:94dvh;box-sizing:border-box;margin:auto;padding:14px;border:0;border-radius:14px;background:#0b1b2e;color:#fff';
+  venster.innerHTML='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong id="wr-pvideo-titel" style="margin-right:auto">Koers voor Morgen \u2013 Arne en Julian</strong>'
+    +'<button type="button" data-f>Volledig scherm</button><button type="button" data-x>Sluiten en naar de tests</button></div>'
+    +'<p role="status" aria-live="polite" data-i style="margin:8px 0 0;font-size:13px">De video wordt geladen.</p>'
+    +'<video controls playsinline preload="metadata" controlsList="nodownload" disablePictureInPicture style="display:block;width:100%;max-height:calc(94dvh - 120px);margin-top:8px;border-radius:8px;background:#000" hidden></video>';
+  const vid=venster.querySelector('video'), info=venster.querySelector('[data-i]'), vol=venster.querySelector('[data-f]'), dicht=venster.querySelector('[data-x]');
+  const geldig=()=>venster.open && sessie===G.token && !G.alleenLeads && !document.getElementById('l-code');
+  const sluit=()=>venster.close();
+  const haalKoppeling=async()=>{
+    const resp=await fetch(WORKER+'/adviseur/presentatie-video/toegang',{method:'POST',headers:{'x-gebruiker-token':sessie},cache:'no-store',redirect:'error',signal:stop.signal});
+    if(resp.status===404) throw Error('niet-beschikbaar');
+    if(!resp.ok) throw Error('toegang');
+    const j=await resp.json(); if(!j || !j.ok || typeof j.url!=='string' || j.url.indexOf('/adviseur/presentatie-video/media?t=')!==0) throw Error('antwoord');
+    return j.url;
+  };
+  // Vernieuwen zonder de voortgang te verliezen: dezelfde plek, dezelfde pauze- of afspeelstand.
+  const vernieuw=async()=>{
+    if(bezig || !geldig()) return; bezig=true;
+    try{
+      const url=await haalKoppeling(); if(!geldig()) return;
+      const t=vid.currentTime, speelt=!vid.paused && !vid.ended;
+      vid.src=WORKER+url; await new Promise((ok)=>{ vid.addEventListener('loadedmetadata',ok,{once:true}); vid.addEventListener('error',ok,{once:true}); vid.load(); });
+      if(t>0 && isFinite(t)) vid.currentTime=t;
+      if(speelt) vid.play().catch(()=>{});
+    }catch(e){ if(geldig()) info.textContent='De video kon niet worden vernieuwd. Sluit dit venster en open de video opnieuw.'; }
+    finally{ bezig=false; }
+  };
+  dicht.onclick=sluit;
+  vol.onclick=()=>{ if(document.fullscreenElement) document.exitFullscreen(); else if(vid.requestFullscreen) vid.requestFullscreen().catch(()=>{}); else if(venster.requestFullscreen) venster.requestFullscreen().catch(()=>{}); };
+  vid.addEventListener('error',()=>{ if(geldig() && !bezig) info.textContent='De video kan nu niet worden afgespeeld. Controleer je sessie of probeer het later opnieuw.'; });
+  vid.addEventListener('ended',()=>{ if(geldig()) info.textContent='Einde van de video. Je kunt nu verder met de tests.'; });
+  vid.addEventListener('playing',()=>{ if(geldig()) info.textContent='Je kunt spoelen en volledig scherm gebruiken. Escape sluit dit venster.'; });
+  document.body.appendChild(venster);
+  venster.showModal();
+  const controle=setInterval(()=>{if(!geldig()) sluit();},400);
+  window.addEventListener('pagehide',sluit);
+  venster.onclose=()=>{
+    stop.abort(); clearInterval(controle); clearInterval(timer); window.removeEventListener('pagehide',sluit);
+    if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+    try{ vid.pause(); }catch(e){}
+    vid.removeAttribute('src'); try{ vid.load(); }catch(e){}
+    venster.remove(); if(knop.isConnected) knop.focus();
+  };
+  try{
+    const url=await haalKoppeling(); if(!geldig()) return;
+    vid.src=WORKER+url; vid.hidden=false; info.textContent='Druk op afspelen. Je kunt spoelen en volledig scherm gebruiken.';
+    timer=setInterval(vernieuw,20*60*1000);
+  }catch(e){ if(geldig()) info.textContent=(e && e.message==='niet-beschikbaar')?'De video staat nog niet klaar in deze omgeving.':'De video is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.'; }
+}
 // W01: presentatie in slideformaat (10 beelden, afgeschermd uitgeleverd, zelfde toegangscontrole als de architectuurprent).
 function wrPresentatieKnop(){
   return G.token && !G.alleenLeads ? '<button type="button" class="btn-outline" onclick="wrPresentatie(this)">Presentatie</button>' : '';
