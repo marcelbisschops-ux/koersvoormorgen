@@ -15,6 +15,7 @@ test.describe('V104 analistentoegang op het scherm', () => {
     for (const [k, naam] of [['adv', 'Synth Adviseur'], ['an', 'Synth Analist']]) {
       const email = `v104-${k}-${ts}@bisschopsfinancing.test`;
       const uit = await api('POST', '/gebruikers/uitnodigen', { adminKey: ADMIN, body: { naam, bedrijf: 'Synth V104 ' + k + ts, email } });
+      expect(uit.status, 'uitnodigen: ' + JSON.stringify(uit.json || uit.tekst)).toBe(200);
       await api('POST', '/gebruikers/activeer', { body: { token: uit.json.token, wachtwoord: WW } });
       await api('POST', '/gebruiker/voorwaarden/accepteren', { body: { email, wachtwoord: WW } });
       zetMfaUitVoorTest(email);
@@ -72,6 +73,11 @@ test.describe('V104 analistentoegang op het scherm', () => {
     for (const code of [T.code, T.tussen_code, T.koper_code]) if (code) expect((await an.content()).includes(code), 'geen dossiercode in de inzage').toBe(false);
     // Memorandum: zolang de adviseur niets heeft vastgesteld, valt er niets te verstrekken.
     await dossier.getByRole('button', { name: 'Memorandum verstrekken' }).click();
+    await expect(dossier.getByTestId('an-im')).toContainText('staat voor dit dossier niet aan', { timeout: 20000 });
+    await dossier.getByRole('button', { name: 'Verstrekken sluiten' }).click();
+    // Verwerkersovereenkomst voor dit (synthetische) dossier; zonder deze poort weigert de keten externe verstrekking.
+    d1(`INSERT INTO mna_vok (id,tussen_code,naam,datum,versie,ip) VALUES ('v104vok${ts}','${String(T.tussen_code).toUpperCase()}','Synth Adviseur',${ts},'1.9','')`);
+    await dossier.getByRole('button', { name: 'Memorandum verstrekken' }).click();
     await expect(dossier.getByTestId('an-im')).toContainText('nog geen informatiememorandum', { timeout: 20000 });
     await dossier.getByRole('button', { name: 'Verstrekken sluiten' }).click();
     const H = { 'x-tussen-key': T.tussen_code }, tekst = '## Over de onderneming\n\nSynthetisch memorandum zonder cijfers, uitsluitend voor de test.';
@@ -90,8 +96,6 @@ test.describe('V104 analistentoegang op het scherm', () => {
     expect(ak.status, 'akkoord geregistreerd: ' + JSON.stringify(ak.json)).toBe(200);
     const df = await api('POST', '/mna/verkoopmemorandum/definitief', { headers: H, body: { code: T.tussen_code, tekst_sha256: sha, tekst, vastgesteld_door: 'Synth Adviseur' } });
     expect(df.status, 'memorandum vastgesteld: ' + JSON.stringify(df.json)).toBe(200);
-    // Verwerkersovereenkomst voor dit (synthetische) dossier; zonder deze poort weigert de keten externe verstrekking.
-    d1(`INSERT INTO mna_vok (id,tussen_code,naam,datum,versie,ip) VALUES ('v104vok${ts}','${String(T.tussen_code).toUpperCase()}','Synth Adviseur',${ts},'1.9','')`);
     // Kandidaat met vastgelegde NDA (synthetisch, .invalid-adres; staging verzendt geen mail).
     d1(`INSERT INTO mna_documenten (id,traject_id,fase_id,bestand_naam,uploaded_at) VALUES ('v104nda${ts}','${T.code}','nda','synth-nda.pdf',${ts})`);
     d1(`INSERT INTO mna_kandidaat (id,traject_id,naam,contact_naam,email,stap,nda_getekend_op,nda_bewijs_doc,created_at,updated_at,rev) VALUES ('v104k${ts}','${T.code}','Synth Koper BV','Synth Contact','koper-${ts}@v104.invalid','nda',${ts},'v104nda${ts}',${ts},${ts},1)`);
