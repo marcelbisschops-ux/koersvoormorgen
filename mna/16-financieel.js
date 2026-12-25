@@ -999,7 +999,7 @@ window.finDealvoorstelHint = function (doelEl) {
 function finEqHintHtml(d) {
   var b = d && d.equity_bridge;
   if (!b || !b.aantal_goedgekeurd) return '<br><span style="color:var(--red)">Geen goedgekeurde equity bridge: netto schuld, debt-like posten en werkkapitaalcorrectie hieronder zijn handmatige aannames. Keur de equity bridge goed in de fase Financieel.</span>';
-  var onvolledig = b.werkkapitaal_correctie === null || (b.ontbreekt && b.ontbreekt.length > 0);
+  var onvolledig = b.werkkapitaal_correctie == null || (b.ontbreekt && b.ontbreekt.length > 0);
   var wc = onvolledig ? 0 : -b.werkkapitaal_correctie; // dealvoorstelveld: + verlaagt de opbrengst
   return '<br>Goedgekeurde equity bridge: netto schuld <strong>' + finGeld(b.netto_schuld) + '</strong>, debt-like ' + finGeld(b.debt_like) + ', werkkapitaalcorrectie ' + (b.werkkapitaal_correctie === null ? 'niet compleet' : finGeld(b.werkkapitaal_correctie))
     + (onvolledig ? ' <span style="color:var(--red)">(onvolledig: leg eerst de ontbrekende posten vast in de fase Financieel; daarna kun je de bridge overnemen)</span>'
