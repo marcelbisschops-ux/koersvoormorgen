@@ -19,6 +19,7 @@
 //
 // Gebruik: node tests/document-processing-ui.mjs   (vanuit de repo-root)
 // Wordt ook aangeroepen door tests/audit-consistentie.mjs (check 25).
+import './lib-getal.mjs';
 
 import fs from 'fs';
 import path from 'path';

@@ -8,15 +8,11 @@
 // bepaald en na het strippen weer toegepast. Herkent: leidend minteken (incl. en-/em-dash en
 // non-breaking/fullwidth varianten die Excel/Word er stilzwijgend van maken), achterloop-minteken
 // (SAP en diverse boekhoudexports: "1.234-"), en boekhoudkundige haakjes rond het hele bedrag.
+// KVM-060 (16-12-2026): leest via de centrale bedraglezer (assets/kvm-getal.js). Daarvóór werd een bedrag met centen uit een
+// document (438000.50) honderd keer te hoog gelezen en "1,5 miljoen" als 1,5. Leeg of onleesbaar blijft 0, zoals voorheen.
 function parseGeld(s){
-  if(!s)return 0;
-  var str=String(s).trim();
-  var negatief=/^[^\d]*[-−–—‑－]\s*\d/.test(str)
-    || /\d\s*[-−–—‑－]\s*$/.test(str)
-    || /^\(.*\d.*\)$/.test(str);
-  var n=str.replace(/[^0-9,.]/g,'').replace(/\./g,'').replace(',','.');
-  var v=parseFloat(n)||0;
-  return negatief ? -v : v;
+  var n=kvmBedragUitTekst(s);
+  return n===null||!isFinite(n)?0:n;
 }
 // fmtGeld: 0/leeg/NaN → "—" (ongewijzigd). Negatieve bedragen: magnitude formatteren en het minteken
 // ervóór zetten, i.p.v. de kale "€-200000" die de bucket-grenzen (>=1000/1000000) voor een negatief
@@ -54,12 +50,18 @@ function fmtMultiple(n,decimalen){if(n===null||n===undefined||n===''||isNaN(n))r
 // (een typfout wordt dan een "echte" 0%-uitkomst). Deze helper geeft daarom null terug bij LEEG
 // én bij niet-lege maar cijferloze invoer ("onbekend", "zie bijlage", "n.v.t.") — dan blijft de
 // betreffende ratio weg i.p.v. een misleidend cijfer te tonen.
+// FTE is geen bedrag: een expliciete decimale waarde ("2,5" of "2.5") blijft decimaal; geen duizendtalinterpretatie. Leeg of onleesbaar = 0 (zoals voorheen).
+// Decimale FTE ("2,5", "2.5", "3"). Strikt: een cijferprefix in onleesbare invoer ("12-34", "1,2,3") telt niet, dat is onbekend (0), geen deelwaarde.
+function dvLeesFte(v){var t=String(v==null?'':v).trim();if(!/^[+-]?\d+(?:[.,]\d+)?$/.test(t))return 0;var n=parseFloat(t.replace(',','.'));return isFinite(n)?n:0;}
 function dvGeldOfNull(key){
   var v=S.data[key];
+  if(typeof v==='number')return isFinite(v)?v:null;   // een echt numeriek 0 is een ingevulde nul (review R-KVM060-ZONEA-B3), geen onbekend
   if(!v||!String(v).trim())return null;
   if(!/[0-9]/.test(String(v)))return null;   // niet-lege invoer zonder enig cijfer → onbekend, geen 0
-  var n=parseGeld(v);
-  return isNaN(n)?null:n;
+  // KVM-060 (B3): rechtstreeks de centrale lezer. parseGeld geeft bij onleesbaar of dubbelzinnig ("750,000", "12 34") 0; dat mag hier nooit
+  // als ingevulde nul in een ratio of waardering komen. Onleesbaar = onbekend (null). Een echte "0" blijft 0.
+  var n=kvmBedragUitTekst(v);
+  return (n===null||!isFinite(n))?null:n;
 }
 
 // Groepsstructuur (Fase 2): welke velden op groepsniveau automatisch berekend worden uit de
@@ -112,7 +114,7 @@ function dvSectorMultipleRange(){
     // entiteiten alleen de toevallig actieve entiteit tellen (zie de groepsniveau-valkuil, CLAUDE.md).
     // Is de FTE (nog) niet ingevuld, dan blijft de kleine/omzet-variant gelden — GEEN gok naar "groot".
     if(sectorProfiel.multipleGrootFteGrens&&sectorProfiel.multipleLaagGroot&&sectorProfiel.multipleHoogGroot){
-      var fteGroep=parseGeld(S._groepData&&S._groepData['partner_fte']||'0');
+      var fteGroep=dvLeesFte(S._groepData&&S._groepData['partner_fte']);
       if(fteGroep>sectorProfiel.multipleGrootFteGrens){
         return {mLaag:sectorProfiel.multipleLaagGroot,mHoog:sectorProfiel.multipleHoogGroot,basis:sectorProfiel.multipleBasisGroot||'ebitda',bekend:true,omvang:'groot'};
       }

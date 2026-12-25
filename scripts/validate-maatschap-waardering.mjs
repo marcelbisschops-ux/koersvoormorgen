@@ -3,6 +3,7 @@
 // doorgerekende testcases — inclusief het negatieve geval (BV-tak mag NIET veranderen).
 //
 // Gebruik: node scripts/validate-maatschap-waardering.mjs
+import '../tests/lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

@@ -349,8 +349,12 @@ test('fase 2d: matching tussen twee relaties met onderbouwing per criterium', as
   const profiel = async (naam, velden) => {
     const terug = page.getByRole('button', { name: '← Alle relaties' });
     if (await terug.isVisible().catch(() => false)) await terug.click(); else await page.evaluate(() => wrToon('mijnrel'));
+    // Het relatiescherm tekent opnieuw zodra vestigingen en documenten binnen zijn; pas daarna invullen (MASTER REL-HERTEKEN-2512).
+    const geladen = Promise.all(['vestigingen', 'documenten'].map((d) => page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/' + d) && r.request().method() === 'GET')));
     await page.locator('.wr-inhoud').getByRole('button', { name: naam, exact: true }).first().click();
+    await geladen;
     await expect(page.locator('.wr-inhoud h2.wr-h').first()).toHaveText(naam, { timeout: 10000 });
+    await expect(page.locator('.wr-inhoud')).not.toContainText('Laden…', { timeout: 10000 });
     const f = page.getByTestId('profiel-form');
     await expect(f).toBeVisible({ timeout: 10000 });
     for (const [k, v] of Object.entries(velden)) await f.locator('[name=' + k + ']').fill(v);

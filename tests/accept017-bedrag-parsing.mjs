@@ -1,6 +1,7 @@
 // Review 2-12 (ACCEPT-017a frontend): bedragen lezen en terugschrijven in mna/16 zonder verschuiving.
 // Fout vóór de fix: een opgeslagen 1234.56 kwam als "1234.56" in het veld terug en werd bij opnieuw opslaan 123456.
 // Echte functies in een vm-context, synthetisch, geen netwerk.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

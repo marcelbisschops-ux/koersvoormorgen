@@ -1,6 +1,7 @@
 // KVM-014 stap 7 (27-11-2026): AI-voorstellen en meting in het normalisatiepaneel (mna/16), plus de bevestiging dat
 // koperspecifieke synergieën (dealvoorstel dv-syn) buiten genormaliseerde EBITDA, ondernemingswaarde en IM blijven.
 // Echte functies in een vm-context; geen netwerk (fetchMetTimeout onderschept). Synthetisch.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

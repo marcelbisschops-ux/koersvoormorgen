@@ -1,5 +1,6 @@
 // KVM-008 scherm (adv-werkruimte.js): echte functies in een vm-context. Rendering, escaping, 'niet te berekenen', totalen en
 // de verzonden gegevens. Synthetisch, geen netwerk.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';

@@ -202,12 +202,12 @@ test('partnercockpit: budget en realisatie handmatig invullen per maand', async 
   const posts = () => be.st.posts.filter((p) => p[0] === '/mna/partnercockpit/handmatig').map((p) => p[1]);
   await expect(hm).toContainText('Budget en realisatie handmatig invullen');
   await hm.getByLabel('Maand handmatige invoer').fill('2026-11');
-  await expect(hm.getByLabel('Kosten 2026-11')).toHaveValue('9000'); // bestaande waarde zichtbaar
+  await expect(hm.getByLabel('Kosten 2026-11')).toHaveValue('9.000'); // bestaande waarde zichtbaar
   await hm.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Je hebt niets gewijzigd');
   expect(posts().length).toBe(0);
   // Alleen het gewijzigde veld gaat mee, met de waarde die de gebruiker zag.
-  await hm.getByLabel('Opbrengsten 2026-11').fill('25000');
+  await hm.getByLabel('Opbrengsten 2026-11').pressSequentially('25.000,00');
   await hm.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Synthetische weigering.');
   expect(posts()[0]).toMatchObject({ soort: 'budget', waarden: [{ reeks: 'opbrengsten', maand: '2026-11', bedrag: 25000, vorig: null }] });
@@ -216,7 +216,7 @@ test('partnercockpit: budget en realisatie handmatig invullen per maand', async 
   await hm.getByLabel('Kosten 2026-11').fill('');
   await hm.getByLabel('Kosten 2026-11').pressSequentially('1e');
   await hm.getByRole('button', { name: 'Opslaan' }).click();
-  await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Kosten: geen geldig bedrag');
+  await expect(page.locator('[data-testid=pc-handmatig-fout]')).toContainText('Kosten: Dit bedrag is niet leesbaar');
   expect(posts().length).toBe(1);
   // Bewust leegmaken = wissen, met vorige waarde.
   await hm.getByLabel('Opbrengsten 2026-11').fill('25000');

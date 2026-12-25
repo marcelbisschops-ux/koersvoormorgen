@@ -6716,15 +6716,15 @@ window.vmKeuzeHtml = function () {
         return '<div style="border:1px solid var(--border);border-radius:var(--r);padding:.6rem;margin-top:.6rem" data-testid="kb-reg-form">'
           +'<div style="font-size:12px;font-weight:600;color:var(--head)">Bod registreren</div>'
           +'<div style="font-size:11px;color:var(--muted);line-height:1.5">Voor een bod dat per brief, e-mail of ondertekend document is ontvangen. Het bod wordt zichtbaar als "geregistreerd door de adviseur", niet als bod dat de koper zelf in het platform heeft ingediend.</div>'
-          +'<label style="font-size:11px;color:var(--muted);display:block;margin-top:.4rem">Bodbedrag (EUR)<br><input type="number" min="1" step="1" id="kb-reg-bedrag" style="font-size:12px;padding:5px 6px;border:1px solid var(--border2);border-radius:var(--r);background:var(--card);color:var(--sub);width:180px"></label>'
+          +'<label style="font-size:11px;color:var(--muted);display:block;margin-top:.4rem">Bodbedrag (EUR)<br><input '+kvmBedragVeld(1)+' id="kb-reg-bedrag" style="font-size:12px;padding:5px 6px;border:1px solid var(--border2);border-radius:var(--r);background:var(--card);color:var(--sub);width:180px"></label>'
           +kvmBewijsVelden('kb-reg','Bod uitgebracht door')
           +'<div style="margin-top:.4rem"><button class="btn btn-sm" data-testid="kb-reg-opslaan" onclick="kbRegOpslaan()"'+(kbRegBezig?' disabled':'')+'>'+(kbRegBezig?'Bezig…':'Bod registreren')+'</button> <button class="btn-ghost btn-sm" onclick="kbRegToggle(false)">Annuleren</button></div></div>';
       }
       window.kbRegToggle=function(open){kbRegOpen=!!open;renderLijst();if(open)kvmBewijsLaadDocs('kb-reg');};
       window.kbRegOpslaan=function(){
         if(kbRegBezig)return;
-        var bedragEl=document.getElementById('kb-reg-bedrag');var bedrag=Number(bedragEl&&bedragEl.value);
-        if(!(bedrag>0)){toast('Vul een geldig bodbedrag in.','warn');return;}
+        var bedragEl=document.getElementById('kb-reg-bedrag');var bedrag=kvmLeesBedrag(bedragEl&&bedragEl.value); // KVM-060: centrale lezer
+        if(!(bedrag>0)||!isFinite(bedrag)){toast('Vul een geldig bodbedrag in.','warn');return;}
         var r=kvmBewijsLees('kb-reg');if(r.fout){toast(r.fout,'warn');return;}
         kbRegBezig=true;var knop=document.querySelector('[data-testid="kb-reg-opslaan"]');if(knop){knop.disabled=true;knop.textContent='Bezig…';}
         fetchMetTimeout(WORKER+'/mna/begeleider/biedingen/'+encodeURIComponent(S.code)+'/registreer',{method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':S._bgKey||''},body:JSON.stringify({bedrag:bedrag,toelichting:r.registratie.toelichting,registratie:r.registratie})},30000)

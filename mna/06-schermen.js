@@ -962,18 +962,7 @@ function renderSummary(){
   // ── KRITIEKE DISCREPANTIE-CHECK (geen API, puur rekenen) ────────────────
   var kritiekeDiscrepanties=[];
 
-  function parseGeldCheck(v){
-    if(!v)return null;
-    // Fix 5 aug 2026: punten zijn NL-duizendtal-scheiding, nooit decimaal — eerst verwijderen.
-    // Fix 1 sep 2026: teken behouden (zie parseGeld in mna/03) — anders zou een negatieve EBITDA in
-    // een discrepantie-check als positief worden vergeleken.
-    var str=String(v).trim();
-    var negatief=/^[^\d]*[-−–—‑－]\s*\d/.test(str)||/\d\s*[-−–—‑－]\s*$/.test(str)||/^\(.*\d.*\)$/.test(str);
-    var n=str.replace(/[^0-9,.]/g,'').replace(/\./g,'').replace(',','.');
-    var parsed=parseFloat(n);
-    if(isNaN(parsed))return null;
-    return negatief?-parsed:parsed;
-  }
+  function parseGeldCheck(v){ var n=kvmBedragUitTekst(v); return n===null||!isFinite(n)?null:n; } // KVM-060: centrale lezer
   // Percentageveld: hier IS '.' een decimaalteken (in tegenstelling tot parseGeldCheck hierboven,
   // die voor eurobedragen '.' als NL-duizendtal-scheiding wegstript) — anders werd "8.2" gelezen
   // als 82 (Marcel, 19 sep 2026, gevonden op EBITDA-marge in deze discrepantiecheck, blokkeerde
@@ -1291,7 +1280,7 @@ function renderKoperBodSectie(el){
     +'<div style="font-size:12px;color:var(--mid);margin-bottom:.75rem">Wilt u een indicatief bod doen op basis van de beschikbare informatie? Vul het bedrag en eventueel een toelichting in — uw adviseurscontact ontvangt dit bod en neemt contact met u op. Dit is nog niet bindend.</div>'
     +'<div id="kb-form">'
     +'<label for="kb-bedrag" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:4px">Bodbedrag in hele euro&rsquo;s</label>'
-    +'<input type="number" id="kb-bedrag" min="1" step="1000" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);outline:none;box-sizing:border-box">'
+    +'<input '+kvmBedragVeld(1)+' id="kb-bedrag" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);outline:none;box-sizing:border-box">'
     +'<label for="kb-toelichting" style="font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin:.6rem 0 4px">Toelichting, bijvoorbeeld voorwaarden, financieringsvoorbehoud of gewenste tijdlijn (optioneel)</label>'
     +'<textarea id="kb-toelichting" rows="3" style="width:100%;background:var(--bg);border:1.5px solid var(--border);border-radius:var(--r);font-family:\'IBM Plex Sans\',sans-serif;font-size:13px;padding:9px 11px;color:var(--sub);resize:vertical;outline:none;box-sizing:border-box"></textarea>'
     +'<div id="kb-err" style="display:none;color:var(--red);font-size:12px;margin-top:.5rem"></div>'
@@ -1300,8 +1289,8 @@ function renderKoperBodSectie(el){
   ge('kb-verstuur').onclick=async function(){
     var btn=this, err=ge('kb-err');
     err.style.display='none';
-    var bedrag=parseFloat(ge('kb-bedrag').value);
-    if(!bedrag||bedrag<=0){err.textContent='Vul een geldig bodbedrag in.';err.style.display='block';return;}
+    var bedrag=kvmLeesBedrag(ge('kb-bedrag').value);
+    if(!bedrag||!isFinite(bedrag)||bedrag<=0){err.textContent='Vul een geldig bodbedrag in.';err.style.display='block';return;}
     var toelichting=ge('kb-toelichting').value.trim();
     btn.disabled=true;btn.textContent='Bezig...';
     var r=await fetch(WORKER+'/mna/koper/bod',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:S.code,bedrag:bedrag,toelichting:toelichting})}).then(function(x){return x.json();}).catch(function(){return{};});
@@ -2592,8 +2581,7 @@ function bindAll(){
       var financieelRow=(S._mnaData||[]).find(function(row){return row.fase_id==='financieel';});
       var fdj={};
       try{var rawFdj=financieelRow?financieelRow.data_json:null;fdj=typeof rawFdj==='string'?JSON.parse(rawFdj):(rawFdj||{});}catch(e){}
-      function parseGeldLocal(s){if(!s)return 0;var str=String(s).trim();var neg=/^[^\d]*[-−–—‑－]\s*\d/.test(str)||/\d\s*[-−–—‑－]\s*$/.test(str)||/^\(.*\d.*\)$/.test(str);var n=str.replace(/[^0-9,.]/g,'').replace(/\./g,'').replace(',','.');var v=parseFloat(n)||0;return neg?-v:v;}
-      var omzet3=fdj.omzet3?parseGeldLocal(fdj.omzet3.value):0;
+      var omzet3=fdj.omzet3?parseGeld(fdj.omzet3.value):0;
       var ebitdaPct=fdj.ebitda?parseFloat(String(fdj.ebitda.value).replace(',','.'))||0:0;
       var ebitdaBedrag=omzet3*(ebitdaPct/100);
       var waarderingConfig=null;

@@ -1,5 +1,6 @@
 // N-215 scherm (adv-werkruimte.js): het OHW-overleg legt alleen de verwachting vast (transactiewaarde, closingmaand);
 // retainer en succesfee staan uitsluitend bij Honoraria (KVM-008). Echte functies in een vm-context. Synthetisch, geen netwerk.
+import './lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
@@ -13,7 +14,7 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, 'adv-werkruimte.js'), 'utf8'), c
 ctx.wrNa = () => {};
 const X = '"><img src=x onerror=alert(1)>';
 const html = ctx.wrFeeFormHtml({ id: 'TD', fee: { afspraak: { transactiewaarde: 2000000, verwacht_closing: '2027-04', door: X, op: 1, rev: 3 } } });
-ok(/name="transactiewaarde"/.test(html) && /name="verwacht_closing"/.test(html) && /value="2027-04"/.test(html) && /value="2000000"/.test(html), 'formulier: verwachte transactiewaarde en closingmaand, met huidige waarden');
+ok(/name="transactiewaarde"/.test(html) && /name="verwacht_closing"/.test(html) && /value="2027-04"/.test(html) && /value="2\.000\.000"/.test(html), 'formulier: verwachte transactiewaarde en closingmaand, met huidige waarden');
 ok(!/retainer|succesfee/i.test(html.replace(/honoraria/gi, '')), 'formulier bevat geen retainer- of succesfeeveld meer (die staan bij Honoraria)', html);
 ok(!html.includes('<img src=x'), 'naam van de laatste wijziger wordt ge-escaped');
 const form = { elements: { transactiewaarde: { value: '2500000' }, verwacht_closing: { value: '2027-05' }, kans_pct: { value: '60' } } };

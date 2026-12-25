@@ -3,6 +3,7 @@
 // de netto-schuld-default in dvGetDefaults() tegen handmatig doorgerekende testcases.
 //
 // Gebruik: node scripts/validate-opbrengstbrug.mjs
+import '../tests/lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';

@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <script src="/assets/kvm-omgeving.js"></script>
 <script src="/assets/kvm-omvang.js"></script>
+<script src="/assets/kvm-getal.js"></script>
 <link rel="stylesheet" href="/assets/kvm-testcentrum.css">
 <script src="/assets/kvm-testcentrum-beheer.js" defer></script>
 <script src="/assets/kvm-werkstromen.js" defer></script>
@@ -969,7 +970,7 @@ async function renderPoolTab(el){
       +'<td style="padding:9px 10px"><div style="font-weight:600;color:var(--head)">'+esc(s.naam||'')+'</div>'
         +'<div style="font-size:11px;color:var(--muted)">'+esc(s.hoedanigheid||'')+(s.inschrijvingsnummer?(' · '+esc(s.inschrijvingsnummer)):'')+(s.kantoor?(' · '+esc(s.kantoor)):'')+'</div>'
         +'<div style="font-size:11px;color:var(--muted)">'+esc((s.sectoren||[]).join(', ')||'alle sectoren')+(s.email?(' · '+esc(s.email)):'')+'</div></td>'
-      +'<td style="padding:9px 10px"><input type="number" min="0" step="10" class="pool-tar" data-id="'+esc(s.id)+'" value="'+Number(s.tarief_bedrag||0)+'" style="width:90px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--sub);font-family:IBM Plex Mono,monospace"><div style="font-size:10px;color:var(--muted)">'+esc(s.tarief_model||'per_review')+'</div></td>'
+      +'<td style="padding:9px 10px"><input '+kvmBedragVeld()+' class="pool-tar" data-id="'+esc(s.id)+'" value="'+kvmBedragTekst(s.tarief_bedrag||0)+'" style="width:90px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--sub);font-family:IBM Plex Mono,monospace"><div style="font-size:10px;color:var(--muted)">'+esc(s.tarief_model||'per_review')+'</div></td>'
       +'<td style="padding:9px 10px"><input type="number" min="1" max="60" class="pool-dl" data-id="'+esc(s.id)+'" value="'+Number(s.doorlooptijd_dagen||10)+'" style="width:60px;padding:5px 7px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--sub)"><div style="font-size:10px;color:var(--muted)">dagen</div></td>'
       +'<td style="padding:9px 10px;font-size:11px"><span style="color:'+(actief?'var(--teal)':'var(--red)')+'">'+esc(s.status||'')+'</span>'+(s.beschikbaar?' · beschikbaar':' · niet beschikbaar')+'</td>'
       +'<td style="padding:9px 10px;white-space:nowrap">'
@@ -993,7 +994,7 @@ async function renderPoolTab(el){
       +'<input id="np-insch" placeholder="Inschrijvingsnummer (NOvA / RB / NIRV)" style="padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px">'
       +'<input id="np-email" placeholder="E-mail" style="padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px">'
       +'<input id="np-sectoren" placeholder="Sectoren, komma-gescheiden (leeg = alle)" style="padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px">'
-      +'<input id="np-tarief" type="number" min="0" step="10" placeholder="Honorarium € per review" style="padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px">'
+      +'<input id="np-tarief" '+kvmBedragVeld()+' placeholder="Honorarium € per review" style="padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px">'
       +'<input id="np-dl" type="number" min="1" max="60" placeholder="Doorlooptijd (dagen)" style="padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px">'
       +'</div>'
       +'<textarea id="np-profiel" placeholder="Korte profieltekst (zichtbaar voor de adviseur bij het kiezen)" rows="2" style="width:100%;margin-top:8px;padding:6px 9px;border:1px solid var(--border2);border-radius:6px;background:var(--bg);color:var(--sub);font-size:12px;resize:vertical"></textarea>'
@@ -1006,7 +1007,8 @@ async function renderPoolTab(el){
   el.querySelectorAll('.pool-save').forEach(function(b){ b.addEventListener('click',function(){
     var id=b.getAttribute('data-id');
     var tar=el.querySelector('.pool-tar[data-id="'+id+'"]'), dl=el.querySelector('.pool-dl[data-id="'+id+'"]');
-    saveSpec(id,{tarief_bedrag:Number(tar.value)||0, doorlooptijd_dagen:Number(dl.value)||10}).then(function(d){
+    if(kvmBedragFout(tar)){toast(kvmBedragFout(tar),'err');return;}
+    saveSpec(id,{tarief_bedrag:kvmLeesBedrag(tar.value)||0, doorlooptijd_dagen:Number(dl.value)||10}).then(function(d){
       if(d&&d.ok){toast('Opgeslagen','ok');} else toast('Opslaan mislukt','err');
     });
   });});
@@ -1025,11 +1027,12 @@ async function renderPoolTab(el){
     var naam=(document.getElementById('np-naam').value||'').trim();
     var hoed=(document.getElementById('np-hoed').value||'').trim();
     if(!naam||!hoed){toast('Naam en hoedanigheid zijn verplicht','err');return;}
+    var npT=document.getElementById('np-tarief');if(kvmBedragFout(npT)){toast(kvmBedragFout(npT),'err');return;}
     var sect=(document.getElementById('np-sectoren').value||'').split(',').map(function(x){return x.trim();}).filter(Boolean);
     fetch(WORKER+'/mna/admin/pool/specialisten',{method:'POST',headers:{'x-admin-key':adminKey,'Content-Type':'application/json'},body:JSON.stringify({
       naam:naam, kantoor:(document.getElementById('np-kantoor').value||'').trim(), hoedanigheid:hoed,
       inschrijvingsnummer:(document.getElementById('np-insch').value||'').trim(), email:(document.getElementById('np-email').value||'').trim(),
-      sectoren:sect, tarief_bedrag:Number(document.getElementById('np-tarief').value)||0,
+      sectoren:sect, tarief_bedrag:kvmLeesBedrag(npT.value)||0,
       doorlooptijd_dagen:Number(document.getElementById('np-dl').value)||10, profieltekst:(document.getElementById('np-profiel').value||'').trim(),
     })}).then(function(x){return x.json();}).then(function(d){
       if(d&&d.ok){toast('Specialist toegevoegd','ok');renderPoolTab(el);} else toast((d&&d.error)||'Toevoegen mislukt','err');
@@ -1764,7 +1767,7 @@ function toonNieuwKoopmandaatModal(){
     +'<div style="border-top:1px solid var(--border);margin:.75rem 0;padding-top:.75rem"><div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)">Zoekprofiel <span style="font-weight:400;text-transform:none;letter-spacing:normal">(optioneel, later aan te passen)</span></div></div>'
     +'<div class="field"><label for="km-sectoren">Gezochte sector(en)</label><input type="text" id="km-sectoren" placeholder="bijv. accountancy"></div>'
     +'<div class="field"><label for="km-regio">Gezochte regio</label><input type="text" id="km-regio"></div>'
-    +'<div class="field"><label>Omzetrange</label><div style="display:flex;gap:8px"><input type="number" id="km-omzet-min" placeholder="Min. (&euro;)" style="flex:1"><input type="number" id="km-omzet-max" placeholder="Max. (&euro;)" style="flex:1"></div></div>'
+    +'<div class="field"><label>Omzetrange</label><div style="display:flex;gap:8px"><input '+kvmBedragVeld()+' id="km-omzet-min" placeholder="Min. (&euro;)" style="flex:1"><input '+kvmBedragVeld()+' id="km-omzet-max" placeholder="Max. (&euro;)" style="flex:1"></div></div>'
     +'<div id="km-res" style="display:none;background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);padding:1rem;margin-bottom:1rem;font-size:13px;line-height:2"></div>'
     +'<div id="km-err" style="display:none;color:var(--red);font-size:12px;margin-bottom:.75rem"></div>'
     +'<div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn-ghost" id="km-ann">Annuleren</button><button class="btn" id="km-ok">Koopmandaat aanmaken</button></div>';
@@ -1781,6 +1784,7 @@ function toonNieuwKoopmandaatModal(){
     if(!vv('km-bg-email'))return fout('E-mail begeleider is verplicht.');
     if(!emailRe.test(vv('km-bg-email')))return fout('E-mail begeleider heeft geen geldig formaat.');
     if(vv('km-koper-email')&&!emailRe.test(vv('km-koper-email')))return fout('E-mail contactpersoon koper heeft geen geldig formaat, indien ingevuld.');
+    var kmF=kvmBedragFout(document.getElementById('km-omzet-min'))||kvmBedragFout(document.getElementById('km-omzet-max'));if(kmF)return fout('Omzetrange: '+kmF);
     var btn=document.getElementById('km-ok');btn.disabled=true;btn.textContent='Aanmaken...';
     try{
       var r=await fetch(WORKER+'/mna/koopmandaat/create',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},
@@ -1788,11 +1792,11 @@ function toonNieuwKoopmandaatModal(){
           koper_naam:vv('km-koper-naam'),koper_contact_naam:vv('km-koper-contact'),koper_contact_email:vv('km-koper-email'),
           begeleider_naam:vv('km-bg-naam'),begeleider_email:vv('km-bg-email'),
           zoekt_sectoren:vv('km-sectoren'),zoekt_regio:vv('km-regio'),
-          omzet_min:vv('km-omzet-min')?Number(vv('km-omzet-min')):null,omzet_max:vv('km-omzet-max')?Number(vv('km-omzet-max')):null
+          omzet_min:kvmLeesBedrag(vv('km-omzet-min')),omzet_max:kvmLeesBedrag(vv('km-omzet-max'))
         })});
       var d=await r.json();
       if(d.ok){
-        kmList.unshift({id:d.id,koper_naam:vv('km-koper-naam'),koper_contact_naam:vv('km-koper-contact'),tussen_code:d.tussen_code,koper_code:d.koper_code,zoekt_sectoren:vv('km-sectoren'),zoekt_regio:vv('km-regio'),omzet_min:vv('km-omzet-min')?Number(vv('km-omzet-min')):null,omzet_max:vv('km-omzet-max')?Number(vv('km-omzet-max')):null,status:'actief',target_count:0,created_at:Date.now()});
+        kmList.unshift({id:d.id,koper_naam:vv('km-koper-naam'),koper_contact_naam:vv('km-koper-contact'),tussen_code:d.tussen_code,koper_code:d.koper_code,zoekt_sectoren:vv('km-sectoren'),zoekt_regio:vv('km-regio'),omzet_min:kvmLeesBedrag(vv('km-omzet-min')),omzet_max:kvmLeesBedrag(vv('km-omzet-max')),status:'actief',target_count:0,created_at:Date.now()});
         var res=document.getElementById('km-res');res.style.display='block';
         res.innerHTML='<strong style="color:var(--teal-dim)">&#10003; Koopmandaat aangemaakt</strong><br>'
           +'<b>Begeleider (tussen_code):</b> <span class="code-chip">'+d.tussen_code+'</span> <button class="copy-btn res-copy" data-copy="'+d.tussen_code+'">&#8690; Kopieer</button><br>'
@@ -2516,7 +2520,7 @@ function renderWaarderingTab(el){
   // decimaal, dus eerst verwijderen vóór de komma naar een decimale punt om te zetten.
   // Fix 1 sep 2026: teken behouden (zie parseGeld in mna/03) — de tekenklasse [^0-9,.] slikte het
   // minteken, waardoor een negatief bedrag als positief werd ingelezen.
-  function parseGeld(s){if(!s)return 0;var str=String(s).trim();var neg=/^[^\d]*[-−–—‑－]\s*\d/.test(str)||/\d\s*[-−–—‑－]\s*$/.test(str)||/^\(.*\d.*\)$/.test(str);var n=str.replace(/[^0-9,.]/g,'').replace(/\./g,'').replace(',','.');var v=parseFloat(n)||0;return neg?-v:v;}
+  function parseGeld(s){var n=kvmBedragUitTekst(s);return n===null||!isFinite(n)?0:n;} // KVM-060: centrale lezer
   // KVM-005 (20-11-2026): NL-notatie zonder afronding op duizenden (zelfde regel als mna/03 fmtGeld).
   function fmtGeld(n){if(!n||isNaN(n))return '—';var neg=n<0,a=Math.abs(n),c=Math.round(a*100)%100!==0;return '\u20ac '+(neg?'-':'')+a.toLocaleString('nl-NL',{minimumFractionDigits:c?2:0,maximumFractionDigits:c?2:0});}
   function fmtPct(n){return n===null||n===undefined||n===''||!Number.isFinite(Number(n))?'—':Number(n).toLocaleString('nl-NL',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';} // KVM-005: NL-notatie
@@ -5111,7 +5115,7 @@ async function laadKantoorDetail(kId) {
       var aan = Number(m.enabled) === 1;
       html += '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px;color:var(--sub)">'
         + '<label style="display:flex;align-items:center;gap:6px;flex:1;cursor:pointer"><input type="checkbox" class="kantoor-mod-toggle" data-id="' + kId + '" data-mod="' + md[0] + '" ' + (aan?'checked':'') + '> ' + md[1] + '</label>'
-        + '<input type="number" class="kantoor-mod-prijs" data-id="' + kId + '" data-mod="' + md[0] + '" placeholder="' + (m.catalogusprijs!=null?('cat. €'+m.catalogusprijs):'€') + '" value="' + (m.prijs!=null?m.prijs:'') + '" style="width:80px;font-size:11px;padding:4px 6px">'
+        + '<input ' + kvmBedragVeld() + ' class="kantoor-mod-prijs" data-id="' + kId + '" data-mod="' + md[0] + '" placeholder="' + (m.catalogusprijs!=null?('cat. €'+m.catalogusprijs):'€') + '" value="' + kvmBedragTekst(m.prijs) + '" style="width:80px;font-size:11px;padding:4px 6px">'
         + '</div>';
     });
     html += '<div style="font-size:10px;color:var(--muted);margin-top:6px">Prijsveld leeg = catalogusprijs. Wijzigingen aan het vinkje slaan direct op; een prijs wijzigt pas op bij het verlaten van het veld.</div></div>';
@@ -5132,7 +5136,8 @@ async function laadKantoorDetail(kId) {
     });
     target.querySelectorAll('.kantoor-mod-prijs').forEach(function(inp) {
       inp.addEventListener('change', async function() {
-        var waarde = inp.value.trim() === '' ? null : Number(inp.value);
+        var waarde = kvmLeesBedrag(inp.value);
+        if (waarde !== null && !isFinite(waarde)) return;
         await fetch(WORKER + '/mna/admin/kantoren/' + encodeURIComponent(inp.dataset.id) + '/module', { method: 'POST', headers: { 'x-admin-key': adminKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ module_id: inp.dataset.mod, prijs: waarde }) }).catch(function() {});
         laadKantoorDetail(inp.dataset.id);
       });
@@ -5369,7 +5374,7 @@ async function renderTarievenTab(el) {
       var wijzDatum = t.laatst_gewijzigd_op ? new Date(t.laatst_gewijzigd_op).toLocaleDateString('nl-NL') : '—';
       html += '<tr style="border-bottom:1px solid var(--border)">'
         + '<td style="padding:10px 12px;color:var(--sub)"><div style="font-weight:600">' + esc(t.fee_type) + '</div><div style="font-size:11px;color:var(--muted)">' + esc(TARIEF_LABELS[t.fee_type] || t.omschrijving || '') + '</div></td>'
-        + '<td style="padding:10px 12px"><input type="number" min="0" step="1" class="tar-bedrag" data-type="' + esc(t.fee_type) + '" value="' + Number(t.bedrag) + '" style="width:110px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--sub);font-family:IBM Plex Mono,monospace"></td>'
+        + '<td style="padding:10px 12px"><input ' + kvmBedragVeld() + ' class="tar-bedrag" data-type="' + esc(t.fee_type) + '" value="' + kvmBedragTekst(t.bedrag) + '" style="width:110px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--sub);font-family:IBM Plex Mono,monospace"></td>'
         + '<td style="padding:10px 12px;font-size:11px;color:var(--muted)">' + wijzDatum + (t.laatst_gewijzigd_door ? ' &middot; ' + esc(t.laatst_gewijzigd_door) : '') + '</td>'
         + '<td style="padding:10px 12px"><button class="btn-ghost tar-opslaan" data-type="' + esc(t.fee_type) + '" style="font-size:10px;padding:3px 8px;color:var(--gold);border-color:var(--gold)">Opslaan</button></td>'
         + '</tr>';
@@ -5510,8 +5515,8 @@ async function renderTarievenTab(el) {
       btn.addEventListener('click', async function() {
         var type = btn.dataset.type;
         var inp = el.querySelector('.tar-bedrag[data-type="' + type + '"]');
-        var bedrag = Number(inp.value);
-        if (!isFinite(bedrag) || bedrag < 0) { toast('Bedrag moet een getal ≥ 0 zijn.', 'err'); return; }
+        var bedrag = kvmLeesBedrag(inp.value);
+        if (bedrag === null || !isFinite(bedrag) || bedrag < 0) { toast('Bedrag moet een getal ≥ 0 zijn.', 'err'); return; }
         btn.disabled = true; btn.textContent = 'Opslaan...';
         try {
           var sr = await fetch(WORKER + '/mna/admin/tarieven', { method: 'POST', headers: { 'x-admin-key': adminKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ fee_type: type, bedrag: bedrag, door: 'Marcel (marilyn)' }) });
