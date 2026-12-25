@@ -1,13 +1,14 @@
 // © 2026 Bisschops Financing B.V. Alle rechten voorbehouden.
 // P1-BILL-1 (opdracht Marcel 16-12-2026, §17): het kantoor factureert zijn opdrachtgever vanuit de opdracht. Toont en roept aan;
 // alle regels, rechten, bedragen en nummers komen uit worker/82. Ingangen: Kantoor → Financiën → Facturen, en de knop
-// "Factuur maken" bij de honoraria van een opdracht. KVM verstuurt niets: het kantoor downloadt de pdf en verstuurt die zelf.
+// "Factuur maken" bij de honoraria van een opdracht. Verzenden vanuit KVM gebeurt nooit automatisch: alleen op uitdrukkelijke bevestiging van een bevoegde gebruiker; het kantoor kan de pdf ook zelf downloaden en versturen.
 var FC = fcBegin();
 function fcBegin() { return { data: null, fout: null, tab: 'te', filter: '', open: null, f: null, edit: null, actie: null, idem: {}, scroll: 0, bezig: false }; }
 function fcReset() { FC = fcBegin(); }
 var FC_STATUS = { concept: ['Concept', 'wr-grijs'], ter_controle: ['Ter controle', 'wr-oranje'], definitief: ['Definitief', 'wr-blauw'] };
 var FC_BETAAL = { open: ['Open', 'wr-blauw'], deels_betaald: ['Deels betaald', 'wr-oranje'], betaald: ['Betaald', 'wr-groen'], vervallen: ['Vervallen', 'wr-rood'], gecrediteerd: ['Gecrediteerd', 'wr-grijs'], terug_te_betalen: ['Terug te betalen', 'wr-oranje'] };
-var FC_ACTIE = { concept: 'Concept gemaakt', gewijzigd: 'Concept gewijzigd', ingediend: 'Ingediend ter controle', teruggestuurd: 'Teruggestuurd', definitief: 'Definitief gemaakt', gecrediteerd: 'Gecrediteerd', creditnota: 'Creditnota gemaakt', betaling: 'Betaling geregistreerd', terugbetaling: 'Terugbetaling geregistreerd', verstuurd_testpostvak: 'Verstuurd in testmodus (Testpostvak)' };
+var FC_ACTIE = { concept: 'Concept gemaakt', gewijzigd: 'Concept gewijzigd', ingediend: 'Ingediend ter controle', teruggestuurd: 'Teruggestuurd', definitief: 'Definitief gemaakt', gecrediteerd: 'Gecrediteerd', creditnota: 'Creditnota gemaakt', betaling: 'Betaling geregistreerd', terugbetaling: 'Terugbetaling geregistreerd', verstuurd_testpostvak: 'Verstuurd in testmodus (Testpostvak)', tegengehouden_testmodus: 'Tegengehouden in testmodus', verstuurd: 'Verstuurd', verzenden_mislukt: 'Verzenden mislukt' };
+var FC_VERZ = { verzonden: 'Verstuurd', mislukt: 'Niet gelukt', tegengehouden: 'Testmodus: tegengehouden', bezig: 'Bezig' };
 var FC_BTW = { nl21: 'Btw 21%', verlegd: 'Btw verlegd', buiten: 'Buiten Nederlandse btw', vrijgesteld: 'Vrijgesteld van btw', doorlopend: 'Doorlopende post' };
 function fcOpScherm() { return VIEW === 'wr-facturen'; }
 function fcLabel(m, k) { var x = m[k]; return x ? '<span class="wr-label ' + x[1] + '">' + wrEsc(x[0]) + '</span>' : ''; }
@@ -32,7 +33,7 @@ function fcTeken() {
   if (!fcOpScherm()) return;
   if (FC.edit) { wrPagina('facturen', fcEditor()); return; }
   if (FC.open) { wrPagina('facturen', fcDetail()); return; }
-  var d = FC.data, h = '<div class="wr-kop"><h1 class="wr-titel">Facturen</h1><div class="wr-sub">Facturen aan je opdrachtgevers, gemaakt vanuit de honorariumafspraken van de opdracht. Je downloadt de factuur als pdf en verstuurt die zelf.</div></div>';
+  var d = FC.data, h = '<div class="wr-kop"><h1 class="wr-titel">Facturen</h1><div class="wr-sub">Facturen aan je opdrachtgevers, gemaakt vanuit de honorariumafspraken van de opdracht. Je downloadt de factuur als pdf, of verstuurt hem vanuit KVM na je bevestiging.</div></div>';
   if (FC.fout) { wrPagina('facturen', h + '<div class="wr-melding wr-rood-bg">' + wrEsc(FC.fout) + '</div><button type="button" class="wr-link" onclick="fcLaad()">Opnieuw proberen</button>'); return; }
   if (!d) { wrPagina('facturen', h + '<div class="wr-leeg">Laden…</div>'); return; }
   if (!d.actief) h += '<div class="wr-melding wr-oranje-bg">Facturatie is nog niet in gebruik genomen. Je kunt al concepten maken; definitief maken kan pas als ' + (d.rechten.beheer ? 'je de factuurinstellingen hebt ingevuld en facturatie aanzet.' : 'de kantooreigenaar de factuurinstellingen heeft ingevuld.') + '</div>';
@@ -164,11 +165,12 @@ function fcDetail() {
     + (!credit && f.status === 'definitief' ? '<tr><td colspan="2"><strong>Openstaand</strong></td><td><strong data-testid="fc-open">' + fcEur(f.openstaand) + '</strong></td></tr>' : '') + '</tbody></table></div>';
   var k = [];
   k.push('<button type="button" class="btn btn-sm btn-outline" onclick="fcPdf(this)">' + (f.status === 'definitief' ? 'Pdf downloaden' : 'Conceptpdf bekijken') + '</button>');
-  if (m.versturen_test) k.push('<button type="button" class="btn btn-sm btn-outline" data-testid="fc-versturen-test" onclick="FC.actie=\'versturen\';fcTeken()">Versturen (testmodus)</button>'); // KVM-073: alleen in de testomgeving
+  if (m.versturen) k.push('<button type="button" class="btn btn-sm btn-outline" data-testid="fc-versturen" onclick="FC.actie=\'versturen\';fcTeken()">' + (m.versturen_test ? 'Versturen (testmodus)' : 'Versturen') + '</button>');
   if (m.wijzigen) k.push('<button type="button" class="btn btn-sm btn-outline" onclick="fcWijzig()">Wijzigen</button>');
   if (m.indienen) k.push('<button type="button" class="btn btn-sm" onclick="fcPost(\'indienen\',{})">Indienen ter controle</button>');
   ['terugsturen', 'definitief', 'crediteren', 'betaling', 'verwijderen'].forEach(function (a) { if (m[a]) k.push('<button type="button" class="btn btn-sm' + (a === 'definitief' ? '' : ' btn-outline') + '" onclick="FC.actie=\'' + a + '\';fcTeken()">' + { terugsturen: 'Terugsturen', definitief: 'Definitief maken', crediteren: 'Creditnota maken', betaling: 'Betaling registreren', verwijderen: 'Concept verwijderen' }[a] + '</button>'); });
   h += '<div class="fc-knoppen">' + k.join(' ') + '</div>' + fcActieForm();
+  if (f.verzendingen && f.verzendingen.length) h += '<h3 class="wr-h3">Verstuurd</h3><ul class="wr-besl" data-testid="fc-verzendingen">' + f.verzendingen.map(function (v) { return '<li>' + wrEsc(new Date(v.op).toLocaleString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + ' · ' + wrEsc(FC_VERZ[v.status] || v.status) + ' · naar ' + wrEsc(v.ontvanger) + ' · door ' + wrEsc(v.door) + '</li>'; }).join('') + '</ul>';
   if (f.betalingen.length) h += '<h3 class="wr-h3">Betalingen</h3><ul class="wr-besl">' + f.betalingen.map(function (b) { return '<li>' + wrEsc(wrDatum(b.datum)) + ' · ' + (b.soort === 'terugbetaling' ? 'Terugbetaling ' : 'Betaling ') + fcEur(b.bedrag) + (b.referentie ? ' · ' + wrEsc(b.referentie) : '') + ' · ' + wrEsc(b.door) + '</li>'; }).join('') + '</ul>';
   h += '<details class="fc-verloop"><summary>Verloop</summary><ul class="wr-besl">' + f.verloop.map(function (a) { return '<li>' + wrEsc(new Date(a.op).toLocaleString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + ' · ' + wrEsc(FC_ACTIE[a.actie] || a.actie) + (a.details ? ': ' + wrEsc(a.details) : '') + ' · ' + wrEsc(a.door) + '</li>'; }).join('') + '</ul></details>';
   return h;
@@ -177,7 +179,11 @@ function fcActieForm() {
   var a = FC.actie, f = FC.f; if (!a) return '';
   var stop = '<button type="button" class="wr-link" onclick="FC.actie=null;fcTeken()">Annuleren</button>', vandaag = new Date().toLocaleDateString('sv-SE');
   if (a === 'definitief') return '<form class="wr-form fc-actie" onsubmit="return fcPost(\'definitief\',{},event)"><p>Na definitief maken krijgt de factuur een nummer en de datum van vandaag, en wijzigt hij niet meer. Het bedrag van ' + fcEur(f.totaal) + ' wordt als gefactureerd vastgelegd bij de honoraria.</p><label><input type="checkbox" required> Ik heb de factuur gecontroleerd</label> <button class="btn btn-sm" type="submit" data-testid="fc-definitief">Definitief maken</button> ' + stop + '</form>';
-  if (a === 'versturen') return '<form class="wr-form fc-actie" onsubmit="return fcPost(\'verstuur\',{email:this.email.value},event)"><p>Testmodus: er gaat geen echte e-mail weg. Het bericht met de pdf als bijlage komt in het Testpostvak (testcentrumpaneel).</p><label>E-mailadres ontvanger<input name="email" type="email" maxlength="160" required value="' + wrEsc((f.debiteur && f.debiteur.email) || '') + '"></label> <button class="btn btn-sm" type="submit">Versturen naar Testpostvak</button> ' + stop + '</form>';
+  if (a === 'versturen') { var al = (f.verzendingen || []).filter(function (v) { return v.status === 'verzonden'; }), tm = f.mag && f.mag.versturen_test;
+    return '<form class="wr-form fc-actie" onsubmit="return fcVerstuur(event)"><p>' + (tm ? 'Testmodus: er gaat geen echte e-mail weg; het bericht met de pdf komt in het Testpostvak. ' : 'De pdf gaat als bijlage mee met een e-mail aan de opdrachtgever. ') + 'Controleer het adres: er wordt niets verstuurd zonder jouw bevestiging.</p>'
+      + (al.length ? '<p class="wr-melding wr-fout">Deze ' + (f.soort === 'creditnota' ? 'creditnota' : 'factuur') + ' is al verstuurd naar ' + wrEsc(al[al.length - 1].ontvanger) + '.</p><label><input type="checkbox" name="opnieuw" required> Ja, verstuur hem nogmaals</label>' : '')
+      + '<label>E-mailadres ontvanger<input name="email" type="email" maxlength="160" required value="' + wrEsc(al.length ? al[al.length - 1].ontvanger : ((f.debiteur && f.debiteur.email) || '')) + '"></label>'
+      + '<label><input type="checkbox" name="bevestigd" required data-testid="fc-bevestig"> Ik wil deze ' + (f.soort === 'creditnota' ? 'creditnota' : 'factuur') + ' versturen naar het adres hierboven</label> <button class="btn btn-sm" type="submit" data-testid="fc-verstuur">' + (tm ? 'Versturen naar Testpostvak' : 'Versturen') + '</button> ' + stop + '</form>'; }
   if (a === 'verwijderen') return '<form class="wr-form fc-actie" onsubmit="return fcPost(\'verwijder\',{},event)"><p>Het concept wordt verwijderd. Er is nog geen nummer gebruikt.</p><button class="btn btn-sm btn-outline" type="submit">Verwijderen</button> ' + stop + '</form>';
   if (a === 'terugsturen') return '<form class="wr-form fc-actie" onsubmit="return fcPost(\'terugsturen\',{reden:this.reden.value},event)"><label>Wat moet er veranderen?<input name="reden" maxlength="300" required></label> <button class="btn btn-sm" type="submit">Terugsturen</button> ' + stop + '</form>';
   if (a === 'crediteren') return '<form class="wr-form fc-actie" id="fc-credit" onsubmit="return fcCrediteer(event)"><p>Kies per regel hoeveel je crediteert (exclusief btw). De creditnota krijgt een eigen nummer.</p>'
@@ -193,11 +199,15 @@ function fcPost(actie, b, ev) {
   wrApi('POST', '/mna/opdrachtfactuur/' + f.id + '/' + actie, b).then(function (r) {
     FC.bezig = false; if (!wrZelfdeSessie(tok) || FC.open !== f.id) return;
     if (r.status === 200 && r.json && r.json.verwijderd) { wrMeld('ok', 'Concept verwijderd.'); fcTerug(); return; }
-    if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = null; FC.idem = {}; wrMeld('ok', { indienen: 'Ingediend ter controle.', terugsturen: 'Teruggestuurd naar de maker.', definitief: 'Factuur ' + (FC.f.nummer || '') + ' is definitief. Download de pdf en verstuur die zelf.', crediteer: 'Creditnota gemaakt.', betaling: 'Vastgelegd.', verstuur: (r.json.testpostvak === true ? 'Tegengehouden en in het Testpostvak gezet (testmodus, er is niets echt verstuurd).' : 'Tegengehouden (testmodus, er is niets echt verstuurd). Het Testpostvak kon het bericht niet opslaan.') }[actie] || 'Opgeslagen.'); }
+    if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = null; FC.idem = {}; wrMeld('ok', { indienen: 'Ingediend ter controle.', terugsturen: 'Teruggestuurd naar de maker.', definitief: 'Factuur ' + (FC.f.nummer || '') + ' is definitief. Download de pdf en verstuur die zelf.', crediteer: 'Creditnota gemaakt.', betaling: 'Vastgelegd.', verstuur: (r.json.verstuurd === true ? 'Verstuurd. De verzending staat bij Verstuurd.' : (r.json.testpostvak === true ? 'Tegengehouden en in het Testpostvak gezet (testmodus, er is niets echt verstuurd).' : 'Tegengehouden (testmodus, er is niets echt verstuurd). Het Testpostvak kon het bericht niet opslaan.')) }[actie] || 'Opgeslagen.'); }
     else { fcFout((r.json && r.json.error) || 'Dat lukte niet. Er is niets gewijzigd.'); return; }
     fcTeken();
   });
   return false;
+}
+function fcVerstuur(ev) {
+  ev.preventDefault(); var fm = ev.target;
+  return fcPost('verstuur', { email: fm.email.value, bevestigd: !!(fm.bevestigd && fm.bevestigd.checked), opnieuw: !!(fm.opnieuw && fm.opnieuw.checked) }, ev);
 }
 function fcCrediteer(ev) {
   ev.preventDefault(); var form = ev.target, regels = [];
