@@ -6,6 +6,10 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { readFileSync as __leesGetal } from 'node:fs';
+// KVM-060: de rekenkern gebruikt de getalbibliotheek; die laadt in de browser eerst.
+if (!globalThis.window) globalThis.window = globalThis;
+(0, eval)(__leesGetal(new URL('../assets/kvm-getal.js', import.meta.url), 'utf8'));
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const src01 = fs.readFileSync(path.join(dir, '..', 'mna', '01-config-sectorprofielen.js'), 'utf8');
