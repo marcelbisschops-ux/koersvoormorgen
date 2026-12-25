@@ -76,22 +76,24 @@ ck('de nieuwe versie heeft de nieuwe grootte en versie 2', r2.length === 1 && Nu
 const ro = await dl(ids[naamV], { code: V }); ck('de oude versie blijft downloadbaar met de oude inhoud', ro.status === 200 && Buffer.from(await ro.arrayBuffer()).equals(DOCS[2][3]), ro.status);
 console.log('\n── Gegenereerde transactiedocumenten: SPA en exclusiviteit (versiebeheer, rolgrenzen, geen stille overschrijving) ──');
 const co = (code, doc_type, tekst) => j('POST', '/mna/document/concept-opslaan', { body: { code, doc_type, tekst } });
-const vers = async (code, t) => { const r = await j('GET', '/mna/versies/' + code + '/' + t); return Array.isArray(r.json) ? r.json : []; };
+const vers = async (code, t) => { const r = await j('GET', '/mna/versies/' + code + '/' + t); if (r.status !== 200 || !Array.isArray(r.json)) throw new Error('versies ' + t + ': onverwacht antwoord HTTP ' + r.status); return r.json; };
+// Negatief: toegang geweigerd (403/404) of een lege lijst is goed; elk ander antwoord (500, onleesbaar) niet.
+const geenToegang = async (code, t) => { const r = await j('GET', '/mna/versies/' + code + '/' + t); return [403, 404].includes(r.status) || (r.status === 200 && Array.isArray(r.json) && r.json.length === 0); };
 const s1 = await co(T, 'spa', 'SPA concept versie een (synthetisch)'), s2 = await co(T, 'spa', 'SPA concept versie twee (synthetisch)');
 ck('SPA: begeleider legt concept vast, versie 1 en daarna versie 2', s1.json && s1.json.ok && s1.json.versie === 1 && s2.json && s2.json.versie === 2, JSON.stringify([s1.json, s2.json]));
 const sv = await vers(T, 'spa'); ck('SPA: versiegeschiedenis toont beide versies, nieuwste eerst', sv.length === 2 && sv[0].versie === 2 && sv[1].versie === 1, JSON.stringify(sv.map((x) => x.versie)));
 ck('SPA: verkoper mag geen SPA-concept vastleggen (403)', (await co(V, 'spa', 'x')).status === 403);
 ck('SPA: koper mag geen SPA-concept vastleggen (403)', (await co(K, 'spa', 'x')).status === 403);
-ck('SPA: verkoper en koper zien de SPA-versies niet (leeg)', (await vers(V, 'spa')).length === 0 && (await vers(K, 'spa')).length === 0);
-ck('SPA: onbekende code ziet niets', (await vers('ONBEKEND1', 'spa')).length === 0);
+ck('SPA: verkoper en koper zien de SPA-versies niet (leeg)', await geenToegang(V, 'spa') && await geenToegang(K, 'spa'));
+ck('SPA: onbekende code ziet niets', await geenToegang('ONBEKEND1', 'spa'));
 const e1 = await co(T, 'excl', 'Exclusiviteitsbrief versie een (synthetisch)'), e2 = await co(T, 'excl', 'Exclusiviteitsbrief versie twee (synthetisch)');
 ck('Exclusiviteit: versie 1 en 2 vastgelegd, oude versie blijft bestaan', e1.json && e1.json.versie === 1 && e2.json && e2.json.versie === 2, JSON.stringify([e1.json, e2.json]));
 for (const [rol, code] of [['begeleider', T], ['verkoper', V], ['koper', K]]) { const ev = await vers(code, 'excl'); ck('Exclusiviteit: ' + rol + ' ziet beide versies (leesrecht conform rolmatrix)', ev.length === 2, ev.length); }
-ck('Exclusiviteit: een andere traject-code ziet niets', (await vers(c2.code, 'excl')).length === 0 && (await vers(c2.tussen_code, 'excl')).length === 0);
+ck('Exclusiviteit: een andere traject-code ziet niets', await geenToegang(c2.code, 'excl') && await geenToegang(c2.tussen_code, 'excl'));
 ck('SPA: versie 2 is een nieuwe rij, versie 1 blijft bestaan (geen stille overschrijving)', new Set(sv.map((x) => x.id)).size === 2);
 console.log('\n── Afdrukken en PDF per documentsoort (één gedeelde printDoc in de frontend, geen eigen oplossing per scherm) ──');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), m04 = fs.readFileSync(path.join(root, 'mna/04-begeleider-dashboard.js'), 'utf8'), m05 = fs.readFileSync(path.join(root, 'mna/05-documentflow-partijen.js'), 'utf8');
 ck('printDoc is één gedeelde ingang met reliance-akkoord', /function printDoc\(tekst, titel, docType\)\s*\{\s*toonRelianceAkkoord\(/.test(m05));
-for (const [t, re] of [['NDA, LoI, BEM, exclusiviteit', /bg-print'\)\.onclick=function\(\)\{ printDoc\([\s\S]{0,120}?\{nda:'NDA',loi:'Letter of Intent',bem:'Bemiddelingsovereenkomst',excl:'Exclusiviteitsbrief'\}/], ['SPA', /getElementById\('spa-print'\)\.onclick=function\(\)\{printDoc\([^;]*,'spa'\)/], ['MOU', /mou-print'\); *if\(mp\)mp\.onclick/], ['bieding', /bd-print'\)\.onclick=function\(\)\{printDoc\([^;]*'bieding'\)/], ['elke versie in de historie (alle doc_types)', /\.bg-vd-print'\)\.onclick=function\(\)\{ printDoc\(vd\.tekst\|\|'', docLabel, vd\.doc_type\)/]]) ck('afdrukken/PDF via printDoc: ' + t, re.test(m04), String(re));
+for (const [t, re] of [['NDA, LoI, BEM, exclusiviteit', /bg-print'\)\.onclick=function\(\)\{ printDoc\([\s\S]{0,120}?\{nda:'NDA',loi:'Letter of Intent',bem:'Bemiddelingsovereenkomst',excl:'Exclusiviteitsbrief'\}/], ['SPA', /getElementById\('spa-print'\)\.onclick=function\(\)\{printDoc\([^;]*,'spa'\)/], ['MOU (concept, via printDoc; definitief via de servercontrole bgMouPrintDefinitief)', /mou-print'\); *if\(mp\)mp\.onclick=function\(\)\{[\s\S]{0,900}?bgMouPrintDefinitief\(meta[\s\S]{0,300}?printDoc\(bgMouSamengesteldeTekst\(\)/], ['bieding', /bd-print'\)\.onclick=function\(\)\{printDoc\([^;]*'bieding'\)/], ['elke versie in de historie (alle doc_types)', /\.bg-vd-print'\)\.onclick=function\(\)\{ printDoc\(vd\.tekst\|\|'', docLabel, vd\.doc_type\)/]]) ck('afdrukken/PDF via printDoc: ' + t, re.test(m04), String(re));
 console.log('\n' + mis + ' mislukt, ' + ok + ' geslaagd');
 process.exit(mis ? 1 : 0);
