@@ -47,6 +47,16 @@ test('#85 vast maandbedrag: instellen, inbegrepen, blokkade, definitief, PDF, cr
   test.setTimeout(420000);
   expect(gid, 'testkantoor aangemaakt').toBeTruthy();
   const antwoord = dialogen(page);
+  // Staging verzamelt duizenden synthetische kantoren; het scherm tekent er tot 5.000 per stap (25-12: stappen
+  // liepen in de tijdslimiet). De echte lijst blijft de bron, alleen het eigen testkantoor wordt getekend.
+  await page.route((u) => u.pathname === '/mna/admin/kantoren' || u.pathname === '/mna/admin/facturatie/kantoren', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    if (res.status() !== 200) return route.fulfill({ response: res });
+    const d = await res.json();
+    const eigen = (l) => l.filter((k) => k.id === kid);
+    await route.fulfill({ response: res, json: Array.isArray(d) ? eigen(d) : { ...d, kantoren: eigen(d.kantoren) } });
+  });
   await page.goto('/marilyn.html?worker=' + encodeURIComponent(WORKER));
   await page.locator('#nood summary').click();
   await page.locator('#ak').fill(ADMIN);
