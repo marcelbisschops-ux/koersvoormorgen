@@ -147,6 +147,17 @@ try {
   ck('onzeker: geen horizontale scroll op mobiel', await e.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await e.evaluate(() => document.documentElement.scrollWidth));
   await e.getByTestId('fc-opnieuw-onbekend').check(); await e.getByTestId('fc-verstuur').click(); await e.waitForTimeout(600);
   ck('onzeker: na bevestiging één aanroep met opnieuw=true', posts.length === 2 && posts[1].opnieuw === true && posts[1].bevestigd === true, JSON.stringify(posts));
+  // Regressie (herreview 3): eerder geslaagd en daarna onzeker moet de onzekerheid tonen; andersom niet.
+  const rij = (status, ontvanger) => ({ id: 'ofv-' + status + ontvanger, ontvanger, status, door: 'Synth Eigenaar', op: Date.now() });
+  posts = []; verzonden = [rij('verzonden', 'eerst@voorbeeld.invalid'), rij('onbekend', 'later@voorbeeld.invalid')];
+  await e.setViewportSize({ width: 1440, height: 900 }); await heropen(); await e.getByTestId('fc-versturen').click();
+  ck('eerder verstuurd, later onzeker: waarschuwing met de latere ontvanger', /niet zeker[\s\S]*later@voorbeeld\.invalid/.test(await e.getByTestId('fc-onbekend').innerText().catch(() => '')));
+  ck('eerder verstuurd, later onzeker: precies één bevestiging, adres van de laatste poging', (await e.locator('.fc-actie input[name=opnieuw]').count()) === 1 && (await e.locator('.fc-actie [name=email]').inputValue()) === 'later@voorbeeld.invalid');
+  await e.getByTestId('fc-bevestig').check(); await e.getByTestId('fc-verstuur').click(); await e.waitForTimeout(400);
+  ck('eerder verstuurd, later onzeker: zonder die bevestiging gaat er niets weg', posts.length === 0, 'posts=' + posts.length);
+  verzonden = [rij('onbekend', 'oud@voorbeeld.invalid'), rij('verzonden', 'nieuw@voorbeeld.invalid')];
+  await heropen(); await e.getByTestId('fc-versturen').click();
+  ck('eerder onzeker, later verstuurd: alleen de melding al verstuurd', (await e.getByTestId('fc-onbekend').count()) === 0 && /al verstuurd naar nieuw@voorbeeld\.invalid/.test(await e.locator('.fc-actie').innerText()));
   await e.unroute('**/mna/opdrachtfactuur/ofk-**');
   ck('geen verzoek buiten de lokale omgeving', extern.length === 0, extern.join(', ')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
 } catch (e) { mis++; console.log('FAIL keten afgebroken: ' + (e && e.stack || e)); }
