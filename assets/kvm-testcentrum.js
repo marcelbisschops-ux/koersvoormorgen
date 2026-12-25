@@ -52,7 +52,7 @@
     if (MNA) { if (lees() && !TC.data && !TC.bezig) { TC.bezig = true; laad().then(function () { TC.bezig = false; }); } return; }
     var tok = advToken();
     if (tok === TC.sessieVoor) return;
-    TC.sessieVoor = tok;
+    TC.sessieVoor = tok; TC.geland = false;
     if (!tok) { bewaar(null); TC.data = null; TC.open = false; TC.hulp = []; TC.vuil = {}; TC.concept = null; TC.beeld = null, TC.beeldOk = false; TC.test = null; teken(); return; }
     openSessie().then(function (ok) { if (ok) laad().then(menu); });
   }
@@ -333,7 +333,9 @@
   }
 
   // ── Testcockpit (pagina in de werkruimte) ──
-  function menu() { if (TC.data && typeof VIEW !== 'undefined' && /^(wr-|dashboard)/.test(VIEW) && d.querySelector('.wr-nav') && !d.querySelector('.tc-menu')) { var n = d.querySelector('.wr-nav .wr-wissel'); if (n) n.insertAdjacentHTML('afterend', menuHtml()); } }
+  function menu() { if (TC.data && typeof VIEW !== 'undefined' && /^(wr-|dashboard)/.test(VIEW) && d.querySelector('.wr-nav') && !d.querySelector('.tc-menu')) { var n = d.querySelector('.wr-nav .wr-wissel'); if (n) { n.insertAdjacentHTML('afterend', menuHtml()); landOpTestcentrum(); } } }
+  // V106 (25-12-2026): een toegewezen tester komt na het inloggen direct in het Testcentrum (Start hier); een keer per login, de werkruimte blijft via het menu bereikbaar.
+  function landOpTestcentrum() { if (TC.geland || MNA || !TC.data) return; TC.geland = true; setTimeout(function () { if (TC.data && VIEW !== 'wr-testcentrum') cockpit(); }, 0); }
   function menuHtml(actief) { return TC.data ? '<button type="button" class="wr-nav-knop tc-menu' + (actief ? ' wr-nav-actief' : '') + '"' + (actief ? ' aria-current="page"' : '') + ' onclick="KVM_TC.cockpit()">Testcentrum</button>' : ''; }
   function cockpit() { VIEW = 'wr-testcentrum'; TC.melding = null; cockpitTeken(); laad(); }
   // W01: startblok voor testers, met doorklik naar presentatie, architectuurprent en handleiding.
