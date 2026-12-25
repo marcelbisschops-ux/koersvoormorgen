@@ -179,7 +179,7 @@ function fcActieForm() {
   var a = FC.actie, f = FC.f; if (!a) return '';
   var stop = '<button type="button" class="wr-link" onclick="FC.actie=null;fcTeken()">Annuleren</button>', vandaag = new Date().toLocaleDateString('sv-SE');
   if (a === 'definitief') return '<form class="wr-form fc-actie" onsubmit="return fcPost(\'definitief\',{},event)"><p>Na definitief maken krijgt de factuur een nummer en de datum van vandaag, en wijzigt hij niet meer. Het bedrag van ' + fcEur(f.totaal) + ' wordt als gefactureerd vastgelegd bij de honoraria.</p><label><input type="checkbox" required> Ik heb de factuur gecontroleerd</label> <button class="btn btn-sm" type="submit" data-testid="fc-definitief">Definitief maken</button> ' + stop + '</form>';
-  if (a === 'versturen') { var al = (f.verzendingen || []).filter(function (v) { return v.status === 'verzonden'; }), vz = f.verzendingen || [], laatsteOk = vz.map(function (v) { return v.status; }).lastIndexOf('verzonden'), onz = vz.filter(function (v, i) { return v.status === 'onbekend' && i > laatsteOk; }), tm = f.mag && f.mag.versturen_test;
+  if (a === 'versturen') { var al = fcOpTijd(f.verzendingen, 'verzonden'), onz = fcOnzekerOpen(f.verzendingen), tm = f.mag && f.mag.versturen_test;
     return '<form class="wr-form fc-actie" onsubmit="return fcVerstuur(event)"><p>' + (tm ? 'Testmodus: er gaat geen echte e-mail weg; het bericht met de pdf komt in het Testpostvak. ' : 'De pdf gaat als bijlage mee met een e-mail aan de opdrachtgever. ') + 'Controleer het adres: er wordt niets verstuurd zonder jouw bevestiging.</p>'
       + (onz.length ? '<p class="wr-melding wr-fout" data-testid="fc-onbekend">Het is niet zeker of deze ' + (f.soort === 'creditnota' ? 'creditnota' : 'factuur') + ' is aangekomen bij ' + wrEsc(onz[onz.length - 1].ontvanger) + ': de vorige verzending is niet afgerond. Controleer eerst bij de ontvanger. Verstuur je hem toch opnieuw, dan kan de ontvanger hem twee keer krijgen.</p><label><input type="checkbox" name="opnieuw" required data-testid="fc-opnieuw-onbekend"> Ja, ik heb dit gecontroleerd en wil hem opnieuw versturen</label>' : '')
       + (al.length && !onz.length ? '<p class="wr-melding wr-fout">Deze ' + (f.soort === 'creditnota' ? 'creditnota' : 'factuur') + ' is al verstuurd naar ' + wrEsc(al[al.length - 1].ontvanger) + '.</p><label><input type="checkbox" name="opnieuw" required> Ja, verstuur hem nogmaals</label>' : '')
@@ -193,6 +193,13 @@ function fcActieForm() {
   if (a === 'betaling') return '<form class="wr-form fc-actie" onsubmit="return fcBetaling(event)"><select name="soort" aria-label="Soort"><option value="betaling">Ontvangen betaling</option>' + (f.betaald > 0 ? '<option value="terugbetaling">Terugbetaling aan opdrachtgever</option>' : '') + '</select>'
     + '<label>Bedrag incl. btw<input name="bedrag" type="number" step="0.01" min="0.01" required inputmode="decimal" value="' + (f.openstaand > 0 ? f.openstaand : '') + '"></label><label>Datum<input name="datum" type="date" required max="' + vandaag + '" value="' + vandaag + '"></label><label>Referentie<input name="referentie" maxlength="80"></label> <button class="btn btn-sm" type="submit">Vastleggen</button> ' + stop + '</form>';
   return '';
+}
+// Verzendingen op tijd (niet op volgorde van aanlevering). Een onzekere poging blijft open, tenzij er aantoonbaar LATER een geslaagde was:
+// gelijke of ontbrekende tijd telt als onzeker.
+function fcOpTijd(lijst, status) { return (lijst || []).filter(function (v) { return v.status === status; }).sort(function (a, b) { return (a.aangemaakt_op || 0) - (b.aangemaakt_op || 0); }); }
+function fcOnzekerOpen(lijst) {
+  var ok = fcOpTijd(lijst, 'verzonden');
+  return fcOpTijd(lijst, 'onbekend').filter(function (v) { return !v.aangemaakt_op || !ok.some(function (s) { return s.aangemaakt_op > v.aangemaakt_op; }); });
 }
 function fcPost(actie, b, ev) {
   if (ev) ev.preventDefault(); if (FC.bezig) return false;
