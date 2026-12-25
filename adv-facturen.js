@@ -255,6 +255,7 @@ function fcExVoorbeeld(ev) {
 }
 function fcExDownload(ev) {
   ev.preventDefault(); var e = FC.ex; if (!e || !e.vb || e.bezig) return false; var tok = G.token, body = fcExQuery(e);
+  if (typeof e.vb.aantal === 'number') body.verwacht_aantal = e.vb.aantal; // de export is precies wat in het voorbeeld is gecontroleerd
   if (e.vb.al_geexporteerd > 0) body.bevestigd_dubbel = !!(ev.target.elements.dubbel && ev.target.elements.dubbel.checked);
   e.bezig = true; e.fout = null; e.melding = null; fcTeken();
   fetchMetTimeout(WORKER + '/mna/opdrachtfactuur/export', { method: 'POST', headers: { 'x-gebruiker-token': G.token, 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' }, 60000).then(function (r) {

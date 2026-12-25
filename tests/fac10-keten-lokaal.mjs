@@ -14,6 +14,7 @@ let goed = 0, mis = 0; const ck = (n, ok, x) => { console.log((ok ? 'PASS ' : 'F
 const api = async (m, p, o = {}) => { const r = await fetch(L + p, { method: m, headers: { 'Content-Type': 'application/json', ...(o.admin ? { 'x-admin-key': A } : {}), ...(o.headers || {}) }, body: o.body ? JSON.stringify(o.body) : undefined }); return { status: r.status, json: await r.json().catch(() => ({})) }; };
 const sql = (q) => { const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'kantoorinzicht-staging', '--env=staging', '--local', '--persist-to', D1, '--json', '--command', q], { cwd: BE, encoding: 'utf8' }); if (r.status !== 0) throw new Error('lokale database: ' + (r.stderr || r.stdout).slice(0, 300)); return JSON.parse(r.stdout.slice(r.stdout.indexOf('[')))[0].results; };
 const server = spawn(process.execPath, ['tests/statische-server.mjs', String(POORT)], { cwd: ROOT, stdio: 'ignore' });
+const exportBodies = [];
 const browser = await chromium.launch(); let extern = [], fouten = [];
 const nieuwePagina = async (opt = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, ...opt }), p = await ctx.newPage();
@@ -23,7 +24,8 @@ const nieuwePagina = async (opt = {}) => {
     if (u.protocol === 'data:' || u.protocol === 'blob:' || u.origin === FE) return r.continue();
     if (u.href.startsWith('https://koersvoormorgen.nl/fonts/')) return r.abort(); // lettertypen van de documentopmaak, geen gegevens
     if (u.origin !== STAGING) { extern.push(u.origin); return r.abort(); }
-    const q = r.request(), h = { ...q.headers(), origin: 'http://localhost:8799' }; delete h.host;
+    const q = r.request(); if (q.method() === 'POST' && u.pathname.endsWith('/opdrachtfactuur/export')) { try { exportBodies.push(JSON.parse(q.postData() || '{}')); } catch {} }
+    const h = { ...q.headers(), origin: 'http://localhost:8799' }; delete h.host;
     const a = await fetch(L + u.pathname + u.search, { method: q.method(), headers: h, body: ['GET', 'HEAD'].includes(q.method()) ? undefined : q.postDataBuffer() });
     const kop = Object.fromEntries(a.headers); delete kop['content-encoding']; delete kop['content-length']; kop['access-control-allow-origin'] = FE;
     return r.fulfill({ status: a.status, headers: kop, body: Buffer.from(await a.arrayBuffer()) });
@@ -95,6 +97,7 @@ try {
   ck('zonder bevestiging gaat er geen tweede bestand uit (vinkje is verplicht)', (await e.getByTestId('fc-ex-melding').count()) === 0);
   await e.getByTestId('fc-ex-dubbel-ok').check(); const dl2P = e.waitForEvent('download', { timeout: 20000 }); await e.getByTestId('fc-ex-download').click(); await dl2P;
   ck('na bevestiging wel opnieuw te downloaden', true);
+  ck('de export-aanroep bevat het in het voorbeeld gecontroleerde aantal', exportBodies.length > 0 && exportBodies.every((b) => Number.isInteger(b.verwacht_aantal) && b.verwacht_aantal > 0), JSON.stringify(exportBodies.slice(0, 1)));
   await e.locator('#fc-ex [name=soort]').selectOption('betalingen'); await e.getByTestId('fc-ex-voorbeeld').click(); await e.getByTestId('fc-ex-vb').waitFor();
   ck('betalingen: 0 betalingen, download niet mogelijk', /0 betalingen/.test(await e.getByTestId('fc-ex-vb').innerText()) && await e.getByTestId('fc-ex-download').isDisabled());
   ck('geen horizontale scroll op desktop', await e.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
