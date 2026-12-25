@@ -3908,7 +3908,7 @@ function toonGesprekModal(trajectId, bestaand, onSaved){
     if(!el)return;
     if(!bijlagenLijst.length){el.innerHTML='<span style="color:var(--muted);font-style:italic">Geen bijlagen</span>';return;}
     el.innerHTML=bijlagenLijst.map(function(b){
-      var size=b.grootte?(b.grootte/1024).toFixed(0)+'KB':'';
+      var size=(b.grootte?kvmOmvangM(b.grootte):'');if(size==='—')size='';
       return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border)">'
         +'<span style="font-size:18px">'+(b.type&&b.type.includes('pdf')?'📄':b.type&&b.type.includes('word')?'📝':'📎')+'</span>'
         +'<span style="font-size:12px;flex:1;color:var(--sub)">'+esc(b.naam)+'</span>'

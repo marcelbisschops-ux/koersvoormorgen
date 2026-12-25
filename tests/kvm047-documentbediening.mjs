@@ -29,4 +29,5 @@ if (be) {
   const safe = (n) => n.replace(/[^a-zA-Z0-9._-]/g, '_');
   check('"Jaarrekening 2025  definitief.pdf" → geen spaties in de kop', safe('Jaarrekening 2025  definitief.pdf') === 'Jaarrekening_2025__definitief.pdf');
 } else console.log('  (backend-map niet opgegeven: KVM_BE_DIR; backendcontroles overgeslagen)');
+check('Marilyn bijlagenlijst gebruikt kvmOmvangM, geen eigen KB-afronding (0KB-fout)', mar.includes('kvmOmvangM(b.grootte)') && !/b\.grootte\/1024\)\.toFixed\(0\)/.test(mar));
 console.log('✅ KVM-047 documentbediening: ' + ok + ' controles groen');
