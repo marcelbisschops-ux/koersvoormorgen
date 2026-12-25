@@ -30,7 +30,24 @@ globalThis.S = {};
 
 (0, eval)(src01 + '\n' + src03 + '\n;globalThis.dvSectorMultipleRange=dvSectorMultipleRange;globalThis.dvBerekenWaardering=dvBerekenWaardering;');
 
-let pass = 0, fail = 0;
+// Sinds P1-IP-2 staan de multiple-waarden NIET meer in mna/01 (daar null); ze komen bij het inloggen van de backend
+// (GET /mna/sectorprofielen overschrijft SECTOR_PROFIELEN). Dit script legt daarom dezelfde benchmarkvelden voor zorg
+// vast zoals de backend ze levert (bron: SECTORPROFIEL-BRONNEN.md: praktijkwaarde 1-3x omzet; keten >5 FTE: EBITDA 6,0-7,3x).
+// Is de private backend-repo lokaal aanwezig, dan wordt de fixture daar ook tegen vergeleken (consistentiecontrole).
+const ZORG_BACKEND = { multipleBasis: 'omzet', multipleLaag: 1, multipleHoog: 3, multipleGrootFteGrens: 5, multipleBasisGroot: 'ebitda', multipleLaagGroot: 6, multipleHoogGroot: 7.3 };
+Object.assign(globalThis.SECTOR_PROFIELEN.zorg, ZORG_BACKEND);
+const backendPad = process.env.KVM_BACKEND_WORKER || path.join(dir, '..', '..', 'koersvoormorgen-backend', 'backend', 'cloudflare-worker.js');
+if (fs.existsSync(backendPad)) {
+  const regel = fs.readFileSync(backendPad, 'utf8').split('\n').find((l) => l.startsWith('const DEFAULT_SECTOR_PROFIELEN'));
+  if (regel) {
+    const b = (0, eval)(regel.replace('const DEFAULT_SECTOR_PROFIELEN', 'var __DSP') + ';__DSP').zorg;
+    const gelijk = Object.keys(ZORG_BACKEND).every((k) => b[k] === ZORG_BACKEND[k]);
+    console.log((gelijk ? '  ✓ ' : '  ✗ ') + 'fixture = backend-defaults zorg (' + backendPad.replace(/^.*\/GitHub\//, '') + ')');
+    gelijk ? (globalThis.__pass = 1) : (globalThis.__fail = 1);
+  }
+}
+
+let pass = globalThis.__pass || 0, fail = globalThis.__fail || 0;
 function eq(naam, actual, expected, tol = 0.5) {
   const ok = Math.abs(actual - expected) <= tol;
   console.log((ok ? '  ✓ ' : '  ✗ ') + naam + '  → ' + Math.round(actual * 100) / 100 + (ok ? '' : '  (verwacht ' + expected + ')'));

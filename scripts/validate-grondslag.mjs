@@ -12,6 +12,7 @@ import '../tests/lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { pasBackendBenchmarksToe } from './lib/backend-benchmarks.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const src01 = fs.readFileSync(path.join(dir, '..', 'mna', '01-config-sectorprofielen.js'), 'utf8');
@@ -25,6 +26,7 @@ globalThis.esc = (s) => String(s == null ? '' : s);
 globalThis.S = {};
 
 (0, eval)(src01 + '\n' + src03 + '\n;globalThis.dvGetDefaults=dvGetDefaults;globalThis.dvBerekenClosing=dvBerekenClosing;globalThis.dvBerekenPrijsmechanisme=dvBerekenPrijsmechanisme;globalThis.dvBerekenGevoeligheid=dvBerekenGevoeligheid;globalThis.dvBerekenOpbrengstBrug=dvBerekenOpbrengstBrug;globalThis.dvGrondslagBewezen=dvGrondslagBewezen;globalThis.dvGrondslagPrognose=dvGrondslagPrognose;');
+pasBackendBenchmarksToe(globalThis.SECTOR_PROFIELEN);
 
 let pass = 0, fail = 0;
 function eq(naam, actual, expected, tol = 0.5) {

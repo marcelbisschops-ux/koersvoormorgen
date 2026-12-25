@@ -7,6 +7,7 @@ import '../tests/lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { pasBackendBenchmarksToe } from './lib/backend-benchmarks.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const src01 = fs.readFileSync(path.join(dir, '..', 'mna', '01-config-sectorprofielen.js'), 'utf8');
@@ -20,6 +21,7 @@ globalThis.esc = (s) => String(s == null ? '' : s);
 globalThis.S = {};
 
 (0, eval)(src01 + '\n' + src03 + '\n;globalThis.dvBerekenOpbrengstBrug=dvBerekenOpbrengstBrug;globalThis.dvBerekenClosing=dvBerekenClosing;globalThis.dvGetDefaults=dvGetDefaults;');
+pasBackendBenchmarksToe(globalThis.SECTOR_PROFIELEN);
 
 let pass = 0, fail = 0;
 function eq(naam, actual, expected, tol = 0.5) {
@@ -78,7 +80,10 @@ function eq(naam, actual, expected, tol = 0.5) {
   S.traject = { sector: 'accountancy', structuur_type: 'bv' };
   S._groepData = { financieel_kortlopendeSchulden: '200000', financieel_langlopendeSchulden: '500000', financieel_liquideMiddelen: '150000' };
   S.data = S._groepData;
-  eq('nettoSchuld = 200k + 500k - 150k = 550k', dvGetDefaults().nettoSchuld, 550000);
+  // Besluit Marcel 13-11-2026 (#91): enige bron voor de netto schuld is de goedgekeurde equity bridge; de oude voorvulling uit
+  // kortlopend + langlopend - liquide telde operationele crediteuren als schuld en is bewust vervallen. Balansvelden alleen
+  // voorvullen dus NIET meer: de default is 0 met een zichtbare melding in het dealvoorstelvenster (mna/16).
+  eq('balansvelden ingevuld (200k + 500k - 150k) vullen de netto schuld NIET meer voor: default 0 (besluit #91, equity bridge is de bron)', dvGetDefaults().nettoSchuld, 0);
   S._groepData = {}; S.data = {};
   eq('lege balansvelden → 0 (geen gok)', dvGetDefaults().nettoSchuld, 0);
   const d = dvGetDefaults();

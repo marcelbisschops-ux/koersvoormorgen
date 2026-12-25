@@ -6,6 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { pasBackendBenchmarksToe } from './lib/backend-benchmarks.mjs';
 import { readFileSync as __leesGetal } from 'node:fs';
 // KVM-060: de rekenkern gebruikt de getalbibliotheek; die laadt in de browser eerst.
 if (!globalThis.window) globalThis.window = globalThis;
@@ -27,6 +28,7 @@ globalThis.S = {};
   'globalThis.dvBerekenOpbrengstBrug=dvBerekenOpbrengstBrug;globalThis.dvBerekenClosing=dvBerekenClosing;' +
   'globalThis.dvBerekenSchuldafbouw=dvBerekenSchuldafbouw;globalThis.dvFcffRijen=dvFcffRijen;' +
   'globalThis.dvBerekenWaardering=dvBerekenWaardering;globalThis.dvManagementRisico=dvManagementRisico;');
+pasBackendBenchmarksToe(globalThis.SECTOR_PROFIELEN);
 
 let pass = 0, fail = 0;
 function eq(naam, actual, expected, tol = 0.5) {

@@ -7,6 +7,7 @@ import '../tests/lib-getal.mjs';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { pasBackendBenchmarksToe } from './lib/backend-benchmarks.mjs';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const src01 = fs.readFileSync(path.join(dir, '..', 'mna', '01-config-sectorprofielen.js'), 'utf8');
@@ -22,6 +23,7 @@ globalThis.S = {};
 
 // mna/01 + mna/03 zijn browser-scripts (geen module) — evalueren in global scope.
 (0, eval)(src01 + '\n' + src03 + '\n;globalThis.dvBerekenWaardering=dvBerekenWaardering;globalThis.dvGetDefaults=dvGetDefaults;globalThis.dvBerekenSchuldafbouw=dvBerekenSchuldafbouw;globalThis.dvBerekenClosing=dvBerekenClosing;globalThis.getPartnerTerm=getPartnerTerm;globalThis.isMaatschap=isMaatschap;');
+pasBackendBenchmarksToe(globalThis.SECTOR_PROFIELEN);
 
 let pass = 0, fail = 0;
 function check(naam, actual, expected, tol = 0.5) {
