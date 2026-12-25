@@ -71,6 +71,24 @@ test.describe('V104 analistentoegang op het scherm', () => {
     await expect(dossier.getByTestId('an-inzage')).toContainText('1250000', { timeout: 20000 });
     await expect(dossier.getByTestId('an-fase').first()).toContainText('Omzet laatste boekjaar');
     for (const code of [T.code, T.tussen_code, T.koper_code]) if (code) expect((await an.content()).includes(code), 'geen dossiercode in de inzage').toBe(false);
+    // Vrijgave per document: standaard niets; alleen wat de adviseur vrijgeeft is zichtbaar, intrekken werkt direct.
+    for (const n of ['omzet', 'kosten']) d1(`INSERT INTO mna_documenten (id,traject_id,fase_id,bestand_naam,uploaded_at,methode,verwerking_status) VALUES ('v104d${n}${ts}','${T.code}','financieel','synth-${n}.txt',${ts},'text_direct','PROCESSED')`);
+    const herbekijk = async () => { await dossier.getByRole('button', { name: 'Dossier sluiten' }).click(); await dossier.getByRole('button', { name: 'Dossier bekijken' }).click(); await expect(dossier.getByTestId('an-inzage')).toContainText('1250000', { timeout: 20000 }); };
+    await herbekijk();
+    await expect(dossier.getByTestId('an-document')).toHaveCount(0);
+    await beheer.locator('select').first().selectOption('');
+    await beheer.locator('select').first().selectOption(T.code);
+    const rij = adv.getByTestId('an-vrijgave').filter({ hasText: 'synth-omzet.txt' });
+    await expect(adv.getByTestId('an-vrijgave')).toHaveCount(2, { timeout: 20000 });
+    await rij.getByRole('button', { name: 'Vrijgeven' }).click();
+    await expect(rij.getByRole('button', { name: 'Intrekken' })).toBeVisible({ timeout: 20000 });
+    await herbekijk();
+    await expect(dossier.getByTestId('an-document')).toHaveCount(1);
+    await expect(dossier.getByTestId('an-document')).toContainText('synth-omzet.txt');
+    await rij.getByRole('button', { name: 'Intrekken' }).click();
+    await expect(rij.getByRole('button', { name: 'Vrijgeven' })).toBeVisible({ timeout: 20000 });
+    await herbekijk();
+    await expect(dossier.getByTestId('an-document')).toHaveCount(0);
     // Memorandum: zolang de adviseur niets heeft vastgesteld, valt er niets te verstrekken.
     await dossier.getByRole('button', { name: 'Memorandum verstrekken' }).click();
     await expect(dossier.getByTestId('an-im')).toContainText('staat voor dit dossier niet aan', { timeout: 20000 });
