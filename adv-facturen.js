@@ -201,10 +201,19 @@ function fcPost(actie, b, ev) {
     FC.bezig = false; if (!wrZelfdeSessie(tok) || FC.open !== f.id) return;
     if (r.status === 200 && r.json && r.json.verwijderd) { wrMeld('ok', 'Concept verwijderd.'); fcTerug(); return; }
     if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = null; FC.idem = {}; wrMeld('ok', { indienen: 'Ingediend ter controle.', terugsturen: 'Teruggestuurd naar de maker.', definitief: 'Factuur ' + (FC.f.nummer || '') + ' is definitief. Download de pdf en verstuur die zelf.', crediteer: 'Creditnota gemaakt.', betaling: 'Vastgelegd.', verstuur: (r.json.verstuurd === true ? 'Verstuurd. De verzending staat bij Verstuurd.' : (r.json.testpostvak === true ? 'Tegengehouden en in het Testpostvak gezet (testmodus, er is niets echt verstuurd).' : 'Tegengehouden (testmodus, er is niets echt verstuurd). Het Testpostvak kon het bericht niet opslaan.')) }[actie] || 'Opgeslagen.'); }
+    else if (actie === 'verstuur' && r.json && /^(ONBEKEND|ONBEKEND_BEVESTIGING|AL_VERSTUURD|AL_BEZIG)$/.test(r.json.code || '')) { fcHerlaadNaVerzendfout(f.id, tok, r.json.error); return; }
     else { fcFout((r.json && r.json.error) || 'Dat lukte niet. Er is niets gewijzigd.'); return; }
     fcTeken();
   });
   return false;
+}
+// Na een onzekere of al gedane verzending is het scherm verouderd: opnieuw ophalen, zodat de waarschuwing en de aparte bevestiging direct in beeld staan.
+function fcHerlaadNaVerzendfout(id, tok, tekst) {
+  wrApi('GET', '/mna/opdrachtfactuur/' + id).then(function (r) {
+    if (!wrZelfdeSessie(tok) || FC.open !== id) return;
+    if (r.status === 200 && r.json && r.json.factuur) { FC.f = r.json.factuur; FC.actie = 'versturen'; fcTeken(); }
+    fcFout(tekst);
+  });
 }
 function fcVerstuur(ev) {
   ev.preventDefault(); var fm = ev.target;

@@ -112,6 +112,42 @@ try {
   ck('bewust nogmaals: opnieuw=true meegestuurd', posts.length === 2 && posts[1].opnieuw === true, 'posts=' + posts.length + ' ' + JSON.stringify(posts[1]) + ' vorm=' + (await e.locator('.fc-actie').count()) + ' meld=' + (await e.locator('.wr-rood-bg, .wr-groen-bg').allInnerTexts()).join('|'));
   ck('geen horizontale scroll op desktop', await e.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await e.unroute('**/mna/opdrachtfactuur/ofk-**');
+
+  // ── FAC-9: onzekere uitkomst. De backend antwoordt 502 ONBEKEND; het scherm moet dat zichtbaar maken en een aparte bevestiging vragen. ──
+  verzonden = []; posts = [];
+  await e.route('**/mna/opdrachtfactuur/ofk-**', async (r) => {
+    const q = r.request(), u = new URL(q.url()), kop = { 'content-type': 'application/json', 'access-control-allow-origin': FE };
+    if (q.method() === 'GET' && !/\/pdf$/.test(u.pathname)) {
+      const a = await fetch(L + u.pathname + u.search, { headers: { ...q.headers(), origin: 'http://localhost:8799' } }); const j = await a.json();
+      if (j.factuur) { j.factuur.mag = { ...j.factuur.mag, versturen: true }; j.factuur.verzendingen = verzonden.slice(); laatste = j.factuur; }
+      return r.fulfill({ status: a.status, headers: kop, body: JSON.stringify(j) });
+    }
+    if (q.method() === 'POST' && /\/verstuur$/.test(u.pathname)) {
+      const b = q.postDataJSON(); posts.push(b);
+      if (posts.length === 1) { verzonden.push({ id: 'ofv-onz', ontvanger: b.email, status: 'onbekend', door: 'Synth Eigenaar', op: Date.now() }); return r.fulfill({ status: 502, headers: kop, body: JSON.stringify({ error: 'Het is niet zeker of de factuur is aangekomen: de uitkomst van de mailprovider ontbreekt. Controleer eerst bij de ontvanger voordat je hem opnieuw verstuurt.', code: 'ONBEKEND' }) }); }
+      verzonden.push({ id: 'ofv-onz2', ontvanger: b.email, status: 'verzonden', door: 'Synth Eigenaar', op: Date.now() });
+      return r.fulfill({ status: 200, headers: kop, body: JSON.stringify({ ok: true, verstuurd: true, factuur: { ...laatste, verzendingen: verzonden.slice() } }) });
+    }
+    return r.fallback();
+  });
+  const heropen = async () => { await e.locator('button', { hasText: '← Facturen' }).click(); await e.locator('[data-testid=fc-lijst] .wr-link').first().click(); await e.getByTestId('fc-totaal').waitFor(); };
+  await heropen(); await e.getByTestId('fc-versturen').click();
+  await e.locator('.fc-actie [name=email]').fill('onzeker@voorbeeld.invalid'); await e.getByTestId('fc-bevestig').check(); await e.getByTestId('fc-verstuur').click();
+  await e.locator('.wr-rood-bg').first().waitFor();
+  ck('onzeker: melding na de aanroep zegt dat het niet zeker is', /niet zeker of de factuur is aangekomen/.test((await e.locator('.wr-rood-bg').allInnerTexts()).join(' ')));
+  await e.getByTestId('fc-opnieuw-onbekend').waitFor({ timeout: 5000 }).catch(() => {});
+  ck('onzeker: zonder het scherm te verlaten staat er een aparte bevestiging', (await e.getByTestId('fc-opnieuw-onbekend').count()) === 1, 'vorm=' + (await e.locator('.fc-actie').count()));
+  await heropen();
+  ck('onzeker: bij heropenen toont de verzendlijst de onzekere status', /Onzeker: niet bevestigd of aangekomen/.test(await e.getByTestId('fc-verzendingen').innerText()));
+  await e.getByTestId('fc-versturen').click(); await foto(e, '7-onzeker');
+  ck('onzeker: waarschuwing met ontvanger en aparte bevestiging', /niet zeker[\s\S]*onzeker@voorbeeld\.invalid/.test(await e.getByTestId('fc-onbekend').innerText()) && (await e.getByTestId('fc-opnieuw-onbekend').count()) === 1);
+  await e.getByTestId('fc-bevestig').check(); await e.getByTestId('fc-verstuur').click(); await e.waitForTimeout(400);
+  ck('onzeker: zonder die bevestiging gaat er niets weg', posts.length === 1, 'posts=' + posts.length);
+  await e.setViewportSize({ width: 390, height: 844 }); await foto(e, '8-onzeker-mobiel');
+  ck('onzeker: geen horizontale scroll op mobiel', await e.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await e.evaluate(() => document.documentElement.scrollWidth));
+  await e.getByTestId('fc-opnieuw-onbekend').check(); await e.getByTestId('fc-verstuur').click(); await e.waitForTimeout(600);
+  ck('onzeker: na bevestiging één aanroep met opnieuw=true', posts.length === 2 && posts[1].opnieuw === true && posts[1].bevestigd === true, JSON.stringify(posts));
+  await e.unroute('**/mna/opdrachtfactuur/ofk-**');
   ck('geen verzoek buiten de lokale omgeving', extern.length === 0, extern.join(', ')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
 } catch (e) { mis++; console.log('FAIL keten afgebroken: ' + (e && e.stack || e)); }
 finally { await browser.close(); server.kill(); console.log('FAC-9 keten: ' + goed + ' geslaagd, ' + mis + ' mislukt'); process.exit(mis ? 1 : 0); }
