@@ -7,7 +7,7 @@ const L = process.env.KVM_LOKAAL || '', A = process.env.KVM_LOKAAL_ADMIN, D1 = p
 if (!/^http:\/\/localhost:\d+$/.test(L) || !A || !D1 || !BE) { console.error('WEIGERT: alleen tegen een lokale backend'); process.exit(2); }
 export const STAGING = 'https://kantoorinzicht-staging.marcel-bisschops.workers.dev';
 export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
-export const PAKKET = process.env.KVM_PAKKET || '/Users/marcelbisschops/Documents/KVM/Projectadministratie/export/MAES-ACCEPTATIEPAKKET-20261222';
+export const PAKKET = process.env.KVM_PAKKET || (process.env.HOME + '/Documents/KVM/Projectadministratie/export/MAES-ACCEPTATIEPAKKET-20261222');
 export const ts = Date.now();
 export const q = (v) => "'" + String(v).replace(/'/g, "''") + "'";
 export const uitslag = {}; // testnummer -> {oordeel, reden, checks:[]}
