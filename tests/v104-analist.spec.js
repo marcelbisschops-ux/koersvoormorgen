@@ -77,8 +77,14 @@ test.describe('V104 analistentoegang op het scherm', () => {
     await dossier.getByRole('button', { name: 'Verstrekken sluiten' }).click();
     // Verwerkersovereenkomst voor dit (synthetische) dossier; zonder deze poort weigert de keten externe verstrekking.
     d1(`INSERT INTO mna_vok (id,tussen_code,naam,datum,versie,ip) VALUES ('v104vok${ts}','${String(T.tussen_code).toUpperCase()}','Synth Adviseur',${ts},'1.9','')`);
+    // Kandidaat met vastgelegde NDA (synthetisch, .invalid-adres; staging verzendt geen mail).
+    d1(`INSERT INTO mna_documenten (id,traject_id,fase_id,bestand_naam,uploaded_at) VALUES ('v104nda${ts}','${T.code}','nda','synth-nda.pdf',${ts})`);
+    d1(`INSERT INTO mna_kandidaat (id,traject_id,naam,contact_naam,email,stap,nda_getekend_op,nda_bewijs_doc,created_at,updated_at,rev) VALUES ('v104k${ts}','${T.code}','Synth Koper BV','Synth Contact','koper-${ts}@v104.invalid','nda',${ts},'v104nda${ts}',${ts},${ts},1)`);
+    d1(`INSERT INTO mna_kandidaat (id,traject_id,naam,contact_naam,email,stap,created_at,updated_at,rev) VALUES ('v104z${ts}','${T.code}','Synth Zonder NDA','Synth Ander','ander-${ts}@v104.invalid','longlist',${ts},${ts},1)`);
     await dossier.getByRole('button', { name: 'Memorandum verstrekken' }).click();
     await expect(dossier.getByTestId('an-im')).toContainText('nog geen informatiememorandum', { timeout: 20000 });
+    // Ook met een kandidaat met NDA: zonder vastgestelde versie geen namen.
+    await expect(dossier.getByTestId('an-im')).not.toContainText('Synth Contact');
     await dossier.getByRole('button', { name: 'Verstrekken sluiten' }).click();
     const H = { 'x-tussen-key': T.tussen_code }, tekst = '## Over de onderneming\n\nSynthetisch memorandum zonder cijfers, uitsluitend voor de test.';
     const op = await api('POST', '/mna/verkoopmemorandum/opslaan', { headers: H, body: { code: T.tussen_code, tekst } });
@@ -96,10 +102,6 @@ test.describe('V104 analistentoegang op het scherm', () => {
     expect(ak.status, 'akkoord geregistreerd: ' + JSON.stringify(ak.json)).toBe(200);
     const df = await api('POST', '/mna/verkoopmemorandum/definitief', { headers: H, body: { code: T.tussen_code, tekst_sha256: sha, tekst, vastgesteld_door: 'Synth Adviseur' } });
     expect(df.status, 'memorandum vastgesteld: ' + JSON.stringify(df.json)).toBe(200);
-    // Kandidaat met vastgelegde NDA (synthetisch, .invalid-adres; staging verzendt geen mail).
-    d1(`INSERT INTO mna_documenten (id,traject_id,fase_id,bestand_naam,uploaded_at) VALUES ('v104nda${ts}','${T.code}','nda','synth-nda.pdf',${ts})`);
-    d1(`INSERT INTO mna_kandidaat (id,traject_id,naam,contact_naam,email,stap,nda_getekend_op,nda_bewijs_doc,created_at,updated_at,rev) VALUES ('v104k${ts}','${T.code}','Synth Koper BV','Synth Contact','koper-${ts}@v104.invalid','nda',${ts},'v104nda${ts}',${ts},${ts},1)`);
-    d1(`INSERT INTO mna_kandidaat (id,traject_id,naam,contact_naam,email,stap,created_at,updated_at,rev) VALUES ('v104z${ts}','${T.code}','Synth Zonder NDA','Synth Ander','ander-${ts}@v104.invalid','longlist',${ts},${ts},1)`);
     const sess = await an.evaluate(() => G.token), mijn = await api('GET', '/mna/analist/mijn', { headers: { 'x-gebruiker-token': sess } });
     const tg = mijn.json.dossiers[0].toegang_id, AH = { 'x-gebruiker-token': sess };
     const zonder = await api('POST', '/mna/analist/im/verstrekken', { headers: AH, body: { toegang_id: tg, kandidaat_id: 'v104z' + ts, bevestigd: true } });
