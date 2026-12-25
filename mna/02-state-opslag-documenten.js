@@ -306,13 +306,7 @@ function loiIsGetekend(){return !!(S.loiGetekend||(S.traject&&S.traject.loi_gete
 // Groepsniveau-velden (df.groepsniveau) tellen mee voor ELKE entiteit op basis van S._groepData —
 // die zitten nooit in een entiteit-eigen dataBron (zie getDataForFase), dus zonder deze uitzondering
 // zou geen enkele entiteit ooit 100% kunnen halen zolang zo'n veld verplicht is.
-function kvmOmvang(bytes){
-  if(bytes==null||(typeof bytes==='string'&&!bytes.trim())||typeof bytes==='boolean'||!Number.isFinite(Number(bytes))||Number(bytes)<0)return 'Grootte onbekend';
-  bytes=Number(bytes);
-  if(bytes<1024)return bytes+(bytes===1?' byte':' bytes');
-  var kb=Math.round(bytes/1024*10)/10;
-  return kb<1024?kb.toLocaleString('nl-NL',{maximumFractionDigits:1})+' KB':(bytes/1048576).toLocaleString('nl-NL',{maximumFractionDigits:1})+' MB';
-}
+// kvmOmvang (bestandsgrootte) staat centraal in assets/kvm-omvang.js (KVM-047), geladen vóór deze module.
 // KVM-049: één telling van "ingevuld" voor alle rollen en schermen. Een verplicht veld telt als ingevuld als het een niet-lege
 // waarde heeft; controle (checklist) en goedkeuring zijn een ander getal en worden nooit hiermee vermengd. valueOf(sleutel) geeft
 // de waarde van f.id+'_'+df.id; groepsniveau-velden komen altijd uit de groepsdata.

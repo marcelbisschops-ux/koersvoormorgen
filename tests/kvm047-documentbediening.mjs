@@ -2,10 +2,10 @@
 import fs from 'node:fs'; import vm from 'node:vm'; import assert from 'node:assert/strict';
 const rd = (p) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 let ok = 0; const check = (n, v) => { assert(v, n); ok++; console.log('  ✓ ' + n); };
-const s02 = rd('mna/02-state-opslag-documenten.js'), mar = rd('marilyn.html');
+const s02 = rd('mna/02-state-opslag-documenten.js'), mar = rd('marilyn.html'), asset = rd('assets/kvm-omvang.js'), advW = rd('adv-werkruimte.js');
 const grab = (src, naam) => { const i = src.indexOf('function ' + naam + '('); const j = (src.slice(i, i + 400).split('\n')[0].trimEnd().endsWith('}') && src.slice(i).split('\n')[0].includes('return') && !src.slice(i).startsWith('function ' + naam + '(bytes){') ? src.indexOf('\n', i) : src.indexOf('\n}', i) + 2); assert(i >= 0 && j > i, naam); return src.slice(i, j); };
 const ctx = {}; vm.createContext(ctx);
-vm.runInContext(grab(s02, 'kvmOmvang') + grab(mar, 'kvmOmvangM'), ctx);
+vm.runInContext(grab(asset, 'kvmOmvang') + grab(mar, 'kvmOmvangM'), ctx);
 const f = (b) => vm.runInContext('kvmOmvang(' + JSON.stringify(b) + ')', ctx), g = (b) => vm.runInContext('kvmOmvangM(' + JSON.stringify(b) + ')', ctx);
 console.log('KVM-047 · omvangnotatie (hoofdapp en beheer gelijk)');
 const gevallen = [[0, '0 bytes'], [1, '1 byte'], [1023, '1023 bytes'], [1024, '1 KB'], [50000, '48,8 KB'], [102400, '100 KB'], [1048525, '1 MB'], [1048576, '1 MB'], [5242880, '5 MB'], [10485760, '10 MB'], [31457280, '30 MB']];
@@ -30,4 +30,8 @@ if (be) {
   check('"Jaarrekening 2025  definitief.pdf" → geen spaties in de kop', safe('Jaarrekening 2025  definitief.pdf') === 'Jaarrekening_2025__definitief.pdf');
 } else console.log('  (backend-map niet opgegeven: KVM_BE_DIR; backendcontroles overgeslagen)');
 check('Marilyn bijlagenlijst gebruikt kvmOmvangM, geen eigen KB-afronding (0KB-fout)', mar.includes('kvmOmvangM(b.grootte)') && !/b\.grootte\/1024\)\.toFixed\(0\)/.test(mar));
+check('één definitie van kvmOmvang: alleen in assets/kvm-omvang.js, niet meer in mna/02', /function kvmOmvang\(/.test(asset) && !/function kvmOmvang\(/.test(s02) && !/function kvmOmvang\(/.test(mar));
+for (const h of ['mna.html', 'adv.html', 'marilyn.html']) check(h + ' laadt assets/kvm-omvang.js (vóór de modules)', rd(h).indexOf('/assets/kvm-omvang.js') > 0 && rd(h).indexOf('/assets/kvm-omvang.js') < rd(h).indexOf('<script', rd(h).indexOf('/assets/kvm-omvang.js') + 10));
+check('adviseursportaal toont de grootte van relatiedocumenten via kvmOmvang', advW.includes("kvmOmvang(d.grootte)") && advW.includes('relatiedoc-grootte'));
+check('marilyn kvmOmvangM delegeert aan kvmOmvang (één notatie)', /function kvmOmvangM\(b\)\{[^\n]*return kvmOmvang\(b\)/.test(mar));
 console.log('✅ KVM-047 documentbediening: ' + ok + ' controles groen');

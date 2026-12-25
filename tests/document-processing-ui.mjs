@@ -76,7 +76,7 @@ function laad(root) {
     knip(src02, 'async function uploadDocument(faseId, file, existingId, vervangtDocId', '\n}\n'),
     knip(src02, 'window.centraalUploadFiles = async function(files) {', '\n};\n'),
     knip(src02, 'function aandachtspuntenHtml(doc) {', '\n}\n'),
-    knip(src02, 'function kvmOmvang(bytes){', '\n}\n'),
+    knip(lees(root, 'assets/kvm-omvang.js'), 'function kvmOmvang(bytes){', '\n}\n'),
     knip(src02, 'function renderDocumentSectie(faseId) {', '\n}\n'),
     knip(src02, 'window.vervangDocument = function(faseId, docId) {', '\n};\n'),
     knip(src02, 'async function loadDataroom(){', '\n}\n'),

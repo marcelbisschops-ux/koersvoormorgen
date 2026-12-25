@@ -4,6 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <script src="/assets/kvm-omgeving.js"></script>
+<script src="/assets/kvm-omvang.js"></script>
 <link rel="stylesheet" href="/assets/kvm-testcentrum.css">
 <script src="/assets/kvm-testcentrum-beheer.js" defer></script>
 <script src="/assets/kvm-werkstromen.js" defer></script>
@@ -162,7 +163,7 @@ tr:hover td{background:rgba(61,107,99,.04)}
 </div>
 <script>
 // KVM-047: één omvangnotatie (geen '0,0 MB' voor kleine bestanden), gelijk aan mna/02 kvmOmvang
-function kvmOmvangM(b){if(b==null||(typeof b==='string'&&!b.trim())||typeof b==='boolean'||!Number.isFinite(Number(b))||Number(b)<=0)return '—';b=Number(b);if(b<1024)return b+(b===1?' byte':' bytes');var kb=Math.round(b/1024*10)/10;return kb<1024?kb.toLocaleString('nl-NL',{maximumFractionDigits:1})+' KB':(b/1048576).toLocaleString('nl-NL',{maximumFractionDigits:1})+' MB';}
+function kvmOmvangM(b){if(b==null||(typeof b==='string'&&!b.trim())||typeof b==='boolean'||!Number.isFinite(Number(b))||Number(b)<=0)return '—';return kvmOmvang(b);}
 
 
 // Standaard altijd productie. Alleen overschrijfbaar via ?worker=... in de URL, en dan uitsluitend

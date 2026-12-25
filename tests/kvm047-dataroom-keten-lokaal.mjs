@@ -45,10 +45,9 @@ try {
   // ── Begeleider: Alle documenten (dataroom) ──
   const p = await nieuwePagina(); await p.goto(FE + '/mna.html?worker=' + encodeURIComponent(STAGING));
   await p.fill('#l-code', T); await p.click('#l-btn'); await p.waitForFunction(() => typeof S !== 'undefined' && S.screen === 'begeleider', null, { timeout: 30000 });
-  const tegel = await p.locator('body').innerText(); console.log('TEGEL: ' + (tegel.match(/Documenten\n[^\n]*/g) || []).join(' || '));
   await p.getByRole('button', { name: 'Documenten' }).first().click().catch(async () => { await p.getByText('Documenten', { exact: true }).first().click(); }); await p.waitForTimeout(1500); await foto(p, 'documenten-tab');
   await p.locator('#bg-dataroom-actie').click(); await p.waitForFunction(() => S.screen === 'dataroom' && !S.dataroomLoading, null, { timeout: 20000 });
-  const tekst = (await p.locator('body').innerText()).replace(/[ \u00a0]+/g, ' '); console.log('DR: ' + tekst.slice(tekst.indexOf('DATAROOM')).slice(0, 900).replace(/\n+/g, ' | ')); await foto(p, 'dataroom-begeleider');
+  const tekst = (await p.locator('body').innerText()).replace(/[ \u00a0]+/g, ' '); await foto(p, 'dataroom-begeleider');
   for (const [n, , , b, g] of DOC) { ck('begeleider ziet geüpload document met echte naam: ' + n, tekst.includes(n.replace(/ +/g, ' '))); if (g) ck('grootte van ' + n + ' leesbaar (' + g + ')', tekst.includes(g), tekst.slice(0, 300)); }
   ck('geen "0,0 MB" of "0KB" in de dataroom', !/0,0 MB|\b0 ?KB\b/.test(tekst));
   const links = await p.locator('a[href*="/mna/document/download/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
@@ -59,7 +58,7 @@ try {
   const k = await nieuwePagina(); await k.goto(FE + '/mna.html?worker=' + encodeURIComponent(STAGING));
   await k.fill('#l-code', K); await k.click('#l-btn'); await k.waitForFunction(() => typeof S !== 'undefined' && S.screen && S.screen !== 'login', null, { timeout: 30000 });
   await k.evaluate(() => { S.screen = 'dataroom'; loadDataroom(); }); await k.waitForFunction(() => S.screen === 'dataroom' && !S.dataroomLoading, null, { timeout: 20000 });
-  const kt = (await k.locator('body').innerText()).replace(/[ \u00a0]+/g, ' '); console.log('KR: ' + kt.slice(0, 700).replace(/\n+/g, ' | ')); await foto(k, 'dataroom-koper');
+  const kt = (await k.locator('body').innerText()).replace(/[ \u00a0]+/g, ' '); await foto(k, 'dataroom-koper');
   ck('koper zonder vrijgave: lege dataroom (lijst volgt de vrijgave, geen lek)', /0 documenten opgeslagen/.test(kt), kt.slice(0, 300));
   for (const kol of ['nda_getekend TEXT', 'nda_doc_id TEXT', 'nda_bewijs_bij_tekenen INTEGER', 'nda_ingetrokken INTEGER']) { try { sql('ALTER TABLE mna_trajecten ADD COLUMN ' + kol); } catch (e) { if (!/duplicate column/i.test(e.message)) throw e; } }
   sql(`UPDATE mna_trajecten SET koper_vrijgegeven=1, koper_categorieen='["financieel","juridisch"]', nda_getekend='Synth Koper (koper)' WHERE id='${VT}'`);

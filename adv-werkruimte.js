@@ -1315,6 +1315,7 @@ function wrRelDocHtml(o) {
     var opties = '<option value="">Koppelen aan…</option>' + trj.map(function (t) { return '<option value="t:' + wrEsc(t.id) + '">Traject: ' + wrEsc(t.kantoor_naam || t.id) + '</option>'; }).join('')
       + km.map(function (m) { return '<option value="m:' + wrEsc(m.id) + '">Koopmandaat: ' + wrEsc(m.naam || m.id) + '</option>'; }).join('');
     return '<div class="wr-regel" data-testid="relatiedoc"><b>' + wrEsc(d.naam) + '</b> <span class="wr-label wr-grijs">' + wrEsc(WR_RDOC_SOORT[d.soort] || d.soort || 'Overig') + '</span>'
+      + ' <span class="wr-sub" data-testid="relatiedoc-grootte">' + wrEsc(kvmOmvang(d.grootte)) + '</span>'
       + ' <span class="wr-sub">' + wrEsc(wrDatum(d.created_at)) + (d.toegevoegd_door ? ' · ' + wrEsc(d.toegevoegd_door) : '') + '</span>'
       + (kop.length ? '<div class="wr-sub" data-testid="relatiedoc-koppeling">Gekoppeld aan ' + wrEsc(kop.join(' en ')) + '</div>' : '')
       + ' <span class="wr-balk"><button type="button" class="wr-link" data-did="' + wrEsc(d.id) + '" data-naam="' + wrEsc(d.naam) + '" onclick="wrRelDocDownload(this)">Downloaden</button>'
