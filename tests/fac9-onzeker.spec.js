@@ -30,7 +30,7 @@ test.describe('FAC-9 onzekere verzenduitkomst op het scherm', () => {
     await page.locator('#l-e').fill(email); await page.locator('#l-w').fill(WW); await page.locator('#l-btn').click();
     await page.locator('.wr-nav').waitFor();
     const tok = await page.evaluate(() => G.token);
-    for (const [pad, body] of [['onderdeel', { soort: 'aanvang', bedrag: 5000, idem: 'a' + ts }], ['gebeurtenis', { soort: 'ondertekening', datum: new Date().toLocaleDateString('sv-SE'), idem: 'g' + ts }]]) {
+    for (const [pad, body] of [['onderdeel', { soort: 'aanvang', bedrag: 5000, idem: 'a' + ts }], ['gebeurtenis', { soort: 'ondertekening', datum: new Date().toISOString().slice(0, 10) /* de server rekent in UTC */, idem: 'g' + ts }]]) {
       const h = await api('POST', '/mna/honorarium/' + pad, { headers: { 'x-gebruiker-token': tok }, body: { traject_id: T, ...body } });
       expect(h.status, JSON.stringify(h.json)).toBe(200);
     }

@@ -44,7 +44,7 @@ try {
   const nav = async (p, t) => { if (!(await p.locator('.wr-nav-knop', { hasText: new RegExp('^' + t + '$') }).count())) await p.locator('.wr-wissel-knop', { hasText: 'Kantoor' }).click(); await p.locator('.wr-nav-knop', { hasText: new RegExp('^' + t + '$') }).click(); };
   const c = await inlog(C), tokC = await c.evaluate(() => G.token);
   const hon = (pad, b) => api('POST', '/mna/honorarium/' + pad, { headers: { 'x-gebruiker-token': tokC }, body: { traject_id: T, ...b } });
-  const h1 = await hon('onderdeel', { soort: 'aanvang', bedrag: 5000, idem: 'a' + ts }), h2 = await hon('gebeurtenis', { soort: 'ondertekening', datum: new Date().toLocaleDateString('sv-SE'), idem: 'g' + ts });
+  const h1 = await hon('onderdeel', { soort: 'aanvang', bedrag: 5000, idem: 'a' + ts }), h2 = await hon('gebeurtenis', { soort: 'ondertekening', datum: new Date().toISOString().slice(0, 10) /* de server rekent in UTC */, idem: 'g' + ts });
   ck('honorariumafspraak 5.000 en ondertekening vastgelegd', h1.status === 200 && h2.status === 200, h1.status + ' ' + JSON.stringify(h1.json) + ' ' + h2.status + ' ' + JSON.stringify(h2.json));
 
   // ── Consultant: Factuur maken vanuit de honoraria ──
