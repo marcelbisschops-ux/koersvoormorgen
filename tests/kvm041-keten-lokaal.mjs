@@ -88,13 +88,22 @@ try {
   // ── LEAD-1 grensproeven (besluit Marcel 25-12): alleen eigen acties binnen eigen rol en kantoor ──
   const B2 = await mk('Synth Beller Twee', 'b2'); sql(`UPDATE bf_gebruikers SET kantoor_id='${K}', kantoor_rol='lid', crm_toegang='leads' WHERE id='${B2.id}'`);
   const X = await mk('Synth Ander Kantoor', 'x'); sql(`UPDATE bf_gebruikers SET crm_toegang='leads' WHERE id='${X.id}'`);
+  const AID = 'act_' + crypto.randomUUID();
   const L1 = sql(`SELECT l.id, l.organisatie_id o FROM crm_leads l JOIN crm_organisaties g ON g.id=l.organisatie_id WHERE l.kantoor_id='${K}' AND g.naam='Synth Mobiel BV'`)[0];
-  sql(`INSERT INTO crm_activiteiten (id,kantoor_id,organisatie_id,type,tekst,taak_status,eigenaar_id,lead_id,gebruiker_id,created_at,updated_at) VALUES ('grens-${ts}','${K}','${L1.o}','taak','Synth grenstaak','open','${M.id}','${L1.id}','${M.id}',${Date.now()},${Date.now()})`);
+  sql(`INSERT INTO crm_activiteiten (id,kantoor_id,organisatie_id,type,tekst,taak_status,eigenaar_id,lead_id,gebruiker_id,created_at,updated_at) VALUES ('${AID}','${K}','${L1.o}','taak','Synth grenstaak','open','${M.id}','${L1.id}','${M.id}',${Date.now()},${Date.now()})`);
   const taken = async (u) => { const ip = await nieuwePagina(); await ip.goto(FE + '/adv.html?worker=' + encodeURIComponent(STAGING)); await ip.fill('#l-e', u.email); await ip.fill('#l-w', WW); await ip.click('#l-btn'); await ip.locator('.wr-nav').waitFor(); const t = await ip.evaluate(() => G.token); const h = { headers: { 'x-gebruiker-token': t } }; const r = await api('GET', '/gebruikers/crm/leads/taken', h); const d = await api('GET', '/gebruikers/crm/leads/' + L1.id, h); await ip.context().close(); return { s: r.status, heeft: JSON.stringify(r.json || {}).includes('Synth grenstaak'), det: d.status }; };
   const eigen = await taken(M), tweede = await taken(B2), ander = await taken(X);
   ck('LEAD-1 beller ziet de eigen actie', eigen.s === 200 && eigen.heeft, JSON.stringify(eigen));
   ck('LEAD-1 andere beller van hetzelfde kantoor ziet haar niet en kan de lead niet openen', !tweede.heeft && [401, 403, 404].includes(tweede.det), JSON.stringify(tweede));
   ck('LEAD-1 beller van een ander kantoor ziet haar niet en kan de lead niet openen', !ander.heeft && [401, 403, 404].includes(ander.det), JSON.stringify(ander));
+  const poging = async (u) => { const ip = await nieuwePagina(); await ip.goto(FE + '/adv.html?worker=' + encodeURIComponent(STAGING)); await ip.fill('#l-e', u.email); await ip.fill('#l-w', WW); await ip.click('#l-btn'); await ip.locator('.wr-nav').waitFor(); const h = { 'x-gebruiker-token': await ip.evaluate(() => G.token) };
+    const uit = { lijst: JSON.stringify((await api('GET', '/gebruikers/crm/leads/taken?gebruiker_id=' + M.id + '&eigenaar_id=' + M.id + '&kantoor_id=' + K, { headers: h })).json || {}).includes('Synth grenstaak'),
+      afronden: (await api('POST', '/gebruikers/crm/leads/' + L1.id + '/actie/' + AID + '/afronden', { headers: h, body: {} })).status, poging: (await api('POST', '/gebruikers/crm/leads/' + L1.id + '/contactpoging', { headers: h, body: { kanaal: 'telefoon', uitkomst: 'gesproken' } })).status }; await ip.context().close(); return uit; };
+  const p2 = await poging(B2), p3 = await poging(X);
+  ck('LEAD-1 gemanipuleerde filters tonen geen andermans actie', !p2.lijst && !p3.lijst, JSON.stringify([p2, p3]));
+  ck('LEAD-1 andere beller kan de actie niet wijzigen en niets op de lead vastleggen', [p2.afronden, p2.poging, p3.afronden, p3.poging].every((x) => [401, 403, 404, 405].includes(x)) && sql(`SELECT taak_status t FROM crm_activiteiten WHERE id='${AID}'`)[0].t === 'open', JSON.stringify([p2, p3]));
+  const eigenKlaar = await (async () => { const ip = await nieuwePagina(); await ip.goto(FE + '/adv.html?worker=' + encodeURIComponent(STAGING)); await ip.fill('#l-e', M.email); await ip.fill('#l-w', WW); await ip.click('#l-btn'); await ip.locator('.wr-nav').waitFor(); const r = await api('POST', '/gebruikers/crm/leads/' + L1.id + '/actie/' + AID + '/afronden', { headers: { 'x-gebruiker-token': await ip.evaluate(() => G.token) }, body: {} }); await ip.context().close(); return r.status; })();
+  ck('LEAD-1 positieve controle: de eigen beller kan de eigen actie wel afronden', eigenKlaar === 200, eigenKlaar);
   // ── Uitloggen wist de gegevens ──
   await mob.evaluate(() => doLogout()); ck('na uitloggen geen leadgegevens in het geheugen', await mob.evaluate(() => LD.data === null && LD.det === null));
   ck('geen verzoek buiten de lokale omgeving', extern.length === 0, extern.join(', ')); ck('geen scriptfouten', fouten.length === 0, fouten.join(' | '));
