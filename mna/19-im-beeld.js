@@ -67,6 +67,8 @@ window.imbUpload = function () {
   imbVerklein(bestand, cat, function (b64, mime) {
     if (!b64) { IMB.melding = { soort: 'fout', tekst: 'De foto kon niet worden gelezen.' }; finHerteken(); return; }
     body.inhoud_base64 = b64; body.mime = mime;
+    // De foto is hierboven omgezet (meestal naar JPEG): de bestandsnaam krijgt dezelfde extensie, anders weigert de server de inhoud als 'past niet bij de naam'.
+    body.bestand_naam = String(bestand.name || 'foto').replace(/\.[A-Za-z0-9]+$/, '') + (mime === 'image/png' ? '.png' : '.jpg');
     imbPost('upload', body, 'Foto opgeslagen.');
   });
 };
