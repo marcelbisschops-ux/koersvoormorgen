@@ -676,11 +676,9 @@ test.describe('KANTOORINZICHT 3-ROLLEN E2E', () => {
       await login(page, verkoperCode);
       await page.waitForFunction(() => window.S && S.traject && S.rol === 'verkoper', null, { timeout: 15000 });
       await page.evaluate(() => { S.screen = 'main'; S.fase = FASES.findIndex(f => f.id === 'financieel'); renderApp(); });
-      let bestaand = {};
-      try {
-        const rows0 = d1("SELECT data_json FROM mna_data WHERE id='" + trajectCode + "_financieel'");
-        bestaand = JSON.parse(rows0[0].data_json || '{}');
-      } catch (e) {}
+      // Een mislukte D1-lezing niet inslikken: met een leeg blok overschrijft de save de eerder ingevulde velden.
+      const rows0 = d1("SELECT data_json FROM mna_data WHERE id='" + trajectCode + "_financieel'");
+      const bestaand = JSON.parse((rows0[0] && rows0[0].data_json) || '{}');
       // Twee rechtstreekse /mna/save-aanroepen vlak na elkaar (zelfde bewuste, gerichte aanpak als de
       // bestaande cross-entiteit-race-test) — geen sleep ertussen, reproduceert een dubbelklik/snel-
       // wijzigen-scenario zonder op een échte debounce-timing te moeten gokken.
@@ -944,8 +942,9 @@ test.describe('KANTOORINZICHT 3-ROLLEN E2E', () => {
       test.skip(!setupOk, 'Setup mislukt — zie beforeAll');
       // Besluit Marcel 18-12-2026 (B-FIN): de adviseur voert financiële brongegevens zelf in. Bestaande velden blijven
       // staan (de opslag vervangt het faseblok, dus eerst de huidige stand lezen); de herkomst moet de adviseur tonen.
-      let bestaand = {};
-      try { const rows0 = d1("SELECT data_json FROM mna_data WHERE id='" + trajectCode + "_financieel'"); bestaand = JSON.parse(rows0[0].data_json || '{}'); } catch (e) {}
+      // Een mislukte D1-lezing niet inslikken: met een leeg blok overschrijft de save de eerder ingevulde velden.
+      const rows0 = d1("SELECT data_json FROM mna_data WHERE id='" + trajectCode + "_financieel'");
+      const bestaand = JSON.parse((rows0[0] && rows0[0].data_json) || '{}');
       const waarde = 'B-FIN ' + Date.now();
       const r = await api('POST', '/mna/save', { headers: { 'x-tussen-key': tussenCode }, body: { code: tussenCode, fase_id: 'financieel', data_json: Object.assign({}, bestaand, { b5_adviseur: { value: waarde, label: 'B5 adviseursinvoer' } }), checklist_json: {} } });
       const h = await api('GET', '/mna/financieel/herkomst/' + tussenCode, { headers: { 'x-tussen-key': tussenCode } });
