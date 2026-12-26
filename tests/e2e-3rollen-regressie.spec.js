@@ -522,7 +522,7 @@ test.describe('KANTOORINZICHT 3-ROLLEN E2E', () => {
         try { await page.waitForFunction((c) => !!(window.S && S.code === c && S.traject), code, { timeout: 20000 }); automaticLogin = true; } catch (e) {}
         const rolNa = await page.evaluate(() => window.S && S.rol).catch(() => null);
         let d1Rij = null;
-        try { d1Rij = d1("SELECT versie, datum FROM mna_platform_akkoord WHERE traject_id='" + pvwTraject + "' AND code='" + code + "'"); } catch (e) {}
+        try { d1Rij = d1("SELECT versie, datum FROM mna_platform_akkoord WHERE traject_id='" + pvwTraject + "' AND rol='" + rol + "' AND code='" + (rol === 'verkoper' ? pvwTraject : code) + "'"); } catch (e) {}
         const d1Ok = Array.isArray(d1Rij) && d1Rij.length === 1 && !!eerste && d1Rij[0].versie === eerste.platform_voorwaarden_versie && Number(d1Rij[0].datum) > 0;
         const ok = tekstExact && stap.inLoginPaneel && stap.geenOverlay && binnenCooldown && automaticLogin && rolNa === rol && tel.accept === 1 && tel.login === 2 && d1Ok;
         if (automaticLogin && tel.accept === 1) pvwGeaccepteerd[rol] = eerste && eerste.platform_voorwaarden_versie;
