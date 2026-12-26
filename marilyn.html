@@ -1290,7 +1290,7 @@ function renderScansTab(el){
           var sc=typeof s.scores==='string'?JSON.parse(s.scores):s.scores;
           scores=Object.entries(sc).map(function(kv){
             return '<div class="detail-item"><div class="detail-label">'+esc(kv[0])+'</div>'
-              +'<div class="detail-val" style="color:'+(kv[1]>=70?'var(--teal)':kv[1]>=50?'var(--gold)':'var(--red)')+'">'+kv[1]+'/100</div></div>';
+              +'<div class="detail-val" style="color:'+(kv[1]>=70?'var(--teal)':kv[1]>=50?'var(--gold)':'var(--red)')+'">'+esc(kv[1])+'/100</div></div>';
           }).join('');
         }catch(e){}
       }
@@ -1298,9 +1298,9 @@ function renderScansTab(el){
         +'<td class="mono" style="font-size:11px;white-space:nowrap">'+formatDate(s.created_at)+'</td>'
         +'<td style="font-weight:500;color:var(--head)">'+esc(s.office_name||'Anoniem')+'</td>'
         +'<td>'+esc(s.region||'—')+'</td>'
-        +'<td>'+(s.fte||'—')+'</td>'
-        +'<td>'+(s.revenue||'—')+'</td>'
-        +'<td><span class="score-badge '+dc(s.overall)+'">'+(s.overall||'—')+'</span></td>'
+        +'<td>'+esc(s.fte||'—')+'</td>'
+        +'<td>'+esc(s.revenue||'—')+'</td>'
+        +'<td><span class="score-badge '+dc(s.overall)+'">'+esc(s.overall||'—')+'</span></td>'
         +'<td><span class="tag">'+esc((s.top_scenario||'—').split(' ').slice(0,2).join(' '))+'</span></td>'
         +'<td style="font-size:11px;color:var(--muted)">'+esc(s.group_name||s.group_id||'Solo')+'</td>'
         +'<td style="white-space:nowrap;display:flex;gap:4px;align-items:center">'+(openRow===i?'▲':'▼')
@@ -1355,7 +1355,7 @@ function renderCallbacksTab(el){
         +'<td><a href="mailto:'+esc(c.email)+'" style="color:var(--teal);text-decoration:none">'+esc(c.email||'—')+'</a></td>'
         +'<td>'+esc(c.tijd||'—')+'</td>'
         +'<td style="font-size:12px">'+esc(k.naam||'—')+(k.regio?' · '+esc(k.regio):'')+'</td>'
-        +'<td><span class="score-badge '+dc(c.totaal)+'">'+(c.totaal||'—')+'</span></td>'
+        +'<td><span class="score-badge '+dc(c.totaal)+'">'+esc(c.totaal||'—')+'</span></td>'
         +'<td><span class="tag" style="font-size:9px">'+esc((c.scenario||'—').split(' ').slice(0,2).join(' '))+'</span></td>'
         +'<td><button class="btn-del-cb btn-red" data-id="'+(c.id||'')+'" style="font-size:10px;padding:2px 6px">&#10005;</button></td>'
         +'</tr>';
@@ -2837,7 +2837,7 @@ function renderRapportenTab(el){
         +'<td class="mono" style="font-size:11px;white-space:nowrap">'+formatDate(r.created_at)+'</td>'
         +'<td style="font-weight:500;color:var(--head)">'+esc(r.kantoor_naam||'Anoniem')+'</td>'
         +'<td>'+esc(r.regio||'—')+'</td>'
-        +'<td><span class="score-badge '+dc(r.overall)+'">'+(r.overall||'—')+'</span></td>'
+        +'<td><span class="score-badge '+dc(r.overall)+'">'+esc(r.overall||'—')+'</span></td>'
         +'<td><span class="tag" style="font-size:9px">'+esc((r.top_scenario||'—').split(' ').slice(0,2).join(' '))+'</span></td>'
         +'<td style="font-size:11px">'+esc(r.ambitie||'—')+'</td>'
         +'<td class="mono" style="font-size:11px">'+esc(r.omzet||'—')+'</td>'
@@ -2880,7 +2880,8 @@ async function leesRapport(id){
     mo.querySelector('.modal-title').textContent=(d.kantoor_naam||'Rapport')+' — score '+d.overall+' — '+formatDate(d.created_at);
     var rb=document.getElementById('rapp-body');
     if(d.rapport_tekst){
-      var txt=d.rapport_tekst
+      // Een scanrapport komt van een niet-ingelogde bezoeker: eerst alles onschadelijk maken, dan pas opmaak.
+      var txt=esc(d.rapport_tekst)
         .replace(/## (.+)/g,'<h3 style="font-family:Newsreader,Georgia,serif;font-size:1rem;color:var(--head);font-weight:600;margin:1.25rem 0 .5rem;border-top:1px solid var(--border);padding-top:1rem">$1</h3>')
         .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
       txt=txt.split('\n\n').map(function(p){p=p.trim();if(!p||p.startsWith('<'))return p;return '<p>'+p+'</p>';}).join('');
