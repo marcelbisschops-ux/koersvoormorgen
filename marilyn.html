@@ -1290,7 +1290,7 @@ function renderScansTab(el){
           var sc=typeof s.scores==='string'?JSON.parse(s.scores):s.scores;
           scores=Object.entries(sc).map(function(kv){
             return '<div class="detail-item"><div class="detail-label">'+esc(kv[0])+'</div>'
-              +'<div class="detail-val" style="color:'+(kv[1]>=70?'var(--teal)':kv[1]>=50?'var(--gold)':'var(--red)')+'">'+esc(kv[1])+'/100</div></div>';
+              +'<div class="detail-val" style="color:'+(kv[1]>=70?'var(--teal)':kv[1]>=50?'var(--gold)':'var(--red)')+'">'+esc(String(kv[1]))+'/100</div></div>';
           }).join('');
         }catch(e){}
       }
@@ -2810,7 +2810,7 @@ function renderWaarderingTab(el){
         var resp=await fetch(WORKER+'/mna/marilyn/waardering-ai/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify(mwPayload)});
         var rd=await resp.json();
         var tekst=(rd&&rd.ok&&rd.tekst)?rd.tekst:((rd&&rd.error)?('AI fout: '+rd.error):'Fout bij genereren.');
-        tekst=tekst.replace(/^## (.+)$/gm,'<h3 style="font-family:Newsreader,Georgia,serif;font-size:1rem;color:var(--head);margin:1.25rem 0 .5rem;border-top:1px solid var(--border);padding-top:1rem">$1</h3>');
+        tekst=esc(tekst).replace(/^## (.+)$/gm,'<h3 style="font-family:Newsreader,Georgia,serif;font-size:1rem;color:var(--head);margin:1.25rem 0 .5rem;border-top:1px solid var(--border);padding-top:1rem">$1</h3>');
         tekst=tekst.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
         tekst=tekst.replace(/\n\n/g,'</p><p style="font-size:13px;color:var(--mid);line-height:1.7;margin-bottom:.75rem">');
         out.innerHTML='<div style="font-size:11px;font-weight:600;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;margin-bottom:1rem;padding-bottom:.5rem;border-bottom:1px solid var(--border)">AI Waarderingsrapport \xb7 '+esc(trajectNaam)+'</div>'
@@ -3345,7 +3345,7 @@ async function toonDetail(id,naam){
         var rd;try{rd=JSON.parse(rawResp);}catch(e){throw new Error('Parse fout: '+rawResp.substring(0,100));}
         if(!resp.ok||!rd.ok)throw new Error('Fout '+resp.status+': '+(rd.error||rawResp.substring(0,150)));
         var tekst=rd.tekst||'Fout bij genereren.';
-        var bemHtml=tekst.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
+        var bemHtml=esc(tekst).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
         bemOut.innerHTML='<div style="font-size:11px;font-weight:600;color:var(--info);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">&#128203; Bemiddelingsovereenkomst · '+esc(d.traject.kantoor_naam||naam)+'</div>'
           +'<div style="font-size:11px;color:var(--muted);margin-bottom:.4rem">Bekijk en bewerk het document voor verzending:</div>'
           +'<textarea id="bem-edit" style="width:100%;height:320px;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);color:var(--sub);font-family:Georgia,serif;font-size:12px;line-height:1.8;padding:1rem;outline:none;resize:vertical"></textarea>'
@@ -3357,7 +3357,7 @@ async function toonDetail(id,naam){
         bemEditEl2.value=tekst;
         bemEditEl2.dataset.tekst=''; // clear
         document.getElementById('bem-email-btn').dataset.ready='1';
-        document.getElementById('bem-print-btn').addEventListener('click',function(){var bemEl=document.getElementById('bem-edit');var pt=bemEl?bemEl.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+pt.replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
+        document.getElementById('bem-print-btn').addEventListener('click',function(){var bemEl=document.getElementById('bem-edit');var pt=bemEl?bemEl.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+esc(pt).replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
         document.getElementById('bem-email-btn').addEventListener('click',async function(){
           var ebtn=this;ebtn.disabled=true;ebtn.textContent='Versturen...';
           var toList=[d.traject.contact_email||'marcel@bisschopsfinancing.nl'];
@@ -3391,7 +3391,7 @@ async function toonDetail(id,naam){
         var rd;try{rd=JSON.parse(rawResp);}catch(e){throw new Error('Parse fout: '+rawResp.substring(0,100));}
         if(!resp.ok||!rd.ok)throw new Error('Fout '+resp.status+': '+(rd.error||rawResp.substring(0,150)));
         var tekst=rd.tekst||'Fout bij genereren.';
-        var ndaHtml=tekst.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
+        var ndaHtml=esc(tekst).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br>');
         ndaOut.innerHTML='<div style="font-size:11px;font-weight:600;color:var(--purple);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">Non-Disclosure Agreement · '+esc(d.traject.kantoor_naam||naam)+'</div>'
           +'<div style="font-size:11px;color:var(--muted);margin-bottom:.4rem">Bekijk en bewerk het document voor verzending:</div>'
           +'<textarea id="nda-edit" style="width:100%;height:320px;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);color:var(--sub);font-family:Georgia,serif;font-size:12px;line-height:1.8;padding:1rem;outline:none;resize:vertical"></textarea>'
@@ -3400,7 +3400,7 @@ async function toonDetail(id,naam){
           +'<button id="nda-email-btn" class="btn" style="font-size:12px;padding:6px 14px;background:var(--purple)">&#9993; Stuur naar partijen</button>'
           +'</div>';
         document.getElementById('nda-edit').value=tekst;
-        document.getElementById('nda-print-btn').addEventListener('click',function(){var ndaEl=document.getElementById('nda-edit');var pt=ndaEl?ndaEl.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+pt.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
+        document.getElementById('nda-print-btn').addEventListener('click',function(){var ndaEl=document.getElementById('nda-edit');var pt=ndaEl?ndaEl.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+esc(pt).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
         document.getElementById('nda-email-btn').addEventListener('click',async function(){
           var ebtn=this;ebtn.disabled=true;ebtn.textContent='Versturen...';
           var toList=[d.traject.contact_email||'marcel@bisschopsfinancing.nl'];
@@ -3445,7 +3445,7 @@ async function toonDetail(id,naam){
           +'<textarea id="loi-edit" style="width:100%;height:320px;background:var(--card);border:1px solid var(--border2);border-radius:var(--r);color:var(--sub);font-family:Georgia,serif;font-size:12px;line-height:1.8;padding:1rem;outline:none;resize:vertical"></textarea>'
           +'<div style="display:flex;gap:8px;margin-top:.75rem"><button id="loi-print-btn" class="btn-ghost" style="font-size:12px;padding:6px 14px">&#128196; Print / PDF</button><button id="loi-email-btn" class="btn" style="font-size:12px;padding:6px 14px;background:var(--gold)">&#9993; Stuur naar partijen</button></div>';
         document.getElementById('loi-edit').value=tekst;
-        document.getElementById('loi-print-btn').addEventListener('click',function(){var loiEl=document.getElementById('loi-edit');var pt=loiEl?loiEl.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+pt.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
+        document.getElementById('loi-print-btn').addEventListener('click',function(){var loiEl=document.getElementById('loi-edit');var pt=loiEl?loiEl.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+esc(pt).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
         document.getElementById('loi-email-btn').addEventListener('click',async function(){
           var ebtn=this;ebtn.disabled=true;ebtn.textContent='Versturen...';
           var loiEditEl=document.getElementById('loi-edit');
@@ -3490,7 +3490,7 @@ async function toonDetail(id,naam){
           +'<button id="excl-email-btn" class="btn" style="font-size:12px;padding:6px 14px;background:var(--teal)">&#9993; Stuur naar partijen</button>'
           +'</div>';
         document.getElementById('excl-edit').value=tekst;
-        document.getElementById('excl-print-btn').addEventListener('click',function(){var el=document.getElementById('excl-edit');var pt=el?el.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+pt.replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
+        document.getElementById('excl-print-btn').addEventListener('click',function(){var el=document.getElementById('excl-edit');var pt=el?el.value:tekst;var win=window.open('','_blank');win.document.write('<html><head><style>body{font-family:Georgia,serif;font-size:13px;line-height:1.9;max-width:700px;margin:2cm auto;color:#16232e}@media print{body{margin:1.5cm}}</style></head><body><p>'+esc(pt).replace(/\n/g,'<br>')+'</p></body></html>');win.document.close();win.print();});
         document.getElementById('excl-email-btn').addEventListener('click',async function(){
           var ebtn=this;ebtn.disabled=true;ebtn.textContent='Versturen...';
           var toList=[d.traject.contact_email||'marcel@bisschopsfinancing.nl'];
@@ -3539,10 +3539,10 @@ async function toonDetail(id,naam){
         var resp=await fetch(WORKER+'/mna/analyse/traject/genereer',{method:'POST',headers:{'Content-Type':'application/json','x-admin-key':adminKey},body:JSON.stringify({code:id,variant:'marilyn',dataSamenvatting:dataSamenvatting,benchmarkTekst:bmTekst,sectorLabel:sectorLabelM,kantoorNaam:d.traject.kantoor_naam,trajectType:d.traject.traject_type})});
         var rd=await resp.json();
         var tekst=(rd&&rd.ok&&rd.tekst)?rd.tekst:((rd&&rd.error)||'Fout.');
-        tekst=tekst.replace(/^## (.+)$/gm,'<h3 style="font-family:Newsreader,Georgia,serif;font-size:.95rem;color:var(--head);margin:1rem 0 .4rem">$1</h3>');
+        tekst=esc(tekst).replace(/^## (.+)$/gm,'<h3 style="font-family:Newsreader,Georgia,serif;font-size:.95rem;color:var(--head);margin:1rem 0 .4rem">$1</h3>');
         tekst=tekst.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');
         tekst=tekst.replace(/\n\n/g,'</p><p style="font-size:13px;color:var(--mid);line-height:1.7;margin-bottom:.6rem">');
-        aiOut.innerHTML='<div style="font-size:11px;font-weight:600;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">AI-analyse · '+d.traject.kantoor_naam+'</div><p style="font-size:13px;color:var(--mid);line-height:1.7">'+tekst+'</p>';
+        aiOut.innerHTML='<div style="font-size:11px;font-weight:600;color:var(--teal);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem">AI-analyse · '+esc(d.traject.kantoor_naam)+'</div><p style="font-size:13px;color:var(--mid);line-height:1.7">'+tekst+'</p>';
         btn.textContent='Opnieuw';btn.disabled=false;
       }catch(e){aiOut.innerHTML='<div style="color:var(--red);font-size:13px">Fout: '+e.message+'</div>';btn.textContent='AI-analyse';btn.disabled=false;}
     });

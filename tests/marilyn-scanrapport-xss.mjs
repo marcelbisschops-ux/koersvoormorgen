@@ -15,8 +15,12 @@ const b = await chromium.launch();
 const p = await b.newPage();
 p.on('pageerror', (e) => console.log('paginafout:', e.message.slice(0, 120)));
 const buiten = [];
-await p.route('**/*', (r) => {
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+const vijandig = 'Tekst ' + gif + ' </textarea>' + gif + '\n\n## Kop ' + gif;
+await p.context().route('**/*', (r) => {
   const u = new URL(r.request().url());
+  if (/genereer/.test(u.pathname)) return r.fulfill({ json: { ok: true, tekst: vijandig }, headers: cors });
+  if (/T1/.test(u.pathname + u.search) && u.hostname !== 'test.localhost') return r.fulfill({ json: { traject: { id: 'T1', kantoor_naam: 'TEST ' + gif, contact_naam: gif, contact_email: gif, status: 'actief', sector: 'mkb', traject_type: 'Verkoop', created_at: 1 }, data: [], fases: [], documenten: [], logboek: [], gesprekken: [] }, headers: cors });
   if (u.pathname.endsWith('/marilyn.html')) return r.fulfill({ contentType: 'text/html', body: readFileSync(bestand, 'utf8') });
   if (u.pathname.includes('/admin/rapport/')) return r.fulfill({ json: u.pathname.endsWith('r2') ? gewoon : aanval, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
   if (u.hostname !== 'test.localhost') { buiten.push(u.hostname); return r.abort(); }
@@ -51,6 +55,30 @@ for (const [naam, fn, data] of [
   meld(naam + ': geen ingevoegde elementen', (await p.locator('#proef img, #proef svg[onload], #proef script').count()) === 0);
   meld(naam + ': invoer leesbaar als tekst', (await p.locator('#proef').innerText()).includes('onerror='));
 }
+// Dossier dat uit een scan is aangemaakt: naam en AI-tekst op het scherm en in het afdrukvenster.
+await p.evaluate((n) => { window.__xss = 0; document.getElementById('proef').innerHTML = ''; toonDetail('T1', n); }, 'TEST ' + gif);
+await p.locator('#det-ai-btn').waitFor({ timeout: 8000 }); await p.waitForTimeout(1200);
+meld('dossier: niets uitgevoerd', (await toets()) === 0);
+meld('dossier: echt geladen', (await p.locator('#detail-body').innerText()).includes('Sector:'));
+for (const k of ['ai', 'bem', 'nda', 'loi', 'excl']) {
+  const knop = p.locator('#det-' + k + '-btn');
+  if (!(await knop.count()) || !(await knop.isVisible())) { meld('dossier ' + k + ': knop aanwezig', false); continue; }
+  await p.evaluate(() => { window.__xss = 0; }); await knop.click(); await p.waitForTimeout(900);
+  meld('dossier ' + k + ': uitvoer getoond', (await p.evaluate((k) => { const o = document.getElementById(k === 'ai' ? 'mna-ai-out' : k + '-output'); const t = o && o.querySelector('textarea'); return t ? t.value : o ? o.innerText : ''; }, k)).includes('onerror='));
+  meld('dossier ' + k + ': niets uitgevoerd', (await toets()) === 0);
+  const druk = p.locator('#' + k + '-print-btn');
+  if (k !== 'ai') {
+    if (!(await druk.count())) { meld('dossier ' + k + ': afdrukknop aanwezig', false); continue; }
+    const venster = p.context().waitForEvent('page', { timeout: 5000 });
+    await p.evaluate(() => { window.__xss = 0; }); await druk.click();
+    const v = await venster; await v.waitForTimeout(700).catch(() => {});
+    meld('afdrukvenster ' + k + ': niets uitgevoerd, niets ingevoegd', (await toets()) === 0 && (await v.locator('img').count()) === 0);
+    await v.close().catch(() => {});
+  }
+}
+await p.evaluate(() => { window.__xss = 0; const el = document.getElementById('proef'); el.innerHTML = ''; isSuperAdmin = true; scans = [{ id: 's2', created_at: 1, group_id: 'SOLO', office_name: 'TEST Nul', overall: 0, scores: { Winst: 0 } }]; scanFilter = ''; openRow = 0; renderScansTab(el); });
+meld('scans: score 0 blijft 0/100', (await p.locator('#proef .detail-val').first().textContent()) === '0/100');
+meld('waarderings-AI escapet de tekst (broncontrole)', readFileSync(bestand, 'utf8').includes('tekst=esc(tekst).replace(/^## (.+)$/gm,'));
 await b.close();
 console.log(fout ? fout + ' FAIL' : 'ALLES GESLAAGD', '| geblokkeerde externe hosts:', [...new Set(buiten)].join(',') || 'geen');
 process.exit(fout ? 1 : 0);
