@@ -12,6 +12,14 @@
 // grotere, risicovollere wijziging zijn dan deze gerichte fix): elk pad dat hieronder matcht wordt
 // geweigerd (404, geen bevestiging van bestaan), al het overige gaat ongewijzigd door naar de
 // normale static-asset-afhandeling.
+// V-20261230-122 (Marcel 30-12-2026): openbare bedrijfsscan TIJDELIJK uit. Terugzetten = deze set en de regel in onRequest
+// verwijderen en de menuverwijzingen herstellen (git revert van deze commit). Bestanden en data blijven bestaan.
+const SCAN_UIT = new Set(['/bedrijfsscan', '/bedrijfsscan-start', '/kantoorscan']);
+export function scanUit(pathname) {
+  const p = normaliseer(pathname);
+  return p !== null && SCAN_UIT.has(p.toLowerCase().replace(/(\.html)?\/*$/, ''));
+}
+
 const GEBLOKKEERDE_PADEN_EXACT = new Set([
   '/CLAUDE.md',
   '/MASTER-WERKLIJST-KOERS-VOOR-MORGEN.md',
@@ -95,6 +103,10 @@ export async function onRequest(context) {
   const url = new URL(context.request.url);
   if (isGeblokkeerd(url.pathname)) {
     return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+  }
+  // 302 en no-store: tijdelijk, zodat browsers en zoekmachines de doorverwijzing niet onthouden.
+  if (scanUit(url.pathname)) {
+    return new Response(null, { status: 302, headers: { Location: '/', 'Cache-Control': 'no-store' } });
   }
   const antwoord = await context.next();
   return isDemoHost(url.hostname) ? demoAfscherming(antwoord) : antwoord;
