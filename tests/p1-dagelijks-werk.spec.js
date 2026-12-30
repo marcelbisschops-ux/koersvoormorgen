@@ -231,9 +231,15 @@ test('fase 2b: traject starten, document, OHW-actie, verwachting en honorarium; 
   const d = new Date(); d.setMonth(d.getMonth() + 4);
   if (await fee.locator('[name=verwacht_closing]').getAttribute('type') === 'month') await fee.locator('[name=verwacht_closing]').fill(d.toISOString().slice(0, 7));
   else await fee.locator('[name=verwacht_closing]').fill(d.toISOString().slice(0, 10));
+  // Opslaan tekent het overleg opnieuw. waitForLoadState wacht daar niet op; wacht op het nieuwe overzicht en de melding,
+  // anders wist een late hertekening de invoer in het honorariumformulier (gezien 30-12 in de volledige suite).
+  const herladen = page.waitForResponse((r) => r.url().includes('/mna/werkruimte/overleg'));
   await fee.getByRole('button', { name: 'Verwachting opslaan' }).click();
-  await page.waitForLoadState('networkidle');
+  await herladen;
+  await expect(page.locator('body')).toContainText('Verwachting opgeslagen', { timeout: 10000 });
+  const honorarium = page.waitForResponse((r) => r.url().includes('/mna/honorarium/overzicht'));
   await det.getByRole('button', { name: /Honoraria tonen/ }).first().click();
+  await honorarium;
   // Wachten tot het honorariumblok klaar is met laden: anders kan een late hertekening de keuze in het formulier wissen
   // (gezien 17-12 in de push-suite; los herhaald groen).
   await page.waitForLoadState('networkidle');
