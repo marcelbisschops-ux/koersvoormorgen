@@ -1745,7 +1745,7 @@ function printHtmlDocument(docHtml){
 function printDealvoorstel(bodyHtml,titel){
   var datum=new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
   var kleur='#8a5a00';
-  var docHtml='<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>'+titel+'<\/title>'
+  var docHtml='<!DOCTYPE html><html lang="nl"><head><meta charset="UTF-8"><title>'+esc(titel)+'<\/title>'
     +'<link href="'+(typeof location!=='undefined'&&location.origin?location.origin:'')+'/fonts/fonts.css" rel="stylesheet">'
     +'<style>'
     // Print is bewust altijd licht (papier), ongeacht het thema van de app — maar dvTabelSynergie()/
