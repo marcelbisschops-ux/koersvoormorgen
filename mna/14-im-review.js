@@ -25,7 +25,7 @@ window.kvmBewijsLaadDocs = function (pre) {
     .then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
     .then(function (lijst) {
       if (S.code !== code || !Array.isArray(lijst)) return;
-      KVM_BEWIJS = { code: code, docs: lijst.filter(function (d) { return d && d.id; }).map(function (d) { return { id: d.id, naam: d.bestand_naam || 'Document', fase: d.fase_id || '' }; }) };
+      KVM_BEWIJS = { code: code, docs: lijst.filter(function (d) { return d && d.id && !(d.verwerking_status && !d.bestand_opgeslagen); }).map(function (d) { return { id: d.id, naam: d.bestand_naam || 'Document', fase: d.fase_id || '' }; }) };
       kvmBewijsVervers(pre);
     });
 };
@@ -34,7 +34,7 @@ function kvmBewijsOpties() {
   if (typeof FASES !== 'undefined') FASES.forEach(function (f) { if (f && f.id) faseNaam[f.id] = f.naam || f.titel || f.id; });
   var voeg = function (id, naam, fase) { if (!id || gezien[id] || String(id).indexOf('tmp') === 0) return; gezien[id] = true; uit.push({ id: id, naam: naam || 'Document', fase: faseNaam[fase] || fase || 'dossier' }); };
   if (KVM_BEWIJS.code === S.code) KVM_BEWIJS.docs.forEach(function (d) { voeg(d.id, d.naam, d.fase); });
-  if (typeof FASES !== 'undefined' && typeof DOCS !== 'undefined') FASES.forEach(function (f) { (DOCS[f.id] || []).forEach(function (d) { if (d && !d.uploading) voeg(d.id, d.naam, f.id); }); });
+  if (typeof FASES !== 'undefined' && typeof DOCS !== 'undefined') FASES.forEach(function (f) { (DOCS[f.id] || []).forEach(function (d) { if (d && !d.uploading && !(d.verwerking_status && d.bestand_opgeslagen === false)) voeg(d.id, d.naam, f.id); }); });
   return uit;
 }
 function kvmBewijsVelden(pre, naamLabel, w) {

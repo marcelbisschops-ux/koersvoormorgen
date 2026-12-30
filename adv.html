@@ -1541,8 +1541,9 @@ function nieuwGesprek(id, tussenCode){
     var verslag=ge('gs-verslag').value.trim();
     if(!datum){ge('gs-err').textContent='Datum is verplicht.';ge('gs-err').style.display='block';btn.disabled=false;btn.textContent='Opslaan';return;}
     try{
+      // Testkaart I2 (30-12-2026): zonder deze sleutel toetste de server het akkoord van de verkoper in plaats van dat van de adviseur.
       var r=await fetch(WORKER+'/mna/gesprek/opslaan',{
-        method:'POST',headers:{'Content-Type':'application/json'},
+        method:'POST',headers:{'Content-Type':'application/json','x-tussen-key':tussenCode||''},
         body:JSON.stringify({
           code:tussenCode,traject_id:id,
           type:ge('gs-type').value,datum:datum,

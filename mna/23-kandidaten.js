@@ -221,7 +221,7 @@ function kdLaadHistorie(id) {
 function kdLaadDocs(klaar) {
   // Bewijs = het ondertekende NDA-bestand dat al in het dossier staat (de backend controleert dat het bij dit traject hoort).
   fetchMetTimeout(WORKER + '/mna/document/lijst/' + encodeURIComponent(S.code), { headers: kdHeaders(false), cache: 'no-store' }, 20000)
-    .then(function (r) { return r.json(); }).then(function (docs) { KD.docs = Array.isArray(docs) ? docs.filter(function (x) { return !x.verwijderd; }) : []; klaar(); })
+    .then(function (r) { return r.json(); }).then(function (docs) { KD.docs = Array.isArray(docs) ? docs.filter(function (x) { return !x.verwijderd && !(x.verwerking_status && !x.bestand_opgeslagen); }) : []; klaar(); })
     .catch(function () { KD.docs = null; kdMeld('fout', 'Het documentoverzicht kon niet worden geladen. Er is niets gewijzigd.'); kdTeken(); });
 }
 // KVM-075: het besluit van de opdrachtgever dat buiten het platform is ontvangen. Het blijft herkenbaar als registratie door de
