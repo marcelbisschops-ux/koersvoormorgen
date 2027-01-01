@@ -36,9 +36,6 @@ function ruimUitvoerOp() { for (const p of [BOUW_DIR, DIST_DIR]) rmSync(p, { rec
 // paden nog eens edge-side.
 const EXTRA_EXCLUDE_PREFIXES = ['.claude/', '.github/', '.git/', '.githooks/', 'tests/', 'scripts/', '_src/', '_mock/', '_gearchiveerd/'];
 const EXTRA_EXCLUDE_EXACT = new Set(['build.py', 'extract.js', 'test_adviseur.sh', 'package.json', 'package-lock.json', 'playwright.config.js']);
-// V-20261230-122: de openbare bedrijfsscan staat tijdelijk uit (functions/_middleware.js stuurt deze adressen met 302 naar /).
-// Ze worden daarom niet gepubliceerd; anders eist de previewcontrole de oude pagina-inhoud. Terugzetten samen met V-122.
-for (const uit of ['bedrijfsscan.html', 'bedrijfsscan-start.html', 'kantoorscan.html']) EXTRA_EXCLUDE_EXACT.add(uit);
 
 function isExtraExcluded(relPath) {
   if (EXTRA_EXCLUDE_EXACT.has(relPath)) return true;
