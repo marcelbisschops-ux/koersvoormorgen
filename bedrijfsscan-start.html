@@ -1207,6 +1207,8 @@ function opschonen(tekst) {
 }
 
 function aiMislukt(e){console.error('generateAI fout:',e);ST.aiLoading=false;ST.aiText='__ERROR__';updateAI(true);}
+// Eén herkenning van een administratiekantoor voor scherm, samenvatting en analyse.
+function isAdminProfiel(p){p=p||{};var sbi=String(p.sbi||p.sbiCode||'');return (p.kantoorType||'').toLowerCase().includes('admin')||(p.specialisme||'').toLowerCase().includes('admin')||sbi==='6920.4'||sbi==='6920.5';}
 async function generateAI(){
   // Haal actuele benchmarks op uit D1
   if(!ST._benchmarks){
@@ -1235,7 +1237,7 @@ async function generateAI(){
   // Benchmarks (admin vs accountant)
   // SBI-code bepaalt benchmark
   const sbi=p.sbi||'';
-  const isAdminKantoor=(p.kantoorType||'').toLowerCase().includes('admin')||(p.specialisme||'').toLowerCase().includes('admin')||sbi==='6920.4'||sbi==='6920.5';
+  const isAdminKantoor=isAdminProfiel(p)||sbi==='6920.4'||sbi==='6920.5';
   const isBelasting=sbi==='6920.3';
   // Referentie omzet/fte: alleen wat via /benchmarks (marilyn) is vastgelegd. Ontbreekt die waarde, dan geen
   // terugvalcijfer en geen vergelijking (KVM-057; nooit een ongebronde norm). Buiten accountancy nooit.
@@ -1731,7 +1733,7 @@ function renderSummary(){
   var omzetVal=parseFloat(String(p.omzet||'').replace(/[^0-9.]/g,''))||0;
   var fteVal=parseFloat(String(p.fte||'').replace(/[^0-9.]/g,''))||0;
   var omzetPerFte=omzetVal>0&&fteVal>0?Math.round(omzetVal/fteVal):0;
-  var isAdmin=(p.kantoorType||'').toLowerCase().includes('admin')||(p.specialisme||'').toLowerCase().includes('admin');
+  var isAdmin=isAdminProfiel(p);
   var accSamenvatting=isAccountancyScan();
   // Omzet/FTE-benchmark is accountancy-specifiek; buiten accountancy niet tonen (geen verkeerde norm).
   var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&(ST._benchmarks['omzet_fte_admin']?.waarde||ST._benchmarks['omzet_fte_admin_av']?.waarde)||0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
@@ -2164,7 +2166,7 @@ async function genereerKantoorAI(o, container) {
   var oSector = (o.sector||'').trim() || ST.sector || 'accountancy';
   var oAcc = oSector === 'accountancy';
   var zn = labelsVoorSector(oSector).zn;
-  var isAdmin = (o.kantoorType||'').toLowerCase().includes('admin') || (o.specialisme||'').toLowerCase().includes('admin');
+  var isAdmin = isAdminProfiel(o);
   // Accountancy-benchmark alleen voor de accountancy-scan; andere sectoren hebben (nog) geen externe norm.
   var bFte = !oAcc ? 0 : (isAdmin?(ST._benchmarks&&(ST._benchmarks['omzet_fte_admin']?.waarde||ST._benchmarks['omzet_fte_admin_av']?.waarde)||0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
   var bLabel = isAdmin ? '\u20ac'+(bFte/1000).toFixed(0)+'K (admin)' : '\u20ac'+(bFte/1000).toFixed(0)+'K';
