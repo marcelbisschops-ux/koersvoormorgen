@@ -53,9 +53,16 @@ test.describe('KVM-009 Mijn overeenkomsten', () => {
     zetDoc(p + 'd', 'MOU', 'draft', ['koper']); // negatief: nog niet verstuurd
     await login(page, T.K, 'koper');
     const blok = page.locator('#koper-overeenkomsten');
+    // N-151: zonder geldige geheimhouding ziet de koper alleen de NDA, niet de LoI.
+    await expect(blok.locator('.mo-rij')).toHaveCount(1, { timeout: 15000 });
+    await expect(blok).toContainText('Geheimhoudingsovereenkomst (NDA)');
+    await expect(blok).not.toContainText('Letter of Intent');
+    await expect(blok).toContainText('Wacht op uw reactie');
+    d1('UPDATE mna_trajecten SET nda_getekend=' + q('Synth Koper MO (koper)') + ' WHERE id=' + q(T.V)); // staging-testopzet: NDA getekend
+    await login(page, T.K, 'koper');
     await expect(blok.locator('.mo-rij')).toHaveCount(2, { timeout: 15000 });
     await expect(blok).toContainText('Geheimhoudingsovereenkomst (NDA)');
-    await expect(blok).toContainText('Wacht op uw reactie');
+    await expect(blok).toContainText('Getekend');
     await expect(blok).toContainText('Letter of Intent');
     await expect(blok).toContainText('Akkoord');
     await expect(blok).not.toContainText('Bemiddelingsovereenkomst');
