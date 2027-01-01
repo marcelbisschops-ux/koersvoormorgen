@@ -1264,6 +1264,8 @@ async function renderTargetsBlok(el){
 }
 
 // SCANS TAB
+// Namen van de zeven onderdelen van de bedrijfsscan (scores met de eerdere indeling tonen hun eigen sleutel).
+var SCAN_ONDERDELEN={financieel:'Financieel',commercieel:'Commercieel',partner:'Partners en personeel',compliance:'Compliance',it:'IT',juridisch:'Juridisch en fiscaal',strategisch:'Strategisch'};
 function renderScansTab(el){
   var filtered=scans.filter(function(s){
     if(!scanFilter)return true;
@@ -1289,7 +1291,7 @@ function renderScansTab(el){
         try{
           var sc=typeof s.scores==='string'?JSON.parse(s.scores):s.scores;
           scores=Object.entries(sc).map(function(kv){
-            return '<div class="detail-item"><div class="detail-label">'+esc(kv[0])+'</div>'
+            return '<div class="detail-item"><div class="detail-label">'+esc((sc.financieel!==undefined&&SCAN_ONDERDELEN[kv[0]])||kv[0])+'</div>'
               +'<div class="detail-val" style="color:'+(kv[1]>=70?'var(--teal)':kv[1]>=50?'var(--gold)':'var(--red)')+'">'+esc(String(kv[1]))+'/100</div></div>';
           }).join('');
         }catch(e){}

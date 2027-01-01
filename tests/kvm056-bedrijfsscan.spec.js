@@ -195,7 +195,7 @@ test('resultaat: matrixlabel bij het punt klopt en geen accountancynorm bij mkb'
   await open(page);
   for (const [x, y, label] of [[90, 90, 'Sterk platform'], [20, 90, 'Groei mogelijk'], [90, 20, 'Stabiel'], [20, 20, 'Kwetsbaar']]) {
     const r = await page.evaluate(([x, y]) => {
-      setScanSector('mkb'); ST.scores = Object.fromEntries(SECTIONS.map((s) => [s.id, 50])); Object.assign(ST.scores, { schaal: x, auto: x, commercieel: x, winst: y, klant: y, partner: y });
+      setScanSector('mkb'); ST.scores = Object.fromEntries(SECTIONS.map((s) => [s.id, 50])); Object.assign(ST.scores, { strategisch: x, it: x, commercieel: x, financieel: y, partner: y });
       ST.scenarios = rankScenarios(ST.scores); ST.profile = { ...ST.profile, naam: 'x', ebitda: '15', recurring: '40' }; toonScherm('results');
       const svg = document.querySelector('.matrix-body svg'); const c = [...svg.querySelectorAll('circle')].pop(); const px = +c.getAttribute('cx'), py = +c.getAttribute('cy');
       const l = [...svg.querySelectorAll('text')].slice(0, 4).sort((a, b) => Math.hypot(a.getAttribute('x') - px, a.getAttribute('y') - py) - Math.hypot(b.getAttribute('x') - px, b.getAttribute('y') - py))[0];
@@ -251,13 +251,49 @@ test('positief geformuleerde stellingen tellen niet meer omgekeerd', async ({ pa
       setScanSector(sector);
       const uit = {};
       for (const w of [5, 1]) {
-        ST.answers = {}; SECTIONS.forEach((s) => s.questions.forEach((q) => { ST.answers[q.id] = q.id === 'ai1' ? 6 - w : w; }));
+        ST.answers = {}; SECTIONS.forEach((s) => s.questions.forEach((q) => { ST.answers[q.id] = REVERSE.has(q.id) ? 6 - w : w; }));
         uit[w] = calcScores();
       }
       return { uit, omgekeerd: [...REVERSE] };
     }, sector);
-    expect(r.omgekeerd).toEqual(['ai1']);
-    // Alles optimaal geeft 100, alles slecht 20, in de secties van de vier herstelde stellingen.
-    for (const id of ['klant']) { expect(r.uit[5][id], sector).toBe(100); expect(r.uit[1][id], sector).toBe(20); }
+    expect(r.omgekeerd, sector).toEqual(sector === 'verhuizingen' ? ['ai1', 'p2'] : ['ai1']);
+    // Alles optimaal geeft 100, alles slecht 20, in ieder van de zeven onderdelen.
+    for (const id of ZEVEN) { expect(r.uit[5][id], sector + ' ' + id).toBe(100); expect(r.uit[1][id], sector + ' ' + id).toBe(20); }
   }
+});
+
+const ZEVEN = ['financieel', 'commercieel', 'partner', 'compliance', 'it', 'juridisch', 'strategisch'];
+
+test('zeven onderdelen per sector, elk even zwaar, met alle eerdere stellingen en de zes nieuwe', async ({ page }) => {
+  await open(page);
+  for (const sector of SECTOREN) {
+    const r = await page.evaluate((sector) => {
+      setScanSector(sector);
+      const nu = SECTIONS_BY_SECTOR[sector], oud = SECTIONS_OUD[sector];
+      const ids = (l) => l.flatMap((s) => s.questions.map((q) => q.id));
+      const scores = Object.fromEntries(nu.map((s) => [s.id, 40])); scores.compliance = 100;
+      return { nu: nu.map((s) => s.id), ids: ids(nu), oud: ids(oud), overall: overall(scores) };
+    }, sector);
+    expect(r.nu, sector).toEqual(ZEVEN);
+    expect(new Set(r.ids).size, sector).toBe(r.ids.length);
+    expect([...r.ids].sort(), sector).toEqual([...r.oud, 'cp1', 'cp2', 'cp3', 'ju1', 'ju2', 'ju3'].sort());
+    expect(r.overall, sector).toBe(Math.round((6 * 40 + 100) / 7));
+  }
+});
+
+test('eerder opgeslagen scores blijven leesbaar in de oude indeling, een nieuwe scan gebruikt zeven onderdelen', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(() => {
+    setScanSector('mkb'); ST._sectorGekozen = true;
+    const oud = Object.fromEntries(SECTIONS_OUD.mkb.map((s, i) => [s.id, 41 + i]));
+    ST.scores = oud; ST.scenarios = rankScenarios(oud); ST.profile = { ...ST.profile, naam: 'x' }; toonScherm('results');
+    const tekst = document.getElementById('app').textContent;
+    const uit = { aantal: SECTIONS.length, overall: overall(oud), tekst, labels: SECTIONS_OUD.mkb.map((s) => s.label), radar: kantoorRadar(oud).split('<line').length - 1 };
+    toonScherm('intro'); uit.daarna = SECTIONS.length; uit.radarNieuw = kantoorRadar({ financieel: 50 }).split('<line').length - 1;
+    return uit;
+  });
+  expect(r.aantal).toBe(11); expect(r.radar).toBe(11);
+  for (const label of r.labels) expect(r.tekst).toContain(label);
+  await expect(page.locator('#app')).toContainText('7 onderdelen');
+  expect(r.daarna).toBe(7); expect(r.radarNieuw).toBe(7);
 });

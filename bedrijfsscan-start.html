@@ -541,7 +541,7 @@ SCENARIOS_BY_SECTOR.accountancy={
 };
 
 /* ─────────── MKB / familiebedrijf (fase 2 — 31 aug 2026) ───────────
-   Zelfde 11 dimensie-id's en zelfde vraag-id-schema als accountancy, zodat scoring, matrix,
+   Zelfde dimensie-id's en zelfde vraag-id-schema als accountancy, zodat scoring, matrix,
    scenario-weging en de bevindingenlijst 1-op-1 blijven werken. Alleen labels/teksten zijn
    sectorneutraal (handel, productie, dienstverlening, bouw, horeca, ambacht). De sector-
    specifieke accountancy-vraag f4 (Wwft) is vervangen door een generieke juridische vraag f4j. */
@@ -658,7 +658,7 @@ SCENARIOS_BY_SECTOR.mkb={
 
 /* ─────────── Zorg & praktijk (fase 2 — 31 aug 2026) ───────────
    Eerstelijns- en praktijkzorg: fysio/oefentherapie, tandarts, huisarts, GGZ-praktijk, dierenarts,
-   apotheek, thuiszorg, zelfstandige klinieken. Zelfde 11 dimensie-id's en vraag-id-schema als
+   apotheek, thuiszorg, zelfstandige klinieken. Zelfde dimensie-id's en vraag-id-schema als
    accountancy; de sector-specifieke juridische vraag heet hier f4z (Wtza/IGJ/kwaliteitsregister). */
 SECTIONS_BY_SECTOR.zorg=[
   {id:'strategisch',label:'Strategische positie',icon:'I',desc:'Hoe helder en onderscheidend is de koers van de praktijk?',questions:[
@@ -772,7 +772,7 @@ SCENARIOS_BY_SECTOR.zorg={
 };
 
 /* ─────────── IT & software (fase 2 — 31 aug 2026) ───────────
-   Softwarebedrijven, SaaS, IT-dienstverleners, MSP's, web-/app-bureaus, detacheerders. Zelfde 11
+   Softwarebedrijven, SaaS, IT-dienstverleners, MSP's, web-/app-bureaus, detacheerders. Zelfde
    dimensie-id's en vraag-id-schema als accountancy; de sector-specifieke juridische vraag heet hier
    f4i (IP-eigendom, open-source-licenties, informatiebeveiliging). */
 SECTIONS_BY_SECTOR.itsoftware=[
@@ -888,7 +888,7 @@ SCENARIOS_BY_SECTOR.itsoftware={
 
 /* ─────────── Verhuisbranche (15 sep 2026, Marcel: "bouw ook verhuisbranche in") ───────────
    Particuliere/zakelijke verhuizers, internationale verhuizingen, zelfopslag als nevendienst.
-   Zelfde 11 dimensie-id's en vraag-id-schema als de overige sectoren; de sector-specifieke
+   Zelfde dimensie-id's en vraag-id-schema als de overige sectoren; de sector-specifieke
    juridische vraag heet hier f4v (NIWO-vergunning/Erkende Verhuizer/CMR-verzekering). */
 SECTIONS_BY_SECTOR.verhuizingen=[
   {id:'strategisch',label:'Strategische positie',icon:'I',desc:'Hoe helder en onderscheidend is de koers van het bedrijf?',questions:[
@@ -950,7 +950,7 @@ SECTIONS_BY_SECTOR.verhuizingen=[
     {id:'c3',q:'Aanvullende diensten (opslag, inpakservice, verzekering) worden systematisch en meetbaar aangeboden aan bestaande klanten.',hint:null},
   ]},
 ];
-REVERSE_BY_SECTOR.verhuizingen=new Set(['ai1']);
+REVERSE_BY_SECTOR.verhuizingen=new Set(['ai1','p2']);
 SCENARIOS_BY_SECTOR.verhuizingen={
   'zelfstandig-doorgroeien':{name:'Zelfstandig doorgroeien',fit:s=>{
     const base=Math.round((s.commercieel*0.3+s.winst*0.25+s.schaal*0.25+s.personeel*0.2));
@@ -1000,6 +1000,52 @@ SCENARIOS_BY_SECTOR.verhuizingen={
     return Math.min(100,base+bonus);
   },actions:[{t:'Unieke positionering versterken',d:'Maak overnemen minder logisch via specialisme en klantbinding.',h:'0-12 mnd'},{t:'Strategische allianties sluiten',d:'Samenwerken met partnerverhuizers in een netwerk zonder volledige fusie.',h:'6-18 mnd'},{t:'Klantloyaliteit verhogen',d:'Vaste contracten met makelaars/bedrijven en een sterk reviewsbeleid.',h:'0-12 mnd'},{t:'Werkgeversmerk opbouwen',d:'Investeer in arbeidsvoorwaarden en cultuur om verhuizers te behouden.',h:'6-24 mnd'}]},
 };
+
+/* De scan gebruikt dezelfde zeven onderdelen als het KVM-platform; elk onderdeel weegt even zwaar in de eindscore.
+   De vragensets hierboven staan nog in de eerdere groepering en worden hier samengevoegd. SECTIONS_OUD blijft
+   alleen bestaan om eerder opgeslagen rapporten en groepen leesbaar te houden. */
+const KVM_DIMENSIES=[
+  {id:'financieel',label:'Financieel',icon:'I',van:['winst'],desc:'Zijn de inkomsten structureel, voorspelbaar en weerbaar tegen marktdruk?'},
+  {id:'commercieel',label:'Commercieel',icon:'II',van:['commercieel','klant'],desc:'Is de omzetbasis voldoende gespreid en wordt klantwaarde actief opgebouwd?'},
+  {id:'partner',label:'Partners en personeel',icon:'III',van:['opvolging','partner','personeel'],desc:'Is de continuïteit geborgd en blijft het team overeind als een eigenaar of sleutelpersoon vertrekt?'},
+  {id:'compliance',label:'Compliance',icon:'IV',van:[],desc:'Zijn registraties, kwaliteitseisen en privacy aantoonbaar op orde?',extra:[
+    {id:'cp1',q:'De registraties, vergunningen en kwaliteitseisen voor onze sector zijn aantoonbaar op orde.',hint:null},
+    {id:'cp2',q:'Klachten, incidenten en controles worden vastgelegd en opgevolgd.',hint:null},
+    {id:'cp3',q:'Privacy en informatiebeveiliging zijn geregeld en vastgelegd.',hint:null},
+  ]},
+  {id:'it',label:'IT',icon:'V',van:['auto','ai_dim'],desc:'Hoe ver zijn processen gedigitaliseerd en hoe goed is de organisatie voorbereid op AI?'},
+  {id:'juridisch',label:'Juridisch en fiscaal',icon:'VI',van:[],desc:'Zijn contracten en afspraken bestand tegen een overname en zijn er open risico\'s?',extra:[
+    {id:'ju1',q:'Contracten met klanten, leveranciers en medewerkers zijn actueel en blijven gelden bij een overname.',hint:null},
+    {id:'ju2',q:'De afspraken tussen aandeelhouders of partners regelen uittreden, opvolging en verkoop.',hint:null},
+    {id:'ju3',q:'Er lopen geen claims, geschillen of fiscale discussies die een overname kunnen raken.',hint:null},
+  ]},
+  {id:'strategisch',label:'Strategisch',icon:'VII',van:['strategisch','schaal','fusie'],desc:'Hoe helder is de koers, kan de organisatie groeien en is zij klaar voor een volgende stap?'},
+];
+// Sectorvragen die inhoudelijk bij een ander onderdeel horen dan hun eerdere groep.
+const VRAAG_VERPLAATST={f4:'compliance',f4z:'compliance',f4v:'compliance',f4j:'juridisch',f4i:'juridisch'};
+const SECTIONS_OUD={};
+Object.keys(SECTIONS_BY_SECTOR).forEach(function(k){
+  const oud=SECTIONS_BY_SECTOR[k];
+  SECTIONS_OUD[k]=oud;
+  const alle=oud.flatMap(function(x){return x.questions;});
+  SECTIONS_BY_SECTOR[k]=KVM_DIMENSIES.map(function(d){
+    const eigen=d.van.flatMap(function(id){return oud.find(function(x){return x.id===id;}).questions;}).filter(function(q){return !VRAAG_VERPLAATST[q.id];});
+    return {id:d.id,label:d.label,icon:d.icon,desc:d.desc,questions:eigen.concat(alle.filter(function(q){return VRAAG_VERPLAATST[q.id]===d.id;}),d.extra||[])};
+  });
+});
+function isOudeIndeling(scores){return !!scores&&scores.winst!==undefined&&scores.financieel===undefined;}
+// De onderdelen die bij deze scores horen (eerder opgeslagen scores hebben nog de oude groepering).
+function sectiesVoor(scores){
+  const bron=isOudeIndeling(scores)?SECTIONS_OUD:SECTIONS_BY_SECTOR;
+  return bron[ST.sector]||bron.accountancy;
+}
+/* De scenarioformules en de positioneringsmatrix rekenen met de namen van de eerdere groepering. Bij de zeven
+   onderdelen leest iedere naam de score van het onderdeel waar die groep in is opgegaan. */
+function scenarioBasis(s){
+  if(!s||s.financieel===undefined)return s;
+  return {strategisch:s.strategisch,schaal:s.strategisch,fusie:s.strategisch,winst:s.financieel,klant:s.commercieel,commercieel:s.commercieel,
+    opvolging:s.partner,partner:s.partner,personeel:s.partner,auto:s.it,ai_dim:s.it};
+}
 
 // Actieve sector-config. Wissel via setScanSector(); ongevulde sectoren vallen terug op accountancy.
 let SECTIONS  = SECTIONS_BY_SECTOR.accountancy;
@@ -1070,7 +1116,7 @@ function rankScenarios(s){
   // PE al aanwezig? Dan PE-ready maken minder relevant
   const peAanwezig=(ST.answers&&ST.answers['f5']||0)>=4;
   return Object.entries(SCENARIOS).map(([k,sc])=>{
-    const base=sc.fit(s);
+    const base=sc.fit(scenarioBasis(s));
     const bonus=bonusMap[k]||0;
     let penalty=0;
     if(k==='pe-ready-maken'&&peAanwezig) penalty=40;
@@ -1248,6 +1294,7 @@ async function generateAI(){
   if(a.c1!==undefined)vi.push('Actieve acquisitie: '+(a.c1<=2?'nauwelijks':a.c1===3?'beperkt':'ja'));
   if(a.c2!==undefined)vi.push('Marketingbeleid: '+(a.c2<=2?'nauwelijks':a.c2===3?'beperkt':'actief'));
   if(a.c3!==undefined)vi.push('Cross-sell: '+(a.c3<=2?'niet systematisch':a.c3===3?'ad hoc':'systematisch'));
+  SECTIONS.flatMap(function(x){return x.questions;}).filter(function(q){return /^(cp|ju)\d$/.test(q.id)&&a[q.id]!==undefined;}).forEach(function(q){vi.push(q.q+' Antwoord: '+a[q.id]+' van 5.');});
   // Partner & fusie dimensies
   if(a.pa1!==undefined)vi.push('Partnerafhankelijkheid: '+(a.pa1<=2?'HOOG - sleutelpersoonrisico':a.pa1===3?'gemiddeld':'laag'));
   if(a.pa2!==undefined)vi.push('Managementteam zonder eigenaar: '+(a.pa2<=2?'NIET zelfstandig':a.pa2===3?'deels':'zelfstandig operationeel'));
@@ -1761,6 +1808,7 @@ function herstelInvoer(){
 }
 function render(){
   bewaarInvoer();
+  SECTIONS=sectiesVoor(ST.screen==='results'?ST.scores:ST.screen==='dashboard'?(ST.groupData&&ST.groupData.cumulative):null);
   setScanTitle();
   const app=document.getElementById('app');
   const screens={intro:rIntro,intake:rIntake,questions:rQuestions,results:rResults,'group-create':rGroupCreate,'group-join':rGroupJoin,'group-created':rGroupCreated,dashboard:()=>rDashboard(ST.groupData),'dashboard-error':rDashboardError,'rapport-ophalen':rRapportOphalen};
@@ -1782,7 +1830,7 @@ function rIntro(){
 </div></section>
 <section class="section s-light section--tight"><div class="wrap extra">
 <div><h2>Wat meet de scan?</h2><div class="dim-row">${SECTIONS.map(x=>`<span class="dim-chip">${x.label}</span>`).join('')}</div>
-<p>De scan geeft inzicht in uw positie op elf strategische dimensies en maakt zichtbaar hoe klaar uw ${g?SL().zn:'onderneming'} is voor de volgende fase: groei, samenwerking, fusie of overdracht.</p>
+<p>De scan geeft inzicht in uw positie op ${SECTIONS.length} onderdelen, die elk even zwaar meetellen, en maakt zichtbaar hoe klaar uw ${g?SL().zn:'onderneming'} is voor de volgende fase: groei, samenwerking, fusie of overdracht.</p>
 <p>De uitkomst berust op uw eigen antwoorden en is een indicatie, geen formeel advies of waardering. De scan is bedoeld voor ${g?SL().znMv:'ondernemingen'} zelf. Gebruik door M&amp;A-adviseurs of intermediairs voor klantanalyse vraagt een licentieafspraak met ${BRAND.bedrijfKort}.</p>
 <p>Uw gegevens worden versleuteld verzonden en gebruikt om het rapport te maken en te bewaren. Lees meer in de <a href="privacy.html">privacyverklaring</a>.</p></div>
 <div><h2>Al eerder een scan gedaan of samen met anderen?</h2><div class="route-cards">
@@ -1852,8 +1900,9 @@ function rQuestions(){
 function rResults(){
   const s=ST.scores;const ov=overall(s);const vd=verdict(ov);
   const top3=ST.scenarios.slice(0,3);
-  const mx=Math.round((s.schaal+s.auto+s.commercieel)/3);
-  const my=Math.round((s.winst+s.klant+s.partner)/3);
+  const b=scenarioBasis(s);
+  const mx=Math.round((b.schaal+b.auto+b.commercieel)/3);
+  const my=Math.round((b.winst+b.klant+b.partner)/3);
   const bench=62;
   const p=ST.profile;
   const now=new Date().toLocaleDateString('nl-NL',{year:'numeric',month:'long',day:'numeric'});
@@ -1893,7 +1942,7 @@ function rStaafdiagram(offices){
       new Chart(ctx,{type:'bar',data:{labels:namen,datasets:[
         {label:'EBITDA-marge (%)',data:ebitda,backgroundColor:'rgba(61,107,99,.8)',borderRadius:3},
         {label:'Vaste omzet (%)',data:recurring,backgroundColor:'rgba(201,168,76,.8)',borderRadius:3},
-        {label:'Totaalscore (0-100, gem. van 11 dimensies)',data:scores,backgroundColor:'rgba(59,130,246,.7)',borderRadius:3}
+        {label:'Totaalscore (0-100, gem. van de onderdelen)',data:scores,backgroundColor:'rgba(59,130,246,.7)',borderRadius:3}
       ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12}},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.y;}}}},scales:{y:{beginAtZero:true,max:100},x:{grid:{display:false}}}}});
     },100);
   });
@@ -1901,6 +1950,7 @@ function rStaafdiagram(offices){
 }
 
 function kantoorRadar(scores){
+  const SECTIONS=sectiesVoor(scores);
   const R=75,cx=85,cy=85,n=SECTIONS.length;
   const ap=(i,v)=>{const a=(i/n)*2*Math.PI-Math.PI/2,r=(v/100)*R;return[cx+r*Math.cos(a),cy+r*Math.sin(a)];};
   const pts=SECTIONS.map((s,i)=>ap(i,scores[s.id]||0)).map(p=>p.join(",")).join(" ");
@@ -2069,7 +2119,7 @@ function toonKantoorDetail(idx){
   var offices=(d.offices||[]).sort(function(a,b){return b.overall-a.overall;});
   var o=offices[parseInt(idx)];if(!o)return;
   function sc(v){return v>=70?'#3d6b63':v>=50?'#c49a4a':'#e05252';}
-  var dimRows=SECTIONS.map(function(s){
+  var dimRows=sectiesVoor(o.scores).map(function(s){
     var v=(o.scores&&o.scores[s.id])||0;
     return '<tr style="border-bottom:1px solid #d9dee3"><td style="padding:8px 12px;font-size:13px;color:#42525e">'+s.label+'</td>'
       +'<td style="padding:8px 12px;width:55%"><div style="height:6px;background:#ebeef1;border-radius:3px"><div style="height:100%;width:'+v+'%;background:'+sc(v)+';border-radius:3px"></div></div></td>'
@@ -2105,7 +2155,7 @@ function toonKantoorDetail(idx){
 async function genereerKantoorAI(o, container) {
   o = scanVeiligKantoor(o, [[o.name, scanLabel(0), true]]);
   container.innerHTML = '<div class="ai-loading"><div class="ai-spinner"></div><span>Analyse wordt gegenereerd\u2026 (1-2 minuten)</span></div>';
-  var dimInfo = SECTIONS.map(function(s) {
+  var dimInfo = sectiesVoor(o.scores).map(function(s) {
     return s.label + ': ' + ((o.scores && o.scores[s.id]) || 0);
   }).join(', ');
   var oPfte = o.fte && o.revenue
