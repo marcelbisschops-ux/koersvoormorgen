@@ -353,6 +353,9 @@
 const WORKER = KVM_OMGEVING.worker; // N-224
 // White-label basis — centrale merkconfig voor de publieke scan (zelfde patroon als de rest).
 const BRAND = { platform:'Koers voor Morgen', bedrijf:'Bisschops Financing B.V.', bedrijfKort:'Bisschops Financing BV' };
+// KVM-057 (besluit eigenaar 1-1-2027): geen indicatieve waardering in de openbare scan tot het eigen multiple-model op
+// productie staat. Uit betekent: geen modelconfiguratie ophalen, geen bedrag of multiple op scherm, in rapport of AI-tekst.
+const SCAN_WAARDERING_AAN=false;
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 // KVM-060: bedragen via de centrale bedraglezer (assets/kvm-getal.js). Hele euro's, nooit negatief; null bij leeg of onleesbaar.
 function leesBedrag(v){var t0=String(v==null?'':v);/* scan: komma-groepering met drie cijfers ("750,000", "€ 1,500") is hier altijd een duizendtal (bestaand gedrag); eerst de volledige vorm valideren (valuta alleen aan de rand, spaties alleen als duizendtalgroepering), daarna pas de legacy-kommagroepering */var r=t0.trim().replace(/^(€|euro|eur)\s*/i,'').replace(/\s*(€|euro|eur)$/i,'').replace(/,-+\s*$/,'').trim();if(/^\d{1,3}(,\d{3})+$/.test(r))t0=r.replace(/,/g,'');var n=kvmLeesBedrag(t0);return n===null||!isFinite(n)||n<0?null:Math.round(n);}
@@ -415,7 +418,7 @@ const NIET_ACC_DIAGNOSE =
 
 const SECTIONS_BY_SECTOR={};
 const SCENARIOS_BY_SECTOR={};
-const REVERSE_BY_SECTOR={ accountancy:new Set(['p1','k1','k2','ai1','pe1']) };
+const REVERSE_BY_SECTOR={ accountancy:new Set(['ai1']) };
 SECTIONS_BY_SECTOR.accountancy=[
   {id:'strategisch',label:'Strategische positie',icon:'I',desc:'Hoe helder en onderscheidend is de strategische koers van het kantoor?',questions:[
     {id:'s1',q:'Het kantoor heeft een uitgesproken, herkenbare positionering in de markt.',hint:'bijv. niche, doelgroep, regio of prijssegment'},
@@ -429,7 +432,7 @@ SECTIONS_BY_SECTOR.accountancy=[
   ]},
   {id:'winst',label:'Winstkwaliteit',icon:'III',desc:'Zijn de inkomsten structureel, voorspelbaar en weerbaar tegen marktdruk?',questions:[
     {id:'w1',q:'Een significant deel van de omzet bestaat uit vaste abonnementen of retainer-tarieven.',hint:'terugkerende omzet is waarderingsrelevant'},
-    {id:'w2',q:'De EBITDA-marge is in lijn met of beter dan de branchebenchmark van 20-30%.',hint:null},
+    {id:'w2',q:'De EBITDA-marge is in lijn met of beter dan die van vergelijkbare kantoren.',hint:null},
     {id:'w3',q:'De omzet per fte is stabiel of groeiend over de afgelopen drie jaar.',hint:null},
   ]},
   {id:'schaal',label:'Schaalbaarheid',icon:'IV',desc:'Kan het kantoor groeien zonder evenredige groei in kosten of hoofden?',questions:[
@@ -450,7 +453,7 @@ SECTIONS_BY_SECTOR.accountancy=[
   {id:'klant',label:'Klantconcentratie',icon:'VII',desc:'Is de omzetbasis voldoende gespreid om klantverloop op te vangen?',questions:[
     {id:'k1',q:'Geen enkele klant vertegenwoordigt meer dan 10% van de totale omzet.',hint:'1 = één klant is >10% (risico) · 5 = geen enkele klant is >10% (goed gespreid)'},
     {id:'k2',q:'De top-10 klanten zijn samen goed voor minder dan 40% van de omzet.',hint:'1 = top-10 is >40% (geconcentreerd) · 5 = top-10 is <40% (goed gespreid)'},
-    {id:'k3',q:'Het klantverloop (churn) is structureel laag - onder de 5% per jaar.',hint:null},
+    {id:'k3',q:'Het klantverloop (churn) is structureel laag.',hint:null},
   ]},
   {id:'fusie',label:'Fusiegereedheid',icon:'VIII',desc:'Is het kantoor klaar voor een fusie, overname of strategische samenwerking?',questions:[
     {id:'f1',q:'De financiele administratie en klantdossiers zijn op orde voor due diligence.',hint:null},
@@ -466,7 +469,7 @@ SECTIONS_BY_SECTOR.accountancy=[
   ]},
   {id:'personeel',label:'Personeelsdruk & talent',icon:'X',desc:'Is het kantoor in staat om talent aan te trekken, te ontwikkelen en te behouden?',questions:[
     {id:'pe1',q:'Er zijn geen structurele vacatures die langer dan 3 maanden onvervuld blijven.',hint:'1 = veel langdurige vacatures (slecht) · 5 = geen langdurige vacatures (goed)'},
-    {id:'pe2',q:'Het personeelsverloop is lager dan het sectorgemiddelde van 15% per jaar.',hint:null},
+    {id:'pe2',q:'Het personeelsverloop is lager dan bij vergelijkbare kantoren.',hint:null},
     {id:'pe3',q:'Het zwaartepunt van de medewerkers ligt op HBO/WO-niveau (RA, AA, fiscalist, adviseur) - niet alleen op uitvoerend MBO-niveau.',hint:'hogere opleiding = hogere marge, betere PE-waarde'},
     {id:'pe3b',q:'Er is een helder carrierepad en structureel leer- en ontwikkelbeleid voor alle lagen.',hint:null},
     {id:'pe4',q:'Het team en de partners staan aantoonbaar open voor organisatorische verandering, nieuwe werkwijzen en externe samenwerking.',hint:'weerstand tegen verandering verlaagt PE- en fusie-aantrekkelijkheid sterk'},
@@ -517,7 +520,7 @@ SCENARIOS_BY_SECTOR.accountancy={
     const bonus=(s.winst>70&&s.fusie>70?10:0)+(s.auto>70?5:0);
     const penalty=(s.opvolging<50?-10:0); // hoog opvolgingsrisico is dealbreaker voor PE
     return Math.min(100,base+bonus+penalty);
-  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Converteer naar abonnementen. Indicatief richtpunt: circa 70% terugkerend.',h:'0-12 mnd'},{t:'EBITDA-marge verbeteren',d:'Indicatief richtpunt: 25-35%. Analyseer kostenstructuur en automatiseer lage-margewerk.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Target: geen klant >8% van omzet.',h:'12-24 mnd'},{t:'Managementrapportage professionaliseren',d:'Maandelijks KPI-dashboard en cashflow-forecast.',h:'0-6 mnd'}]},
+  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Converteer naar abonnementen.',h:'0-12 mnd'},{t:'EBITDA-marge verbeteren',d:'Analyseer kostenstructuur en automatiseer lage-margewerk.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Verlaag het aandeel van uw grootste klanten in de omzet.',h:'12-24 mnd'},{t:'Managementrapportage professionaliseren',d:'Maandelijks KPI-dashboard en cashflow-forecast.',h:'0-6 mnd'}]},
   'verkoop-voorbereiden':{name:'Verkoop binnen 3 jaar',fit:s=>{
     const base=Math.round((s.fusie*0.35+s.winst*0.3+(100-s.opvolging)*0.2+s.klant*0.15));
     const bonus=(s.winst>75&&s.fusie>65?8:0);
@@ -602,7 +605,7 @@ SECTIONS_BY_SECTOR.mkb=[
     {id:'c3',q:'Cross-sell en upsell naar bestaande klanten worden systematisch en meetbaar opgepakt.',hint:null},
   ]},
 ];
-REVERSE_BY_SECTOR.mkb=new Set(['p1','k1','k2','ai1','pe1']);
+REVERSE_BY_SECTOR.mkb=new Set(['ai1']);
 SCENARIOS_BY_SECTOR.mkb={
   'zelfstandig-doorgroeien':{name:'Zelfstandig doorgroeien',fit:s=>{
     const base=Math.round((s.commercieel*0.3+s.winst*0.25+s.schaal*0.25+s.personeel*0.2));
@@ -635,7 +638,7 @@ SCENARIOS_BY_SECTOR.mkb={
     const bonus=(s.winst>70&&s.fusie>70?10:0)+(s.auto>70?5:0);
     const penalty=(s.opvolging<50?-10:0);
     return Math.min(100,base+bonus+penalty);
-  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Verschuif naar contracten en abonnementen.',h:'0-12 mnd'},{t:'EBITDA-marge verbeteren',d:'Analyseer kostenstructuur en automatiseer lage-margewerk.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Target: geen klant boven ~8% van de omzet.',h:'12-24 mnd'},{t:'Managementrapportage professionaliseren',d:'Maandelijks KPI-dashboard en cashflow-forecast.',h:'0-6 mnd'}]},
+  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Verschuif naar contracten en abonnementen.',h:'0-12 mnd'},{t:'EBITDA-marge verbeteren',d:'Analyseer kostenstructuur en automatiseer lage-margewerk.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Verlaag het aandeel van uw grootste klanten in de omzet.',h:'12-24 mnd'},{t:'Managementrapportage professionaliseren',d:'Maandelijks KPI-dashboard en cashflow-forecast.',h:'0-6 mnd'}]},
   'verkoop-voorbereiden':{name:'Verkoop binnen 3 jaar',fit:s=>{
     const base=Math.round((s.fusie*0.35+s.winst*0.3+(100-s.opvolging)*0.2+s.klant*0.15));
     const bonus=(s.winst>75&&s.fusie>65?8:0);
@@ -717,7 +720,7 @@ SECTIONS_BY_SECTOR.zorg=[
     {id:'c3',q:'Verwijzersrelaties (huisartsen, specialisten, gemeenten) worden systematisch onderhouden.',hint:null},
   ]},
 ];
-REVERSE_BY_SECTOR.zorg=new Set(['p1','k1','k2','ai1','pe1']);
+REVERSE_BY_SECTOR.zorg=new Set(['ai1']);
 SCENARIOS_BY_SECTOR.zorg={
   'zelfstandig-doorgroeien':{name:'Zelfstandig doorgroeien',fit:s=>{
     const base=Math.round((s.commercieel*0.3+s.winst*0.25+s.schaal*0.25+s.personeel*0.2));
@@ -832,7 +835,7 @@ SECTIONS_BY_SECTOR.itsoftware=[
     {id:'c3',q:'Uitbreiding binnen bestaande klanten (upsell, extra seats/modules) wordt systematisch opgepakt.',hint:null},
   ]},
 ];
-REVERSE_BY_SECTOR.itsoftware=new Set(['p1','k1','k2','ai1','pe1']);
+REVERSE_BY_SECTOR.itsoftware=new Set(['ai1']);
 SCENARIOS_BY_SECTOR.itsoftware={
   'zelfstandig-doorgroeien':{name:'Zelfstandig doorgroeien',fit:s=>{
     const base=Math.round((s.commercieel*0.3+s.winst*0.25+s.schaal*0.25+s.personeel*0.2));
@@ -865,7 +868,7 @@ SCENARIOS_BY_SECTOR.itsoftware={
     const bonus=(s.winst>70&&s.fusie>70?10:0)+(s.auto>70?5:0);
     const penalty=(s.opvolging<50?-10:0);
     return Math.min(100,base+bonus+penalty);
-  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Verschuif van projecten/detachering naar SaaS en contracten. Streef naar hoge ARR-aandeel.',h:'0-12 mnd'},{t:'Netto retentie verbeteren',d:'Verlaag churn, bouw een expansiemotor in bestaande accounts.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Target: geen klant boven ~8% van de ARR.',h:'12-24 mnd'},{t:'Metrics-rapportage professionaliseren',d:'Maandelijks dashboard: ARR, churn, CAC, LTV, rule-of-40, cash runway.',h:'0-6 mnd'}]},
+  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Verschuif van projecten/detachering naar SaaS en contracten. Streef naar hoge ARR-aandeel.',h:'0-12 mnd'},{t:'Netto retentie verbeteren',d:'Verlaag churn, bouw een expansiemotor in bestaande accounts.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Verlaag het aandeel van uw grootste klanten in de ARR.',h:'12-24 mnd'},{t:'Metrics-rapportage professionaliseren',d:'Maandelijks dashboard: ARR, churn, CAC, LTV, rule-of-40, cash runway.',h:'0-6 mnd'}]},
   'verkoop-voorbereiden':{name:'Verkoop binnen 3 jaar',fit:s=>{
     const base=Math.round((s.fusie*0.35+s.winst*0.3+(100-s.opvolging)*0.2+s.klant*0.15));
     const bonus=(s.winst>75&&s.fusie>65?8:0);
@@ -947,7 +950,7 @@ SECTIONS_BY_SECTOR.verhuizingen=[
     {id:'c3',q:'Aanvullende diensten (opslag, inpakservice, verzekering) worden systematisch en meetbaar aangeboden aan bestaande klanten.',hint:null},
   ]},
 ];
-REVERSE_BY_SECTOR.verhuizingen=new Set(['p1','k1','k2','ai1','pe1']);
+REVERSE_BY_SECTOR.verhuizingen=new Set(['ai1']);
 SCENARIOS_BY_SECTOR.verhuizingen={
   'zelfstandig-doorgroeien':{name:'Zelfstandig doorgroeien',fit:s=>{
     const base=Math.round((s.commercieel*0.3+s.winst*0.25+s.schaal*0.25+s.personeel*0.2));
@@ -980,7 +983,7 @@ SCENARIOS_BY_SECTOR.verhuizingen={
     const bonus=(s.winst>70&&s.fusie>70?10:0)+(s.auto>70?5:0);
     const penalty=(s.opvolging<50?-10:0);
     return Math.min(100,base+bonus+penalty);
-  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Verschuif naar vaste zakelijke relocatie-contracten en opslagabonnementen.',h:'0-12 mnd'},{t:'EBITDA-marge verbeteren',d:'Analyseer wagenpark-/brandstofkosten en personeelsplanning.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Target: geen zakelijke opdrachtgever boven ~8% van de omzet.',h:'12-24 mnd'},{t:'Managementrapportage professionaliseren',d:'Maandelijks KPI-dashboard: omzet per wagen, bezetting, marge.',h:'0-6 mnd'}]},
+  },actions:[{t:'Terugkerende omzet maximaliseren',d:'Verschuif naar vaste zakelijke relocatie-contracten en opslagabonnementen.',h:'0-12 mnd'},{t:'EBITDA-marge verbeteren',d:'Analyseer wagenpark-/brandstofkosten en personeelsplanning.',h:'6-18 mnd'},{t:'Klantconcentratie verlagen',d:'Verlaag het aandeel van uw grootste opdrachtgevers in de omzet.',h:'12-24 mnd'},{t:'Managementrapportage professionaliseren',d:'Maandelijks KPI-dashboard: omzet per wagen, bezetting, marge.',h:'0-6 mnd'}]},
   'verkoop-voorbereiden':{name:'Verkoop binnen 3 jaar',fit:s=>{
     const base=Math.round((s.fusie*0.35+s.winst*0.3+(100-s.opvolging)*0.2+s.klant*0.15));
     const bonus=(s.winst>75&&s.fusie>65?8:0);
@@ -1203,11 +1206,8 @@ async function generateAI(){
   // Signalen
   const signalen=[];
   if(!isNaN(ebitdaVal)&&ebitdaVal<0)signalen.push('KRITIEK: Negatieve EBITDA ('+ebitdaVal+'%). Directe actie vereist.');
-  // KVM-057 (besluit Marcel 16-12-2026): onderstaande referenties gelden alleen voor accountancy, en ook daar indicatief.
-  else if(isAccountancyScan()&&!isNaN(ebitdaVal)&&ebitdaVal<15)signalen.push('AANDACHT: EBITDA '+ebitdaVal+'% ligt onder de indicatieve referentie van 20-30% voor accountantskantoren.');
   if(omzetPerFte>0&&omzetPerFte<benchmarkFte*0.67)signalen.push('KRITIEK: Omzet/fte \u20ac'+omzetPerFte.toLocaleString('nl-NL')+' ruim onder de indicatieve referentie '+benchmarkLabel+'.');
   else if(omzetPerFte>=benchmarkFte*0.67&&omzetPerFte<benchmarkFte)signalen.push('AANDACHT: Omzet/fte \u20ac'+omzetPerFte.toLocaleString('nl-NL')+' onder de indicatieve referentie '+benchmarkLabel+'.');
-  if(isAccountancyScan()&&!isNaN(recurringVal)&&recurringVal<50)signalen.push('AANDACHT: '+recurringVal+'% vaste omzet, onder de indicatieve referentie van circa 70%.');
 
   // Software-analyse
   const sw=(p.software||'').toLowerCase();
@@ -1236,7 +1236,7 @@ async function generateAI(){
   if(a.p1!==undefined)vi.push('Klantrelaties geborgd in team: '+(a.p1<=2?'NEE - dealbreaker bij M&A':a.p1===3?'deels':'goed'));
   if(a.p2!==undefined)vi.push('Dossiers overdraagbaar: '+(a.p2<=2?'onvoldoende':a.p2===3?'deels':'volledig'));
   if(a.k1!==undefined)vi.push('Grootste klant >10% omzet: '+(a.k1<=2?'JA - concentratierisico':a.k1===3?'grensgebied':'nee'));
-  if(a.k3!==undefined)vi.push('Churn <5%/jaar: '+(a.k3<=2?'te hoog':a.k3===3?'matig':'laag'));
+  if(a.k3!==undefined)vi.push('Klantverloop: '+(a.k3<=2?'te hoog':a.k3===3?'matig':'laag'));
   if(a.f4!==undefined)vi.push('Wwft: '+(a.f4<=2?'KRITIEK - dealbreaker due diligence':a.f4===3?'deels':'op orde'));
   const peOpties=['Geen externe partij','Orienterende gesprekken','LoI getekend','PE deels betrokken','PE volledig aan boord'];
   if(a.f5!==undefined)vi.push('Investeerdersstatus: '+(peOpties[a.f5-1]||'onbekend'));
@@ -1282,7 +1282,7 @@ async function generateAI(){
   // Onzekerheidsmarge/betrouwbaarheidsscore tonen expliciet hoe stevig elk cijfer onderbouwd is —
   // ook voor de eindgebruiker, niet alleen intern.
   if(!ST._waarderingConfig){
-    if(!isAccountancyScan()){
+    if(!SCAN_WAARDERING_AAN||!isAccountancyScan()){
       // Geen sector-eigen waarderingsmodel buiten accountancy — nooit een accountancy-config
       // op een ander soort bedrijf toepassen (werkregel 13). De waardering-fallback hieronder
       // toont dan netjes "nog niet beschikbaar voor deze sector".
@@ -1340,7 +1340,9 @@ async function generateAI(){
 
   let waardering,multRegulier=null,multPE=null,wRegulier=0,wPE=0,peBeschikbaar=false;
 
-  if(!isNaN(ebitdaVal)&&ebitdaVal<=0){
+  if(!SCAN_WAARDERING_AAN){
+    waardering='De bedrijfsscan geeft geen waardering: geen bedrag, multiple of bandbreedte.';
+  }else if(!isNaN(ebitdaVal)&&ebitdaVal<=0){
     waardering='Negatieve EBITDA ('+ebitdaVal+'%): geen positieve waardering mogelijk. Herstel winstgevendheid is randvoorwaarde voor elke transactie.';
   }else if(!wc||!wc.beschikbaar){
     waardering='Waarderingsmodel nog niet beschikbaar voor deze sector — geen indicatieve bandbreedte mogelijk.';
@@ -1469,9 +1471,9 @@ async function generateAI(){
     +(isAccountancyScan()?'':'## Overdrachtsgereedheid\n')
     +'## Aanbeveling\n'
     +'INSTRUCTIE Aanbeveling: geef 2-3 suggesties, geen uitputtende lijst. Behandel ze als overwegingen (zie AANBEVELINGEN ZIJN SUGGESTIES hierboven), niet als opdrachten — een tijdshorizon (bijv. "op korte termijn"/"op langere termijn") mag, een harde deadline met dwingend gevolg niet. '
-    +(isAccountancyScan()
+    +((SCAN_WAARDERING_AAN&&isAccountancyScan())
       ?'Verwerk de indicatieve waardering ('+waardering+') kort in de aanbeveling. VERBOD: gebruik uitsluitend de bedragen/multiples die hierboven letterlijk staan (regulier, eventueel PE-platform, eventueel het berekende potentieel zonder dealbreaker) — verzin NOOIT een aanvullend bedrag, percentage of bandbreedte die daar niet expliciet in staat. '
-      :'Er is voor deze sector GEEN automatische waardering beschikbaar: noem in de aanbeveling GEEN concreet bedrag, multiple of bandbreedte — verwijs voor een waardering naar een gekwalificeerde adviseur. ')
+      :'De scan geeft GEEN automatische waardering: noem in de aanbeveling GEEN concreet bedrag, multiple of bandbreedte — verwijs voor een waardering naar een gekwalificeerde adviseur. ')
     +'Sluit af met één korte zin, geen dramatische afsluiter.\n'
     +'VERBOD: Gebruik GEEN markdown-tabellen (geen |---| of |kolom|). Schrijf alles in lopende tekst.\n'
     +'VERBOD samenvatting-taal: NOOIT "samenvattend", "kortom", "al met al", "concluderend", "tot slot kan gesteld worden".\n'
@@ -1687,9 +1689,7 @@ function renderSummary(){
   // Omzet/FTE-benchmark is accountancy-specifiek; buiten accountancy niet tonen (geen verkeerde norm).
   var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
   if(!isNaN(ebitdaVal)&&ebitdaVal<0)sigs.push({c:'var(--red)',t:'Negatieve EBITDA ('+ebitdaVal+'%)',sub:'Verliesgevend. Verkoopbaarheid nihil zonder directe winstgevendheidsherstel.'});
-  else if(accSamenvatting&&!isNaN(ebitdaVal)&&ebitdaVal<15)sigs.push({c:'var(--gold)',t:'EBITDA '+ebitdaVal+'% (indicatieve referentie 20-30%)',sub:'Kopers vragen bij deze marge meestal door naar de oorzaak.'});
   if(omzetPerFte>0&&bFte>0&&omzetPerFte<bFte)sigs.push({c:'var(--gold)',t:'Omzet/FTE €'+omzetPerFte.toLocaleString('nl-NL')+' (indicatieve referentie €'+(bFte/1000)+'K)',sub:'Rekenkundig verschil met de referentie: €'+((bFte-omzetPerFte)*fteVal).toLocaleString('nl-NL')+' per jaar.'});
-  if(accSamenvatting&&!isNaN(recurringVal)&&recurringVal<50)sigs.push({c:'var(--gold)',t:'Vaste omzet '+recurringVal+'% (indicatieve referentie circa 70%)',sub:'Minder contractzekerheid kan de waardering en verkoopbaarheid drukken.'});
   var weakDims=Object.entries(s).filter(function(e){return e[1]<50;}).map(function(e){var sec=SECTIONS.find(function(x){return x.id===e[0];});return sec?sec.label+' ('+e[1]+')':e[0];});
   var strongDims=Object.entries(s).filter(function(e){return e[1]>=75;}).map(function(e){var sec=SECTIONS.find(function(x){return x.id===e[0];});return sec?sec.label+' ('+e[1]+')':e[0];});
   var out='<h4>Strategisch profiel op hoofdlijnen</h4>';
@@ -1860,7 +1860,7 @@ function rResults(){
   const naam=esc(p.naamAnon?'Anoniem kantoor':p.naam);
   return`<div class="page-wrap"><div class="r-header anim"><div class="r-brand-row"><div class="r-brand"><div class="wdot"></div>${BRAND.platform}</div><div class="r-date">${now}</div></div>${naam?`<div class="kantoor-slug">${naam}${p.regio?' &middot; '+esc(p.regio):''}</div>`:''}  <h2 class="report-title">Strategisch <em>profiel</em> &amp; adviesrapport</h2><p class="report-sub">${SECTIONS.reduce((n,x)=>n+x.questions.length,0)} indicatoren &middot; ${SECTIONS.length} dimensies${p.fte?' &middot; '+esc(p.fte)+' fte':''}${p.omzet?' &middot; '+esc(formatOmzet(p.omzet)):''}</p></div><div class="score-hero anim a1"><div class="score-circle"><svg width="110" height="110" viewBox="0 0 110 110"><circle cx="55" cy="55" r="48" fill="none" stroke="var(--border)" stroke-width="6"/><circle cx="55" cy="55" r="48" fill="none" stroke="${vd.color}" stroke-width="6" stroke-dasharray="${2*Math.PI*48}" stroke-dashoffset="${2*Math.PI*48*(1-ov/100)}" stroke-linecap="round"/></svg><div class="score-inner"><div class="score-big">${ov}</div><div class="score-denom">/100</div></div></div><div><div style="margin-bottom:.5rem"><span style="font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:3px;background:${vd.bg};color:${vd.color};border:1px solid ${vd.color}44">${vd.label}</span></div><div class="score-explain">${vd.txt}</div></div></div><div class="sec-lbl anim a1">Managementsamenvatting</div>
 <div class="summary-box anim a1" id="summary-box">${renderSummary()}</div>
-${(p.ebitda||p.recurring)?`<div class="sec-lbl anim a2">Financi\xeble kengetallen</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:2rem">${[p.ebitda?{l:'EBITDA-marge',v:esc(p.ebitda)+'%',b:isAccountancyScan()?'Indicatieve referentie: 20-30%':''}:null,p.recurring?{l:'Vaste omzet',v:esc(p.recurring)+'%',b:isAccountancyScan()?'Indicatieve referentie: circa 70%':''}:null].filter(Boolean).map(k=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px"><div style="font-size:13px;color:var(--muted);margin-bottom:4px">${k.l}</div><div style="font-size:1.2rem;font-weight:600;color:var(--head);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">${k.v}</div><div style="font-size:13px;color:var(--muted)">${k.b}</div></div>`).join('')}</div>`:''}
+${(p.ebitda||p.recurring)?`<div class="sec-lbl anim a2">Financi\xeble kengetallen</div><div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:2rem">${[p.ebitda?{l:'EBITDA-marge',v:esc(p.ebitda)+'%'}:null,p.recurring?{l:'Vaste omzet',v:esc(p.recurring)+'%'}:null].filter(Boolean).map(k=>`<div style="background:var(--panel);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px"><div style="font-size:13px;color:var(--muted);margin-bottom:4px">${k.l}</div><div style="font-size:1.2rem;font-weight:600;color:var(--head);font-family:'IBM Plex Mono',monospace;margin-bottom:4px">${k.v}</div></div>`).join('')}</div>`:''}
 <div class="sec-lbl anim a2">Strategische scenario&#39;s</div><div class="scenario-cards anim a3">${top3.map((sc,i)=>`<div class="sc-card"><div class="sc-hdr" data-k="${sc.k}"><span class="sc-rank${i===0?' pri':''}">${i===0?'AANBEVOLEN':i===1?'ALTERNATIEF':'OPTIONEEL'}</span><span class="sc-name${i===0?' pri':''}">${sc.name}</span><span class="sc-fit mono">${sc.score}% fit</span><span class="sc-chev${ST.openScenario===sc.k?' open':''}">&#9662;</span></div><div class="sc-body${ST.openScenario===sc.k?' open':''}"><div class="actions-lbl">Concrete vervolgstappen</div><div class="action-items">${sc.actions.map((a,ai)=>`<div class="action-item"><span class="act-num">0${ai+1}</span><div><div class="act-title">${a.t}</div><div class="act-desc">${a.d}</div><div class="act-horizon">${a.h}</div></div></div>`).join('')}</div></div></div>`).join('')}</div><div class="sec-lbl anim a3">Scores per dimensie</div>
 <div style="font-size:14px;color:var(--mid);line-height:1.6;padding:10px 16px;background:var(--card);border-left:3px solid var(--teal);border-radius:0 var(--r) var(--r) 0;margin-bottom:1rem">Deze analyse is gebaseerd op zelfrapportage. Scores geven richting aan strategische aandachtspunten en vormen geen formeel waarderings- of due diligence-advies.</div><div class="dim-grid anim a2">${SECTIONS.map(sec=>{const v=s[sec.id];const f=df(v);return`<div class="dim-card"><div class="dim-top"><div class="dim-name">${sec.label}</div><div class="dim-val" style="color:${dc(v)}">${v}</div></div><div class="dim-bar-bg"><div class="dim-bar" style="width:${v}%;background:${dc(v)}"></div></div><div class="dim-flag" style="color:${f.c}">${f.l}</div></div>`;}).join('')}</div><div class="sec-lbl anim a3">Positioneringsmatrix</div><div class="matrix-sec anim a2"><div class="matrix-title">Strategische positiematrix</div><div class="matrix-sub">Schaalbaarheid &amp; commercieel (X) &middot; Winstkracht &amp; klantbinding (Y)</div><div class="matrix-body"><svg viewBox="0 0 270 220" style="flex-shrink:0;width:100%;max-width:270px;height:auto"><rect x="30" y="10" width="220" height="170" fill="var(--card)" rx="4"/><rect x="30" y="10" width="110" height="85" fill="rgba(201,168,76,.07)" rx="4"/><rect x="140" y="10" width="110" height="85" fill="rgba(61,107,99,.07)"/><rect x="30" y="95" width="110" height="85" fill="rgba(224,82,82,.07)"/><rect x="140" y="95" width="110" height="85" fill="rgba(201,168,76,.07)" rx="4"/><line x1="140" y1="10" x2="140" y2="180" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><line x1="30" y1="95" x2="250" y2="95" stroke="var(--border2)" stroke-width="1" stroke-dasharray="4,3"/><text x="85" y="26" text-anchor="middle" font-size="9" fill="${mx<=50&&my>50?'var(--teal)':'var(--muted)'}" font-family="Inter">Groei mogelijk</text><text x="195" y="26" text-anchor="middle" font-size="9" fill="${mx>50&&my>50?'var(--teal)':'var(--muted)'}" font-family="Inter">Sterk platform</text><text x="85" y="172" text-anchor="middle" font-size="9" fill="${mx<=50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="Inter">Kwetsbaar</text><text x="195" y="172" text-anchor="middle" font-size="9" fill="${mx>50&&my<=50?'var(--teal)':'var(--muted)'}" font-family="Inter">Stabiel</text><text x="140" y="207" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="Inter">Schaal &amp; commercieel</text><circle cx="${30+(bench/100)*220}" cy="${180-((bench/100)*170)}" r="5" fill="none" stroke="var(--gold)" stroke-width="1.5" opacity=".6"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="9" fill="var(--teal)" opacity=".2"/><circle cx="${30+(mx/100)*220}" cy="${180-((my/100)*170)}" r="5" fill="var(--teal)"/></svg><div class="quadrant-list">${[{q:'Sterk platform',d:'Hoge schaal + hoge winstkracht.',a:mx>50&&my>50},{q:'Groei mogelijk',d:'Lage schaal + hoge winstkracht.',a:mx<=50&&my>50},{q:'Stabiel / defensief',d:'Hoge schaal + lagere winstkracht.',a:mx>50&&my<=50},{q:'Kwetsbaar',d:'Lage schaal + lage winstkracht.',a:mx<=50&&my<=50}].map(i=>`<div class="q-item${i.a?' active':''}"><div class="q-dot" style="background:${i.a?'var(--teal)':'var(--border2)'}"></div><div><div class="q-iname">${i.q}</div><div class="q-idesc">${i.d}</div></div></div>`).join('')}</div></div></div><div class="sec-lbl anim a1">Strategisch advies op maat</div><div class="ai-panel anim a3"><div class="ai-panel-hdr"><div class="ai-title-group"><span class="ai-badge-el">${BRAND.platform} &middot; AI</span><div><div class="ai-panel-name">Strategisch advies op maat</div><div class="ai-panel-sub">Op basis van zelfrapportage &middot; Scores zijn indicatief</div></div></div><button class="btn-gen" id="gen-btn" onclick="generateAI()" ${ST.aiLoading?'disabled':''}>${ST.aiLoading?'Genereren...':ST.aiText&&ST.aiText!=='__ERROR__'?'Opnieuw genereren':'Genereer AI-advies'}</button></div><div class="ai-body"><div id="ai-out">${renderAIText(ST.aiText,false)}</div></div></div><div class="r-footer anim a4"><div style="background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem 1.25rem;margin-bottom:1.5rem;font-size:13px;color:var(--muted);line-height:1.7"><strong style="color:var(--sub)">Disclaimer</strong>: dit rapport is gegenereerd op basis van zelfrapportage door de gebruiker en is uitsluitend bedoeld als indicatief strategisch oriëntatie-instrument. De uitkomsten, scores en aanbevelingen vormen geen formeel advies, geen waarderings- of due diligence-rapport en geen accountants- of juridisch oordeel. ${BRAND.bedrijfKort} aanvaardt geen aansprakelijkheid voor beslissingen die (mede) worden genomen op basis van de inhoud van dit rapport. Voor een formele waardering, due diligence of strategisch advies dient u een gekwalificeerde adviseur te raadplegen. &copy; 2026 ${BRAND.bedrijfKort} &mdash; ${BRAND.platform}. Alle rechten voorbehouden.</div><div style="background:var(--teal-bg);border:1.5px solid var(--teal);border-radius:var(--r2);padding:1.5rem 2rem;margin-bottom:1.5rem;text-align:center"><div style="font-family:'Newsreader',Georgia,serif;font-size:1.2rem;color:var(--head);font-weight:600;margin-bottom:.5rem">Wilt u de uitkomsten bespreken?</div><div style="font-size:15px;color:var(--mid);line-height:1.7;margin-bottom:1rem">Marcel Bisschops is M&amp;A-adviseur${isAccountancyScan()?' gespecialiseerd in accountantskantoren, met een achtergrond als bestuurder binnen de sector en een breed netwerk van kantoren en softwareleveranciers':' met ruime ervaring in bedrijfsoverdracht, fusies en waardering'}. Een gesprek duurt 30 minuten en is vrijblijvend.</div><div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap"><button id="callback-btn" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">Stuur terugbelverzoek</button><button onclick="window.location.href='tel:+31638689888'" style="display:inline-flex;align-items:center;gap:8px;background:var(--teal);color:var(--void);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer">06 - 38 68 98 88</button><button onclick="toonFeedbackModal()" style="display:inline-flex;align-items:center;gap:8px;background:transparent;color:var(--teal);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;padding:10px 20px;border-radius:var(--r);border:1.5px solid var(--teal);cursor:pointer">Feedback</button></div></div><p class="footer-note">&copy; ${new Date().getFullYear()} ${BRAND.bedrijfKort} \u2014 ${BRAND.platform}. Aanbevelingen zijn indicatief en vormen geen formeel advies.</p>${ST.savedScanId?`<div style="background:var(--teal-bg);border:1px solid var(--teal-dark);border-radius:var(--r);padding:.75rem 1rem;margin-bottom:.75rem"><div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><div><div style="font-size:14px;font-weight:600;color:var(--teal);margin-bottom:2px">Uw persoonlijke rapportcode</div><div style="font-family:IBM Plex Mono,monospace;font-size:18px;font-weight:700;letter-spacing:.12em;color:var(--head)">${ST.savedScanId}</div><div style="font-size:13px;color:var(--muted);margin-top:2px">Bewaar deze code. Gebruik &#8220;Rapport ophalen&#8221; op de beginpagina om dit rapport later terug te zien.</div></div><button onclick="navigator.clipboard.writeText(ST.savedScanId).then(function(){this.innerHTML='&#10003; Gekopieerd';}.bind(this))" style="background:var(--teal);color:#fff;border:none;border-radius:var(--r);padding:8px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap">Kopieer code</button></div></div>`:''}<div class="footer-btns"><button class="btn-print" onclick="setTimeout(function(){window.print()},300)">Printen</button>${ST.groupId?`<button class="btn-ghost" id="view-group-btn">Dashboard</button>`:''}<button class="btn-restart" id="restart-btn">Nieuwe scan</button></div></div></div>`;
 }

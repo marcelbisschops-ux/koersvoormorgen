@@ -98,14 +98,13 @@ for (const sector of SECTOREN) {
     await expect(page.locator('#app')).toContainText('€1.500.000');
     await expect(page.locator('#app')).toContainText('Fictief "Test" & Zn');
     await expect(page.locator('#app')).toContainText('RAPPORTTST', { timeout: 8000 });
-    // Waarde-indicatie alleen voor accountancy: EBITDA 15% van 1.500.000 = 225.000, dus nooit op een verkeerd gelezen omzet.
+    // KVM-057: geen waardering in de openbare scan (ook niet bij accountancy): geen modelconfiguratie, geen bedrag of multiple.
     const prompt = log.verkeer.find((x) => x.pad === '/ai').body.messages[0].content;
     expect(prompt).toContain('€225.000 absoluut');
-    if (sector === 'accountancy') {
-      // Handmatig: 4 + (225.000-100.000)/900.000 x 2 = 4,28 -> 4,3x; 225.000 x 4,3 = 967.500 -> afgerond 970.000.
-      expect(prompt).toContain('indicatief €970.000 (EBITDA multiple 4,3x');
-    }
-    if (sector !== "accountancy") expect(prompt).toContain('Waarderingsmodel nog niet beschikbaar');
+    expect(prompt).toContain('De bedrijfsscan geeft geen waardering');
+    expect(prompt).not.toMatch(/€970\.000|multiple \d|indicatief €/);
+    expect(log.verkeer.filter((x) => x.pad.startsWith('/waardering'))).toEqual([]);
+    expect(await page.locator('#app').innerText()).not.toMatch(/€970\.000|\d,\dx\b/);
     expect(log.verkeer.filter((x) => x.pad === '/ai')).toHaveLength(1);
     // Geen communicatie: het terugbelverzoek (mail) en de feedback worden nooit vanzelf verstuurd.
     expect([...new Set(log.verkeer.map((x) => x.pad))].filter((p) => !['/pageview', '/ai', '/benchmarks', '/waardering/config', '/waardering/resultaat', '/group/join', '/rapport/save'].includes(p))).toEqual([]);
@@ -217,11 +216,10 @@ test('accountancynormen: nergens buiten accountancy, binnen accountancy alleen i
       return document.getElementById('app').innerText;
     }, sector);
     const prompt = log.verkeer.filter((v) => v.pad === '/ai').pop().body.messages[0].content;
+    for (const [waar, tekst] of [['AI-opdracht', prompt], ['scherm', scherm]]) expect(tekst, sector + ' ' + waar).not.toMatch(/20-30%|25-35%|circa 70%|>70%|boven ~8%|onder de 5%|van 15%|indicatieve referentie/i);
     if (sector === 'accountancy') {
-      expect(prompt).toContain('8% ligt onder de indicatieve referentie van 20-30%'); expect(scherm).toContain('indicatieve referentie 20-30%'); expect(prompt).not.toContain('feitelijke norm');
-      expect(prompt).not.toMatch(/PE-kopers willen|onder benchmark/);
       // /benchmarks is hier leeg: geen terugvalcijfer voor omzet/fte en geen namen van externe bronnen.
-      for (const tekst of [prompt, scherm]) expect(tekst).not.toMatch(/Brookz|Dealsuite|Full Finance|Novak|Simplicate|referentie \u20ac|Omzet\/FTE \u20ac[\d.]+ \(indicatieve/i);
+      for (const tekst of [prompt, scherm]) expect(tekst).not.toMatch(/Brookz|Dealsuite|Full Finance|Novak|Simplicate/i);
       expect(await page.content()).not.toMatch(/Brookz|Dealsuite|Full Finance|Novak|Simplicate/);
     } else {
       for (const [waar, tekst] of [['AI-opdracht', prompt], ['scherm', scherm]]) expect(tekst, sector + ' ' + waar).not.toMatch(/20-30%|17-22%|25-35%|70%|PE-norm|PE-kopers|Lage EBITDA|Lage vaste omzet|RODE VLAG|accountingsoftware|Churn <5%|referentie/i);
@@ -245,3 +243,21 @@ for (const [naam, breedte, hoogte] of [['desktop', 1440, 900], ['mobiel', 390, 8
     await expect(page.locator('#ai-out')).toContainText('Testrapport'); await past();
   });
 }
+
+test('positief geformuleerde stellingen tellen niet meer omgekeerd', async ({ page }) => {
+  await open(page);
+  for (const sector of SECTOREN) {
+    const r = await page.evaluate((sector) => {
+      setScanSector(sector);
+      const uit = {};
+      for (const w of [5, 1]) {
+        ST.answers = {}; SECTIONS.forEach((s) => s.questions.forEach((q) => { ST.answers[q.id] = q.id === 'ai1' ? 6 - w : w; }));
+        uit[w] = calcScores();
+      }
+      return { uit, omgekeerd: [...REVERSE] };
+    }, sector);
+    expect(r.omgekeerd).toEqual(['ai1']);
+    // Alles optimaal geeft 100, alles slecht 20, in de secties van de vier herstelde stellingen.
+    for (const id of ['klant']) { expect(r.uit[5][id], sector).toBe(100); expect(r.uit[1][id], sector).toBe(20); }
+  }
+});
