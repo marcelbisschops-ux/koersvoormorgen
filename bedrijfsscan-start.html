@@ -1734,7 +1734,7 @@ function renderSummary(){
   var isAdmin=(p.kantoorType||'').toLowerCase().includes('admin');
   var accSamenvatting=isAccountancyScan();
   // Omzet/FTE-benchmark is accountancy-specifiek; buiten accountancy niet tonen (geen verkeerde norm).
-  var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
+  var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&(ST._benchmarks['omzet_fte_admin']?.waarde||ST._benchmarks['omzet_fte_admin_av']?.waarde)||0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
   if(!isNaN(ebitdaVal)&&ebitdaVal<0)sigs.push({c:'var(--red)',t:'Negatieve EBITDA ('+ebitdaVal+'%)',sub:'Verliesgevend. Verkoopbaarheid nihil zonder directe winstgevendheidsherstel.'});
   if(omzetPerFte>0&&bFte>0&&omzetPerFte<bFte)sigs.push({c:'var(--gold)',t:'Omzet/FTE €'+omzetPerFte.toLocaleString('nl-NL')+' (indicatieve referentie €'+(bFte/1000)+'K)',sub:'Rekenkundig verschil met de referentie: €'+((bFte-omzetPerFte)*fteVal).toLocaleString('nl-NL')+' per jaar.'});
   var weakDims=Object.entries(s).filter(function(e){return e[1]<50;}).map(function(e){var sec=SECTIONS.find(function(x){return x.id===e[0];});return sec?sec.label+' ('+e[1]+')':e[0];});
@@ -2120,10 +2120,10 @@ function toonKantoorDetail(idx){
   var o=offices[parseInt(idx)];if(!o)return;
   function sc(v){return v>=70?'#3d6b63':v>=50?'#c49a4a':'#e05252';}
   var dimRows=sectiesVoor(o.scores).map(function(s){
-    var v=(o.scores&&o.scores[s.id])||0;
+    var bekend=!!(o.scores&&o.scores[s.id]!=null),v=bekend?o.scores[s.id]:0;
     return '<tr style="border-bottom:1px solid #d9dee3"><td style="padding:8px 12px;font-size:13px;color:#42525e">'+s.label+'</td>'
       +'<td style="padding:8px 12px;width:55%"><div style="height:6px;background:#ebeef1;border-radius:3px"><div style="height:100%;width:'+v+'%;background:'+sc(v)+';border-radius:3px"></div></div></td>'
-      +'<td style="padding:8px 12px;text-align:right;font-family:IBM Plex Mono,monospace;font-size:12px;font-weight:600;color:'+sc(v)+'">'+v+'</td></tr>';
+      +'<td style="padding:8px 12px;text-align:right;font-family:IBM Plex Mono,monospace;font-size:12px;font-weight:600;color:'+(bekend?sc(v):'#647581')+'">'+(bekend?v:'niet ingevuld')+'</td></tr>';
   }).join('');
   var ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;display:flex;align-items:center;justify-content:center;padding:1rem';
@@ -2156,7 +2156,7 @@ async function genereerKantoorAI(o, container) {
   o = scanVeiligKantoor(o, [[o.name, scanLabel(0), true]]);
   container.innerHTML = '<div class="ai-loading"><div class="ai-spinner"></div><span>Analyse wordt gegenereerd\u2026 (1-2 minuten)</span></div>';
   var dimInfo = sectiesVoor(o.scores).map(function(s) {
-    return s.label + ': ' + ((o.scores && o.scores[s.id]) || 0);
+    return s.label + ': ' + (o.scores && o.scores[s.id] != null ? o.scores[s.id] : 'niet ingevuld');
   }).join(', ');
   var oPfte = o.fte && o.revenue
     ? Math.round(parseFloat(String(o.revenue).replace(/[^0-9]/g,'')) / parseFloat(o.fte)) : 0;
@@ -2166,7 +2166,7 @@ async function genereerKantoorAI(o, container) {
   var zn = labelsVoorSector(oSector).zn;
   var isAdmin = (o.kantoorType||'').toLowerCase().includes('admin') || (o.specialisme||'').toLowerCase().includes('admin');
   // Accountancy-benchmark alleen voor de accountancy-scan; andere sectoren hebben (nog) geen externe norm.
-  var bFte = !oAcc ? 0 : (isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
+  var bFte = !oAcc ? 0 : (isAdmin?(ST._benchmarks&&(ST._benchmarks['omzet_fte_admin']?.waarde||ST._benchmarks['omzet_fte_admin_av']?.waarde)||0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
   var bLabel = isAdmin ? '\u20ac'+(bFte/1000).toFixed(0)+'K (admin)' : '\u20ac'+(bFte/1000).toFixed(0)+'K';
   var prompt =
     'Schrijf een strategisch rapport. Gebruik "uw ' + zn + '". Geen eerste persoon. Begin direct met ## Strategisch profiel.\n\n'
