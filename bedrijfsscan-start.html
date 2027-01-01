@@ -1731,7 +1731,7 @@ function renderSummary(){
   var omzetVal=parseFloat(String(p.omzet||'').replace(/[^0-9.]/g,''))||0;
   var fteVal=parseFloat(String(p.fte||'').replace(/[^0-9.]/g,''))||0;
   var omzetPerFte=omzetVal>0&&fteVal>0?Math.round(omzetVal/fteVal):0;
-  var isAdmin=(p.kantoorType||'').toLowerCase().includes('admin');
+  var isAdmin=(p.kantoorType||'').toLowerCase().includes('admin')||(p.specialisme||'').toLowerCase().includes('admin');
   var accSamenvatting=isAccountancyScan();
   // Omzet/FTE-benchmark is accountancy-specifiek; buiten accountancy niet tonen (geen verkeerde norm).
   var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&(ST._benchmarks['omzet_fte_admin']?.waarde||ST._benchmarks['omzet_fte_admin_av']?.waarde)||0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
