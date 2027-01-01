@@ -220,6 +220,9 @@ test('accountancynormen: nergens buiten accountancy, binnen accountancy alleen i
     if (sector === 'accountancy') {
       expect(prompt).toContain('8% ligt onder de indicatieve referentie van 20-30%'); expect(scherm).toContain('indicatieve referentie 20-30%'); expect(prompt).not.toContain('feitelijke norm');
       expect(prompt).not.toMatch(/PE-kopers willen|onder benchmark/);
+      // /benchmarks is hier leeg: geen terugvalcijfer voor omzet/fte en geen namen van externe bronnen.
+      for (const tekst of [prompt, scherm]) expect(tekst).not.toMatch(/Brookz|Dealsuite|Full Finance|Novak|Simplicate|referentie \u20ac|Omzet\/FTE \u20ac[\d.]+ \(indicatieve/i);
+      expect(await page.content()).not.toMatch(/Brookz|Dealsuite|Full Finance|Novak|Simplicate/);
     } else {
       for (const [waar, tekst] of [['AI-opdracht', prompt], ['scherm', scherm]]) expect(tekst, sector + ' ' + waar).not.toMatch(/20-30%|17-22%|25-35%|70%|PE-norm|PE-kopers|Lage EBITDA|Lage vaste omzet|RODE VLAG|accountingsoftware|Churn <5%|referentie/i);
       const vragen = await page.evaluate(() => SECTIONS.flatMap((s) => s.questions.map((q) => q.q)));

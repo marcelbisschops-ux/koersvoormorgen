@@ -1188,29 +1188,12 @@ async function generateAI(){
   const sbi=p.sbi||'';
   const isAdminKantoor=(p.kantoorType||'').toLowerCase().includes('admin')||(p.specialisme||'').toLowerCase().includes('admin')||sbi==='6920.4'||sbi==='6920.5';
   const isBelasting=sbi==='6920.3';
-  // ── Benchmark prioriteitvolgorde (expliciet) ──
-  // 1. Full Finance/Novak (primair) — brutowinst/FTE, representatief voor MKB-kantoren 1-250 FTE
-  //    Klein acc ≤20 FTE: €131K | Groot acc >20 FTE: €139K | Admin/bel: €118K (2023)
-  // 2. Simplicate (fallback) — omzet/FTE, steekproef ~400 kantoren 5-120 FTE
-  //    Admin: €123K | Accountant: €133K | Top 20%: €164K (Q3 2025)
-  // 3. CBS (contextueel) — omzet/arbeidsjaar SBI 692, officieel maar deeltijdgecorrigeerd
-  //    Niet gebruikt als primaire benchmark; wel als groeitrend in AI-prompt
+  // Referentie omzet/fte: alleen wat via /benchmarks (marilyn) is vastgelegd. Ontbreekt die waarde, dan geen
+  // terugvalcijfer en geen vergelijking (KVM-057; nooit een ongebronde norm). Buiten accountancy nooit.
   const bm=ST._benchmarks||{};
-  const isBelastingAdv=sbi==='6920.3';
-  // Hardcoded fallbacks op basis van Full Finance 2024-2025
-  const ffFteAdm=120000;  // FF €118K + ~2% groei 2024
-  const ffFteAcc=isAdminKantoor?ffFteAdm:(p.fte&&parseInt(p.fte)>20?139000:131000); // klein vs groot
-  // Prioriteit: FF uit D1 → Simplicate uit D1 → hardcoded FF
-  // Prioriteit: FF handmatig D1 → Simplicate D1 → hardcoded FF
-  // AV Top 50 verwijderd — kantoren positie 5-50 zijn te groot voor MKB-benchmark
-  // De omzet/FTE- en CBS-benchmarks hieronder zijn accountancy-specifiek (Full Finance/Novak, SBI 6920).
-  // Voor andere sectoren is er nog geen externe benchmark — dan géén (verkeerde) accountancy-norm tonen.
-  const benchmarkFte=!isAccountancyScan()?0:(isAdminKantoor
-    ?(bm['omzet_fte_admin']?.waarde||bm['omzet_fte_admin_av']?.waarde||ffFteAdm)
-    :(bm['omzet_fte_accountant']?.waarde||bm['omzet_fte_gemiddeld']?.waarde||ffFteAcc));
-  const benchmarkBron=isAdminKantoor
-    ?(bm['omzet_fte_admin']?.bron||bm['omzet_fte_admin_av']?.bron||'Full Finance/Novak 2024-2025')
-    :(bm['omzet_fte_accountant']?.bron||bm['omzet_fte_gemiddeld']?.bron||'Full Finance/Novak 2024-2025');
+  const benchmarkFte=!isAccountancyScan()?0:((isAdminKantoor
+    ?(bm['omzet_fte_admin']?.waarde||bm['omzet_fte_admin_av']?.waarde)
+    :(bm['omzet_fte_accountant']?.waarde||bm['omzet_fte_gemiddeld']?.waarde))||0);
   // CBS groeitrend ophalen voor contextbericht (alleen accountancy)
   const cbsGroeiIndex=isAccountancyScan()?(bm['omzet_index_sbi6920']?.waarde||null):null;
   const cbsGroeiPeriode=bm['omzet_index_sbi6920']?.peildatum||'';
@@ -1413,7 +1396,7 @@ async function generateAI(){
       peConfidence=confidenceVoor(peOnzekerheid);
     }
 
-    waardering='Regulier (verkoop aan een reguliere koper, terugverdientijd-gedreven — stevig onderbouwd op basis van 289 Nederlandse M&A-advieskantoren, Brookz Overname Barometer): indicatief €'+wRegulier.toLocaleString('nl-NL')+' (EBITDA multiple '+multRegulier.toFixed(1).replace('.',',')+'x, onzekerheidsmarge ±'+regOnzekerheid.toFixed(1).replace('.',',')+'x, betrouwbaarheidsscore '+regConfidence+'/100'
+    waardering='Regulier (verkoop aan een reguliere koper, terugverdientijd-gedreven): indicatief €'+wRegulier.toLocaleString('nl-NL')+' (EBITDA multiple '+multRegulier.toFixed(1).replace('.',',')+'x, onzekerheidsmarge ±'+regOnzekerheid.toFixed(1).replace('.',',')+'x, betrouwbaarheidsscore '+regConfidence+'/100'
       +(heeftDealbreaker?'; gedrukt door: '+dealbreakerLabels.join(', '):'')
       +(regGrensGeraakt?'; modelgrens toegepast':'')
       +').'
@@ -1521,7 +1504,7 @@ async function generateAI(){
 
     // Één call: volledig rapport
     let collected=await callAI(mainPrompt, 10000, [[p.naam,'uw '+zn]]);
-    collected+='\n\n---\n\n## Disclaimer\n\nDit rapport is gegenereerd op basis van zelfrapportage en is uitsluitend bedoeld als indicatief strategisch ori\xebntatie-instrument. De uitkomsten vormen geen formeel advies. \xa9 2026 ' + BRAND.bedrijfKort + '.\n\n---\n\n';
+    collected+='\n\n---\n\n## Disclaimer\n\nDit rapport is gegenereerd op basis van zelfrapportage en is uitsluitend bedoeld als indicatief strategisch ori\xebntatie-instrument. De uitkomsten vormen geen formeel advies. \xa9 ' + new Date().getFullYear() + ' ' + BRAND.bedrijfKort + '.\n\n---\n\n';
 
     ST.aiText=collected;
     ST.aiLoading=false;
@@ -1702,7 +1685,7 @@ function renderSummary(){
   var isAdmin=(p.kantoorType||'').toLowerCase().includes('admin');
   var accSamenvatting=isAccountancyScan();
   // Omzet/FTE-benchmark is accountancy-specifiek; buiten accountancy niet tonen (geen verkeerde norm).
-  var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:120000):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:133000));
+  var bFte=!accSamenvatting?0:(isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
   if(!isNaN(ebitdaVal)&&ebitdaVal<0)sigs.push({c:'var(--red)',t:'Negatieve EBITDA ('+ebitdaVal+'%)',sub:'Verliesgevend. Verkoopbaarheid nihil zonder directe winstgevendheidsherstel.'});
   else if(accSamenvatting&&!isNaN(ebitdaVal)&&ebitdaVal<15)sigs.push({c:'var(--gold)',t:'EBITDA '+ebitdaVal+'% (indicatieve referentie 20-30%)',sub:'Kopers vragen bij deze marge meestal door naar de oorzaak.'});
   if(omzetPerFte>0&&bFte>0&&omzetPerFte<bFte)sigs.push({c:'var(--gold)',t:'Omzet/FTE €'+omzetPerFte.toLocaleString('nl-NL')+' (indicatieve referentie €'+(bFte/1000)+'K)',sub:'Rekenkundig verschil met de referentie: €'+((bFte-omzetPerFte)*fteVal).toLocaleString('nl-NL')+' per jaar.'});
@@ -2133,7 +2116,7 @@ async function genereerKantoorAI(o, container) {
   var zn = labelsVoorSector(oSector).zn;
   var isAdmin = (o.kantoorType||'').toLowerCase().includes('admin') || (o.specialisme||'').toLowerCase().includes('admin');
   // Accountancy-benchmark alleen voor de accountancy-scan; andere sectoren hebben (nog) geen externe norm.
-  var bFte = !oAcc ? 0 : (isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:120000):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:133000));
+  var bFte = !oAcc ? 0 : (isAdmin?(ST._benchmarks&&ST._benchmarks['omzet_fte_admin']?ST._benchmarks['omzet_fte_admin'].waarde:0):(ST._benchmarks&&ST._benchmarks['omzet_fte_accountant']?ST._benchmarks['omzet_fte_accountant'].waarde:ST._benchmarks&&ST._benchmarks['omzet_fte_gemiddeld']?ST._benchmarks['omzet_fte_gemiddeld'].waarde:0));
   var bLabel = isAdmin ? '\u20ac'+(bFte/1000).toFixed(0)+'K (admin)' : '\u20ac'+(bFte/1000).toFixed(0)+'K';
   var prompt =
     'Schrijf een strategisch rapport. Gebruik "uw ' + zn + '". Geen eerste persoon. Begin direct met ## Strategisch profiel.\n\n'
