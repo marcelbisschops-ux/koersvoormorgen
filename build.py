@@ -18,6 +18,7 @@ NAV_ITEMS = [
     ("{{ROOT}}cases/", "Cases"),
     ("{{ROOT}}inzichten/", "Inzichten"),
     ("{{ROOT}}bedrijfsscan.html", "Bedrijfsscan"),
+    ("{{ROOT}}financiele-health-check.html", "Health check"),
 ]
 
 def nav():
