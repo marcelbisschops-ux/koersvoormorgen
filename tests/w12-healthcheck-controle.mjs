@@ -1,7 +1,7 @@
 // Cijfercontrole: de rekenkern tegen de tweede berekening die Codex onafhankelijk schreef (tests/w12-codex-controle.js).
 import fs from 'node:fs';
 import vm from 'node:vm';
-const html = fs.readFileSync(new URL('../financiele-health-check.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../vermogenscheck.html', import.meta.url), 'utf8');
 const K = {}; vm.createContext(K); vm.runInContext(html.match(/<script id="rekenkern">([\s\S]*?)<\/script>/)[1], K);
 const C = {}; vm.createContext(C); vm.runInContext(fs.readFileSync(new URL('w12-codex-controle.js', import.meta.url), 'utf8'), C);
 let zaad = 7; const rnd = () => (zaad = (zaad * 48271) % 2147483647) / 2147483647;

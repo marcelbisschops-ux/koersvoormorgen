@@ -1,10 +1,10 @@
-// Rekenkern van financiele-health-check.html (bron: _src/, bouwen met build.py), met de hand nagerekende voorbeelden (verzonnen cijfers).
+// Rekenkern van vermogenscheck.html (bron: _src/, bouwen met build.py), met de hand nagerekende voorbeelden (verzonnen cijfers).
 // Draaien: node tests/w12-healthcheck.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const html = fs.readFileSync(new URL('../financiele-health-check.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../vermogenscheck.html', import.meta.url), 'utf8');
 const ctx = {};
 vm.runInNewContext(html.match(/<script id="rekenkern">([\s\S]*?)<\/script>/)[1], ctx);
 const K = ctx.Kern;
@@ -146,8 +146,8 @@ test('openbare pagina: indexeerbaar, sitemap, korte waarschuwing; bron en gebouw
   // 'niet gecontroleerd door een fiscalist' staat alleen in het uitklapblok met de belastingregels.
   assert.equal(html.split('niet gecontroleerd door een fiscalist').length - 1, 1);
   assert.match(html, /<details id="regels">[\s\S]{0,300}niet gecontroleerd door een fiscalist/);
-  assert.ok(fs.readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8').includes('https://koersvoormorgen.nl/financiele-health-check<'));
-  const bron = fs.readFileSync(new URL('../_src/financiele-health-check.html', import.meta.url), 'utf8');
+  assert.ok(fs.readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8').includes('https://koersvoormorgen.nl/vermogenscheck<'));
+  const bron = fs.readFileSync(new URL('../_src/vermogenscheck.html', import.meta.url), 'utf8');
   assert.ok(html.includes(bron), 'gebouwde pagina loopt achter op _src');
 });
 
