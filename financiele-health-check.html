@@ -5,11 +5,11 @@
 <script src="./assets/kvm-omgeving.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Financiële health check voor ondernemers</title>
-<meta name="description" content="Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Een eerste verkenning, geen fiscaal advies.">
+<meta name="description" content="Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Rekenhulp, geen fiscaal of financieel advies.">
 <link rel="canonical" href="https://koersvoormorgen.nl/financiele-health-check">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Financiële health check voor ondernemers">
-<meta property="og:description" content="Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Een eerste verkenning, geen fiscaal advies.">
+<meta property="og:description" content="Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Rekenhulp, geen fiscaal of financieel advies.">
 <meta property="og:image" content="https://koersvoormorgen.nl/assets/og/bedrijfsscan-polder.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -52,7 +52,6 @@
 #hc{--line:var(--hair);--card:#fff;--accent:var(--s-petrol);--vrij:#0f766e;--huis:#b7791f;--zaak:#5b4b9b;--warn-bg:#fff4d6;--warn:#6b4700;--bad:#a11d33}
 #hc *{box-sizing:border-box}
 #hc [hidden]{display:none!important}
-#hc .proef{background:var(--warn-bg);color:var(--warn);text-align:center;font-weight:700;padding:.55rem 1rem;border-bottom:1px solid #e6cf8a}
 #hc h1{font-size:1.6rem;line-height:1.2;margin:.4rem 0}
 #hc h2{font-size:1.2rem;margin:0 0 .6rem}
 #hc h3{font-size:1rem;margin:1rem 0 .4rem}
@@ -113,7 +112,6 @@
 #hc h1{font-size:var(--fs-xl);margin:.4rem 0 .6rem}
 #hc h2{font-size:var(--fs-lg)}
 #hc h3{font-size:1.1rem}
-#hc .proef{border:1px solid #e6cf8a;border-radius:10px;margin-bottom:1.25rem}
 #hc .knoprij{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin:.6rem 0 1.25rem}
 #hc #uitkomst,#hc form{min-width:0;scroll-margin-top:5rem}
 #hc .card{transition:none}
@@ -163,11 +161,11 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 </style>
 <section class="section section--tight s-light">
 <div class="wrap" id="hc" data-kvm-telemetrie="uit">
-<div class="proef">Een eerste verkenning. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist</div>
+<p class="klein" data-rekenhulp>Rekenhulp, geen fiscaal of financieel advies.</p>
 <div>
 <h1>Financiële health check voor ondernemers</h1>
 <p>Wat heb je nu, wat komt er per levensfase binnen en eruit, en is dat genoeg?</p>
-<p class="klein">Alles blijft in je eigen browser: wat je invult wordt daar uitgerekend, niet opgeslagen en niet verstuurd. Er zijn geen cookies. Sluit je de pagina, dan is je invoer weg. Dit is geen advies over beleggen, verzekeren, belasting, hypotheek of pensioenproducten. Alle bedragen zijn in euro's van nu.</p>
+<p class="klein">Alles blijft in je eigen browser: wat je invult wordt daar uitgerekend, niet opgeslagen en niet verstuurd. Er zijn geen cookies. Sluit je de pagina, dan is je invoer weg. Alle bedragen zijn in euro's van nu.</p>
 <p id="vbmelding" class="meld" hidden>Dit is een verzonnen voorbeeldgezin met verzonnen bedragen, factoren en rendementen. Met "Wis alles" begin je leeg.</p>
 <div class="knoprij">
 <button type="button" id="vb">Toon een verzonnen voorbeeld</button>
@@ -299,7 +297,7 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 </ul>
 </details>
 <details id="regels"><summary>Belastingregels die we gebruiken</summary>
-<p class="meld">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Gelezen op 2 januari 2027. Partnerschap en bedragen kunnen in jouw geval anders uitvallen.</p>
+<p class="meld">Deze regels zijn niet gecontroleerd door een fiscalist. Gelezen op 2 januari 2027. Partnerschap en bedragen kunnen in jouw geval anders uitvallen.</p>
 <h3>Box 2, dividend en verkoop van aandelen</h3>
 <ul class="klein">
 <li>2027: 23,5% tot € 68.843, daarboven 29%. <a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/boxen_en_tarieven/box_2/box_2" target="_blank" rel="noopener noreferrer">Belastingdienst, box 2</a>.</li>
@@ -341,7 +339,7 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 </div>
 </section>
 </div>
-<p class="klein">Versie van 2 januari 2027. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</p>
+<p class="klein">Versie van 2 januari 2027.</p>
 <div id="rapport"></div>
 </div>
 </section>
@@ -713,7 +711,7 @@ var Kern = (function () {
         return '<td>' + (geen ? 'niet berekend' : tekst || euro(u.belasting[s][k])) + '</td>'; }).join('') + '</tr>';
     }
     var nietVerkoop = !p.zaak || p.nietVerkopen ? '' : u.verkoop.methode === 'niet' ? 'niet gerekend' : u.verkoop.waarde === null ? 'niet berekend' : '';
-    var h = '<div class="card" id="belasting"><h2>Gerekende belasting</h2><p class="klein">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Tot ' + u.eindLft + ' jaar, in euro\'s van nu.</p>';
+    var h = '<div class="card" id="belasting"><h2>Gerekende belasting</h2><p class="klein">Tot ' + u.eindLft + ' jaar, in euro\'s van nu.</p>';
     h += '<table><tr><th>Onderdeel</th><th>Voorzichtig</th><th>Gemiddeld</th><th>Gunstig</th></tr>' +
       rij('Geld uit holding', 'holding') + rij('Verkoop zaak', 'verkoop', nietVerkoop) + rij('Box 3 eerste jaar', 'box3Eerste') + rij('Box 3 alle jaren', 'box3Totaal') + rij(nietVerkoop || (u.zaakOnbekend && u.verkoop.methode !== 'eigen') ? '<b>Samen, zonder verkoop</b>' : '<b>Samen</b>', 'totaal') + '</table>';
     var uitleg = { holding: 'Verkoop door je holding: box 2 als het geld naar privé gaat. Blijft het in de holding, dan betaal je die box 2 nog niet. Vennootschapsbelasting over rendement in de holding rekenen we niet.',
@@ -766,7 +764,7 @@ var Kern = (function () {
     if (mist.length) h += '<div class="meld"><b>Let op</b><ul><li>' + mist.join('</li><li>') + '</li></ul></div>';
 
     // Genoeg?
-    h += '<div class="card"><h2>Is het genoeg?</h2>';
+    h += '<div class="card"><h2>Is het genoeg?</h2><p class="klein" data-rekenhulp>Rekenhulp, geen fiscaal of financieel advies.</p>';
     var kop;
     if (u.zaakOnbekend) {
       var ontbreekt = [];
@@ -899,14 +897,13 @@ var Kern = (function () {
       if (eerste) begin.appendChild(eerste);
       tl.insertBefore(begin, tl.firstChild);
     }
-    var staart = '<div class="slot card"><p><b>Disclaimer.</b> Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</p>' +
-      '<p>Wil je dit samen doornemen? <a href="' + document.querySelector('#download a').href + '">koersvoormorgen.nl/contact</a></p></div>';
+    var staart = '<div class="slot card"><p>Wil je dit samen doornemen? <a href="' + document.querySelector('#download a').href + '">koersvoormorgen.nl/contact</a></p></div>';
     doel.innerHTML = '<div class="merk"><b>Koers voor Morgen</b><span>' + datum + '</span></div>' +
       '<h1>Financiële health check voor ondernemers</h1>' +
-      '<p class="klein">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Alle bedragen zijn in euro\'s van nu.</p>' +
+      '<p class="klein">Alle bedragen zijn in euro\'s van nu.</p>' +
       (document.getElementById('vbmelding').hidden ? '' : '<p class="meld">Verzonnen voorbeeldgezin met verzonnen bedragen, factoren en rendementen.</p>') +
       schuifmelding(p, u) + invoer(p) + blokken.innerHTML + staart;
-    // De disclaimer nooit alleen op een laatste pagina: samen met de laatste fase.
+    // Het slotblok nooit alleen op een laatste pagina: samen met de laatste fase.
     var fases = doel.querySelectorAll('.fase'), slot = doel.querySelector('.slot');
     if (fases.length > 1) {
       var einde = document.createElement('div');

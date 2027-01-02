@@ -139,10 +139,13 @@ test('geen externe verzoeken, opslag of bezoektelling in de pagina', () => {
   assert.ok(!html.includes('\u2014') && !html.includes('\u2013'), 'gedachtestreepje gevonden');
 });
 
-test('openbare pagina: indexeerbaar, sitemap, proefmelding; bron en gebouwde pagina gelijk', () => {
+test('openbare pagina: indexeerbaar, sitemap, korte waarschuwing; bron en gebouwde pagina gelijk', () => {
   assert.doesNotMatch(html, /noindex/);
   assert.match(html, /<meta name="description" content="[^"]{50,}">/);
-  assert.match(html, /Een eerste verkenning\. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist/);
+  assert.match(html, /<p class="klein" data-rekenhulp>Rekenhulp, geen fiscaal of financieel advies\.<\/p>/);
+  // 'niet gecontroleerd door een fiscalist' staat alleen in het uitklapblok met de belastingregels.
+  assert.equal(html.split('niet gecontroleerd door een fiscalist').length - 1, 1);
+  assert.match(html, /<details id="regels">[\s\S]{0,300}niet gecontroleerd door een fiscalist/);
   assert.ok(fs.readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8').includes('https://koersvoormorgen.nl/financiele-health-check<'));
   const bron = fs.readFileSync(new URL('../_src/financiele-health-check.html', import.meta.url), 'utf8');
   assert.ok(html.includes(bron), 'gebouwde pagina loopt achter op _src');
