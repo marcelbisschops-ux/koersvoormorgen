@@ -159,8 +159,8 @@ PAGES = [
      "https://koersvoormorgen.nl/bedrijfsscan", "bedrijfsscan-polder.jpg", "website", "bedrijfsscan"),
 
     ("financiele-health-check.html", 0,
-     "Financiële health check voor ondernemers (proefversie)",
-     "Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Proefversie, geen fiscaal advies.",
+     "Financiële health check voor ondernemers",
+     "Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Een eerste verkenning, geen fiscaal advies.",
      "https://koersvoormorgen.nl/financiele-health-check", "bedrijfsscan-polder.jpg", "website", "simple|Financiële health check"),
 
     ("m-en-a-expertise/index.html", 1,

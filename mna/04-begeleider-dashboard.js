@@ -7159,7 +7159,7 @@ function akkoordlinkBeheer(el){
         if(!d||!d.ok){el.innerHTML='';return;}
         var st={open:'open',gebruikt:'akkoord gegeven',ingetrokken:'ingetrokken',verlopen:'verlopen'};
         el.innerHTML='<div style="margin-top:.6rem;padding-top:.6rem;border-top:1px dashed var(--teal);font-size:12px">'
-          +'<div style="font-weight:600;margin-bottom:.3rem">Akkoord via persoonlijke link (proef)</div>'
+          +'<div style="font-weight:600;margin-bottom:.3rem">Akkoord via persoonlijke link</div>'
           +'<div style="color:var(--muted);margin-bottom:.4rem">Een eenmalige link waarmee de ontvanger zonder in te loggen akkoord geeft op deze versie. Alleen voor proefgebruik; bindend gebruik volgt na juridische toets.</div>'
           +(d.links||[]).map(function(l){return '<div data-akl="'+esc(l.id)+'">'+esc(l.party_role)+' · '+esc(l.ontvanger_email)+' · '+esc(st[l.status]||l.status)+(l.status==='open'?' <button class="btn-ghost btn-sm" style="font-size:11px" data-akl-intrek="'+esc(l.id)+'">Intrekken</button>':'')+'</div>';}).join('')
           +'<button class="btn-ghost btn-sm" style="font-size:11px;margin-top:.4rem" id="akl-maak">Akkoordlink maken</button><div id="akl-uit" style="margin-top:.4rem"></div></div>';

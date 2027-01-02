@@ -1957,7 +1957,7 @@ async function wrArchitectuur(knop){
     await img.decode();
     if(!geldig()) return sluit();
     img.hidden=false; zoom.hidden=false;
-    info.textContent='Mistral heeft een rol in de plannen voor spraak, documentanalyse en rekencontrole. Voor de proef zijn alleen fictieve gegevens toegestaan. De prent geeft geen actuele verbindingsstatus weer.';
+    info.textContent='Mistral heeft een rol in de plannen voor spraak, documentanalyse en rekencontrole. Voor het gebruik van Mistral zijn alleen fictieve gegevens toegestaan. De prent geeft geen actuele verbindingsstatus weer.';
   }catch(e){
     if(geldig()) info.textContent='De prent is nu niet beschikbaar. Controleer je sessie of probeer het later opnieuw.';
   }finally{clearTimeout(timeout);}
