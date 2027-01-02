@@ -55,16 +55,20 @@ dd{margin:0;text-align:right;overflow-wrap:anywhere}
 ul{padding-left:1.2rem;margin:.3rem 0}
 svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 .naar{display:inline-block;margin:.2rem 0;color:var(--accent)}
+a{color:var(--accent);overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.85rem;margin:.4rem 0}
+th,td{border-bottom:1px solid var(--line);padding:.3rem .2rem;text-align:right;vertical-align:top;overflow-wrap:anywhere}
+th:first-child,td:first-child{text-align:left;width:34%}
 @media(min-width:960px){.naar{display:none}}
 </style>
 </head>
 <body>
-<div class="proef">Proef, nog niet gecontroleerd door een fiscalist</div>
+<div class="proef">Proef: rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist</div>
 <header>
 <h1>Financiële health check voor ondernemers</h1>
 <p>Wat heb je nu, wat komt er per levensfase binnen en eruit, en is dat genoeg?</p>
 <p class="klein">Alles wordt in jouw eigen browser uitgerekend. Er wordt niets opgeslagen, niets verstuurd en er zijn geen cookies. Sluit je de pagina, dan is je invoer weg. Dit is geen advies over beleggen, verzekeren, belasting, hypotheek of pensioenproducten. Alle bedragen zijn in euro's van nu.</p>
-<p id="vbmelding" class="meld" hidden>Dit is een verzonnen voorbeeldgezin met verzonnen bedragen, factoren, rendementen en belastingpercentages. Met "Wis alles" begin je leeg.</p>
+<p id="vbmelding" class="meld" hidden>Dit is een verzonnen voorbeeldgezin met verzonnen bedragen, factoren en rendementen. Met "Wis alles" begin je leeg.</p>
 <button type="button" id="wis">Wis alles</button>
 <a class="naar" href="#uitkomst">Naar de uitkomst</a>
 </header>
@@ -77,6 +81,7 @@ svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 <label class="veld" data-partner><span>Leeftijd partner</span><input type="text" inputmode="numeric" name="partnerLeeftijd"></label>
 </div>
 <label class="vink"><input type="checkbox" name="partner"> Ik heb een partner</label>
+<label class="vink" data-partner><input type="checkbox" name="fiscaalPartner"> Wij zijn het hele jaar fiscale partners</label>
 <h3>Kinderen</h3>
 <div id="kinderen"></div>
 <button type="button" id="kindErbij">Kind toevoegen</button>
@@ -102,7 +107,9 @@ svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 <label class="veld"><span>Spaargeld en beleggingen privé</span><input type="text" inputmode="decimal" name="spaarPrive"></label>
 <label class="veld"><span>Privéschulden, zonder hypotheek</span><input type="text" inputmode="decimal" name="schuldPrive"><small>Ook wat je aan je eigen zaak moet terugbetalen.</small></label>
 <label class="veld"><span>Spaargeld en beleggingen in je holding</span><input type="text" inputmode="decimal" name="holding"></label>
-<label class="veld"><span>Belasting om dat geld naar privé te halen (%) <i class="tag nc">niet gecontroleerd</i></span><input type="text" inputmode="decimal" name="heffingHolding"><small>Vraag dit aan je accountant of fiscalist. Leeg is 0%, dat is meestal te gunstig.</small></label>
+<label class="veld"><span>In hoeveel jaar haal je geld uit je holding naar privé</span><input type="text" inputmode="numeric" name="uitkeerJaren"><small>Geldt ook voor de verkoopopbrengst in je holding. Leeg is: alles in één jaar. Spreiden benut vaker de lage schijf van box 2.</small></label>
+<label class="veld"><span>Eigen percentage belasting op geld uit je holding (%)</span><input type="text" inputmode="decimal" name="heffingHolding"><small>Leeg is: de box 2-rekenregel hieronder. Vul je iets in, dan rekenen we daarmee.</small></label>
+<label class="veld"><span>Deel van je vrije geld dat belegd is (%)</span><input type="text" inputmode="decimal" name="beleggingPct"><small>Voor box 3. De rest rekenen we als banktegoed. Leeg is: alles belegd, dat geeft de meeste belasting.</small></label>
 <h3>Iets vrijmaken uit je huis (mag leeg)</h3>
 <div class="twee">
 <label class="veld"><span>Bedrag dat vrijkomt</span><input type="text" inputmode="decimal" name="huisVrij"></label>
@@ -127,7 +134,13 @@ svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 <label class="veld"><span>Jouw aandeel (%)</span><input type="text" inputmode="decimal" name="aandeel"></label>
 <label class="veld"><span>Lening die de zaak jou moet terugbetalen</span><input type="text" inputmode="decimal" name="lening"></label>
 </div>
-<label class="veld"><span>Belasting over de verkoopopbrengst (%) <i class="tag nc">niet gecontroleerd</i></span><input type="text" inputmode="decimal" name="heffingVerkoop"><small>Hangt af van je rechtsvorm. Vraag het na. Leeg is 0%, dat is meestal te gunstig.</small></label>
+<label class="veld"><span>Hoe verkoop je?</span><select name="rechtsvorm">
+<option value="holding">BV met holding: de holding verkoopt</option>
+<option value="prive">BV zonder holding: je aandelen staan privé</option>
+<option value="ez">Eenmanszaak of vof</option>
+</select><small>Bij een BV rekenen we alleen als je minstens 5% van de aandelen hebt. Bij een eenmanszaak of vof rekenen we niets uit: vul dan zelf een percentage in.</small></label>
+<label class="veld" data-rv="prive"><span>Wat je zelf voor je aandelen betaalde (verkrijgingsprijs)</span><input type="text" inputmode="decimal" name="verkrijgingsprijs"><small>Leeg is 0.</small></label>
+<label class="veld"><span>Eigen percentage belasting over de verkoop (%)</span><input type="text" inputmode="decimal" name="heffingVerkoop"><small>Leeg is: de rekenregel van je keuze hierboven. Vul je iets in, dan rekenen we daarmee.</small></label>
 <label class="veld"><span>Verkoop op leeftijd</span><input type="text" inputmode="numeric" name="verkoopOp"><small>Leeg is: op het moment dat je stopt.</small></label>
 <label class="vink"><input type="checkbox" name="nietVerkopen"> Ik reken niet op een verkoop</label>
 </div>
@@ -164,7 +177,8 @@ svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 <label class="veld"><span>gemiddeld</span><input type="text" inputmode="decimal" name="rg"></label>
 <label class="veld"><span>gunstig</span><input type="text" inputmode="decimal" name="ro"></label>
 </div>
-<p class="klein"><i class="tag nc">niet gecontroleerd</i> Rendement per jaar op je vrije geld, na belasting en kosten. Vul zelf in. Wij geven geen verwachting. Leeg is 0%.</p>
+<p class="klein"><i class="tag nc">niet gecontroleerd</i> Rendement per jaar op je vrije geld, na kosten en vóór box 3. Reken je box 3 hieronder niet mee, vul dan het rendement na belasting in. Wij geven geen verwachting. Leeg is 0%.</p>
+<label class="vink"><input type="checkbox" name="box3"> Reken de box 3-belasting zelf mee</label>
 <div class="drie">
 <label class="veld"><span>Inflatie % voorzichtig</span><input type="text" inputmode="decimal" name="iv" data-std="2"></label>
 <label class="veld"><span>gemiddeld</span><input type="text" inputmode="decimal" name="ig" data-std="2"></label>
@@ -178,6 +192,32 @@ svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 <li>De waarde van je zaak en je huis blijft in euro's van nu gelijk.</li>
 <li>Je huis telt alleen mee als je zelf een vrij te maken bedrag invult.</li>
 <li>Is het vrije geld op, dan loopt het tekort op zonder rente.</li>
+<li>Belastingbedragen en grenzen blijven in alle latere jaren die van 2027, in euro's van nu. Alleen het bekende box 2-tarief vanaf 2031 passen we aan.</li>
+</ul>
+</details>
+<details id="regels"><summary>Belastingregels in deze proef</summary>
+<p class="meld">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Gelezen op 2 januari 2027. Partnerschap en bedragen kunnen in jouw geval anders uitvallen.</p>
+<h3>Box 2, dividend en verkoop van aandelen</h3>
+<ul class="klein">
+<li>2027: 23,5% tot € 68.843, daarboven 29%. <a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/inkomstenbelasting/heffingskortingen_boxen_tarieven/boxen_en_tarieven/box_2/box_2" target="_blank" rel="noopener noreferrer">Belastingdienst, box 2</a>.</li>
+<li>2027 tot en met 2030 tijdelijk lager, vanaf 2031 weer 24,5% en 31%. <a href="https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plannen-kabinet-belastingen-voor-inkomen" target="_blank" rel="noopener noreferrer">Rijksoverheid, belastingplan 2027</a>.</li>
+<li>Fiscale partners mogen dit inkomen onderling verdelen. Wij rekenen dan twee keer de lage schijf. <a href="https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2026/aanmerkelijk_belang" target="_blank" rel="noopener noreferrer">Belastingdienst, aanmerkelijk belang (aangifte 2026)</a>.</li>
+<li>Verkoop van privé aandelen: overdrachtsprijs min verkrijgingsprijs. <a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/prive/vermogen_en_aanmerkelijk_belang/aanmerkelijk_belang/inkomsten_uit_aanmerkelijk_belang/inkomsten_uit_aanmerkelijk_belang" target="_blank" rel="noopener noreferrer">Belastingdienst, verkoopwinst</a>.</li>
+<li>Verkoop door je holding: winst bij verkoop van een deelneming (vanaf 5%) is in het algemeen vrij van vennootschapsbelasting, met uitzonderingen. <a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/vennootschapsbelasting/deelnemingsvrijstelling/deelnemingsvrijstelling" target="_blank" rel="noopener noreferrer">Belastingdienst, deelnemingsvrijstelling</a> en <a href="https://www.belastingdienst.nl/wps/wcm/connect/bldcontentnl/belastingdienst/zakelijk/winst/vennootschapsbelasting/deelnemingsvrijstelling/deelnemingen" target="_blank" rel="noopener noreferrer">deelnemingen</a>. Box 2 volgt als het geld naar privé gaat.</li>
+</ul>
+<h3>Box 3, je vrije privégeld</h3>
+<ul class="klein">
+<li>2027: forfaitair rendement 1,27% op banktegoed (voorlopig), 6,38% op beleggingen, 2,85% op schulden (voorlopig). Tarief 36%. Schuldendrempel € 3.900, met fiscale partner € 7.800. <a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/berekening-box-3-inkomen-2027" target="_blank" rel="noopener noreferrer">Belastingdienst, box 3-berekening 2027</a>.</li>
+<li>Heffingsvrij vermogen 2027: € 60.280, met fiscale partner € 120.560. <a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/box-3/content/heffingsvrij-vermogen" target="_blank" rel="noopener noreferrer">Belastingdienst, heffingsvrij vermogen</a>.</li>
+<li>Peildatum 1 januari. Je eigen woning en je aandelen van 5% of meer tellen niet in box 3. <a href="https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2027/bezittingen_en_schulden_box_3_" target="_blank" rel="noopener noreferrer">Belastingdienst, bezittingen en schulden 2027</a>.</li>
+</ul>
+<h3>Niet uitgerekend, wel van belang</h3>
+<ul class="klein">
+<li>Box 3 verandert: een stelsel met werkelijk rendement wordt volgens de wet vanaf 2029 ingevoerd. <a href="https://www.rijksoverheid.nl/themas/werk/inkomstenbelasting/plannen-werkelijk-rendement-box-3/tijdlijn-werkelijk-rendement-box-3" target="_blank" rel="noopener noreferrer">Rijksoverheid, tijdlijn box 3</a>. Ook een lager werkelijk rendement (tegenbewijs) rekenen we niet.</li>
+<li>Eenmanszaak of vof: bij stoppen reken je in principe af over de stakingswinst, als winst uit onderneming. De stakingsaftrek wordt vanaf 2027 verlaagd. Boekwaarde, reserves, vrijstellingen en doorschuiven bepalen de uitkomst. <a href="https://www.belastingdienst.nl/wps/wcm/connect/fisin/fisin2027/winst_uit_onderneming" target="_blank" rel="noopener noreferrer">Belastingdienst, winst uit onderneming 2027</a> en <a href="https://ondernemersplein.overheid.nl/geldzaken-en-belastingen/aftrekposten-en-fiscale-regelingen/aftrekposten-en-fiscale-regelingen/" target="_blank" rel="noopener noreferrer">Ondernemersplein</a>.</li>
+<li>Schenken of nalaten van je bedrijf: de bedrijfsopvolgingsregeling heeft eigen voorwaarden. <a href="https://www.belastingdienst.nl/wps/wcm/connect/nl/erfbelasting/content/bedrijf-overnemen-door-schenking-of-erfenis" target="_blank" rel="noopener noreferrer">Belastingdienst, bedrijfsopvolgingsregeling</a>.</li>
+<li>Lenen bij je eigen BV: in 2027 is boven € 420.000 het meerdere belast in box 2. <a href="https://www.rijksoverheid.nl/themas/belastingen-uitkeringen-en-toeslagen/belastingplan/plannen-kabinet-belastingen-voor-inkomen" target="_blank" rel="noopener noreferrer">Rijksoverheid</a>.</li>
+<li>Vennootschapsbelasting over rendement of winst in je BV, inkomstenbelasting over je inkomen en pensioen (vul netto in), erf- en schenkbelasting en groene beleggingen.</li>
 </ul>
 </details>
 </form>
@@ -193,7 +233,7 @@ svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
 <div id="res"></div>
 </section>
 </main>
-<footer class="klein">Proefversie van 2 januari 2027. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</footer>
+<footer class="klein">Proefversie van 2 januari 2027. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</footer>
 
 <script id="rekenkern">
 var Kern = (function () {
@@ -202,6 +242,64 @@ var Kern = (function () {
   function heeft(x) { return typeof x === 'number' && isFinite(x); }
   function klem(x) { return Math.max(0, Math.min(1, x)); }
   function pct(x) { return Math.max(0, Math.min(100, n(x))) / 100; }
+  // Belastingregels, gelezen op 2 januari 2027 (bronnen staan onderaan het formulier).
+  var JAAR = 2027;
+  var BOX2 = { grens: 68843, laag: 0.235, hoog: 0.29, laagVanaf2031: 0.245, hoogVanaf2031: 0.31 };
+  var BOX3 = { bank: 0.0127, belegd: 0.0638, schuld: 0.0285, vrij: 60280, drempel: 3900, tarief: 0.36 };
+
+  function partners(p) { return !!(p.partner && p.fiscaalPartner); }
+  function box2(bedrag, jaar, metPartner) {
+    var x = Math.max(0, n(bedrag)), grens = BOX2.grens * (metPartner ? 2 : 1), laat = jaar >= 2031;
+    return Math.min(x, grens) * (laat ? BOX2.laagVanaf2031 : BOX2.laag) + Math.max(0, x - grens) * (laat ? BOX2.hoogVanaf2031 : BOX2.hoog);
+  }
+  function box2Gespreid(bedrag, jaar, metPartner, jaren) {
+    var aantal = Math.max(1, Math.min(40, Math.round(n(jaren)) || 1)), t = 0;
+    for (var k = 0; k < aantal; k++) t += box2(n(bedrag) / aantal, jaar + k, metPartner);
+    return t;
+  }
+  function box3(bank, belegd, schuld, metPartner) {
+    var f = metPartner ? 2 : 1;
+    var aftrek = Math.max(0, n(schuld) - BOX3.drempel * f);
+    var grondslag = n(bank) + n(belegd) - aftrek, basis = grondslag - BOX3.vrij * f;
+    if (grondslag <= 0 || basis <= 0) return 0;
+    var rendement = n(bank) * BOX3.bank + n(belegd) * BOX3.belegd - aftrek * BOX3.schuld;
+    var aandeel = Math.round(basis / grondslag * 10000) / 10000;
+    return Math.max(0, rendement * aandeel) * BOX3.tarief;
+  }
+
+  function holdingBelasting(p) {
+    var h = Math.max(0, n(p.holding));
+    if (heeft(p.heffingHolding)) return h * pct(p.heffingHolding);
+    return p.box2 ? box2Gespreid(h, JAAR, partners(p), p.uitkeerJaren) : 0;
+  }
+
+  // Belasting over jouw deel van de verkoopwaarde w, bij verkoop in het opgegeven jaar.
+  function verkoopBelasting(p, w, jaar, vorm) {
+    if (heeft(p.heffingVerkoop)) return { bedrag: w * pct(p.heffingVerkoop), methode: 'eigen' };
+    var rv = vorm || p.rechtsvorm;
+    if (!p.box2 || !rv) return { bedrag: 0, methode: 'geen' };
+    if (rv === 'ez') return { bedrag: 0, methode: 'niet' };
+    // Geld dat je nu uit een holding haalt is in hetzelfde jaar ook box 2-inkomen en vult de lage schijf al.
+    var al = (jaar === JAAR && !heeft(p.heffingHolding)) ? Math.max(0, n(p.holding)) : 0;
+    var mp = partners(p), j = p.uitkeerJaren;
+    if (rv === 'prive') {
+      var alDitJaar = al / Math.max(1, Math.min(40, Math.round(n(j)) || 1));
+      return { bedrag: box2(alDitJaar + Math.max(0, w - n(p.verkrijgingsprijs)), jaar, mp) - box2(alDitJaar, jaar, mp), methode: 'prive' };
+    }
+    // Holding: verkoop zelf vrij (deelnemingsvrijstelling), box 2 bij uitkeren.
+    return { bedrag: box2Gespreid(al + w, jaar, mp, j) - box2Gespreid(al, jaar, mp, j), methode: 'holding' };
+  }
+
+  function verkoopJaar(p) { var m = momenten(p); return JAAR + Math.max(0, Math.ceil(m.verkoop - m.a0)); }
+
+  function verkoopDetail(p, s, jaar, vorm) {
+    if (!p.zaak || p.nietVerkopen) return { waarde: 0, belasting: 0, netto: 0, methode: 'geen' };
+    var w = aandelen(p, s, true), lening = n(p.lening);
+    if (w === null) return { waarde: null, belasting: 0, netto: lening, methode: 'geen' };
+    var b = verkoopBelasting(p, w, jaar || verkoopJaar(p), vorm);
+    return { waarde: w, belasting: b.bedrag, netto: w - b.bedrag + lening, methode: b.methode };
+  }
+
   function knop(p) { var k = p.knop || {}; return { stop: n(k.stop), uit: n(k.uit), zaak: n(k.zaak) }; }
 
   function momenten(p) {
@@ -227,22 +325,19 @@ var Kern = (function () {
     return metKnop ? w * Math.max(0, 1 + knop(p).zaak / 100) : w;
   }
 
-  function opbrengst(p, s) {
-    if (!p.zaak || p.nietVerkopen) return 0;
-    var w = aandelen(p, s, true);
-    return (w === null ? 0 : w * (1 - pct(p.heffingVerkoop))) + n(p.lening);
-  }
+  function opbrengst(p, s) { return verkoopDetail(p, s).netto; }
 
   function vermogenNu(p) {
-    var vrij = n(p.spaarPrive) - n(p.schuldPrive) + n(p.holding) * (1 - pct(p.heffingHolding));
+    var hb = holdingBelasting(p);
+    var vrij = n(p.spaarPrive) - n(p.schuldPrive) + n(p.holding) - hb;
     var huis = n(p.woning) - n(p.hypotheek);
     var zaak = {}, na = {};
     SC.forEach(function (s) {
       var w = aandelen(p, s, false);
       zaak[s] = !p.zaak ? 0 : (w === null ? null : w + n(p.lening));
-      na[s] = !p.zaak ? 0 : (w === null ? null : w * (1 - pct(p.heffingVerkoop)) + n(p.lening));
+      na[s] = !p.zaak ? 0 : (w === null ? null : w - verkoopBelasting(p, w, JAAR).bedrag + n(p.lening));
     });
-    return { vrij: vrij, huis: huis, zaak: zaak, zaakNaBelasting: na };
+    return { vrij: vrij, huis: huis, zaak: zaak, zaakNaBelasting: na, holdingBelasting: hb };
   }
 
   function simuleer(p, s, totLeeftijd) {
@@ -290,12 +385,21 @@ var Kern = (function () {
       var inn = werk + aow + pensioen + partner + n(p.overigPm) * 12;
 
       var bij = 0;
-      if (p.zaak && !p.nietVerkopen && !verkocht && a >= m.verkoop) { bij += opbrengst(p, s); verkocht = true; }
+      var vb = 0;
+      if (p.zaak && !p.nietVerkopen && !verkocht && a >= m.verkoop) { var vd = verkoopDetail(p, s, JAAR + t); bij += vd.netto; vb = vd.belasting; verkocht = true; }
       if (n(p.huisVrij) > 0 && heeft(p.huisOp) && t === Math.max(0, p.huisOp - m.a0)) bij += p.huisVrij;
+
+      // Box 3 op de stand van 1 januari. Dit jaar telt alleen wat nu privé staat, niet het geld uit de holding.
+      var b3 = 0;
+      if (p.box3) {
+        var bezit = t === 0 ? Math.max(0, n(p.spaarPrive)) : Math.max(0, saldo + n(p.schuldPrive));
+        var deel = heeft(p.beleggingPct) ? pct(p.beleggingPct) : 1;
+        b3 = box3(bezit * (1 - deel), bezit * deel, p.schuldPrive, partners(p));
+      }
 
       var start = saldo + bij;
       var rendement = start > 0 ? start * reeel : 0;
-      saldo = start + rendement + inn - uit - hulp;
+      saldo = start + rendement + inn - uit - hulp - b3;
       if (saldo < 0 && opOp === null) opOp = a;
 
       if (thuis) tags.push('Kinderen thuis');
@@ -306,7 +410,7 @@ var Kern = (function () {
       else tags.push('Werken');
       if (a + 1 > m.aow) tags.push('AOW');
 
-      jaren.push({ t: t, lft: a, inkomen: inn, uitgaven: uit, eenmalig: bij - hulp, hulp: hulp, vrijgekomen: bij, rendement: rendement, eind: saldo, tags: tags });
+      jaren.push({ t: t, lft: a, inkomen: inn, uitgaven: uit, eenmalig: bij - hulp, hulp: hulp, vrijgekomen: bij, rendement: rendement, box3: b3, verkoopBelasting: vb, eind: saldo, tags: tags });
     }
     return { jaren: jaren, opOp: opOp };
   }
@@ -327,18 +431,28 @@ var Kern = (function () {
       if (j.lft >= eindLft) return;
       var sleutel = j.tags.join('|'), f = fases[fases.length - 1];
       if (!f || f.sleutel !== sleutel) {
-        f = { sleutel: sleutel, tags: j.tags, van: j.lft, tot: j.lft, jaren: 0, inkomen: 0, uitgaven: 0, hulp: 0, vrijgekomen: 0, eind: {} };
+        f = { sleutel: sleutel, tags: j.tags, van: j.lft, tot: j.lft, jaren: 0, inkomen: 0, uitgaven: 0, hulp: 0, vrijgekomen: 0, box3: 0, verkoopBelasting: 0, eind: {} };
         fases.push(f);
       }
       f.tot = j.lft; f.jaren++;
-      f.inkomen += j.inkomen; f.uitgaven += j.uitgaven; f.hulp += j.hulp; f.vrijgekomen += j.vrijgekomen;
+      f.inkomen += j.inkomen; f.uitgaven += j.uitgaven; f.hulp += j.hulp; f.vrijgekomen += j.vrijgekomen; f.box3 += j.box3; f.verkoopBelasting += j.verkoopBelasting;
       SC.forEach(function (s) { f.eind[s] = sim[s].jaren[idx].eind; });
     });
-    fases.forEach(function (f) { f.inkomenPj = f.inkomen / f.jaren; f.uitgavenPj = f.uitgaven / f.jaren; });
+    fases.forEach(function (f) { f.inkomenPj = f.inkomen / f.jaren; f.uitgavenPj = f.uitgaven / f.jaren; f.box3Pj = f.box3 / f.jaren; });
+
+    var belasting = {};
+    SC.forEach(function (s) {
+      var rijen = sim[s].jaren.filter(function (j) { return j.lft < eindLft; });
+      var verkoop = 0, b3 = 0;
+      rijen.forEach(function (j) { verkoop += j.verkoopBelasting; b3 += j.box3; });
+      var hb = holdingBelasting(p);
+      belasting[s] = { holding: hb, verkoop: verkoop, box3Eerste: rijen.length ? rijen[0].box3 : 0, box3Totaal: b3, totaal: hb + verkoop + b3 };
+    });
 
     var nu = vermogenNu(p);
     var punten = [];
-    var opbr = opbrengst(p, 'g');
+    var detail = verkoopDetail(p, 'g');
+    var opbr = detail.netto;
     if (opbr > 0) {
       var deel = opbr / (Math.max(0, nu.vrij) + opbr + n(p.huisVrij));
       if (deel >= 0.5) punten.push('Je plan leunt voor ' + Math.round(deel * 100) + '% van het geld dat vrijkomt op de verkoop van je zaak (gemiddelde uitkomst).');
@@ -352,10 +466,11 @@ var Kern = (function () {
     if (nu.huis > 0 && nu.huis > Math.max(0, nu.vrij) + n(nu.zaak.g)) punten.push('Het grootste deel van je vermogen zit vast in je huis.');
     if (!n(p.pensioenPm)) punten.push('Je hebt geen pensioen of lijfrente ingevuld. Kijk op mijnpensioenoverzicht.nl.');
 
-    return { momenten: m, nu: nu, sim: sim, horizon: horizon, genoeg: genoeg, fases: fases, punten: punten.slice(0, 3), max: max };
+    return { momenten: m, nu: nu, sim: sim, horizon: horizon, genoeg: genoeg, fases: fases, punten: punten.slice(0, 3), max: max, belasting: belasting, eindLft: eindLft, verkoop: detail };
   }
 
-  return { bereken: bereken, simuleer: simuleer, vermogenNu: vermogenNu, momenten: momenten, opbrengst: opbrengst };
+  return { bereken: bereken, simuleer: simuleer, vermogenNu: vermogenNu, momenten: momenten, opbrengst: opbrengst,
+    box2: box2, box2Gespreid: box2Gespreid, box3: box3, verkoopDetail: verkoopDetail, holdingBelasting: holdingBelasting };
 })();
 </script>
 
@@ -428,6 +543,8 @@ var Kern = (function () {
       d.querySelectorAll('[data-k]').forEach(function (el) { c[el.getAttribute('data-k')] = el.type === 'checkbox' ? el.checked : v(el); });
       return c;
     }).filter(function (c) { return c.leeftijd !== null; });
+    p.rechtsvorm = f.elements.rechtsvorm.value;
+    p.box2 = true;
     p.factor = { v: p.fv, g: p.fg, o: p.fo };
     p.scen = { v: { r: p.rv, i: p.iv }, g: { r: p.rg, i: p.ig }, o: { r: p.ro, i: p.io } };
     p.knop = { stop: +kStop.value, uit: +kUit.value, zaak: +kZaak.value };
@@ -456,10 +573,36 @@ var Kern = (function () {
       '<p class="klein"><span style="color:#a11d33">- - voorzichtig</span>, <span style="color:#0f5f57">doorgetrokken: gemiddeld</span>, <span style="color:#5b4b9b">stippel: gunstig</span></p>';
   }
 
+  function belastingKaart(p, u) {
+    function rij(label, k, tekst) {
+      return '<tr><td>' + label + '</td>' + ['v', 'g', 'o'].map(function (s) { return '<td>' + (tekst || euro(u.belasting[s][k])) + '</td>'; }).join('') + '</tr>';
+    }
+    var nietVerkoop = !p.zaak || p.nietVerkopen ? '' : u.verkoop.methode === 'niet' ? 'niet gerekend' : u.verkoop.waarde === null ? 'niet berekend' : '';
+    var h = '<div class="card" id="belasting"><h2>Gerekende belasting</h2><p class="klein">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Tot ' + u.eindLft + ' jaar, in euro\'s van nu.</p>';
+    h += '<table><tr><th>Onderdeel</th><th>Voorzichtig</th><th>Gemiddeld</th><th>Gunstig</th></tr>' +
+      rij('Geld uit holding', 'holding') + rij('Verkoop zaak', 'verkoop', nietVerkoop) + rij('Box 3 eerste jaar', 'box3Eerste') + rij('Box 3 alle jaren', 'box3Totaal') + rij(nietVerkoop ? '<b>Samen, zonder verkoop</b>' : '<b>Samen</b>', 'totaal') + '</table>';
+    var uitleg = { holding: 'Verkoop door je holding: box 2 als het geld naar privé gaat. Blijft het in de holding, dan betaal je die box 2 nog niet. Vennootschapsbelasting over rendement in de holding rekenen we niet.',
+      prive: 'Verkoop van je eigen aandelen: box 2 over de prijs min je verkrijgingsprijs, in het jaar van verkoop.',
+      eigen: 'Over de verkoop rekenen we jouw eigen percentage.', niet: 'Eenmanszaak of vof: niet gerekend. Vul zelf een percentage in.', geen: '' };
+    if (p.zaak && !p.nietVerkopen && uitleg[u.verkoop.methode]) h += '<p class="klein">' + uitleg[u.verkoop.methode] + '</p>';
+    if (!p.box3) h += '<p class="klein">Box 3 staat uit.</p>';
+    if (p.zaak && !p.nietVerkopen && u.verkoop.waarde) {
+      var vrij = Object.assign({}, p, { heffingVerkoop: null });
+      h += '<h3>Dezelfde verkoop, andere opzet</h3><p class="klein">Gemiddelde waarde van jouw deel: ' + euro(u.verkoop.waarde) + '. Volgens de rekenregel, zonder je eigen percentage.</p><table id="vormen"><tr><th>Opzet</th><th>Belasting</th><th>Over privé</th></tr>';
+      [['holding', 'BV met holding, alles naar privé'], ['prive', 'BV, aandelen privé']].forEach(function (r) {
+        var d = Kern.verkoopDetail(vrij, 'g', null, r[0]);
+        h += '<tr><td>' + r[1] + '</td><td>' + euro(d.belasting) + '</td><td>' + euro(d.netto - (p.lening || 0)) + '</td></tr>';
+      });
+      h += '<tr><td>Eenmanszaak of vof</td><td>niet gerekend</td><td>niet gerekend</td></tr></table><p class="klein">Je kunt niet zomaar wisselen. Of omzetten kan, wanneer en wat dat kost, vraag je aan je fiscalist.</p>';
+    }
+    return h + '<p class="klein">Bronnen en wat niet is gerekend: zie "Belastingregels in deze proef" bij de invoer.</p></div>';
+  }
+
   function toon() {
     var partnerAan = f.elements.partner.checked, zaakAan = f.elements.zaak.checked;
     f.querySelectorAll('[data-partner]').forEach(function (e) { e.hidden = !partnerAan; });
     f.querySelectorAll('[data-zaak]').forEach(function (e) { e.hidden = !zaakAan; });
+    f.querySelectorAll('[data-rv]').forEach(function (e) { e.hidden = f.elements.rechtsvorm.value !== e.getAttribute('data-rv'); });
     var p = lees();
     var k = p.knop;
     document.getElementById('kStopTxt').textContent = k.stop === 0 ? 'zoals ingevuld' : Math.abs(k.stop) + ' jaar ' + (k.stop < 0 ? 'eerder' : 'later');
@@ -477,8 +620,9 @@ var Kern = (function () {
     if (p.rv === null || p.rg === null || p.ro === null) mist.push('Rendement niet overal ingevuld: daar is met 0% gerekend.');
     if (p.inkomen === null && !m.alGestopt) mist.push('Je inkomen nu is niet ingevuld: er is niets uit werk meegerekend.');
     if (p.aowPm === null || (p.partner && p.pAowPm === null)) mist.push('AOW-bedrag niet ingevuld: er is geen AOW meegerekend.');
-    if (p.holding && p.heffingHolding === null) mist.push('Geen belasting ingevuld voor geld uit je holding.');
-    if (p.zaak && !p.nietVerkopen && p.heffingVerkoop === null) mist.push('Geen belasting ingevuld over de verkoop.');
+    if (p.zaak && !p.nietVerkopen && p.rechtsvorm === 'ez' && p.heffingVerkoop === null) mist.push('Bij een eenmanszaak of vof is geen belasting over de verkoop gerekend. Dat is te gunstig: vul zelf een percentage in.');
+    if (p.box3 && p.beleggingPct === null) mist.push('Niet ingevuld welk deel belegd is: box 3 rekent alles als belegging.');
+    if (!p.box3) mist.push('Box 3 reken je niet mee: je rendement moet dan na belasting zijn.');
     if (p.partner && p.partnerLeeftijd === null) mist.push('Leeftijd van je partner ontbreekt: de bedragen van je partner kloppen dan niet.');
     if (p.kinderen.some(function (c) { return c.thuis && c.uit === null; })) mist.push('Bij een thuiswonend kind ontbreekt wanneer het uit huis gaat: het blijft nu altijd thuis.');
     if (m.aow + (2027 - m.a0) > 2032.99) mist.push('Jouw AOW-leeftijd ligt na 2032 en staat nog niet vast.');
@@ -504,9 +648,9 @@ var Kern = (function () {
 
     // Vermogen nu
     h += '<div class="card"><h2>Je vermogen nu</h2>';
-    h += '<div class="blok" style="border-color:var(--vrij)">Vrij beschikbaar<b class="bedrag" id="bVrij">' + euro(nu.vrij) + '</b><span class="klein">Privé geld en geld in je holding na de ingevulde belasting, min privéschulden.</span></div>';
+    h += '<div class="blok" style="border-color:var(--vrij)">Vrij beschikbaar<b class="bedrag" id="bVrij">' + euro(nu.vrij) + '</b><span class="klein">Privé geld en geld in je holding na belasting (' + euro(nu.holdingBelasting) + ' gerekend), min privéschulden.</span></div>';
     h += '<div class="blok" style="border-color:var(--huis)">Vast in je huis<b class="bedrag" id="bHuis">' + euro(nu.huis) + '</b><span class="klein">Woningwaarde min hypotheek.</span></div>';
-    h += '<div class="blok" style="border-color:var(--zaak)">Vast in je zaak<b class="bedrag" id="bZaak">' + (p.zaak ? band(nu.zaak) : 'geen zaak') + '</b><span class="klein">' + (p.zaak ? 'Vóór belasting over de verkoop. Na de ingevulde belasting: ' + band(nu.zaakNaBelasting) + '. Dit is nog geen geld.' : '') + '</span></div>';
+    h += '<div class="blok" style="border-color:var(--zaak)">Vast in je zaak<b class="bedrag" id="bZaak">' + (p.zaak ? band(nu.zaak) : 'geen zaak') + '</b><span class="klein">' + (p.zaak ? 'Vóór belasting over de verkoop. Bij verkoop nu na gerekende belasting: ' + band(nu.zaakNaBelasting) + '. Dit is nog geen geld.' : '') + '</span></div>';
     var delen = [Math.max(0, nu.vrij), Math.max(0, nu.huis), Math.max(0, nu.zaak.g || 0)], tot = delen[0] + delen[1] + delen[2];
     if (tot > 0) h += '<div class="balk">' + ['--vrij', '--huis', '--zaak'].map(function (c, i) { return '<div style="width:' + (delen[i] / tot * 100) + '%;background:var(' + c + ')"></div>'; }).join('') + '</div>';
     var totaal = {};
@@ -516,6 +660,8 @@ var Kern = (function () {
 
     if (u.punten.length) h += '<div class="card"><h2>Aandachtspunten</h2><ul><li>' + u.punten.join('</li><li>') + '</li></ul></div>';
 
+    h += belastingKaart(p, u);
+
     // Tijdlijn
     h += '<div class="card"><h2>Je tijdlijn per levensfase</h2><p class="klein">Bedragen per jaar, gemiddelde uitkomst. Het vrije geld aan het eind van de fase zie je als bandbreedte.</p>';
     u.fases.forEach(function (x) {
@@ -523,7 +669,9 @@ var Kern = (function () {
       h += '<div class="fase"><h3>' + (x.van === x.tot ? 'Op ' + x.van + ' jaar' : 'Van ' + x.van + ' tot en met ' + x.tot + ' jaar') + '</h3><div>' + x.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div><dl>' +
         '<dt>Komt binnen</dt><dd>' + euro(x.inkomenPj) + '</dd><dt>Gaat eruit</dt><dd>' + euro(x.uitgavenPj) + '</dd>' +
         '<dt>Houd je over per jaar</dt><dd class="' + (over < 0 ? 'neg' : '') + '">' + euro(over) + '</dd>' +
-        (x.vrijgekomen ? '<dt>Eenmalig erbij</dt><dd>' + euro(x.vrijgekomen) + '</dd>' : '') +
+        (x.box3Pj >= 0.5 ? '<dt>Box 3 per jaar</dt><dd>' + euro(x.box3Pj) + '</dd>' : '') +
+        (x.vrijgekomen ? '<dt>Eenmalig erbij, na belasting</dt><dd>' + euro(x.vrijgekomen) + '</dd>' : '') +
+        (x.verkoopBelasting ? '<dt>Gerekende belasting over de verkoop</dt><dd>' + euro(x.verkoopBelasting) + '</dd>' : '') +
         (x.hulp ? '<dt>Eenmalige hulp kinderen</dt><dd>' + euro(-x.hulp) + '</dd>' : '') +
         '<dt>Vrij geld aan het eind</dt><dd class="' + (x.eind.v < 0 ? 'neg' : '') + '">' + band(x.eind) + '</dd></dl></div>';
     });
@@ -538,6 +686,9 @@ var Kern = (function () {
     f.elements.aandeel.value = '100';
     f.elements.partner.checked = false;
     f.elements.zaak.checked = true;
+    f.elements.box3.checked = true;
+    f.elements.fiscaalPartner.checked = false;
+    f.elements.rechtsvorm.value = 'holding';
   }
   function schuivenNul() { kStop.value = 0; kUit.value = 0; kZaak.value = 0; }
   function wis() {

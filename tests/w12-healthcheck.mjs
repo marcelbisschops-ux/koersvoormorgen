@@ -122,13 +122,87 @@ test('al gestopt: schuif verandert het verleden niet, verkoop is nu', () => {
 });
 
 test('geen externe verzoeken of opslag in de pagina', () => {
-  assert.doesNotMatch(html, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|document\.cookie|https?:\/\/|<link |@import|url\(|\ssrc=/);
+  assert.doesNotMatch(html, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|document\.cookie|<link |@import|url\(|\ssrc=/);
+  // Alleen klikbare bronlinks naar officiele sites, geen andere adressen.
+  const adressen = html.match(/https?:\/\/[^"'\s<)]+/g) || [];
+  assert.ok(adressen.length > 5);
+  for (const u of adressen) {
+    assert.match(u, /^https:\/\/(www\.belastingdienst\.nl|www\.rijksoverheid\.nl|ondernemersplein\.overheid\.nl)\//);
+    assert.ok(html.includes('<a href="' + u + '" target="_blank" rel="noopener noreferrer">'), u);
+  }
   assert.ok(!html.includes('\u2014') && !html.includes('\u2013'), 'gedachtestreepje gevonden');
 });
 
 test('geen marktcijfers of bronverwijzing van derden; factorvelden beginnen leeg', () => {
   assert.doesNotMatch(html, /dealsuite|brookz|overname ?barometer|SECTOREN/i);
   for (const n of ['fv', 'fg', 'fo']) assert.match(html, new RegExp('name="' + n + '"></label>'));
+});
+
+// Belasting: met de hand nagerekend.
+test('box 2 rond de schijfgrens, alleen en met fiscale partner', () => {
+  bij(K.box2(0, 2027), 0);
+  bij(K.box2(68843, 2027), 16178.105);          // 68.843 x 23,5%
+  bij(K.box2(68844, 2027), 16178.395);          // plus 1 x 29%
+  bij(K.box2(100000, 2027), 25213.635);         // plus 31.157 x 29%
+  bij(K.box2(137686, 2027, true), 32356.21);    // twee keer de lage schijf
+  bij(K.box2(137687, 2027, true), 32356.50);
+});
+
+test('box 2: tijdelijk lager tot en met 2030, vanaf 2031 weer hoger; spreiden', () => {
+  bij(K.box2(100000, 2030), 25213.635);
+  bij(K.box2(100000, 2031), 26525.205);         // 68.843 x 24,5% + 31.157 x 31%
+  bij(K.box2Gespreid(200000, 2027, false, 4), 47000);      // 4 x 50.000 x 23,5%
+  bij(K.box2Gespreid(200000, 2030, false, 2), 51738.84);   // 25.213,635 + 26.525,205
+  bij(K.box2Gespreid(100000, 2027, false, null), 25213.635);
+});
+
+test('box 3 rond de vrijstelling en de schuldendrempel', () => {
+  bij(K.box3(60280, 0, 0), 0);
+  bij(K.box3(0, 120560, 0, true), 0);
+  bij(K.box3(100000, 0, 0), 181.59984);         // 1.270 x 39,72% x 36%
+  bij(K.box3(0, 100000, 0), 912.28896);         // 6.380 x 39,72% x 36%
+  bij(K.box3(0, 100000, 3900), 912.28896);      // schuld tot de drempel telt niet
+  bij(K.box3(100000, 100000, 13900), 1810.11078);   // (1.270 + 6.380 - 285) x 68,27% x 36%
+  bij(K.box3(0, 200000, 0, true), 1824.57792);  // 12.760 x 39,72% x 36%
+});
+
+const verkoop = basis({ zaak: true, ebitda: 200000, factor: { v: 5, g: 5, o: 5 }, aandeel: 100, box2: true, rechtsvorm: 'holding', stopOp: 60 });
+
+test('verkoop: holding, privé aandelen, eenmanszaak en eigen percentage', () => {
+  bij(K.verkoopDetail(verkoop, 'g').belasting, 286213.635);   // 16.178,105 + 931.157 x 29%
+  bij(K.verkoopDetail({ ...verkoop, rechtsvorm: 'prive', verkrijgingsprijs: 18000 }, 'g').belasting, 280993.635);
+  bij(K.verkoopDetail({ ...verkoop, rechtsvorm: 'prive', verkrijgingsprijs: 2000000 }, 'g').belasting, 0);
+  const ez = K.verkoopDetail({ ...verkoop, rechtsvorm: 'ez' }, 'g');
+  assert.equal(ez.methode, 'niet'); bij(ez.netto, 1000000);
+  bij(K.verkoopDetail({ ...verkoop, rechtsvorm: 'ez', heffingVerkoop: 20 }, 'g').netto, 800000);
+});
+
+test('geld al in de holding en verkoop nu delen de lage schijf; later niet', () => {
+  const p = { ...verkoop, ebitda: 20000, holding: 50000 };
+  bij(K.vermogenNu(p).holdingBelasting, 11750);               // 50.000 x 23,5%
+  bij(K.verkoopDetail(p, 'g').belasting, 27963.635);          // box2(150.000) 39.713,635 min 11.750
+  bij(K.verkoopDetail({ ...p, stopOp: 62 }, 'g').belasting, 25213.635);
+  bij(K.verkoopDetail({ ...p, rechtsvorm: 'prive' }, 'g').belasting, 27963.635);
+});
+
+test('box 3 per jaar: eerste jaar zonder holdinggeld, daarna op het saldo', () => {
+  const p = basis({ spaarPrive: 100000, beleggingPct: 0, box3: true, stopOp: 50 });
+  const j = K.simuleer(p, 'g', 62).jaren;
+  bij(j[0].box3, 181.59984); bij(j[0].eind, 99818.40016);
+  bij(j[1].box3, 180.76805); bij(j[1].eind, 99637.63211);     // 99.818,40: aandeel 39,61%
+  const h = K.simuleer(basis({ holding: 200000, heffingHolding: 0, beleggingPct: 100, box3: true, stopOp: 50 }), 'g', 62).jaren;
+  bij(h[0].box3, 0);
+  bij(h[1].box3, K.box3(0, 200000, 0));
+});
+
+test('gerekende belasting per uitkomst telt op', () => {
+  const u = K.bereken({ ...verkoop, holding: 100000, box3: true, beleggingPct: 50, horizon: 70, factor: { v: 4, g: 5, o: 6 } });
+  for (const s of ['v', 'g', 'o']) {
+    const b = u.belasting[s];
+    bij(b.totaal, b.holding + b.verkoop + b.box3Totaal);
+    bij(b.box3Totaal, u.sim[s].jaren.filter((j) => j.lft < 70).reduce((t, j) => t + j.box3, 0));
+  }
+  assert.ok(u.belasting.v.verkoop < u.belasting.g.verkoop && u.belasting.g.verkoop < u.belasting.o.verkoop);
 });
 
 console.log(ok + ' tests geslaagd');
