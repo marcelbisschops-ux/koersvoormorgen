@@ -337,7 +337,7 @@ var Kern = (function () {
   // Waarde van jouw aandelen vóór belasting, zonder lening. null = niet te berekenen.
   function aandelen(p, s, metKnop) {
     var f = p.factor ? p.factor[s] : null;
-    if (!p.zaak || !heeft(p.ebitda) || !heeft(f)) return null;
+    if (!p.zaak || !heeft(p.ebitda) || !heeft(f) || !heeft(p.zaakSchuld)) return null;
     var w = Math.max(0, p.ebitda * f - n(p.zaakSchuld)) * (heeft(p.aandeel) ? pct(p.aandeel) : 1);
     return metKnop ? w * Math.max(0, 1 + knop(p).zaak / 100) : w;
   }
@@ -364,7 +364,7 @@ var Kern = (function () {
     var reeel = (1 + r) / (1 + i) - 1;
     var saldo = vermogenNu(p).vrij;
     var jaren = [], opOp = null;
-    var verkocht = false;
+    var verkocht = false, vt = null, vNetto = 0;
     for (var t = 0; m.a0 + t < totLeeftijd; t++) {
       var a = m.a0 + t, pa = n(p.partnerLeeftijd) + t;
       var tags = [];
@@ -383,19 +383,22 @@ var Kern = (function () {
         if (n(c.hulp) > 0 && heeft(c.hulpOp) && t === Math.ceil(c.hulpOp - n(c.leeftijd))) hulp += c.hulp;
       });
       var gestopt = a >= m.stop;
-      if (gestopt) basis += n(p.naStopPm) * 12;
+      // Deel van dit jaar dat je nog werkt; bij stoppen halverwege het jaar telt de helft.
+      var werkDeel = klem(m.stop - a);
+      basis += n(p.naStopPm) * 12 * (1 - werkDeel);
       basis = Math.max(0, basis) * (1 + k.uit / 100);
       var hyp = t < n(p.hypJaren) ? n(p.hypPm) * 12 / Math.pow(1 + i, t) : 0;
       var zorg = t < n(p.zorgJaren) ? n(p.zorgPm) * 12 : 0;
       var uit = basis + hyp + zorg + studie;
 
       var werk = 0;
-      if (!gestopt) werk = (m.minder !== null && a >= m.minder ? n(p.inkomenMinder) : n(p.inkomen)) * 12;
+      var volDeel = m.minder === null ? werkDeel : Math.min(werkDeel, klem(m.minder - a));
+      werk = (n(p.inkomen) * volDeel + n(p.inkomenMinder) * (werkDeel - volDeel)) * 12;
       var aow = n(p.aowPm) * 12 * klem(a + 1 - m.aow);
       var pensioen = n(p.pensioenPm) * 12 * klem(a + 1 - m.pensioen);
       var partner = 0;
       if (p.partner) {
-        if (pa < m.pStop) partner += n(p.partnerInkomen) * 12;
+        partner += n(p.partnerInkomen) * 12 * klem(m.pStop - pa);
         partner += n(p.pAowPm) * 12 * klem(pa + 1 - m.pAow);
         partner += n(p.pPensioenPm) * 12 * klem(pa + 1 - m.pPensioen);
       }
@@ -403,13 +406,17 @@ var Kern = (function () {
 
       var bij = 0;
       var vb = 0;
-      if (p.zaak && !p.nietVerkopen && !verkocht && a >= m.verkoop) { var vd = verkoopDetail(p, s, JAAR + t); bij += vd.netto; vb = vd.belasting; verkocht = true; }
+      if (p.zaak && !p.nietVerkopen && !verkocht && a >= m.verkoop) { var vd = verkoopDetail(p, s, JAAR + t); bij += vd.netto; vb = vd.belasting; verkocht = true; vt = t; vNetto = vd.netto - n(p.lening); }
       if (n(p.huisVrij) > 0 && heeft(p.huisOp) && t === Math.max(0, Math.ceil(p.huisOp - m.a0))) bij += p.huisVrij;
 
       // Box 3 op de stand van 1 januari. Dit jaar telt alleen wat nu privé staat, niet het geld uit de holding.
       var b3 = 0;
       if (p.box3) {
-        var bezit = t === 0 ? Math.max(0, n(p.spaarPrive)) : Math.max(0, saldo + n(p.schuldPrive));
+        // Wat nog in de holding zit, telt niet in box 3.
+        var aantal = Math.max(1, Math.min(40, Math.round(n(p.uitkeerJaren)) || 1));
+        var inHolding = Math.max(0, n(p.holding) - holdingBelasting(p)) * Math.max(0, aantal - t) / aantal;
+        if (p.rechtsvorm === 'holding' && vt !== null) inHolding += Math.max(0, vNetto) * Math.max(0, aantal - (t - vt)) / aantal;
+        var bezit = t === 0 ? Math.max(0, n(p.spaarPrive)) : Math.max(0, saldo + n(p.schuldPrive) - inHolding);
         var deel = heeft(p.beleggingPct) ? pct(p.beleggingPct) : 1;
         b3 = box3(bezit * (1 - deel), bezit * deel, p.schuldPrive, partners(p));
       }
@@ -476,7 +483,7 @@ var Kern = (function () {
       var deel = opbr / (Math.max(0, nu.vrij) + opbr + n(p.huisVrij));
       if (deel >= 0.5) punten.push('Je plan leunt voor ' + Math.round(deel * 100) + '% van het geld dat vrijkomt op de verkoop van je zaak (gemiddelde uitkomst).');
     }
-    if (p.zaak && !p.nietVerkopen && aandelen(p, 'g', false) === null) punten.push('De waarde van je zaak is niet berekend. Vul EBITDA en de drie factoren in.');
+    if (p.zaak && !p.nietVerkopen && aandelen(p, 'g', false) === null) punten.push('De waarde van je zaak is niet berekend. Vul EBITDA, de drie factoren en de schuld van de zaak in (0 als er geen is).');
     var gat = Math.round((m.aow - m.stop) * 100) / 100;
     if (gat > 0 && !m.alGestopt) punten.push('Tussen stoppen en AOW zit een gat van ' + String(gat).replace('.', ',') + ' jaar.');
     else if (m.alGestopt && m.aow > m.a0) punten.push('Je bent gestopt en de AOW begint pas over ' + String(Math.round((m.aow - m.a0) * 100) / 100).replace('.', ',') + ' jaar.');
@@ -664,6 +671,7 @@ var Kern = (function () {
     if (u.zaakOnbekend) {
       var ontbreekt = [];
       if (p.ebitda === null) ontbreekt.push('de EBITDA');
+      if (p.zaakSchuld === null) ontbreekt.push('de schuld van de zaak (0 als er geen is)');
       if (p.fv === null || p.fg === null || p.fo === null) ontbreekt.push('de drie factoren (laag, gemiddeld en hoog)');
       kop = 'Nog niet te zeggen. Vul bij stap 4 ' + ontbreekt.join(' en ') + ' in, of vink daar "Ik reken niet op een verkoop" aan. Heb je geen zaak, zet dan "Ik heb een zaak" uit.';
       h += '<p class="uitslag" id="kop">' + kop + '</p></div>';

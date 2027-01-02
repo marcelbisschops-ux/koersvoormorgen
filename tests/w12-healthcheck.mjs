@@ -9,7 +9,7 @@ const ctx = {};
 vm.runInNewContext(html.match(/<script id="rekenkern">([\s\S]*?)<\/script>/)[1], ctx);
 const K = ctx.Kern;
 
-const basis = (x) => Object.assign({
+const basis = (x) => Object.assign({ zaakSchuld: 0,
   leeftijd: 60, partner: false, kinderen: [], uitgavenPm: 0, zaak: false,
   scen: { v: { r: 0, i: 0 }, g: { r: 0, i: 0 }, o: { r: 0, i: 0 } },
 }, x);
@@ -250,6 +250,18 @@ test('halve leeftijden: bedrag valt in het eerste jaar waarin de leeftijd bereik
   assert.equal(j.filter((x) => x.vrijgekomen > 0).length, 1);
   const k = K.simuleer(basis({ stopOp: 50, kinderen: [{ leeftijd: 17, hulp: 5000, hulpOp: 19.5 }] }), 'g', 66).jaren;
   assert.deepEqual(Array.from(k, (x) => x.hulp), [0, 0, 0, 5000, 0, 0]);
+});
+
+test('box 3 telt alleen wat al uit de holding is; halve stopleeftijd; onbekende schuld van de zaak', () => {
+  const p = basis({ holding: 120000, uitkeerJaren: 3, box2: true, box3: true, stopOp: 50 });
+  const q = basis({ spaarPrive: (120000 - K.holdingBelasting(p)) / 3, box3: true, stopOp: 50 });
+  bij(K.simuleer(p, 'g', 62).jaren[1].box3, K.simuleer(q, 'g', 62).jaren[1].box3);
+  const j = K.simuleer(basis({ stopOp: 60.5, inkomen: 3000 }), 'g', 70).jaren.find((x) => x.lft === 60);
+  bij(j.inkomen, 18000);
+  const z = basis({ zaak: true, ebitda: 100000, factor: { v: 4, g: 4, o: 4 }, aandeel: 100, horizon: 80 });
+  delete z.zaakSchuld;
+  assert.equal(K.bereken(z).zaakOnbekend, true);
+  assert.equal(K.bereken({ ...z, zaakSchuld: 0 }).zaakOnbekend, false);
 });
 
 console.log(ok + ' tests geslaagd');
