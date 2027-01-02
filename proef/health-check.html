@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Financiële health check voor ondernemers (proef)</title>
+<style>
+:root{--ink:#14233b;--muted:#556176;--line:#d9dee7;--bg:#f4f5f7;--card:#fff;--accent:#0f5f57;--vrij:#0f766e;--huis:#b7791f;--zaak:#5b4b9b;--warn-bg:#fff4d6;--warn:#6b4700;--bad:#a11d33}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.proef{background:var(--warn-bg);color:var(--warn);text-align:center;font-weight:700;padding:.55rem 1rem;border-bottom:1px solid #e6cf8a}
+header,main,footer{max-width:1200px;margin:0 auto;padding:1rem}
+h1{font-size:1.6rem;line-height:1.2;margin:.4rem 0}
+h2{font-size:1.2rem;margin:0 0 .6rem}
+h3{font-size:1rem;margin:1rem 0 .4rem}
+p{margin:.3rem 0 .6rem}
+.klein{font-size:.85rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+@media(min-width:960px){.grid{grid-template-columns:440px minmax(0,1fr);align-items:start}}
+.card,details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem;min-width:0}
+details>summary{cursor:pointer;font-weight:700;font-size:1.05rem}
+.veld{display:block;margin:.6rem 0}
+.veld>span{display:block;font-size:.9rem;margin-bottom:.2rem}
+.veld small{display:block;font-size:.78rem;color:var(--muted);margin-top:.15rem}
+input[type=text],select{width:100%;font:inherit;padding:.5rem .6rem;border:1px solid #b8c0cd;border-radius:7px;background:#fff;color:var(--ink)}
+input.fout{border-color:var(--bad);background:#fdeef0}
+.twee{display:grid;grid-template-columns:1fr 1fr;gap:0 .7rem;align-items:end}
+.drie{display:grid;grid-template-columns:repeat(3,1fr);gap:0 .5rem;align-items:end}
+.vink{display:flex;gap:.5rem;align-items:center;margin:.6rem 0}
+.vink input{width:1.15rem;height:1.15rem}
+button{font:inherit;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:7px;padding:.5rem .9rem;cursor:pointer}
+.kind{border:1px dashed var(--line);border-radius:8px;padding:.7rem;margin:.6rem 0}
+.tag{display:inline-block;font-size:.72rem;border-radius:4px;padding:.05rem .4rem;background:#eef0f4;color:var(--muted);margin-left:.3rem}
+.tag.nc{background:var(--warn-bg);color:var(--warn)}
+.tag.bron{background:#e3f2ef;color:var(--accent)}
+.blok{border-left:6px solid;padding:.4rem .8rem;margin:.5rem 0;background:#fafbfc}
+.blok b.bedrag{display:block;font-size:1.35rem;overflow-wrap:anywhere}
+.balk{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e9ecf1;margin:.5rem 0}
+.uitslag{font-size:1.25rem;font-weight:700;line-height:1.35}
+.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin:.6rem 0}
+.sc div{border:1px solid var(--line);border-radius:8px;padding:.45rem;text-align:center;min-width:0}
+.sc b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+.sc span{font-size:.78rem;color:var(--muted)}
+input[type=range]{width:100%;height:2rem;accent-color:var(--accent)}
+.fase{border:1px solid var(--line);border-radius:8px;padding:.7rem;margin:.5rem 0}
+.fase h3{margin:0 0 .3rem}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.1rem .8rem;margin:.3rem 0;font-size:.92rem}
+dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.neg{color:var(--bad);font-weight:700}
+.meld{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:.6rem .8rem;margin:.5rem 0;font-size:.9rem}
+ul{padding-left:1.2rem;margin:.3rem 0}
+svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
+.naar{display:inline-block;margin:.2rem 0;color:var(--accent)}
+@media(min-width:960px){.naar{display:none}}
+</style>
+</head>
+<body>
+<div class="proef">Proef, nog niet gecontroleerd door een fiscalist</div>
+<header>
+<h1>Financiële health check voor ondernemers</h1>
+<p>Wat heb je nu, wat komt er per levensfase binnen en eruit, en is dat genoeg?</p>
+<p class="klein">Alles wordt in jouw eigen browser uitgerekend. Er wordt niets opgeslagen, niets verstuurd en er zijn geen cookies. Sluit je de pagina, dan is je invoer weg. Dit is geen advies over beleggen, verzekeren, belasting, hypotheek of pensioenproducten. Alle bedragen zijn in euro's van nu.</p>
+<p id="vbmelding" class="meld" hidden>Dit is een verzonnen voorbeeldgezin met verzonnen bedragen, factoren, rendementen en belastingpercentages. Met "Wis alles" begin je leeg.</p>
+<button type="button" id="wis">Wis alles</button>
+<a class="naar" href="#uitkomst">Naar de uitkomst</a>
+</header>
+<main class="grid">
+<form id="f" autocomplete="off" onsubmit="return false">
+
+<details open><summary>1. Jij en je gezin</summary>
+<div class="twee">
+<label class="veld"><span>Jouw leeftijd</span><input type="text" inputmode="numeric" name="leeftijd"></label>
+<label class="veld" data-partner><span>Leeftijd partner</span><input type="text" inputmode="numeric" name="partnerLeeftijd"></label>
+</div>
+<label class="vink"><input type="checkbox" name="partner"> Ik heb een partner</label>
+<h3>Kinderen</h3>
+<div id="kinderen"></div>
+<button type="button" id="kindErbij">Kind toevoegen</button>
+<h3>Zorg voor ouders of anderen</h3>
+<div class="twee">
+<label class="veld"><span>Kosten per maand</span><input type="text" inputmode="decimal" name="zorgPm"></label>
+<label class="veld"><span>Aantal jaren vanaf nu</span><input type="text" inputmode="numeric" name="zorgJaren"></label>
+</div>
+</details>
+
+<details><summary>2. Wat je nu uitgeeft</summary>
+<label class="veld"><span>Uitgaven van jullie huishouden per maand, netto</span><input type="text" inputmode="decimal" name="uitgavenPm"><small>Alles bij elkaar, inclusief wat de kinderen thuis kosten. Zonder de maandlast van de hypotheek en zonder studiebijdragen, die vul je apart in.</small></label>
+<label class="veld"><span>Verandering per maand zodra je gestopt bent</span><input type="text" inputmode="decimal" name="naStopPm"><small>Meer uitgeven (reizen, zorg, eigen auto): een plusbedrag. Minder: zet er een min voor.</small></label>
+</details>
+
+<details><summary>3. Wat je hebt en schuldig bent</summary>
+<div class="twee">
+<label class="veld"><span>Waarde woning</span><input type="text" inputmode="decimal" name="woning"></label>
+<label class="veld"><span>Hypotheekschuld nu</span><input type="text" inputmode="decimal" name="hypotheek"></label>
+<label class="veld"><span>Hypotheek per maand, netto</span><input type="text" inputmode="decimal" name="hypPm"></label>
+<label class="veld"><span>Nog hoeveel jaar</span><input type="text" inputmode="numeric" name="hypJaren"></label>
+</div>
+<label class="veld"><span>Spaargeld en beleggingen privé</span><input type="text" inputmode="decimal" name="spaarPrive"></label>
+<label class="veld"><span>Privéschulden, zonder hypotheek</span><input type="text" inputmode="decimal" name="schuldPrive"><small>Ook wat je aan je eigen zaak moet terugbetalen.</small></label>
+<label class="veld"><span>Spaargeld en beleggingen in je holding</span><input type="text" inputmode="decimal" name="holding"></label>
+<label class="veld"><span>Belasting om dat geld naar privé te halen (%) <i class="tag nc">niet gecontroleerd</i></span><input type="text" inputmode="decimal" name="heffingHolding"><small>Vraag dit aan je accountant of fiscalist. Leeg is 0%, dat is meestal te gunstig.</small></label>
+<h3>Iets vrijmaken uit je huis (mag leeg)</h3>
+<div class="twee">
+<label class="veld"><span>Bedrag dat vrijkomt</span><input type="text" inputmode="decimal" name="huisVrij"></label>
+<label class="veld"><span>Op welke leeftijd</span><input type="text" inputmode="numeric" name="huisOp"></label>
+</div>
+<p class="klein">Bijvoorbeeld door kleiner te gaan wonen. Pas dan ook je woonlasten aan.</p>
+</details>
+
+<details><summary>4. Je zaak</summary>
+<label class="vink"><input type="checkbox" name="zaak"> Ik heb een zaak</label>
+<div data-zaak>
+<label class="veld"><span>Winst vóór rente, belasting en afschrijving (EBITDA)</span><input type="text" inputmode="decimal" name="ebitda"><small>Gemiddelde van de laatste drie jaar, nadat je jezelf een normaal salaris hebt betaald.</small></label>
+<p class="klein"><i class="tag nc">niet gecontroleerd</i> De factor is het aantal keer de jaarwinst (EBITDA) dat een koper voor je zaak wil betalen. Vul zelf een lage, een gemiddelde en een hoge factor in, bijvoorbeeld zoals je accountant of overnameadviseur die inschat. Wij vullen niets in. Zonder factor wordt je zaak niet gewaardeerd.</p>
+<div class="drie">
+<label class="veld"><span>Factor laag</span><input type="text" inputmode="decimal" name="fv"></label>
+<label class="veld"><span>Factor gemiddeld</span><input type="text" inputmode="decimal" name="fg"></label>
+<label class="veld"><span>Factor hoog</span><input type="text" inputmode="decimal" name="fo"></label>
+</div>
+<p class="klein">Waarde van de zaak = EBITDA maal de factor, min de nettoschuld. Een kleine zaak die sterk van jou afhangt levert vaak minder op.</p>
+<label class="veld"><span>Schulden van de zaak min vrij geld in de zaak</span><input type="text" inputmode="decimal" name="zaakSchuld"><small>Meer geld dan schuld: zet er een min voor. Tel het geld uit je holding hier niet nog een keer mee.</small></label>
+<div class="twee">
+<label class="veld"><span>Jouw aandeel (%)</span><input type="text" inputmode="decimal" name="aandeel"></label>
+<label class="veld"><span>Lening die de zaak jou moet terugbetalen</span><input type="text" inputmode="decimal" name="lening"></label>
+</div>
+<label class="veld"><span>Belasting over de verkoopopbrengst (%) <i class="tag nc">niet gecontroleerd</i></span><input type="text" inputmode="decimal" name="heffingVerkoop"><small>Hangt af van je rechtsvorm. Vraag het na. Leeg is 0%, dat is meestal te gunstig.</small></label>
+<label class="veld"><span>Verkoop op leeftijd</span><input type="text" inputmode="numeric" name="verkoopOp"><small>Leeg is: op het moment dat je stopt.</small></label>
+<label class="vink"><input type="checkbox" name="nietVerkopen"> Ik reken niet op een verkoop</label>
+</div>
+</details>
+
+<details><summary>5. Inkomen en wat je wilt</summary>
+<div class="twee">
+<label class="veld"><span>Jouw netto inkomen per maand nu</span><input type="text" inputmode="decimal" name="inkomen"></label>
+<label class="veld" data-partner><span>Netto inkomen partner per maand</span><input type="text" inputmode="decimal" name="partnerInkomen"></label>
+<label class="veld"><span>Minder werken vanaf leeftijd</span><input type="text" inputmode="numeric" name="minderOp"></label>
+<label class="veld"><span>Netto per maand als je minder werkt</span><input type="text" inputmode="decimal" name="inkomenMinder"></label>
+<label class="veld"><span>Stoppen op leeftijd</span><input type="text" inputmode="numeric" name="stopOp"><small>Al gestopt? Vul de leeftijd van toen in. Leeg is: op je AOW-leeftijd.</small></label>
+<label class="veld" data-partner><span>Partner stopt op leeftijd</span><input type="text" inputmode="numeric" name="partnerStopOp"><small>Leeg is: AOW-leeftijd partner.</small></label>
+<label class="veld"><span>Ander netto inkomen per maand, blijvend</span><input type="text" inputmode="decimal" name="overigPm"><small>Bijvoorbeeld huur.</small></label>
+<label class="veld"><span>Reken tot jouw leeftijd</span><input type="text" inputmode="numeric" name="horizon"><small>Tot welke leeftijd moet je geld reiken? Jouw keuze.</small></label>
+</div>
+<h3>AOW en pensioen</h3>
+<div class="twee">
+<label class="veld"><span>Jouw AOW-leeftijd <i class="tag bron">Rijksoverheid 2027</i></span><input type="text" inputmode="decimal" name="aowLft" data-std="67,25"></label>
+<label class="veld" data-partner><span>AOW-leeftijd partner</span><input type="text" inputmode="decimal" name="pAowLft" data-std="67,25"></label>
+<label class="veld"><span>Jouw AOW netto per maand <i class="tag nc">zelf opzoeken</i></span><input type="text" inputmode="decimal" name="aowPm"></label>
+<label class="veld" data-partner><span>AOW partner netto per maand</span><input type="text" inputmode="decimal" name="pAowPm"></label>
+<label class="veld"><span>Jouw pensioen en lijfrente netto per maand</span><input type="text" inputmode="decimal" name="pensioenPm"></label>
+<label class="veld" data-partner><span>Pensioen partner netto per maand</span><input type="text" inputmode="decimal" name="pPensioenPm"></label>
+<label class="veld"><span>Jouw pensioen vanaf leeftijd</span><input type="text" inputmode="numeric" name="pensioenOp"></label>
+<label class="veld" data-partner><span>Pensioen partner vanaf leeftijd</span><input type="text" inputmode="numeric" name="pPensioenOp"></label>
+</div>
+<p class="klein">67,25 is 67 jaar en 3 maanden. Die leeftijd geldt volgens rijksoverheid.nl (gelezen 2 januari 2027) in 2028 tot en met 2032; in 2027 is het 67 jaar. Voor later staat hij niet vast. Je AOW-bedrag vind je bij de SVB en je pensioen op mijnpensioenoverzicht.nl. Kijk of je netto bedragen invult. Leeg pensioenmoment is: je AOW-leeftijd.</p>
+</details>
+
+<details open><summary>Aannames voor de drie uitkomsten</summary>
+<div class="drie">
+<label class="veld"><span>Rendement % voorzichtig</span><input type="text" inputmode="decimal" name="rv"></label>
+<label class="veld"><span>gemiddeld</span><input type="text" inputmode="decimal" name="rg"></label>
+<label class="veld"><span>gunstig</span><input type="text" inputmode="decimal" name="ro"></label>
+</div>
+<p class="klein"><i class="tag nc">niet gecontroleerd</i> Rendement per jaar op je vrije geld, na belasting en kosten. Vul zelf in. Wij geven geen verwachting. Leeg is 0%.</p>
+<div class="drie">
+<label class="veld"><span>Inflatie % voorzichtig</span><input type="text" inputmode="decimal" name="iv" data-std="2"></label>
+<label class="veld"><span>gemiddeld</span><input type="text" inputmode="decimal" name="ig" data-std="2"></label>
+<label class="veld"><span>gunstig</span><input type="text" inputmode="decimal" name="io" data-std="2"></label>
+</div>
+<p class="klein"><i class="tag bron">ECB, strategie 2021</i> 2% is het doel van de Europese Centrale Bank op de middellange termijn. Het is een doel, geen voorspelling.</p>
+<h3>Zo rekent deze proef</h3>
+<ul class="klein">
+<li>Per jaar, met hele leeftijden. Eerst rendement op het vrije geld, dan wat dat jaar binnenkomt en eruit gaat.</li>
+<li>Inkomsten en uitgaven stijgen gelijk met de inflatie. Alleen de hypotheeklast blijft in euro's gelijk en weegt daardoor steeds minder.</li>
+<li>De waarde van je zaak en je huis blijft in euro's van nu gelijk.</li>
+<li>Je huis telt alleen mee als je zelf een vrij te maken bedrag invult.</li>
+<li>Is het vrije geld op, dan loopt het tekort op zonder rente.</li>
+</ul>
+</details>
+</form>
+
+<section id="uitkomst" aria-live="polite">
+<div class="card" id="knoppen">
+<h2>Schuif en kijk</h2>
+<label class="veld"><span>Stoppen: <b id="kStopTxt"></b></span><input type="range" id="kStop" min="-7" max="7" step="1" value="0"></label>
+<label class="veld"><span>Uitgaven: <b id="kUitTxt"></b></span><input type="range" id="kUit" min="-30" max="30" step="5" value="0"></label>
+<label class="veld"><span>Verkoopprijs van je zaak: <b id="kZaakTxt"></b></span><input type="range" id="kZaak" min="-100" max="50" step="5" value="0"></label>
+<button type="button" id="kNul">Schuiven terug</button>
+</div>
+<div id="res"></div>
+</section>
+</main>
+<footer class="klein">Proefversie van 2 januari 2027. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</footer>
+
+<script id="rekenkern">
+var Kern = (function () {
+  var SC = ['v', 'g', 'o'];
+  function n(x) { return (typeof x === 'number' && isFinite(x)) ? x : 0; }
+  function heeft(x) { return typeof x === 'number' && isFinite(x); }
+  function klem(x) { return Math.max(0, Math.min(1, x)); }
+  function pct(x) { return Math.max(0, Math.min(100, n(x))) / 100; }
+  function knop(p) { var k = p.knop || {}; return { stop: n(k.stop), uit: n(k.uit), zaak: n(k.zaak) }; }
+
+  function momenten(p) {
+    var a0 = n(p.leeftijd);
+    var aow = heeft(p.aowLft) ? p.aowLft : 67.25;
+    var pAow = heeft(p.pAowLft) ? p.pAowLft : 67.25;
+    var stopBasis = heeft(p.stopOp) ? p.stopOp : Math.ceil(aow);
+    var alGestopt = stopBasis <= a0;
+    var stop = alGestopt ? stopBasis : Math.max(a0, stopBasis + knop(p).stop);
+    var verkoop = heeft(p.verkoopOp) ? Math.max(a0, p.verkoopOp) : Math.max(a0, stop);
+    var pStop = heeft(p.partnerStopOp) ? p.partnerStopOp : Math.ceil(pAow);
+    return { a0: a0, aow: aow, pAow: pAow, stop: stop, alGestopt: alGestopt, verkoop: verkoop, pStop: pStop,
+      minder: heeft(p.minderOp) ? p.minderOp : null,
+      pensioen: heeft(p.pensioenOp) ? p.pensioenOp : aow,
+      pPensioen: heeft(p.pPensioenOp) ? p.pPensioenOp : pAow };
+  }
+
+  // Waarde van jouw aandelen vóór belasting, zonder lening. null = niet te berekenen.
+  function aandelen(p, s, metKnop) {
+    var f = p.factor ? p.factor[s] : null;
+    if (!p.zaak || !heeft(p.ebitda) || !heeft(f)) return null;
+    var w = Math.max(0, p.ebitda * f - n(p.zaakSchuld)) * (heeft(p.aandeel) ? pct(p.aandeel) : 1);
+    return metKnop ? w * Math.max(0, 1 + knop(p).zaak / 100) : w;
+  }
+
+  function opbrengst(p, s) {
+    if (!p.zaak || p.nietVerkopen) return 0;
+    var w = aandelen(p, s, true);
+    return (w === null ? 0 : w * (1 - pct(p.heffingVerkoop))) + n(p.lening);
+  }
+
+  function vermogenNu(p) {
+    var vrij = n(p.spaarPrive) - n(p.schuldPrive) + n(p.holding) * (1 - pct(p.heffingHolding));
+    var huis = n(p.woning) - n(p.hypotheek);
+    var zaak = {}, na = {};
+    SC.forEach(function (s) {
+      var w = aandelen(p, s, false);
+      zaak[s] = !p.zaak ? 0 : (w === null ? null : w + n(p.lening));
+      na[s] = !p.zaak ? 0 : (w === null ? null : w * (1 - pct(p.heffingVerkoop)) + n(p.lening));
+    });
+    return { vrij: vrij, huis: huis, zaak: zaak, zaakNaBelasting: na };
+  }
+
+  function simuleer(p, s, totLeeftijd) {
+    var m = momenten(p), k = knop(p);
+    var sc = (p.scen && p.scen[s]) || {};
+    var r = n(sc.r) / 100, i = n(sc.i) / 100;
+    var reeel = (1 + r) / (1 + i) - 1;
+    var saldo = vermogenNu(p).vrij;
+    var jaren = [], opOp = null;
+    var verkocht = false;
+    for (var t = 0; m.a0 + t < totLeeftijd; t++) {
+      var a = m.a0 + t, pa = n(p.partnerLeeftijd) + t;
+      var tags = [];
+
+      var basis = n(p.uitgavenPm) * 12;
+      var studie = 0, hulp = 0, thuis = false, studeert = false;
+      (p.kinderen || []).forEach(function (c) {
+        var kl = n(c.leeftijd) + t;
+        var nuThuis = c.thuis && (!heeft(c.uit) || n(c.leeftijd) < c.uit);
+        var nogThuis = nuThuis && (!heeft(c.uit) || kl < c.uit);
+        if (nogThuis) thuis = true;
+        if (nuThuis && !nogThuis) basis -= n(c.kosten) * 12;
+        if (heeft(c.studieVan) && heeft(c.studieTot) && kl >= c.studieVan && kl < c.studieTot) {
+          studeert = true; studie += n(c.studiePm) * 12;
+        }
+        if (n(c.hulp) > 0 && heeft(c.hulpOp) && t === c.hulpOp - n(c.leeftijd)) hulp += c.hulp;
+      });
+      var gestopt = a >= m.stop;
+      if (gestopt) basis += n(p.naStopPm) * 12;
+      basis = Math.max(0, basis) * (1 + k.uit / 100);
+      var hyp = t < n(p.hypJaren) ? n(p.hypPm) * 12 / Math.pow(1 + i, t) : 0;
+      var zorg = t < n(p.zorgJaren) ? n(p.zorgPm) * 12 : 0;
+      var uit = basis + hyp + zorg + studie;
+
+      var werk = 0;
+      if (!gestopt) werk = (m.minder !== null && a >= m.minder ? n(p.inkomenMinder) : n(p.inkomen)) * 12;
+      var aow = n(p.aowPm) * 12 * klem(a + 1 - m.aow);
+      var pensioen = n(p.pensioenPm) * 12 * klem(a + 1 - m.pensioen);
+      var partner = 0;
+      if (p.partner) {
+        if (pa < m.pStop) partner += n(p.partnerInkomen) * 12;
+        partner += n(p.pAowPm) * 12 * klem(pa + 1 - m.pAow);
+        partner += n(p.pPensioenPm) * 12 * klem(pa + 1 - m.pPensioen);
+      }
+      var inn = werk + aow + pensioen + partner + n(p.overigPm) * 12;
+
+      var bij = 0;
+      if (p.zaak && !p.nietVerkopen && !verkocht && a >= m.verkoop) { bij += opbrengst(p, s); verkocht = true; }
+      if (n(p.huisVrij) > 0 && heeft(p.huisOp) && t === Math.max(0, p.huisOp - m.a0)) bij += p.huisVrij;
+
+      var start = saldo + bij;
+      var rendement = start > 0 ? start * reeel : 0;
+      saldo = start + rendement + inn - uit - hulp;
+      if (saldo < 0 && opOp === null) opOp = a;
+
+      if (thuis) tags.push('Kinderen thuis');
+      if (studeert) tags.push('Studerend');
+      if ((p.kinderen || []).length && !thuis) tags.push('Kinderen de deur uit');
+      if (gestopt) tags.push('Gestopt');
+      else if (m.minder !== null && a >= m.minder) tags.push('Minder werken');
+      else tags.push('Werken');
+      if (a + 1 > m.aow) tags.push('AOW');
+
+      jaren.push({ t: t, lft: a, inkomen: inn, uitgaven: uit, eenmalig: bij - hulp, hulp: hulp, vrijgekomen: bij, rendement: rendement, eind: saldo, tags: tags });
+    }
+    return { jaren: jaren, opOp: opOp };
+  }
+
+  function bereken(p) {
+    var m = momenten(p);
+    var horizon = heeft(p.horizon) && p.horizon > m.a0 ? Math.min(p.horizon, 120) : null;
+    var max = Math.max(105, horizon || 0, m.a0 + 1);
+    var sim = {}, genoeg = {};
+    SC.forEach(function (s) {
+      sim[s] = simuleer(p, s, max);
+      genoeg[s] = horizon === null ? null : (sim[s].opOp === null || sim[s].opOp >= horizon);
+    });
+
+    var eindLft = horizon || Math.max(100, m.a0 + 1);
+    var fases = [];
+    sim.g.jaren.forEach(function (j, idx) {
+      if (j.lft >= eindLft) return;
+      var sleutel = j.tags.join('|'), f = fases[fases.length - 1];
+      if (!f || f.sleutel !== sleutel) {
+        f = { sleutel: sleutel, tags: j.tags, van: j.lft, tot: j.lft, jaren: 0, inkomen: 0, uitgaven: 0, hulp: 0, vrijgekomen: 0, eind: {} };
+        fases.push(f);
+      }
+      f.tot = j.lft; f.jaren++;
+      f.inkomen += j.inkomen; f.uitgaven += j.uitgaven; f.hulp += j.hulp; f.vrijgekomen += j.vrijgekomen;
+      SC.forEach(function (s) { f.eind[s] = sim[s].jaren[idx].eind; });
+    });
+    fases.forEach(function (f) { f.inkomenPj = f.inkomen / f.jaren; f.uitgavenPj = f.uitgaven / f.jaren; });
+
+    var nu = vermogenNu(p);
+    var punten = [];
+    var opbr = opbrengst(p, 'g');
+    if (opbr > 0) {
+      var deel = opbr / (Math.max(0, nu.vrij) + opbr + n(p.huisVrij));
+      if (deel >= 0.5) punten.push('Je plan leunt voor ' + Math.round(deel * 100) + '% van het geld dat vrijkomt op de verkoop van je zaak (gemiddelde uitkomst).');
+    }
+    if (p.zaak && !p.nietVerkopen && aandelen(p, 'g', false) === null) punten.push('De waarde van je zaak is niet berekend. Vul EBITDA en de drie factoren in.');
+    var gat = Math.round((m.aow - m.stop) * 100) / 100;
+    if (gat > 0 && !m.alGestopt) punten.push('Tussen stoppen en AOW zit een gat van ' + String(gat).replace('.', ',') + ' jaar.');
+    else if (m.alGestopt && m.aow > m.a0) punten.push('Je bent gestopt en de AOW begint pas over ' + String(Math.round((m.aow - m.a0) * 100) / 100).replace('.', ',') + ' jaar.');
+    if (nu.vrij < 0) punten.push('Je privéschulden zijn groter dan je vrije geld.');
+    else if (nu.vrij < n(p.uitgavenPm) * 12) punten.push('Je vrij beschikbare geld is minder dan één jaar uitgaven.');
+    if (nu.huis > 0 && nu.huis > Math.max(0, nu.vrij) + n(nu.zaak.g)) punten.push('Het grootste deel van je vermogen zit vast in je huis.');
+    if (!n(p.pensioenPm)) punten.push('Je hebt geen pensioen of lijfrente ingevuld. Kijk op mijnpensioenoverzicht.nl.');
+
+    return { momenten: m, nu: nu, sim: sim, horizon: horizon, genoeg: genoeg, fases: fases, punten: punten.slice(0, 3), max: max };
+  }
+
+  return { bereken: bereken, simuleer: simuleer, vermogenNu: vermogenNu, momenten: momenten, opbrengst: opbrengst };
+})();
+</script>
+
+<script id="voorbeeld">var VOORBEELD = null;</script>
+
+<script>
+(function () {
+  var f = document.getElementById('f'), res = document.getElementById('res'), kinderen = document.getElementById('kinderen');
+  var naam = { v: 'Voorzichtig', g: 'Gemiddeld', o: 'Gunstig' };
+  function nl(x) { return String(x).replace('.', ','); }
+  function getal(str) {
+    var s = String(str).replace(/[\s€%]/g, '');
+    if (s === '') return null;
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else s = s.replace(',', '.');
+    return /^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+  }
+  function euro(x) {
+    if (x === null) return 'niet berekend';
+    var a = Math.abs(x), stap = a >= 100000 ? 1000 : 100;
+    var v = Math.round(x / stap) * stap;
+    return (v < 0 ? '-' : '') + '€ ' + Math.abs(v).toLocaleString('nl-NL');
+  }
+  function band(o) {
+    var w = [o.v, o.g, o.o];
+    if (w.some(function (x) { return x === null; })) return 'niet berekend';
+    var lo = Math.min.apply(null, w), hi = Math.max.apply(null, w);
+    return euro(lo) === euro(hi) ? euro(lo) : euro(lo) + ' tot ' + euro(hi);
+  }
+
+  var kindNr = 0;
+  function kindErbij(w) {
+    w = w || { thuis: true };
+    var nr = ++kindNr;
+    var d = document.createElement('div');
+    d.className = 'kind';
+    function veld(k, label, hint) {
+      return '<label class="veld"><span>' + label + '</span><input type="text" inputmode="decimal" data-k="' + k + '" name="kind' + nr + k + '">' + (hint ? '<small>' + hint + '</small>' : '') + '</label>';
+    }
+    d.innerHTML = '<div class="twee">' + veld('leeftijd', 'Leeftijd kind') + '<label class="vink"><input type="checkbox" data-k="thuis"> Woont thuis</label>' +
+      veld('uit', 'Deur uit op leeftijd') + veld('kosten', 'Kost thuis per maand', 'Valt weg als dit kind uit huis is.') +
+      veld('studieVan', 'Studie vanaf leeftijd') + veld('studieTot', 'Studie tot leeftijd') +
+      veld('studiePm', 'Jouw bijdrage studie per maand') + veld('hulp', 'Eenmalige hulp, bedrag') +
+      veld('hulpOp', 'Hulp op leeftijd kind') + '</div><button type="button" class="weg">Kind verwijderen</button>';
+    d.querySelectorAll('[data-k]').forEach(function (el) {
+      var k = el.getAttribute('data-k');
+      if (el.type === 'checkbox') el.checked = !!w[k];
+      else el.value = w[k] === undefined || w[k] === null ? '' : nl(w[k]);
+    });
+    d.querySelector('.weg').onclick = function () { d.remove(); toon(); };
+    kinderen.appendChild(d);
+  }
+
+  function lees() {
+    var ongeldig = 0;
+    function v(el) {
+      var x = getal(el.value);
+      var fout = x !== null && (isNaN(x) || (x < 0 && ['zaakSchuld', 'naStopPm'].indexOf(el.name) < 0));
+      el.classList.toggle('fout', fout);
+      if (fout) ongeldig++;
+      return fout ? null : x;
+    }
+    var p = {};
+    f.querySelectorAll('input[name]').forEach(function (el) {
+      if (el.closest('.kind')) return;
+      p[el.name] = el.type === 'checkbox' ? el.checked : v(el);
+    });
+    p.kinderen = Array.prototype.map.call(kinderen.children, function (d) {
+      var c = {};
+      d.querySelectorAll('[data-k]').forEach(function (el) { c[el.getAttribute('data-k')] = el.type === 'checkbox' ? el.checked : v(el); });
+      return c;
+    }).filter(function (c) { return c.leeftijd !== null; });
+    p.factor = { v: p.fv, g: p.fg, o: p.fo };
+    p.scen = { v: { r: p.rv, i: p.iv }, g: { r: p.rg, i: p.ig }, o: { r: p.ro, i: p.io } };
+    p.knop = { stop: +kStop.value, uit: +kUit.value, zaak: +kZaak.value };
+    p.ongeldig = ongeldig;
+    return p;
+  }
+
+  function grafiek(u) {
+    var eind = u.horizon || Math.max(100, u.momenten.a0 + 1);
+    var reeksen = ['v', 'g', 'o'].map(function (s) { return u.sim[s].jaren.filter(function (j) { return j.lft < eind; }).map(function (j) { return j.eind; }); });
+    var alle = [0].concat(reeksen[0], reeksen[1], reeksen[2]);
+    var lo = Math.min.apply(null, alle), hi = Math.max.apply(null, alle);
+    if (hi === lo) hi = lo + 1;
+    var N = reeksen[1].length, W = 360, H = 200;
+    function x(i) { return 8 + (N > 1 ? i / (N - 1) : 0) * (W - 16); }
+    function y(val) { return 14 + (hi - val) / (hi - lo) * (H - 38); }
+    var stijl = [['#a11d33', '5 4'], ['#0f5f57', ''], ['#5b4b9b', '2 3']];
+    var lijnen = reeksen.map(function (r, n) {
+      return '<polyline fill="none" stroke="' + stijl[n][0] + '" stroke-width="2.5" stroke-dasharray="' + stijl[n][1] + '" points="' + r.map(function (val, i) { return x(i).toFixed(1) + ',' + y(val).toFixed(1); }).join(' ') + '"/>';
+    }).join('');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Verloop van je vrije geld per leeftijd">' +
+      '<line x1="8" x2="352" y1="' + y(0) + '" y2="' + y(0) + '" stroke="#9aa3b2" stroke-width="1"/>' + lijnen +
+      '<text x="8" y="10" font-size="11" fill="#556176">' + euro(hi) + '</text>' +
+      '<text x="8" y="' + (H - 4) + '" font-size="11" fill="#556176">' + u.momenten.a0 + ' jaar</text>' +
+      '<text x="352" y="' + (H - 4) + '" font-size="11" fill="#556176" text-anchor="end">' + (u.momenten.a0 + N - 1) + ' jaar</text></svg>' +
+      '<p class="klein"><span style="color:#a11d33">- - voorzichtig</span>, <span style="color:#0f5f57">doorgetrokken: gemiddeld</span>, <span style="color:#5b4b9b">stippel: gunstig</span></p>';
+  }
+
+  function toon() {
+    var partnerAan = f.elements.partner.checked, zaakAan = f.elements.zaak.checked;
+    f.querySelectorAll('[data-partner]').forEach(function (e) { e.hidden = !partnerAan; });
+    f.querySelectorAll('[data-zaak]').forEach(function (e) { e.hidden = !zaakAan; });
+    var p = lees();
+    var k = p.knop;
+    document.getElementById('kStopTxt').textContent = k.stop === 0 ? 'zoals ingevuld' : Math.abs(k.stop) + ' jaar ' + (k.stop < 0 ? 'eerder' : 'later');
+    document.getElementById('kUitTxt').textContent = k.uit === 0 ? 'zoals ingevuld' : Math.abs(k.uit) + '% ' + (k.uit < 0 ? 'minder' : 'meer');
+    document.getElementById('kZaakTxt').textContent = k.zaak === 0 ? 'zoals berekend' : Math.abs(k.zaak) + '% ' + (k.zaak < 0 ? 'lager' : 'hoger');
+
+    if (p.leeftijd === null || p.leeftijd < 18 || p.leeftijd > 100 || p.uitgavenPm === null) {
+      res.innerHTML = '<div class="card"><h2>Nog even invullen</h2><p>Vul minimaal je leeftijd (18 tot 100, stap 1) en je uitgaven per maand (stap 2) in. Dan verschijnt hier je uitkomst.</p></div>';
+      return;
+    }
+    var u = Kern.bereken(p), nu = u.nu, m = u.momenten, h = '';
+
+    var mist = [];
+    if (p.ongeldig) mist.push(p.ongeldig + ' veld(en) met een rood kader zijn niet gelezen.');
+    if (p.rv === null || p.rg === null || p.ro === null) mist.push('Rendement niet overal ingevuld: daar is met 0% gerekend.');
+    if (p.inkomen === null && !m.alGestopt) mist.push('Je inkomen nu is niet ingevuld: er is niets uit werk meegerekend.');
+    if (p.aowPm === null || (p.partner && p.pAowPm === null)) mist.push('AOW-bedrag niet ingevuld: er is geen AOW meegerekend.');
+    if (p.holding && p.heffingHolding === null) mist.push('Geen belasting ingevuld voor geld uit je holding.');
+    if (p.zaak && !p.nietVerkopen && p.heffingVerkoop === null) mist.push('Geen belasting ingevuld over de verkoop.');
+    if (p.partner && p.partnerLeeftijd === null) mist.push('Leeftijd van je partner ontbreekt: de bedragen van je partner kloppen dan niet.');
+    if (p.kinderen.some(function (c) { return c.thuis && c.uit === null; })) mist.push('Bij een thuiswonend kind ontbreekt wanneer het uit huis gaat: het blijft nu altijd thuis.');
+    if (m.aow + (2027 - m.a0) > 2032.99) mist.push('Jouw AOW-leeftijd ligt na 2032 en staat nog niet vast.');
+    if (mist.length) h += '<div class="meld"><b>Let op</b><ul><li>' + mist.join('</li><li>') + '</li></ul></div>';
+
+    // Genoeg?
+    h += '<div class="card"><h2>Is het genoeg?</h2>';
+    var kop;
+    if (u.horizon === null) kop = 'Vul bij stap 5 in tot welke leeftijd je wilt rekenen. Hieronder zie je hoe ver je geld reikt.';
+    else if (u.genoeg.v && u.genoeg.g && u.genoeg.o) kop = 'Ja. Op jouw invoer reikt je geld tot ' + u.horizon + ' jaar, ook in de voorzichtige uitkomst.';
+    else if (u.genoeg.g) kop = 'Krap. Gemiddeld reikt je geld tot ' + u.horizon + ' jaar, voorzichtig niet.';
+    else if (u.genoeg.o) kop = 'Twijfelachtig. Alleen in de gunstige uitkomst haal je ' + u.horizon + ' jaar.';
+    else kop = 'Nee. Op jouw invoer haal je ' + u.horizon + ' jaar in geen van de drie uitkomsten.';
+    h += '<p class="uitslag" id="kop">' + kop + '</p><div class="sc">';
+    ['v', 'g', 'o'].forEach(function (s) {
+      var op = u.sim[s].opOp;
+      h += '<div><span>' + naam[s] + '</span><b class="' + (op !== null && u.horizon && op < u.horizon ? 'neg' : '') + '">' + (op === null ? u.max + '+' : op + ' jaar') + '</b><span>' + (op === null ? 'nog niet op' : 'vrij geld op') + '</span></div>';
+    });
+    h += '</div>';
+    var herstel = ['v', 'g', 'o'].some(function (s) { var j = u.sim[s].jaren; return u.sim[s].opOp !== null && u.horizon && j.some(function (x) { return x.lft > u.sim[s].opOp && x.lft < u.horizon && x.eind >= 0; }); });
+    if (herstel) h += '<p class="meld">Het tekort is tijdelijk in minstens één uitkomst: later komt er weer geld vrij. Je moet die periode wel kunnen overbruggen.</p>';
+    h += grafiek(u) + '</div>';
+
+    // Vermogen nu
+    h += '<div class="card"><h2>Je vermogen nu</h2>';
+    h += '<div class="blok" style="border-color:var(--vrij)">Vrij beschikbaar<b class="bedrag" id="bVrij">' + euro(nu.vrij) + '</b><span class="klein">Privé geld en geld in je holding na de ingevulde belasting, min privéschulden.</span></div>';
+    h += '<div class="blok" style="border-color:var(--huis)">Vast in je huis<b class="bedrag" id="bHuis">' + euro(nu.huis) + '</b><span class="klein">Woningwaarde min hypotheek.</span></div>';
+    h += '<div class="blok" style="border-color:var(--zaak)">Vast in je zaak<b class="bedrag" id="bZaak">' + (p.zaak ? band(nu.zaak) : 'geen zaak') + '</b><span class="klein">' + (p.zaak ? 'Vóór belasting over de verkoop. Na de ingevulde belasting: ' + band(nu.zaakNaBelasting) + '. Dit is nog geen geld.' : '') + '</span></div>';
+    var delen = [Math.max(0, nu.vrij), Math.max(0, nu.huis), Math.max(0, nu.zaak.g || 0)], tot = delen[0] + delen[1] + delen[2];
+    if (tot > 0) h += '<div class="balk">' + ['--vrij', '--huis', '--zaak'].map(function (c, i) { return '<div style="width:' + (delen[i] / tot * 100) + '%;background:var(' + c + ')"></div>'; }).join('') + '</div>';
+    var totaal = {};
+    ['v', 'g', 'o'].forEach(function (s) { totaal[s] = nu.zaak[s] === null ? null : nu.vrij + nu.huis + nu.zaak[s]; });
+    h += '<p>Samen: <b>' + band(totaal) + '</b></p>';
+    h += '</div>';
+
+    if (u.punten.length) h += '<div class="card"><h2>Aandachtspunten</h2><ul><li>' + u.punten.join('</li><li>') + '</li></ul></div>';
+
+    // Tijdlijn
+    h += '<div class="card"><h2>Je tijdlijn per levensfase</h2><p class="klein">Bedragen per jaar, gemiddelde uitkomst. Het vrije geld aan het eind van de fase zie je als bandbreedte.</p>';
+    u.fases.forEach(function (x) {
+      var over = x.inkomenPj - x.uitgavenPj;
+      h += '<div class="fase"><h3>' + (x.van === x.tot ? 'Op ' + x.van + ' jaar' : 'Van ' + x.van + ' tot en met ' + x.tot + ' jaar') + '</h3><div>' + x.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div><dl>' +
+        '<dt>Komt binnen</dt><dd>' + euro(x.inkomenPj) + '</dd><dt>Gaat eruit</dt><dd>' + euro(x.uitgavenPj) + '</dd>' +
+        '<dt>Houd je over per jaar</dt><dd class="' + (over < 0 ? 'neg' : '') + '">' + euro(over) + '</dd>' +
+        (x.vrijgekomen ? '<dt>Eenmalig erbij</dt><dd>' + euro(x.vrijgekomen) + '</dd>' : '') +
+        (x.hulp ? '<dt>Eenmalige hulp kinderen</dt><dd>' + euro(-x.hulp) + '</dd>' : '') +
+        '<dt>Vrij geld aan het eind</dt><dd class="' + (x.eind.v < 0 ? 'neg' : '') + '">' + band(x.eind) + '</dd></dl></div>';
+    });
+    h += '</div>';
+    res.innerHTML = h;
+  }
+
+  var kStop = document.getElementById('kStop'), kUit = document.getElementById('kUit'), kZaak = document.getElementById('kZaak');
+
+  function vulStandaard() {
+    f.querySelectorAll('[data-std]').forEach(function (e) { e.value = e.getAttribute('data-std'); });
+    f.elements.aandeel.value = '100';
+    f.elements.partner.checked = false;
+    f.elements.zaak.checked = true;
+  }
+  function schuivenNul() { kStop.value = 0; kUit.value = 0; kZaak.value = 0; }
+  function wis() {
+    f.reset(); kinderen.innerHTML = ''; schuivenNul(); vulStandaard();
+    document.getElementById('vbmelding').hidden = true;
+    toon();
+  }
+
+  document.getElementById('kindErbij').onclick = function () { kindErbij(); toon(); };
+  document.getElementById('wis').onclick = wis;
+  document.getElementById('kNul').onclick = function () { schuivenNul(); toon(); };
+  f.addEventListener('input', toon);
+  f.addEventListener('change', toon);
+  [kStop, kUit, kZaak].forEach(function (e) { e.addEventListener('input', toon); });
+
+  f.reset(); schuivenNul(); vulStandaard();
+  if (VOORBEELD) {
+    document.getElementById('vbmelding').hidden = false;
+    Object.keys(VOORBEELD).forEach(function (k) {
+      if (k === 'kinderen') return;
+      var el = f.elements[k];
+      if (el.type === 'checkbox') el.checked = VOORBEELD[k]; else el.value = nl(VOORBEELD[k]);
+    });
+    VOORBEELD.kinderen.forEach(kindErbij);
+  }
+  toon();
+})();
+</script>
+</body>
+</html>
