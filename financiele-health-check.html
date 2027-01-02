@@ -465,7 +465,7 @@ var Kern = (function () {
         // Wat nog in de holding zit, telt niet in box 3.
         var aantal = Math.max(1, Math.min(40, Math.round(n(p.uitkeerJaren)) || 1));
         var inHolding = Math.max(0, n(p.holding) - holdingBelasting(p)) * Math.max(0, aantal - t) / aantal;
-        if (p.rechtsvorm === 'holding' && vt !== null) inHolding += Math.max(0, vNetto) * Math.max(0, aantal - (t - vt)) / aantal;
+        if (p.rechtsvorm === 'holding' && vt !== null && vt < t) inHolding += Math.max(0, vNetto) * Math.max(0, aantal - (t - vt)) / aantal;
         var bezit = t === 0 ? Math.max(0, n(p.spaarPrive)) : Math.max(0, saldo + n(p.schuldPrive) - inHolding);
         var deel = heeft(p.beleggingPct) ? pct(p.beleggingPct) : 1;
         b3 = box3(bezit * (1 - deel), bezit * deel, p.schuldPrive, partners(p));
