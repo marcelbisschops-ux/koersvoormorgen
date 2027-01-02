@@ -1107,11 +1107,13 @@ function rankScenarios(s){
   };
   // Context keywords
   const contextBonus={};
-  if(/kop[ei]n|acquisiti|overnemen|overnemer/.test(context)){contextBonus['acquisitie']=25;contextBonus['regionaliseren']=10;}
-  if(/verk[oa][op]|exit|uittreden/.test(context)){contextBonus['verkoop-voorbereiden']=20;contextBonus['pe-ready-maken']=10;}
+  // Hele woorden aan de voorkant (2 jan 2027): "verkopen" is geen koopwens, "overnemer" is wie de verkoper zoekt en
+  // "pe" telt alleen als los woord (niet in "personeel").
+  if(/\b(?:bij|aan|op)?kop[ei]n|acquisiti|overnemen/.test(context)){contextBonus['acquisitie']=25;contextBonus['regionaliseren']=10;}
+  if(/verk[oa][op]|exit|uittreden|overnemer/.test(context)){contextBonus['verkoop-voorbereiden']=20;contextBonus['pe-ready-maken']=10;}
   if(/fusie|samen[wv]erk/.test(context)){contextBonus['fusiepartner-zoeken']=20;}
   if(/opvolg|pensioen|overdracht/.test(context)){contextBonus['opvolging-voorbereiden']=20;}
-  if(/pe|private equity|investeer/.test(context)){contextBonus['pe-ready-maken']=20;}
+  if(/\bpe\b|private equity|investeer|investeerder/.test(context)){contextBonus['pe-ready-maken']=20;}
   const bonusMap={...(ambitieBonus[ambitie]||{}),...contextBonus};
   // PE al aanwezig? Dan PE-ready maken minder relevant
   const peAanwezig=(ST.answers&&ST.answers['f5']||0)>=4;
