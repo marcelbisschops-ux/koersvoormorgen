@@ -1,10 +1,10 @@
-// Rekenkern van proef/health-check.html, met met de hand nagerekende voorbeelden (verzonnen cijfers).
+// Rekenkern van financiele-health-check.html (bron: _src/, bouwen met build.py), met de hand nagerekende voorbeelden (verzonnen cijfers).
 // Draaien: node tests/w12-healthcheck.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
-const html = fs.readFileSync(new URL('../proef/health-check.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(new URL('../financiele-health-check.html', import.meta.url), 'utf8');
 const ctx = {};
 vm.runInNewContext(html.match(/<script id="rekenkern">([\s\S]*?)<\/script>/)[1], ctx);
 const K = ctx.Kern;
@@ -121,16 +121,31 @@ test('al gestopt: schuif verandert het verleden niet, verkoop is nu', () => {
   assert.equal(K.momenten(p).verkoop, 60);
 });
 
-test('geen externe verzoeken of opslag in de pagina', () => {
-  assert.doesNotMatch(html, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|document\.cookie|<link |@import|url\(|\ssrc=/);
+test('geen externe verzoeken, opslag of bezoektelling in de pagina', () => {
+  const inhoud = html.slice(html.indexOf('<main>'), html.indexOf('</main>'));
+  assert.doesNotMatch(inhoud, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|document\.cookie|<link |@import|url\(|\ssrc=/);
   // Alleen klikbare bronlinks naar officiele sites, geen andere adressen.
-  const adressen = html.match(/https?:\/\/[^"'\s<)]+/g) || [];
+  const adressen = inhoud.match(/https?:\/\/[^"'\s<)]+/g) || [];
   assert.ok(adressen.length > 5);
   for (const u of adressen) {
     assert.match(u, /^https:\/\/(www\.belastingdienst\.nl|www\.rijksoverheid\.nl|ondernemersplein\.overheid\.nl)\//);
-    assert.ok(html.includes('<a href="' + u + '" target="_blank" rel="noopener noreferrer">'), u);
+    assert.ok(inhoud.includes('<a href="' + u + '" target="_blank" rel="noopener noreferrer">'), u);
   }
+  // Buiten de inhoud: alleen eigen scripts en stijlen van de site; de bezoektelling staat op deze pagina uit.
+  for (const m of html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)) assert.match(m[1], /^\.\/assets\/kvm(-omgeving)?\.js$/);
+  assert.match(inhoud, /data-kvm-telemetrie="uit"/);
+  const kvm = fs.readFileSync(new URL('../assets/kvm.js', import.meta.url), 'utf8');
+  assert.ok(kvm.indexOf('data-kvm-telemetrie="uit"') > 0 && kvm.indexOf('data-kvm-telemetrie="uit"') < kvm.indexOf('sendBeacon'));
   assert.ok(!html.includes('\u2014') && !html.includes('\u2013'), 'gedachtestreepje gevonden');
+});
+
+test('openbare pagina: indexeerbaar, sitemap, proefmelding; bron en gebouwde pagina gelijk', () => {
+  assert.doesNotMatch(html, /noindex/);
+  assert.match(html, /<meta name="description" content="[^"]{50,}">/);
+  assert.match(html, /Proefversie\. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist/);
+  assert.ok(fs.readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8').includes('https://koersvoormorgen.nl/financiele-health-check<'));
+  const bron = fs.readFileSync(new URL('../_src/financiele-health-check.html', import.meta.url), 'utf8');
+  assert.ok(html.includes(bron), 'gebouwde pagina loopt achter op _src');
 });
 
 test('geen marktcijfers of bronverwijzing van derden; factorvelden beginnen leeg', () => {
@@ -203,6 +218,38 @@ test('gerekende belasting per uitkomst telt op', () => {
     bij(b.box3Totaal, u.sim[s].jaren.filter((j) => j.lft < 70).reduce((t, j) => t + j.box3, 0));
   }
   assert.ok(u.belasting.v.verkoop < u.belasting.g.verkoop && u.belasting.g.verkoop < u.belasting.o.verkoop);
+});
+
+// Bevindingen onafhankelijke controle.
+test('box 2 per kalenderjaar: holdinguitkering en verkoop delen de lage schijf', () => {
+  const p = { ...verkoop, holding: 120000, uitkeerJaren: 2, stopOp: 61, rechtsvorm: 'prive', ebitda: 12000 }; // winst 60.000 in 2028
+  bij(K.verkoopDetail(p, 'g').belasting, 16913.635);          // box2(120.000) 31.013,635 min box2(60.000) 14.100
+  // Holding, 3 jaar uitkeren, verkoop in 2028: 2028 en 2029 delen de schijf met 40.000 uit de holding, 2030 niet.
+  const h = { ...p, rechtsvorm: 'holding', uitkeerJaren: 3, ebitda: 36000 };   // waarde 180.000, 60.000 per jaar
+  // box2(100.000)=25.213,635; box2(40.000)=9.400; tweemaal 15.813,635, plus box2(60.000)=14.100
+  bij(K.verkoopDetail(h, 'g').belasting, 45727.27);
+  const u = K.bereken({ ...h, horizon: 70 });
+  bij(u.belasting.g.totaal, u.belasting.g.holding + u.belasting.g.verkoop + u.belasting.g.box3Totaal);
+  bij(u.belasting.g.holding + u.belasting.g.verkoop, 3 * 9400 + 45727.27);
+});
+
+test('zaak zonder EBITDA of factoren: geen oordeel', () => {
+  const p = basis({ zaak: true, uitgavenPm: 1000, spaarPrive: 1000000, horizon: 80, factor: { v: 4, g: 5, o: 6 }, ebitda: null });
+  for (const q of [p, { ...p, ebitda: 100000, factor: { v: null, g: 5, o: 6 } }]) {
+    const u = K.bereken(q);
+    assert.equal(u.zaakOnbekend, true);
+    assert.deepEqual([u.genoeg.v, u.genoeg.g, u.genoeg.o], [null, null, null]);
+  }
+  assert.equal(K.bereken({ ...p, nietVerkopen: true }).genoeg.g, true);
+  assert.equal(K.bereken({ ...p, zaak: false }).zaakOnbekend, false);
+});
+
+test('halve leeftijden: bedrag valt in het eerste jaar waarin de leeftijd bereikt is', () => {
+  const j = K.simuleer(basis({ huisVrij: 100000, huisOp: 65.5, stopOp: 50 }), 'g', 70).jaren;
+  bij(j[5].vrijgekomen, 0); bij(j[6].vrijgekomen, 100000);    // 66 jaar
+  assert.equal(j.filter((x) => x.vrijgekomen > 0).length, 1);
+  const k = K.simuleer(basis({ stopOp: 50, kinderen: [{ leeftijd: 17, hulp: 5000, hulpOp: 19.5 }] }), 'g', 66).jaren;
+  assert.deepEqual(Array.from(k, (x) => x.hulp), [0, 0, 0, 5000, 0, 0]);
 });
 
 console.log(ok + ' tests geslaagd');

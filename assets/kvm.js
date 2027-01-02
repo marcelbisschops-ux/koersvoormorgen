@@ -5,6 +5,8 @@
   /* bezoek-telemetrie: één beacon per paginaweergave naar de eigen worker (first-party,
      cookieloos, geen derde partij). Geen retry, geen invloed op de paginalading. */
   try {
+    /* Rekenpagina's die beloven niets te versturen (financiële health check) sturen ook geen bezoektelling. */
+    if (document.querySelector('[data-kvm-telemetrie="uit"]')) throw 0;
     /* N-224: backend uit de ene omgevingsconfiguratie (assets/kvm-omgeving.js); zonder die configuratie geen beacon. */
     if (!window.KVM_OMGEVING) throw 0;
     var pvUrl = window.KVM_OMGEVING.worker + "/pageview";

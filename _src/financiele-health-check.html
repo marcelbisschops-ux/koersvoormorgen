@@ -1,80 +1,89 @@
-<!DOCTYPE html>
-<html lang="nl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="robots" content="noindex,nofollow">
-<title>Financiële health check voor ondernemers (proef)</title>
 <style>
-:root{--ink:#14233b;--muted:#556176;--line:#d9dee7;--bg:#f4f5f7;--card:#fff;--accent:#0f5f57;--vrij:#0f766e;--huis:#b7791f;--zaak:#5b4b9b;--warn-bg:#fff4d6;--warn:#6b4700;--bad:#a11d33}
-*{box-sizing:border-box}
-[hidden]{display:none!important}
-body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
-.proef{background:var(--warn-bg);color:var(--warn);text-align:center;font-weight:700;padding:.55rem 1rem;border-bottom:1px solid #e6cf8a}
-header,main,footer{max-width:1200px;margin:0 auto;padding:1rem}
-h1{font-size:1.6rem;line-height:1.2;margin:.4rem 0}
-h2{font-size:1.2rem;margin:0 0 .6rem}
-h3{font-size:1rem;margin:1rem 0 .4rem}
-p{margin:.3rem 0 .6rem}
-.klein{font-size:.85rem;color:var(--muted)}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
-@media(min-width:960px){.grid{grid-template-columns:440px minmax(0,1fr);align-items:start}}
-.card,details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem;min-width:0}
-details>summary{cursor:pointer;font-weight:700;font-size:1.05rem}
-.veld{display:block;margin:.6rem 0}
-.veld>span{display:block;font-size:.9rem;margin-bottom:.2rem}
-.veld small{display:block;font-size:.78rem;color:var(--muted);margin-top:.15rem}
-input[type=text],select{width:100%;font:inherit;padding:.5rem .6rem;border:1px solid #b8c0cd;border-radius:7px;background:#fff;color:var(--ink)}
-input.fout{border-color:var(--bad);background:#fdeef0}
-.twee{display:grid;grid-template-columns:1fr 1fr;gap:0 .7rem;align-items:end}
-.drie{display:grid;grid-template-columns:repeat(3,1fr);gap:0 .5rem;align-items:end}
-.vink{display:flex;gap:.5rem;align-items:center;margin:.6rem 0}
-.vink input{width:1.15rem;height:1.15rem}
-button{font:inherit;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:7px;padding:.5rem .9rem;cursor:pointer}
-.kind{border:1px dashed var(--line);border-radius:8px;padding:.7rem;margin:.6rem 0}
-.tag{display:inline-block;font-size:.72rem;border-radius:4px;padding:.05rem .4rem;background:#eef0f4;color:var(--muted);margin-left:.3rem}
-.tag.nc{background:var(--warn-bg);color:var(--warn)}
-.tag.bron{background:#e3f2ef;color:var(--accent)}
-.blok{border-left:6px solid;padding:.4rem .8rem;margin:.5rem 0;background:#fafbfc}
-.blok b.bedrag{display:block;font-size:1.35rem;overflow-wrap:anywhere}
-.balk{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e9ecf1;margin:.5rem 0}
-.uitslag{font-size:1.25rem;font-weight:700;line-height:1.35}
-.sc{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin:.6rem 0}
-.sc div{border:1px solid var(--line);border-radius:8px;padding:.45rem;text-align:center;min-width:0}
-.sc b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
-.sc span{font-size:.78rem;color:var(--muted)}
-input[type=range]{width:100%;height:2rem;accent-color:var(--accent)}
-.fase{border:1px solid var(--line);border-radius:8px;padding:.7rem;margin:.5rem 0}
-.fase h3{margin:0 0 .3rem}
-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.1rem .8rem;margin:.3rem 0;font-size:.92rem}
-dd{margin:0;text-align:right;overflow-wrap:anywhere}
-.neg{color:var(--bad);font-weight:700}
-.meld{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:.6rem .8rem;margin:.5rem 0;font-size:.9rem}
-ul{padding-left:1.2rem;margin:.3rem 0}
-svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
-.naar{display:inline-block;margin:.2rem 0;color:var(--accent)}
-a{color:var(--accent);overflow-wrap:anywhere}
-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem;margin:.4rem 0}
-th,td{border-bottom:1px solid var(--line);padding:.3rem .2rem;text-align:right;vertical-align:top;overflow-wrap:anywhere}
-th:first-child,td:first-child{text-align:left;width:28%}
-@media(max-width:420px){.card{padding:1rem .6rem}table{font-size:.76rem}th,td{padding:.3rem .05rem}}
-td+td{white-space:nowrap}
-@media(min-width:960px){.naar{display:none}}
+#hc{--line:var(--hair);--card:#fff;--accent:var(--s-petrol);--vrij:#0f766e;--huis:#b7791f;--zaak:#5b4b9b;--warn-bg:#fff4d6;--warn:#6b4700;--bad:#a11d33}
+#hc *{box-sizing:border-box}
+#hc [hidden]{display:none!important}
+#hc .proef{background:var(--warn-bg);color:var(--warn);text-align:center;font-weight:700;padding:.55rem 1rem;border-bottom:1px solid #e6cf8a}
+#hc h1{font-size:1.6rem;line-height:1.2;margin:.4rem 0}
+#hc h2{font-size:1.2rem;margin:0 0 .6rem}
+#hc h3{font-size:1rem;margin:1rem 0 .4rem}
+#hc p{margin:.3rem 0 .6rem}
+#hc .klein{font-size:.85rem;color:var(--muted)}
+#hc .grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+@media(min-width:960px){
+#hc .grid{grid-template-columns:440px minmax(0,1fr);align-items:start}
+}
+#hc .card,#hc details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem;margin-bottom:1rem;min-width:0}
+#hc details>summary{cursor:pointer;font-weight:700;font-size:1.05rem}
+#hc .veld{display:block;margin:.6rem 0}
+#hc .veld>span{display:block;font-size:.9rem;margin-bottom:.2rem}
+#hc .veld small{display:block;font-size:.78rem;color:var(--muted);margin-top:.15rem}
+#hc input[type=text],#hc select{width:100%;font:inherit;padding:.5rem .6rem;border:1px solid #b8c0cd;border-radius:7px;background:#fff;color:var(--ink)}
+#hc input.fout{border-color:var(--bad);background:#fdeef0}
+#hc .twee{display:grid;grid-template-columns:1fr 1fr;gap:0 .7rem;align-items:end}
+#hc .drie{display:grid;grid-template-columns:repeat(3,1fr);gap:0 .5rem;align-items:end}
+#hc .vink{display:flex;gap:.5rem;align-items:center;margin:.6rem 0}
+#hc .vink input{width:1.15rem;height:1.15rem}
+#hc button{font:inherit;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:7px;padding:.5rem .9rem;cursor:pointer}
+#hc .kind{border:1px dashed var(--line);border-radius:8px;padding:.7rem;margin:.6rem 0}
+#hc .tag{display:inline-block;font-size:.72rem;border-radius:4px;padding:.05rem .4rem;background:#eef0f4;color:var(--muted);margin-left:.3rem}
+#hc .tag.nc{background:var(--warn-bg);color:var(--warn)}
+#hc .tag.bron{background:#e3f2ef;color:var(--accent)}
+#hc .blok{border-left:6px solid;padding:.4rem .8rem;margin:.5rem 0;background:#fafbfc}
+#hc .blok b.bedrag{display:block;font-size:1.35rem;overflow-wrap:anywhere}
+#hc .balk{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#e9ecf1;margin:.5rem 0}
+#hc .uitslag{font-size:1.25rem;font-weight:700;line-height:1.35}
+#hc .sc{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin:.6rem 0}
+#hc .sc div{border:1px solid var(--line);border-radius:8px;padding:.45rem;text-align:center;min-width:0}
+#hc .sc b{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+#hc .sc span{font-size:.78rem;color:var(--muted)}
+#hc input[type=range]{width:100%;height:2rem;accent-color:var(--accent)}
+#hc .fase{border:1px solid var(--line);border-radius:8px;padding:.7rem;margin:.5rem 0}
+#hc .fase h3{margin:0 0 .3rem}
+#hc dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.1rem .8rem;margin:.3rem 0;font-size:.92rem}
+#hc dd{margin:0;text-align:right;overflow-wrap:anywhere}
+#hc .neg{color:var(--bad);font-weight:700}
+#hc .meld{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:.6rem .8rem;margin:.5rem 0;font-size:.9rem}
+#hc ul{padding-left:1.2rem;margin:.3rem 0}
+#hc svg{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
+#hc .naar{display:inline-block;margin:.2rem 0;color:var(--accent)}
+#hc a{color:var(--accent);overflow-wrap:anywhere}
+#hc table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem;margin:.4rem 0}
+#hc th,#hc td{border-bottom:1px solid var(--line);padding:.3rem .2rem;text-align:right;vertical-align:top;overflow-wrap:anywhere}
+#hc th:first-child,#hc td:first-child{text-align:left;width:28%}
+@media(max-width:420px){
+#hc .card{padding:1rem .6rem}
+#hc table{font-size:.76rem}
+#hc th,#hc td{padding:.3rem .05rem}
+}
+#hc td+td{white-space:nowrap}
+@media(min-width:960px){
+#hc .naar{display:none}
+}
+#hc{font-size:1rem;line-height:1.5}
+#hc h1{font-size:var(--fs-xl);margin:.4rem 0 .6rem}
+#hc h2{font-size:var(--fs-lg)}
+#hc h3{font-size:1.1rem}
+#hc .proef{border:1px solid #e6cf8a;border-radius:10px;margin-bottom:1.25rem}
+#hc .knoprij{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin:.6rem 0 1.25rem}
+#hc #uitkomst,#hc form{min-width:0;scroll-margin-top:5rem}
+#hc .card{transition:none}
+#hc .card:hover{transform:none}
 </style>
-</head>
-<body>
-<div class="proef">Proef: rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist</div>
-<header>
+<section class="section section--tight s-light">
+<div class="wrap" id="hc" data-kvm-telemetrie="uit">
+<div class="proef">Proefversie. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist</div>
+<div>
 <h1>Financiële health check voor ondernemers</h1>
 <p>Wat heb je nu, wat komt er per levensfase binnen en eruit, en is dat genoeg?</p>
-<p class="klein">Alles wordt in jouw eigen browser uitgerekend. Er wordt niets opgeslagen, niets verstuurd en er zijn geen cookies. Sluit je de pagina, dan is je invoer weg. Dit is geen advies over beleggen, verzekeren, belasting, hypotheek of pensioenproducten. Alle bedragen zijn in euro's van nu.</p>
+<p class="klein">Alles blijft in je eigen browser: wat je invult wordt daar uitgerekend, niet opgeslagen en niet verstuurd. Er zijn geen cookies. Sluit je de pagina, dan is je invoer weg. Dit is geen advies over beleggen, verzekeren, belasting, hypotheek of pensioenproducten. Alle bedragen zijn in euro's van nu.</p>
 <p id="vbmelding" class="meld" hidden>Dit is een verzonnen voorbeeldgezin met verzonnen bedragen, factoren en rendementen. Met "Wis alles" begin je leeg.</p>
+<div class="knoprij">
+<button type="button" id="vb">Toon een verzonnen voorbeeld</button>
 <button type="button" id="wis">Wis alles</button>
 <a class="naar" href="#uitkomst">Naar de uitkomst</a>
-</header>
-<main class="grid">
+</div>
+</div>
+<div class="grid">
 <form id="f" autocomplete="off" onsubmit="return false">
 
 <details open><summary>1. Jij en je gezin</summary>
@@ -234,8 +243,10 @@ td+td{white-space:nowrap}
 </div>
 <div id="res"></div>
 </section>
-</main>
-<footer class="klein">Proefversie van 2 januari 2027. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</footer>
+</div>
+<p class="klein">Proefversie van 2 januari 2027. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</p>
+</div>
+</section>
 
 <script id="rekenkern">
 var Kern = (function () {
@@ -281,15 +292,19 @@ var Kern = (function () {
     var rv = vorm || p.rechtsvorm;
     if (!p.box2 || !rv) return { bedrag: 0, methode: 'geen' };
     if (rv === 'ez') return { bedrag: 0, methode: 'niet' };
-    // Geld dat je nu uit een holding haalt is in hetzelfde jaar ook box 2-inkomen en vult de lage schijf al.
-    var al = (jaar === JAAR && !heeft(p.heffingHolding)) ? Math.max(0, n(p.holding)) : 0;
-    var mp = partners(p), j = p.uitkeerJaren;
-    if (rv === 'prive') {
-      var alDitJaar = al / Math.max(1, Math.min(40, Math.round(n(j)) || 1));
-      return { bedrag: box2(alDitJaar + Math.max(0, w - n(p.verkrijgingsprijs)), jaar, mp) - box2(alDitJaar, jaar, mp), methode: 'prive' };
+    // Box 2 telt per kalenderjaar: wat je dat jaar uit je holding haalt (vanaf nu, gespreid) en het deel van de
+    // verkoop dat in dat jaar valt delen de lage schijf. Verkoopbelasting = belasting(samen) min belasting(holding).
+    var h = heeft(p.heffingHolding) ? 0 : Math.max(0, n(p.holding));
+    var mp = partners(p), j = Math.max(1, Math.min(40, Math.round(n(p.uitkeerJaren)) || 1));
+    var winst = rv === 'prive' ? Math.max(0, w - n(p.verkrijgingsprijs)) : Math.max(0, w);
+    var delen = rv === 'prive' ? 1 : j; // privé: de winst valt in het verkoopjaar; holding: uitkeren vanaf het verkoopjaar
+    var bedrag = 0;
+    for (var k = 0; k < delen; k++) {
+      var y = jaar + k;
+      var uitHolding = y - JAAR < j ? h / j : 0;
+      bedrag += box2(uitHolding + winst / delen, y, mp) - box2(uitHolding, y, mp);
     }
-    // Holding: verkoop zelf vrij (deelnemingsvrijstelling), box 2 bij uitkeren.
-    return { bedrag: box2Gespreid(al + w, jaar, mp, j) - box2Gespreid(al, jaar, mp, j), methode: 'holding' };
+    return { bedrag: bedrag, methode: rv === 'prive' ? 'prive' : 'holding' };
   }
 
   function verkoopJaar(p) { var m = momenten(p); return JAAR + Math.max(0, Math.ceil(m.verkoop - m.a0)); }
@@ -365,7 +380,7 @@ var Kern = (function () {
         if (heeft(c.studieVan) && heeft(c.studieTot) && kl >= c.studieVan && kl < c.studieTot) {
           studeert = true; studie += n(c.studiePm) * 12;
         }
-        if (n(c.hulp) > 0 && heeft(c.hulpOp) && t === c.hulpOp - n(c.leeftijd)) hulp += c.hulp;
+        if (n(c.hulp) > 0 && heeft(c.hulpOp) && t === Math.ceil(c.hulpOp - n(c.leeftijd))) hulp += c.hulp;
       });
       var gestopt = a >= m.stop;
       if (gestopt) basis += n(p.naStopPm) * 12;
@@ -389,7 +404,7 @@ var Kern = (function () {
       var bij = 0;
       var vb = 0;
       if (p.zaak && !p.nietVerkopen && !verkocht && a >= m.verkoop) { var vd = verkoopDetail(p, s, JAAR + t); bij += vd.netto; vb = vd.belasting; verkocht = true; }
-      if (n(p.huisVrij) > 0 && heeft(p.huisOp) && t === Math.max(0, p.huisOp - m.a0)) bij += p.huisVrij;
+      if (n(p.huisVrij) > 0 && heeft(p.huisOp) && t === Math.max(0, Math.ceil(p.huisOp - m.a0))) bij += p.huisVrij;
 
       // Box 3 op de stand van 1 januari. Dit jaar telt alleen wat nu privé staat, niet het geld uit de holding.
       var b3 = 0;
@@ -422,9 +437,11 @@ var Kern = (function () {
     var horizon = heeft(p.horizon) && p.horizon > m.a0 ? Math.min(p.horizon, 120) : null;
     var max = Math.max(105, horizon || 0, m.a0 + 1);
     var sim = {}, genoeg = {};
+    // Wel een zaak om te verkopen, maar geen waarde te berekenen: dan is er geen oordeel (niet rekenen alsof het 0 is).
+    var zaakOnbekend = !!(p.zaak && !p.nietVerkopen && SC.some(function (s) { return aandelen(p, s, false) === null; }));
     SC.forEach(function (s) {
       sim[s] = simuleer(p, s, max);
-      genoeg[s] = horizon === null ? null : (sim[s].opOp === null || sim[s].opOp >= horizon);
+      genoeg[s] = horizon === null || zaakOnbekend ? null : (sim[s].opOp === null || sim[s].opOp >= horizon);
     });
 
     var eindLft = horizon || Math.max(100, m.a0 + 1);
@@ -465,10 +482,10 @@ var Kern = (function () {
     else if (m.alGestopt && m.aow > m.a0) punten.push('Je bent gestopt en de AOW begint pas over ' + String(Math.round((m.aow - m.a0) * 100) / 100).replace('.', ',') + ' jaar.');
     if (nu.vrij < 0) punten.push('Je privéschulden zijn groter dan je vrije geld.');
     else if (nu.vrij < n(p.uitgavenPm) * 12) punten.push('Je vrij beschikbare geld is minder dan één jaar uitgaven.');
-    if (nu.huis > 0 && nu.huis > Math.max(0, nu.vrij) + n(nu.zaak.g)) punten.push('Het grootste deel van je vermogen zit vast in je huis.');
+    if (nu.zaak.g !== null && nu.huis > 0 && nu.huis > Math.max(0, nu.vrij) + n(nu.zaak.g)) punten.push('Het grootste deel van je vermogen zit vast in je huis.');
     if (!n(p.pensioenPm)) punten.push('Je hebt geen pensioen of lijfrente ingevuld. Kijk op mijnpensioenoverzicht.nl.');
 
-    return { momenten: m, nu: nu, sim: sim, horizon: horizon, genoeg: genoeg, fases: fases, punten: punten.slice(0, 3), max: max, belasting: belasting, eindLft: eindLft, verkoop: detail };
+    return { momenten: m, nu: nu, sim: sim, horizon: horizon, genoeg: genoeg, fases: fases, punten: punten.slice(0, 3), zaakOnbekend: zaakOnbekend, max: max, belasting: belasting, eindLft: eindLft, verkoop: detail };
   }
 
   return { bereken: bereken, simuleer: simuleer, vermogenNu: vermogenNu, momenten: momenten, opbrengst: opbrengst,
@@ -476,7 +493,17 @@ var Kern = (function () {
 })();
 </script>
 
-<script id="voorbeeld">var VOORBEELD = null;</script>
+<script id="voorbeeld">var VOORBEELD = {
+  leeftijd: 52, partner: true, partnerLeeftijd: 50, fiscaalPartner: true, uitgavenPm: 5000, naStopPm: 300,
+  woning: 550000, hypotheek: 200000, hypPm: 900, hypJaren: 12, spaarPrive: 80000, holding: 250000, uitkeerJaren: 10, beleggingPct: 50,
+  zaak: true, ebitda: 250000, fv: 3, fg: 4, fo: 5, zaakSchuld: 100000, aandeel: 100, rechtsvorm: 'holding',
+  inkomen: 5000, partnerInkomen: 2200, stopOp: 63, partnerStopOp: 63, horizon: 95,
+  aowPm: 1100, pAowPm: 1100, pensioenPm: 500, pPensioenPm: 800, pensioenOp: 68, pPensioenOp: 68, rv: 1, rg: 3, ro: 5,
+  kinderen: [
+    { leeftijd: 19, thuis: true, uit: 22, kosten: 500, studieVan: 19, studieTot: 23, studiePm: 400, hulp: 20000, hulpOp: 28 },
+    { leeftijd: 16, thuis: true, uit: 21, kosten: 500, studieVan: 18, studieTot: 22, studiePm: 400 }
+  ]
+};</script>
 
 <script>
 (function () {
@@ -577,12 +604,13 @@ var Kern = (function () {
 
   function belastingKaart(p, u) {
     function rij(label, k, tekst) {
-      return '<tr><td>' + label + '</td>' + ['v', 'g', 'o'].map(function (s) { return '<td>' + (tekst || euro(u.belasting[s][k])) + '</td>'; }).join('') + '</tr>';
+      return '<tr><td>' + label + '</td>' + ['v', 'g', 'o'].map(function (s) { var geen = p.zaak && !p.nietVerkopen && u.nu.zaak[s] === null && k === 'verkoop' && u.verkoop.methode !== 'niet';
+        return '<td>' + (geen ? 'niet berekend' : tekst || euro(u.belasting[s][k])) + '</td>'; }).join('') + '</tr>';
     }
     var nietVerkoop = !p.zaak || p.nietVerkopen ? '' : u.verkoop.methode === 'niet' ? 'niet gerekend' : u.verkoop.waarde === null ? 'niet berekend' : '';
     var h = '<div class="card" id="belasting"><h2>Gerekende belasting</h2><p class="klein">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Tot ' + u.eindLft + ' jaar, in euro\'s van nu.</p>';
     h += '<table><tr><th>Onderdeel</th><th>Voorzichtig</th><th>Gemiddeld</th><th>Gunstig</th></tr>' +
-      rij('Geld uit holding', 'holding') + rij('Verkoop zaak', 'verkoop', nietVerkoop) + rij('Box 3 eerste jaar', 'box3Eerste') + rij('Box 3 alle jaren', 'box3Totaal') + rij(nietVerkoop ? '<b>Samen, zonder verkoop</b>' : '<b>Samen</b>', 'totaal') + '</table>';
+      rij('Geld uit holding', 'holding') + rij('Verkoop zaak', 'verkoop', nietVerkoop) + rij('Box 3 eerste jaar', 'box3Eerste') + rij('Box 3 alle jaren', 'box3Totaal') + rij(nietVerkoop || (u.zaakOnbekend && u.verkoop.methode !== 'eigen') ? '<b>Samen, zonder verkoop</b>' : '<b>Samen</b>', 'totaal') + '</table>';
     var uitleg = { holding: 'Verkoop door je holding: box 2 als het geld naar privé gaat. Blijft het in de holding, dan betaal je die box 2 nog niet. Vennootschapsbelasting over rendement in de holding rekenen we niet.',
       prive: 'Verkoop van je eigen aandelen: box 2 over de prijs min je verkrijgingsprijs, in het jaar van verkoop.',
       eigen: 'Over de verkoop rekenen we jouw eigen percentage.', niet: 'Eenmanszaak of vof: niet gerekend. Vul zelf een percentage in.', geen: '' };
@@ -633,6 +661,13 @@ var Kern = (function () {
     // Genoeg?
     h += '<div class="card"><h2>Is het genoeg?</h2>';
     var kop;
+    if (u.zaakOnbekend) {
+      var ontbreekt = [];
+      if (p.ebitda === null) ontbreekt.push('de EBITDA');
+      if (p.fv === null || p.fg === null || p.fo === null) ontbreekt.push('de drie factoren (laag, gemiddeld en hoog)');
+      kop = 'Nog niet te zeggen. Vul bij stap 4 ' + ontbreekt.join(' en ') + ' in, of vink daar "Ik reken niet op een verkoop" aan. Heb je geen zaak, zet dan "Ik heb een zaak" uit.';
+      h += '<p class="uitslag" id="kop">' + kop + '</p></div>';
+    } else {
     if (u.horizon === null) kop = 'Vul bij stap 5 in tot welke leeftijd je wilt rekenen. Hieronder zie je hoe ver je geld reikt.';
     else if (u.genoeg.v && u.genoeg.g && u.genoeg.o) kop = 'Ja. Op jouw invoer reikt je geld tot ' + u.horizon + ' jaar, ook in de voorzichtige uitkomst.';
     else if (u.genoeg.g) kop = 'Krap. Gemiddeld reikt je geld tot ' + u.horizon + ' jaar, voorzichtig niet.';
@@ -647,6 +682,7 @@ var Kern = (function () {
     var herstel = ['v', 'g', 'o'].some(function (s) { var j = u.sim[s].jaren; return u.sim[s].opOp !== null && u.horizon && j.some(function (x) { return x.lft > u.sim[s].opOp && x.lft < u.horizon && x.eind >= 0; }); });
     if (herstel) h += '<p class="meld">Het tekort is tijdelijk in minstens één uitkomst: later komt er weer geld vrij. Je moet die periode wel kunnen overbruggen.</p>';
     h += grafiek(u) + '</div>';
+    }
 
     // Vermogen nu
     h += '<div class="card"><h2>Je vermogen nu</h2>';
@@ -666,6 +702,7 @@ var Kern = (function () {
 
     // Tijdlijn
     h += '<div class="card"><h2>Je tijdlijn per levensfase</h2><p class="klein">Bedragen per jaar, gemiddelde uitkomst. Het vrije geld aan het eind van de fase zie je als bandbreedte.</p>';
+    if (u.zaakOnbekend) h += '<p class="meld">De waarde van je zaak is niet berekend: de verkoop zit niet in deze bedragen.</p>';
     u.fases.forEach(function (x) {
       var over = x.inkomenPj - x.uitgavenPj;
       h += '<div class="fase"><h3>' + (x.van === x.tot ? 'Op ' + x.van + ' jaar' : 'Van ' + x.van + ' tot en met ' + x.tot + ' jaar') + '</h3><div>' + x.tags.map(function (t) { return '<span class="tag">' + t + '</span>'; }).join('') + '</div><dl>' +
@@ -675,7 +712,7 @@ var Kern = (function () {
         (x.vrijgekomen ? '<dt>Eenmalig erbij, na belasting</dt><dd>' + euro(x.vrijgekomen) + '</dd>' : '') +
         (x.verkoopBelasting ? '<dt>Gerekende belasting over de verkoop</dt><dd>' + euro(x.verkoopBelasting) + '</dd>' : '') +
         (x.hulp ? '<dt>Eenmalige hulp kinderen</dt><dd>' + euro(-x.hulp) + '</dd>' : '') +
-        '<dt>Vrij geld aan het eind</dt><dd class="' + (x.eind.v < 0 ? 'neg' : '') + '">' + band(x.eind) + '</dd></dl></div>';
+        '<dt>' + (u.zaakOnbekend ? 'Vrij geld zonder verkoop' : 'Vrij geld aan het eind') + '</dt><dd class="' + (x.eind.v < 0 ? 'neg' : '') + '">' + band(x.eind) + '</dd></dl></div>';
     });
     h += '</div>';
     res.innerHTML = h;
@@ -706,18 +743,20 @@ var Kern = (function () {
   f.addEventListener('change', toon);
   [kStop, kUit, kZaak].forEach(function (e) { e.addEventListener('input', toon); });
 
-  f.reset(); schuivenNul(); vulStandaard();
-  if (VOORBEELD) {
-    document.getElementById('vbmelding').hidden = false;
+  function voorbeeld() {
+    wis();
     Object.keys(VOORBEELD).forEach(function (k) {
       if (k === 'kinderen') return;
       var el = f.elements[k];
       if (el.type === 'checkbox') el.checked = VOORBEELD[k]; else el.value = nl(VOORBEELD[k]);
     });
     VOORBEELD.kinderen.forEach(kindErbij);
+    document.getElementById('vbmelding').hidden = false;
+    toon();
   }
+  document.getElementById('vb').onclick = voorbeeld;
+
+  f.reset(); schuivenNul(); vulStandaard();
   toon();
 })();
 </script>
-</body>
-</html>

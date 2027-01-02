@@ -158,6 +158,11 @@ PAGES = [
      "Een gratis strategische zelfanalyse met adviesrapport, voor accountancy, mkb, zorg, IT en de verhuisbranche. ±15 minuten, direct resultaat.",
      "https://koersvoormorgen.nl/bedrijfsscan", "bedrijfsscan-polder.jpg", "website", "bedrijfsscan"),
 
+    ("financiele-health-check.html", 0,
+     "Financiële health check voor ondernemers (proefversie)",
+     "Reken zelf uit wat je hebt, wat er per levensfase binnenkomt en eruit gaat, en of dat genoeg is. Alles blijft in je browser. Proefversie, geen fiscaal advies.",
+     "https://koersvoormorgen.nl/financiele-health-check", "bedrijfsscan-polder.jpg", "website", "simple|Financiële health check"),
+
     ("m-en-a-expertise/index.html", 1,
      "M&amp;A Expertise · Marcel Bisschops · Koers voor Morgen",
      "Senior M&amp;A-ervaring voor complexe transacties, due diligence, integratie, value creation, strategie en regie. Ruim 30 jaar, 20+ deals koop- én verkoopzijde.",
