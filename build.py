@@ -148,10 +148,10 @@ PAGES = [
      "Anoniem matchen op sector en regio, waarbij de adviseur de regie houdt. Geen open marktplaats, geen automatische deal.",
      "https://koersvoormorgen.nl/platform/matching", "bedrijfsscan-polder.jpg", "website", "platform-sub"),
 
-    ("proefaccount.html", 0,
-     "Proefaccount aanvragen · Koers voor Morgen Platform",
-     "Vraag een proefaccount aan voor het M&amp;A-platform: één traject, dertig dagen, na goedkeuring door koersvoormorgen.nl. Geen demo vooraf nodig.",
-     "https://koersvoormorgen.nl/proefaccount", "platform-dashboard.jpg", "website", "simple|Proefaccount"),
+    ("kennismakingsaccount.html", 0,
+     "Kennismakingsaccount aanvragen · Koers voor Morgen Platform",
+     "Vraag een kennismakingsaccount aan voor het M&amp;A-platform: één traject, dertig dagen, na goedkeuring door koersvoormorgen.nl. Geen demo vooraf nodig.",
+     "https://koersvoormorgen.nl/kennismakingsaccount", "platform-dashboard.jpg", "website", "simple|Kennismakingsaccount"),
 
     ("bedrijfsscan.html", 0,
      "Gratis bedrijfsscan, weet of uw koers nog klopt",

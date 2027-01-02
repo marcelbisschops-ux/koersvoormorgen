@@ -119,7 +119,7 @@
     });
   }
 
-  /* proefaccount-aanvraag — progressive enhancement, JSON naar de worker */
+  /* kennismakingsaccount-aanvraag — progressive enhancement, JSON naar de worker */
   var pf = document.getElementById("proefform");
   if (pf) {
     var pfStatus = document.getElementById("pf-status");
@@ -155,7 +155,7 @@
             pfStatus.textContent =
               (res.d && res.d.error) ? res.d.error : "Versturen lukte niet. Probeer het later opnieuw of mail naar marcel@bisschopsfinancing.nl.";
             btn.disabled = false;
-            btn.textContent = "Vraag proefaccount aan";
+            btn.textContent = "Vraag kennismakingsaccount aan";
           }
         })
         .catch(function () {
@@ -165,7 +165,7 @@
             'Versturen lukte niet. Mail gerust rechtstreeks naar ' +
             '<a href="mailto:marcel@bisschopsfinancing.nl">marcel@bisschopsfinancing.nl</a>.';
           btn.disabled = false;
-          btn.textContent = "Vraag proefaccount aan";
+          btn.textContent = "Vraag kennismakingsaccount aan";
         });
     });
   }
