@@ -100,7 +100,7 @@ export async function draaiP1cUiChecks(root = process.cwd()) {
 
     // ── C. Identiteit/afwijzing, dubbelklik, rolcorrecte doorgang ──
     check(a.p1cFoutMelding(403, { error: 'Log in als de adviseur die eigenaar is van dit mandaat om deze target te promoveren.', reden: 'identiteit_onbekend' }).startsWith('Log in als de adviseur')
-      && a.p1cFoutMelding(403, { error: 'proef_verlopen', message: 'Uw proefperiode is verlopen.' }) === 'Uw proefperiode is verlopen.'
+      && a.p1cFoutMelding(403, { error: 'proef_verlopen', message: 'Uw kennismakingsperiode is verlopen.' }) === 'Uw kennismakingsperiode is verlopen.'
       && a.p1cFoutMelding(0, {}).includes('niets bevestigd') && a.p1cFoutMelding(409, {}).includes('al gepromoveerd'), 'serverweigering (identiteit, andere eigenaar, proef, limiet) wordt letterlijk en eerlijk getoond');
     let posts = 0;
     let st = { bezig: false };

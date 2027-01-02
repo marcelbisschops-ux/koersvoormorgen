@@ -236,7 +236,7 @@ export async function draaiKvm024Checks(root) {
   // Handmatig: 2 nieuwe leads, 1 terugbelverzoek, 1 open proefaanvraag, 1 scan in 7 dagen, 2 scans gem. (60+80)/2=70, 3 trajecten,
   // postvak 4 ongelezen, agenda 1 voorstel en 2 komend, facturen 1 concept / 2 definitief / 1 betaald, 2 open bevindingen.
   const regel = (label, w) => o.doc.querySelectorAll('.dash-regel').some((b) => b.textContent === label + w);
-  check(regel('Nieuwe leads', 2) && regel('Terugbelverzoeken', 1) && regel('Open proefaanvragen', 1) && regel('Scans laatste 7 dagen', 1) && regel('Scans totaal (gem. score 70)', 2) && regel('Scanrapporten', 0), 'Commercie: kerncijfers uit de geladen lijsten kloppen met de hand', t.slice(0, 400));
+  check(regel('Nieuwe leads', 2) && regel('Terugbelverzoeken', 1) && regel('Open kennismakingsaanvragen', 1) && regel('Scans laatste 7 dagen', 1) && regel('Scans totaal (gem. score 70)', 2) && regel('Scanrapporten', 0), 'Commercie: kerncijfers uit de geladen lijsten kloppen met de hand', t.slice(0, 400));
   check(regel('M&A-trajecten', 3) && regel('Ongelezen in postvak', 4) && regel('Afspraakvoorstellen te behandelen', 1) && regel('Komende afspraken', 2), 'Operatie: trajecten, postvak, agenda');
   const per = vm.runInContext('factVorigeMaand()', o.ctx);
   check(regel('Facturen ' + per + ': concept', 1) && regel('Facturen ' + per + ': definitief, niet betaald', 2) && regel('Facturen ' + per + ': betaald', 1), 'Financiën: facturen van de vorige maand per status');

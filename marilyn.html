@@ -463,7 +463,7 @@ var MENU_GROEPEN=[
   {id:'commercie',label:'Commercie',icoon:'&#128200;',items:[
     {tab:'leads',btn:'t-leads',label:'Leads',sa:true,teller:function(){return leads.filter(function(l){return l.status==='nieuw';}).length;},actie:true},
     {tab:'callbacks',btn:'t-cb',label:'Terugbelverzoeken',sa:true,teller:function(){return callbacks.length;},actie:true},
-    {tab:'proef',btn:'t-proef',label:'Proefaanvragen',sa:true,teller:function(){return proefAanvragen.filter(function(p){return p.status==='open';}).length;},actie:true},
+    {tab:'proef',btn:'t-proef',label:'Kennismakingsaanvragen',sa:true,teller:function(){return proefAanvragen.filter(function(p){return p.status==='open';}).length;},actie:true},
     {kop:'Scans & rapporten',items:[
       {tab:'scans',btn:'t-scans',label:'Scans',sa:true,teller:function(){return scans.length;},reset:function(){scanFilter='';openRow=null;}},
       {tab:'rapporten',btn:'t-rapp',label:'Scanrapporten',teller:function(){return rapporten.length;}}]}]},
@@ -559,7 +559,7 @@ function renderManagementDashboard(el){
     {g:'commercie',eerste:'leads',regels:[
       isSuperAdmin?regel('Nieuwe leads',leads.filter(function(l){return l.status==='nieuw';}).length,'leads',true):'',
       isSuperAdmin?regel('Terugbelverzoeken',callbacks.length,'callbacks',true):'',
-      isSuperAdmin?regel('Open proefaanvragen',proefAanvragen.filter(function(p){return p.status==='open';}).length,'proef',true):'',
+      isSuperAdmin?regel('Open kennismakingsaanvragen',proefAanvragen.filter(function(p){return p.status==='open';}).length,'proef',true):'',
       isSuperAdmin?regel('Scans laatste 7 dagen',recent,'scans'):'',
       isSuperAdmin?regel('Scans totaal (gem. score '+(avg||'–')+')',scans.length,'scans'):'',
       regel('Scanrapporten',rapporten.length,'rapporten')]},
@@ -644,7 +644,7 @@ function renderTab(){
 // POSTVAK TAB — alle interne/systeem-e-mail van het platform (backend: worker/29-postvak.js).
 // Uitgaand/archief: leads, proefaanvragen, contactformulier, scan-/verhuisscanresultaat,
 // admin-loginmelding, feedback, audit-alerts, bezoekers- en benchmark-reminder.
-var POSTVAK_LABELS={'bewaking-technisch':'Technisch (bewaking)','bewaking-kritiek':'Bewaking (kritiek)',bewaking:'Bewaking',lead:'Lead',proefaanvraag:'Proefaanvraag',contact:'Contactformulier',terugbelverzoek:'Terugbelverzoek',feedback:'Feedback/melding',login:'Admin-login',audit:'Veiligheid',bezoekers:'Bezoekers',benchmark:'Benchmark-reminder',verhuisscan:'VerhuisScan',overig:'Overig'};
+var POSTVAK_LABELS={'bewaking-technisch':'Technisch (bewaking)','bewaking-kritiek':'Bewaking (kritiek)',bewaking:'Bewaking',lead:'Lead',proefaanvraag:'Kennismakingsaanvraag',contact:'Contactformulier',terugbelverzoek:'Terugbelverzoek',feedback:'Feedback/melding',login:'Admin-login',audit:'Veiligheid',bezoekers:'Bezoekers',benchmark:'Benchmark-reminder',verhuisscan:'VerhuisScan',overig:'Overig'};
 var postvakReqNr=0; // volgorde-guard: een tragere oudere respons mag een nieuwere weergave niet overschrijven
 async function renderPostvakTab(el){
   var reqNr=++postvakReqNr;
@@ -1435,12 +1435,12 @@ function renderLeadsTab(el){
 
 // PROEFAANVRAGEN TAB — adviseurs die een proefaccount aanvragen
 function renderProefTab(el){
-  var html='<div class="table-wrap"><div class="table-hdr"><div class="table-title">Proefaanvragen adviseurs</div>'
+  var html='<div class="table-wrap"><div class="table-hdr"><div class="table-title">Kennismakingsaanvragen adviseurs</div>'
     +'<div style="display:flex;gap:8px;align-items:center"><button class="btn-red" id="btn-del-sel-pf" style="font-size:12px;padding:7px 14px;display:none">&#10005; Verwijder geselecteerde (<span id="sel-cnt-pf">0</span>)</button><button class="btn" style="font-size:12px;padding:7px 14px" id="btn-ref-pf">&#8635; Verversen</button></div></div>';
   if(!proefAanvragen.length){
-    html+='<div class="empty">Nog geen proefaanvragen.</div>';
+    html+='<div class="empty">Nog geen kennismakingsaanvragen.</div>';
   } else {
-    html+='<table><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-pf" title="Alle proefaanvragen in deze lijst aanvinken"></th><th>Datum</th><th>Kantoor / KvK</th><th>Aanvrager</th><th>Contact</th><th>Motivatie</th><th>Status</th><th>Acties</th></tr></thead><tbody>';
+    html+='<table><thead><tr><th style="width:32px"><input type="checkbox" id="cb-all-pf" title="Alle kennismakingsaanvragen in deze lijst aanvinken"></th><th>Datum</th><th>Kantoor / KvK</th><th>Aanvrager</th><th>Contact</th><th>Motivatie</th><th>Status</th><th>Acties</th></tr></thead><tbody>';
     proefAanvragen.forEach(function(p){
       var open=p.status==='open';
       var goedgekeurd=p.status==='goedgekeurd';
@@ -1473,7 +1473,7 @@ function renderProefTab(el){
     });
     html+='</tbody></table>';
   }
-  html+='<div style="padding:10px 14px;color:var(--muted);font-size:11px;border-top:1px solid var(--border)">Goedkeuren maakt automatisch een proefaccount aan (1 traject, dossier + AI-analyse + Q&amp;A, contracten/export uit) en stuurt de activatiemail. De proef verloopt na het aantal ingestelde dagen.<br>Meerdere aanvragen tegelijk verwijderen: vink ze aan en kies <strong>Verwijder geselecteerde</strong>; het vakje in de kop vinkt alle aanvragen in deze lijst aan. Verwijderen haalt alleen de aanvraag weg. Een proefaccount dat al is aangemaakt blijft bestaan; dat verwijdert u zo nodig apart via Gebruikers.</div>';
+  html+='<div style="padding:10px 14px;color:var(--muted);font-size:11px;border-top:1px solid var(--border)">Goedkeuren maakt automatisch een kennismakingsaccount aan (1 traject, dossier + AI-analyse + Q&amp;A, contracten/export uit) en stuurt de activatiemail. De kennismakingsperiode verloopt na het aantal ingestelde dagen.<br>Meerdere aanvragen tegelijk verwijderen: vink ze aan en kies <strong>Verwijder geselecteerde</strong>; het vakje in de kop vinkt alle aanvragen in deze lijst aan. Verwijderen haalt alleen de aanvraag weg. Een kennismakingsaccount dat al is aangemaakt blijft bestaan; dat verwijdert u zo nodig apart via Gebruikers.</div>';
   html+='</div>';
   el.innerHTML=html;
   var rpf=document.getElementById('btn-ref-pf');
@@ -1482,14 +1482,14 @@ function renderProefTab(el){
     b.addEventListener('click',async function(){
       var di=el.querySelector('.pf-dagen[data-id="'+b.dataset.id+'"]');
       var dagen=di?parseInt(di.value,10)||30:30;
-      if(!confirm('Proefaccount goedkeuren voor '+dagen+' dagen? Er wordt meteen een account aangemaakt en een activatiemail verstuurd.'))return;
+      if(!confirm('Kennismakingsaccount goedkeuren voor '+dagen+' dagen? Er wordt meteen een account aangemaakt en een activatiemail verstuurd.'))return;
       b.disabled=true;b.textContent='Bezig...';
       try{
         var r=await fetch(WORKER+'/adviseur/proef/aanvraag/'+encodeURIComponent(b.dataset.id)+'/besluit',{method:'POST',headers:{'x-admin-key':adminKey,'content-type':'application/json'},body:JSON.stringify({besluit:'goedkeuren',dagen:dagen})});
         var d=await r.json();
         if(r.ok&&d.ok){
           var mail=d.mail_verzonden===false?' (LET OP: activatiemail niet verzonden)':'';
-          toast('Proefaccount aangemaakt'+(d.proef_tot?' t/m '+formatDate(d.proef_tot):'')+mail,'ok');
+          toast('Kennismakingsaccount aangemaakt'+(d.proef_tot?' t/m '+formatDate(d.proef_tot):'')+mail,'ok');
           await refreshData();
         } else { toast('Fout: '+(d.error||'onbekend'),'err');b.disabled=false;b.textContent='Goedkeuren'; }
       }catch(e){ toast('Netwerkfout bij goedkeuren.','err');b.disabled=false;b.textContent='Goedkeuren'; }
@@ -1497,7 +1497,7 @@ function renderProefTab(el){
   });
   el.querySelectorAll('.pf-afwijzen').forEach(function(b){
     b.addEventListener('click',async function(){
-      if(!confirm('Deze proefaanvraag afwijzen? De aanvrager krijgt een korte afwijzingsmail.'))return;
+      if(!confirm('Deze kennismakingsaanvraag afwijzen? De aanvrager krijgt een korte afwijzingsmail.'))return;
       var reden=prompt('Optioneel: een zin toelichting voor de aanvrager (leeg laten mag).','');
       if(reden===null)return;
       b.disabled=true;
@@ -1514,8 +1514,8 @@ function renderProefTab(el){
   function verwijderProef(cbs,knop){
     var metAccount=cbs.filter(function(cb){return cb.dataset.account==='1';}).length;
     verwijderGekozen({ids:cbs.map(function(cb){return cb.dataset.id;}),namen:cbs.map(function(cb){return cb.dataset.naam;}),
-      pad:function(id){return '/adviseur/proef/aanvraag/'+encodeURIComponent(id)+'/verwijderen';},een:'proefaanvraag',meer:'proefaanvragen',knop:knop,ververs:refreshData,
-      extra:metAccount?(cbs.length===1?'Voor deze aanvraag is al een proefaccount aangemaakt.':'Voor '+metAccount+' van deze aanvragen is al een proefaccount aangemaakt.')+' Alleen de aanvraag wordt verwijderd; het proefaccount blijft bestaan. Verwijder dat zo nodig apart via Gebruikers.':''});
+      pad:function(id){return '/adviseur/proef/aanvraag/'+encodeURIComponent(id)+'/verwijderen';},een:'kennismakingsaanvraag',meer:'kennismakingsaanvragen',knop:knop,ververs:refreshData,
+      extra:metAccount?(cbs.length===1?'Voor deze aanvraag is al een kennismakingsaccount aangemaakt.':'Voor '+metAccount+' van deze aanvragen is al een kennismakingsaccount aangemaakt.')+' Alleen de aanvraag wordt verwijderd; het kennismakingsaccount blijft bestaan. Verwijder dat zo nodig apart via Gebruikers.':''});
   }
   el.querySelectorAll('.pf-verwijderen').forEach(function(b){
     b.addEventListener('click',function(){verwijderProef([b],b);});
@@ -1528,7 +1528,7 @@ function renderProefTab(el){
   if(btnDelP)btnDelP.addEventListener('click',function(){verwijderProef(Array.from(el.querySelectorAll('.pf-cb:checked')),btnDelP);});
   el.querySelectorAll('.pf-omzetten').forEach(function(b){
     b.addEventListener('click',async function(){
-      if(!confirm('Dit proefaccount omzetten naar een gewoon account? De proef-vlag gaat eraf; stel daarna de trajectlimiet en modules in via € Tarieven.'))return;
+      if(!confirm('Dit kennismakingsaccount omzetten naar een gewoon account? De kennismakingsmarkering gaat eraf; stel daarna de trajectlimiet en modules in via € Tarieven.'))return;
       b.disabled=true;b.textContent='Bezig...';
       try{
         var r=await fetch(WORKER+'/adviseur/proef/omzetten/'+encodeURIComponent(b.dataset.gid),{method:'POST',headers:{'x-admin-key':adminKey}});

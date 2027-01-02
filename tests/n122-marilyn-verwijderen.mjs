@@ -371,7 +371,7 @@ export async function draaiN122VerwijderChecks(root = process.cwd()) {
   // ── A. Leads: selectie, annuleren, 2 gekozen vs. niet-gekozen behouden, dubbelklik, verversen ──
   await probeer('leads', async () => {
     const o = await maak();
-    check(o.run('isSuperAdmin') === true && o.$('t-leads') && o.$('t-proef'), 'login: superadmin-sessie via de echte doLogin(), Leads- en Proefaanvragen-tab zichtbaar');
+    check(o.run('isSuperAdmin') === true && o.$('t-leads') && o.$('t-proef'), 'login: superadmin-sessie via de echte doLogin(), Leads- en Kennismakingsaanvragen-tab zichtbaar');
     await o.tab('t-leads');
     const knop = o.$('btn-del-sel-ld');
     check(o.vakjes('ld-cb').length === 3 && knop && knop.style.display === 'none', 'leads: een vakje per lead, groepsknop verborgen zolang niets is aangevinkt');
@@ -417,25 +417,25 @@ export async function draaiN122VerwijderChecks(root = process.cwd()) {
     const o = await maak();
     await o.tab('t-proef');
     check(o.vakjes('pf-cb').length === 3, 'proef: een vakje per aanvraag');
-    check(/Een proefaccount dat al is aangemaakt blijft bestaan/.test(o.$('tc').textContent), 'proef: zichtbare instructie dat een al aangemaakt proefaccount blijft bestaan');
+    check(/Een kennismakingsaccount dat al is aangemaakt blijft bestaan/.test(o.$('tc').textContent), 'proef: zichtbare instructie dat een al aangemaakt kennismakingsaccount blijft bestaan');
     o.vakje('pf-cb', 'data-id', 'pf1').click();
     o.vakje('pf-cb', 'data-id', 'pf2').click();
     o.srv.uitkomst.pf2 = 403;
     o.$('btn-del-sel-pf').click();
     await settle();
     const vraag = o.st.confirms[0] || '';
-    check(/Voor 1 van deze aanvragen is al een proefaccount aangemaakt/.test(vraag) && /het proefaccount blijft bestaan/.test(vraag) && !TECHNISCH.test(vraag),
-      'proef: bevestiging legt uit dat het proefaccount blijft bestaan, zonder gebruikers-ID');
+    check(/Voor 1 van deze aanvragen is al een kennismakingsaccount aangemaakt/.test(vraag) && /het kennismakingsaccount blijft bestaan/.test(vraag) && !TECHNISCH.test(vraag),
+      'proef: bevestiging legt uit dat het kennismakingsaccount blijft bestaan, zonder gebruikers-ID');
     const posts = o.srv.posts('proef');
     check(posts.map((p) => p.pad).sort().join(',') === '/adviseur/proef/aanvraag/pf1/verwijderen,/adviseur/proef/aanvraag/pf2/verwijderen', 'proef: precies de 2 gekozen aanvragen via de bestaande route');
     const t = o.st.toasts.at(-1) || { msg: '' };
-    check(t.type === 'warn' && /1 van 2 proefaanvragen verwijderd, 1 niet/.test(t.msg) && /geen toegang/.test(t.msg) && !TECHNISCH.test(t.msg), 'proef: HTTP 403 wordt gemeld als "geen toegang" (gedeeltelijk gelukt), zonder statuscode');
+    check(t.type === 'warn' && /1 van 2 kennismakingsaanvragen verwijderd, 1 niet/.test(t.msg) && /geen toegang/.test(t.msg) && !TECHNISCH.test(t.msg), 'proef: HTTP 403 wordt gemeld als "geen toegang" (gedeeltelijk gelukt), zonder statuscode');
     check(o.vakjes('pf-cb').map((c) => c.attrs['data-id']).sort().join(',') === 'pf2,pf3', 'proef: na verversen staat de mislukte en de niet-gekozen aanvraag er nog');
     o.st.confirms.length = 0;
     o.st.confirmAntwoord = false;
     o.doc.querySelectorAll('.pf-verwijderen').find((b) => b.attrs['data-id'] === 'pf2').click();
     await settle();
-    check(/^Deze proefaanvraag definitief verwijderen\?/.test(o.st.confirms[0] || '') && /Voor deze aanvraag is al een proefaccount aangemaakt/.test(o.st.confirms[0] || '') && !TECHNISCH.test(o.st.confirms[0] || '') && o.srv.posts('proef').length === 2,
+    check(/^Deze kennismakingsaanvraag definitief verwijderen\?/.test(o.st.confirms[0] || '') && /Voor deze aanvraag is al een kennismakingsaccount aangemaakt/.test(o.st.confirms[0] || '') && !TECHNISCH.test(o.st.confirms[0] || '') && o.srv.posts('proef').length === 2,
       'proef: losse knop gebruikt dezelfde uitleg zonder gebruikers-ID; annuleren verstuurt niets');
   });
 
@@ -541,7 +541,7 @@ export async function draaiN122VerwijderChecks(root = process.cwd()) {
   await probeer('rol', async () => {
     const o = await maak();
     o.run('isSuperAdmin=false; renderDashboard();');
-    check(!o.$('t-leads') && !o.$('t-proef'), 'rol: zonder superadmin geen Leads- en Proefaanvragen-tab');
+    check(!o.$('t-leads') && !o.$('t-proef'), 'rol: zonder superadmin geen Leads- en Kennismakingsaanvragen-tab');
     await o.run("verwijderGekozen({ids:['ld2'],pad:function(id){return '/admin/delete/lead/'+encodeURIComponent(id);},een:'lead',meer:'leads',ververs:function(){}})");
     check(o.srv.posts().length === 0 && o.st.confirms.length === 0, 'rol: zonder superadmin vraagt en verstuurt de helper niets');
     o.run("isSuperAdmin=true; adminKey='';");
