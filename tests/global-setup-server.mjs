@@ -11,7 +11,10 @@ export default async function () {
   if (/staging/i.test(process.env.WORKER_URL || '')) {
     const { _d1Met } = await import('./lib.mjs');
     let haperingen = 0;
-    for (let i = 0; i < 6; i++) _d1Met('SELECT 1 AS n', { log: (m) => { haperingen++; console.warn(m); } });
+    for (let i = 0; i < 6; i++) {
+      const rij = _d1Met('SELECT 1 AS n', { log: (m) => { haperingen++; console.warn(m); } });
+      if (!rij[0] || Number(rij[0].n) !== 1) throw new Error('INFRA: testdatabase geeft een onverwacht antwoord op de proefvraag; reeks niet gestart.');
+    }
     if (haperingen > 1) throw new Error('INFRA: testdatabase niet stabiel (' + haperingen + ' herhalingen bij 6 proefvragen); reeks niet gestart, geen productbevinding.');
   }
 }

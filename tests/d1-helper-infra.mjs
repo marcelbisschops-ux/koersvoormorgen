@@ -34,13 +34,20 @@ console.log('B · eerste transportfout (fetch failed), tweede succesvol → prec
 r = draai([FETCH_FAILED, OK]);
 check('2 aanroepen, resultaat terug', r.aanroepen === 2 && r.fouttekst === null && r.resultaat[0].n === 0, JSON.stringify(r));
 check('zichtbare INFRA-retrylog', r.logs.length === 1 && r.logs[0].startsWith('INFRA: D1-verificatie tijdelijk onbereikbaar — retry 1/3'), r.logs.join(' | '));
-check('eerste pauze 2 s', r.wachten.length === 1 && r.wachten[0] === 2000, JSON.stringify(r.wachten));
+check('eerste pauze 1 s', r.wachten.length === 1 && r.wachten[0] === 1000, JSON.stringify(r.wachten));
 
 console.log('C · blijvende transportfout → na vier pogingen rood met INFRA-melding');
 r = draai([FETCH_FAILED, FETCH_FAILED, FETCH_FAILED, FETCH_FAILED, OK]);
 check('precies 4 aanroepen (begrensd)', r.aanroepen === 4, 'aanroepen=' + r.aanroepen);
-check('oplopende pauzes 2, 4 en 6 s', JSON.stringify(r.wachten) === '[2000,4000,6000]', JSON.stringify(r.wachten));
+check('oplopende pauzes 1, 3 en 5 s', JSON.stringify(r.wachten) === '[1000,3000,5000]', JSON.stringify(r.wachten));
 check('fout met INFRA-melding, geen productsuggestie', r.fouttekst && r.fouttekst.startsWith('INFRA: D1-verificatie onbereikbaar na 3 retry') && /geen productbevinding/.test(r.fouttekst), r.fouttekst);
+
+console.log('C1a · schrijfopdracht of meerdere opdrachten → hooguit één herhaling');
+for (const q of ["INSERT INTO t VALUES (1)", "UPDATE t SET a=1", "SELECT 1; DELETE FROM t"]) {
+  let n = 0;
+  try { _d1Met(q, { uitvoer: () => { n++; throw FETCH_FAILED(); }, log: () => {}, wacht: () => {} }); } catch (e) {}
+  check('2 pogingen bij: ' + q, n === 2, 'n=' + n);
+}
 
 console.log('C1b · derde poging slaagt → groen');
 r = draai([FETCH_FAILED, FETCH_FAILED, OK]);

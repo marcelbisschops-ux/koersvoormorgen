@@ -233,12 +233,16 @@ function korteWacht(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),
 // testen is zonder netwerk — zie tests/d1-helper-infra.mjs. Aanroepers gebruiken gewoon d1(sql).
 // 2 jan 2027 (releases 3x gestopt op kortstondige "fetch failed"): tot drie herhalingen met oplopende pauze, maar alleen zolang
 // de volgende poging nog binnen de testlimiet van 30 s past (dus bij time-outs van 10 s blijft het één herhaling).
-const D1_WACHTEN = [2000, 4000, 6000];
-const D1_LAATSTE_START_MS = 14000;
+const D1_WACHTEN = [1000, 3000, 5000];
+const D1_LAATSTE_START_MS = 10000;
+// Alleen een enkele leesopdracht mag vaker herhaald worden. Bij schrijven is na een transportfout onbekend of de opdracht is
+// uitgevoerd: daar blijft het bij de bestaande ene herhaling.
+const alleenLezen = (sql) => /^\s*(SELECT|PRAGMA)\b/i.test(sql) && !String(sql).trim().replace(/;\s*$/, '').includes(';');
 export function _d1Met(sql, { uitvoer = standaardWranglerUitvoer, log = (m) => console.warn(m), wacht = korteWacht, nu = () => Date.now() } = {}) {
   let laatste = null, gedaan = 0;
+  const wachten = alleenLezen(sql) ? D1_WACHTEN : D1_WACHTEN.slice(0, 1);
   const start = nu();
-  for (let poging = 1; poging <= D1_WACHTEN.length + 1; poging++) {
+  for (let poging = 1; poging <= wachten.length + 1; poging++) {
     let out;
     try {
       out = uitvoer(sql);
@@ -248,10 +252,10 @@ export function _d1Met(sql, { uitvoer = standaardWranglerUitvoer, log = (m) => c
         throw new Error('wrangler d1 execute mislukt (D1 "' + D1_NAAM + '" niet bereikbaar via wrangler, of niet ingelogd): ' + f.detail.slice(0, 300));
       }
       laatste = f;
-      const pauze = D1_WACHTEN[poging - 1];
+      const pauze = wachten[poging - 1];
       if (pauze !== undefined && nu() - start + pauze <= D1_LAATSTE_START_MS) {
         gedaan = poging;
-        log('INFRA: D1-verificatie tijdelijk onbereikbaar — retry ' + poging + '/' + D1_WACHTEN.length + ' (' + (f.timeout ? 'timeout ' + D1_TIMEOUT_MS + ' ms' : f.detail.replace(/\s+/g, ' ').slice(0, 80)) + ')');
+        log('INFRA: D1-verificatie tijdelijk onbereikbaar — retry ' + poging + '/' + wachten.length + ' (' + (f.timeout ? 'timeout ' + D1_TIMEOUT_MS + ' ms' : f.detail.replace(/\s+/g, ' ').slice(0, 80)) + ')');
         wacht(pauze);
         continue;
       }
