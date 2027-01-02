@@ -118,6 +118,48 @@
 #hc #uitkomst,#hc form{min-width:0;scroll-margin-top:5rem}
 #hc .card{transition:none}
 #hc .card:hover{transform:none}
+#hc #download{margin:0 0 1rem}
+#hc #download button{background:var(--accent);color:#fff;font-weight:700;padding:.7rem 1.2rem}
+#hc #rapport{display:none}
+@media print{
+@page{size:A4;margin:12mm 14mm}
+html.hc-rapport,html.hc-rapport body{background:#fff;overflow:visible;margin:0;padding:0}
+html.hc-rapport header.nav,html.hc-rapport footer.foot,html.hc-rapport .spine,html.hc-rapport #hc>:not(#rapport){display:none!important}
+html.hc-rapport .section{padding:0;background:#fff;overflow:visible}
+html.hc-rapport #hc{max-width:none;margin:0;padding:0}
+html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#hc #rapport .merk{border-bottom:2px solid var(--accent);padding-bottom:4pt;margin-bottom:8pt;display:flex;justify-content:space-between;gap:8pt;font-size:9pt}
+#hc #rapport h1{font-size:17pt;margin:0 0 4pt}
+#hc #rapport h2{font-size:12.5pt;margin:0 0 5pt;break-after:avoid;page-break-after:avoid}
+#hc #rapport h2::after{display:none}
+#hc #rapport h3{font-size:10.5pt;margin:6pt 0 3pt;break-after:avoid;page-break-after:avoid}
+#hc #rapport p{margin:2pt 0 4pt;orphans:3;widows:3}
+#hc #rapport .klein,#hc #rapport .tag{font-size:8.5pt}
+#hc #rapport .card{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:8pt 0 0;margin:0 0 8pt;background:#fff;break-inside:avoid;page-break-inside:avoid}
+#hc #rapport .card.tijdlijn{break-inside:auto;page-break-inside:auto}
+#hc #rapport .fase,#hc #rapport .blok,#hc #rapport .sc,#hc #rapport .meld,#hc #rapport .groep,#hc #rapport .slot,#hc #rapport .begin,#hc #rapport table,#hc #rapport tr,#hc #rapport li,#hc #rapport svg{break-inside:avoid;page-break-inside:avoid}
+#hc #rapport .invoer{columns:2;column-gap:16pt}
+#hc #rapport .groep{margin:0 0 5pt}
+#hc #rapport .groep h3{margin:0 0 2pt}
+#hc #rapport .groep dl{font-size:8.5pt;margin:0;gap:0 6pt}
+#hc #rapport .uitslag{font-size:12pt}
+#hc #rapport .sc b{font-size:11pt}
+#hc #rapport svg{max-width:125mm}
+#hc #rapport .blok{margin:3pt 0;padding:2pt 8pt}
+#hc #rapport .blok b.bedrag{font-size:12pt}
+#hc #rapport .balk{height:8pt;margin:4pt 0}
+#hc #rapport table{font-size:8.5pt;margin:3pt 0}
+#hc #rapport th,#hc #rapport td{padding:1.5pt 2pt}
+#hc #rapport .fase{padding:4pt 7pt;margin:0 0 4pt}
+#hc #rapport .fase dd{white-space:nowrap}
+#hc #rapport .slot{margin-bottom:0;padding-top:5pt;font-size:8.5pt}
+#hc #rapport .einde{break-inside:avoid;page-break-inside:avoid}
+#hc #rapport .fase h3{display:inline-block;margin:0 8pt 2pt 0}
+#hc #rapport .fase h3+div{display:inline-block}
+#hc #rapport .fase dl{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);font-size:8.5pt;margin:0;gap:0 8pt}
+#hc #rapport .fase dt:nth-of-type(even){padding-left:10pt}
+#hc #rapport a{color:var(--accent);text-decoration:underline}
+}
 </style>
 <section class="section section--tight s-light">
 <div class="wrap" id="hc" data-kvm-telemetrie="uit">
@@ -292,9 +334,15 @@
 <button type="button" id="kNul">Schuiven terug</button>
 </div>
 <div id="res"></div>
+<div id="download" class="card" hidden>
+<button type="button" id="pdf">Download als pdf</button>
+<p class="klein">Kies in het printvenster "Bewaar als pdf". Op iPhone: tik daar op het deelicoon en kies "Bewaar in Bestanden".</p>
+<p>Wil je dit samen doornemen? <a href="./contact.html">Neem contact op</a></p>
+</div>
 </section>
 </div>
 <p class="klein">Versie van 2 januari 2027. Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</p>
+<div id="rapport"></div>
 </div>
 </section>
 
@@ -691,6 +739,7 @@ var Kern = (function () {
     f.querySelectorAll('[data-zaak]').forEach(function (e) { e.hidden = !zaakAan; });
     f.querySelectorAll('[data-rv]').forEach(function (e) { e.hidden = f.elements.rechtsvorm.value !== e.getAttribute('data-rv'); });
     var p = lees();
+    laatste = p;
     var k = p.knop;
     document.getElementById('kStopTxt').textContent = k.stop === 0 ? 'zoals ingevuld' : Math.abs(k.stop) + ' jaar ' + (k.stop < 0 ? 'eerder' : 'later');
     document.getElementById('kUitTxt').textContent = k.uit === 0 ? 'zoals ingevuld' : Math.abs(k.uit) + '% ' + (k.uit < 0 ? 'minder' : 'meer');
@@ -698,6 +747,7 @@ var Kern = (function () {
 
     if (p.leeftijd === null || p.leeftijd < 18 || p.leeftijd > 100 || p.uitgavenPm === null) {
       res.innerHTML = '<div class="card"><h2>Nog even invullen</h2><p>Vul minimaal je leeftijd (18 tot 100, stap 1) en je uitgaven per maand (stap 2) in. Dan verschijnt hier je uitkomst.</p></div>';
+      maakRapport(null);
       return;
     }
     var u = Kern.bereken(p), nu = u.nu, m = u.momenten, h = '';
@@ -774,6 +824,97 @@ var Kern = (function () {
     });
     h += '</div>';
     res.innerHTML = h;
+    maakRapport(u);
+  }
+
+  var laatste = null, laatsteU = null;
+
+  // Jouw invoer in het kort: alleen wat is ingevuld en meetelt.
+  function invoer(p) {
+    function geld(x) { return x === null || x === undefined ? null : (x < 0 ? '-' : '') + '€ ' + Math.abs(x).toLocaleString('nl-NL'); }
+    function kaal(x, na) { return x === null || x === undefined ? null : nl(x) + (na || ''); }
+    function drie(a, b, c, na) { return a === null && b === null && c === null ? null : [a, b, c].map(function (x) { return x === null ? 'leeg' : nl(x) + (na || ''); }).join(' / '); }
+    function groep(titel, rijen) {
+      var r = rijen.filter(function (x) { return x && x[1] !== null; });
+      return r.length ? '<div class="groep"><h3>' + titel + '</h3><dl>' + r.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + x[1] + '</dd>'; }).join('') + '</dl></div>' : '';
+    }
+    var pa = p.partner, z = p.zaak;
+    var vorm = f.elements.rechtsvorm.options[f.elements.rechtsvorm.selectedIndex].text;
+    var gezin = [['Jouw leeftijd', kaal(p.leeftijd)], pa && ['Leeftijd partner', kaal(p.partnerLeeftijd)], ['Partner', pa ? (p.fiscaalPartner ? 'ja, fiscale partners' : 'ja') : 'nee']];
+    p.kinderen.forEach(function (c, i) {
+      var d = [kaal(c.leeftijd, ' jaar'), c.thuis ? 'thuis' + (c.uit === null ? '' : ' tot ' + nl(c.uit)) : 'uit huis'];
+      if (c.thuis && c.kosten !== null) d.push(geld(c.kosten) + ' per maand');
+      if (c.studiePm !== null) d.push('studie ' + geld(c.studiePm) + ' per maand (' + (kaal(c.studieVan) || '?') + ' tot ' + (kaal(c.studieTot) || '?') + ')');
+      if (c.hulp !== null) d.push('hulp ' + geld(c.hulp) + (c.hulpOp === null ? '' : ' op ' + nl(c.hulpOp)));
+      gezin.push(['Kind ' + (i + 1), d.join(', ')]);
+    });
+    gezin.push(['Zorg per maand', geld(p.zorgPm)], ['Zorg, aantal jaren', kaal(p.zorgJaren)]);
+    return '<div class="card"><h2>Jouw invoer in het kort</h2><div class="invoer">' +
+      groep('Gezin', gezin) +
+      groep('Uitgaven per maand', [['Huishouden', geld(p.uitgavenPm)], ['Verandering na stoppen', geld(p.naStopPm)]]) +
+      groep('Bezit en schulden', [['Woning', geld(p.woning)], ['Hypotheek', geld(p.hypotheek)], ['Hypotheek per maand', geld(p.hypPm)], ['Nog aantal jaren', kaal(p.hypJaren)],
+        ['Spaargeld en beleggingen privé', geld(p.spaarPrive)], ['Privéschulden', geld(p.schuldPrive)], ['In je holding', geld(p.holding)], ['Uit holding in jaren', kaal(p.uitkeerJaren)],
+        ['Eigen belasting holding', kaal(p.heffingHolding, '%')], ['Deel belegd', kaal(p.beleggingPct, '%')], ['Vrij uit je huis', geld(p.huisVrij)], ['Op leeftijd', kaal(p.huisOp)]]) +
+      groep('Je zaak', !z ? [['Zaak', 'geen']] : [['EBITDA', geld(p.ebitda)], ['Factor laag / gemiddeld / hoog', drie(p.fv, p.fg, p.fo)], ['Nettoschuld zaak', geld(p.zaakSchuld)], ['Jouw aandeel', kaal(p.aandeel, '%')],
+        ['Lening aan de zaak', geld(p.lening)], ['Verkoop', p.nietVerkopen ? 'niet op gerekend' : vorm], p.rechtsvorm === 'prive' && ['Verkrijgingsprijs', geld(p.verkrijgingsprijs)],
+        ['Eigen belasting verkoop', kaal(p.heffingVerkoop, '%')], ['Verkoop op leeftijd', kaal(p.verkoopOp)]]) +
+      groep('Inkomen en doelen, netto per maand', [['Jouw inkomen', geld(p.inkomen)], pa && ['Inkomen partner', geld(p.partnerInkomen)], ['Minder werken op', kaal(p.minderOp)], ['Inkomen bij minder werken', geld(p.inkomenMinder)],
+        ['Stoppen op', kaal(p.stopOp)], pa && ['Partner stopt op', kaal(p.partnerStopOp)], ['Ander inkomen', geld(p.overigPm)], ['Rekenen tot leeftijd', kaal(p.horizon)],
+        ['AOW-leeftijd', kaal(p.aowLft)], ['AOW', geld(p.aowPm)], ['Pensioen', geld(p.pensioenPm)], ['Pensioen vanaf', kaal(p.pensioenOp)],
+        pa && ['AOW-leeftijd partner', kaal(p.pAowLft)], pa && ['AOW partner', geld(p.pAowPm)], pa && ['Pensioen partner', geld(p.pPensioenPm)], pa && ['Pensioen partner vanaf', kaal(p.pPensioenOp)]]) +
+      groep('Aannames (voorzichtig / gemiddeld / gunstig)', [['Rendement', drie(p.rv, p.rg, p.ro, '%')], ['Inflatie', drie(p.iv, p.ig, p.io, '%')], ['Box 3', p.box3 ? 'meegerekend' : 'niet meegerekend']]) +
+      '</div></div>';
+  }
+
+  function schuifmelding(p, u) {
+    var k = p.knop, r = [];
+    if (k.stop !== 0 && !u.momenten.alGestopt) r.push('stoppen ' + document.getElementById('kStopTxt').textContent);
+    if (k.uit !== 0) r.push('uitgaven ' + document.getElementById('kUitTxt').textContent);
+    if (k.zaak !== 0 && p.zaak && !p.nietVerkopen) r.push('verkoopprijs van je zaak ' + document.getElementById('kZaakTxt').textContent);
+    return r.length ? '<div class="meld" data-schuif><b>Let op: de schuiven wijken af van je invoer.</b> Gerekend met: ' + r.join(', ') + '.</div>' : '';
+  }
+
+  // Het rapport voor print en pdf: dezelfde uitkomstblokken als op het scherm, zonder bediening.
+  function maakRapport(u) {
+    laatsteU = u;
+    var doel = document.getElementById('rapport');
+    document.documentElement.classList.toggle('hc-rapport', !!u);
+    document.getElementById('download').hidden = !u;
+    if (!u) { doel.innerHTML = ''; return; }
+    var p = laatste;
+    var datum = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+    var blokken = document.createElement('div');
+    blokken.innerHTML = res.innerHTML;
+    blokken.querySelectorAll('[id]').forEach(function (e) { e.removeAttribute('id'); });
+    blokken.querySelectorAll('.fase').forEach(function (e) { e.parentNode.classList.add('tijdlijn'); });
+    blokken.querySelectorAll('p.klein').forEach(function (e) {
+      if (e.textContent.indexOf('Bronnen en wat niet is gerekend') === 0) e.textContent = 'De gebruikte bronnen en wat niet is gerekend staan bij de health check onder "Belastingregels die we gebruiken".';
+    });
+    // Kop en eerste fase bij elkaar houden.
+    var tl = blokken.querySelector('.tijdlijn');
+    if (tl) {
+      var begin = document.createElement('div'), eerste = tl.querySelector('.fase');
+      begin.className = 'begin';
+      while (tl.firstChild && tl.firstChild !== eerste) begin.appendChild(tl.firstChild);
+      if (eerste) begin.appendChild(eerste);
+      tl.insertBefore(begin, tl.firstChild);
+    }
+    var staart = '<div class="slot card"><p><b>Disclaimer.</b> Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Geen beleggings-, verzekerings-, fiscaal, juridisch of productadvies. De uitkomsten zijn een rekenvoorbeeld op basis van wat je zelf invult.</p>' +
+      '<p>Wil je dit samen doornemen? <a href="' + document.querySelector('#download a').href + '">koersvoormorgen.nl/contact</a></p></div>';
+    doel.innerHTML = '<div class="merk"><b>Koers voor Morgen</b><span>' + datum + '</span></div>' +
+      '<h1>Financiële health check voor ondernemers</h1>' +
+      '<p class="klein">Rekenregels, geen fiscaal advies, niet gecontroleerd door een fiscalist. Alle bedragen zijn in euro\'s van nu.</p>' +
+      (document.getElementById('vbmelding').hidden ? '' : '<p class="meld">Verzonnen voorbeeldgezin met verzonnen bedragen, factoren en rendementen.</p>') +
+      schuifmelding(p, u) + invoer(p) + blokken.innerHTML + staart;
+    // De disclaimer nooit alleen op een laatste pagina: samen met de laatste fase.
+    var fases = doel.querySelectorAll('.fase'), slot = doel.querySelector('.slot');
+    if (fases.length > 1) {
+      var einde = document.createElement('div');
+      einde.className = 'einde';
+      doel.appendChild(einde);
+      einde.appendChild(fases[fases.length - 1]);
+      einde.appendChild(slot);
+    }
   }
 
   var kStop = document.getElementById('kStop'), kUit = document.getElementById('kUit'), kZaak = document.getElementById('kZaak');
@@ -809,10 +950,12 @@ var Kern = (function () {
       if (el.type === 'checkbox') el.checked = VOORBEELD[k]; else el.value = nl(VOORBEELD[k]);
     });
     VOORBEELD.kinderen.forEach(kindErbij);
-    document.getElementById('vbmelding').hidden = false;
+    document.getElementById('vbmelding').hidden = false; // vóór toon(): het rapport noemt dit
     toon();
   }
   document.getElementById('vb').onclick = voorbeeld;
+  document.getElementById('pdf').onclick = function () { maakRapport(laatsteU); window.print(); };
+  window.addEventListener('beforeprint', function () { maakRapport(laatsteU); });
 
   f.reset(); schuivenNul(); vulStandaard();
   toon();
