@@ -58,6 +58,17 @@
 @media(min-width:960px){
 #hc .naar{display:none}
 }
+#hc .partnervraag{border:2px solid var(--accent);background:#eef7f5}
+#hc .partnervraag h2{margin:0}
+#hc .partnervraag .vink{font-size:1.1rem;font-weight:700;margin:.5rem 0}
+#hc .partnervraag .vink input{width:1.5rem;height:1.5rem;flex:none}
+#hc .kolommen{display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}
+@media(min-width:520px){#hc .kolommen{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+#hc fieldset{border:1px solid var(--line);border-radius:8px;padding:.2rem .7rem .4rem;margin:0;min-width:0}
+#hc legend{font-weight:700;font-size:1.05rem;padding:0 .3rem}
+#hc .periode{border:1px solid var(--line);border-radius:8px;padding:.6rem .7rem;margin:.5rem 0}
+#hc .periode h3{margin:0}
+#hc .periode th:first-child,#hc .periode td:first-child{width:36%}
 #hc{font-size:1rem;line-height:1.5}
 #hc h1{font-size:var(--fs-xl);margin:.4rem 0 .6rem}
 #hc h2{font-size:var(--fs-lg)}
@@ -85,6 +96,10 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 #hc #rapport .klein,#hc #rapport .tag{font-size:8.5pt}
 #hc #rapport .card{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:8pt 0 0;margin:0 0 8pt;background:#fff;break-inside:avoid;page-break-inside:avoid}
 #hc #rapport .card.tijdlijn{break-inside:auto;page-break-inside:auto}
+#hc #rapport .jaren .periodes{display:grid;grid-template-columns:1fr 1fr;gap:0 8pt;align-items:start}
+#hc #rapport .periode{padding:4pt 7pt;margin:0 0 4pt;break-inside:avoid;page-break-inside:avoid}
+#hc #rapport .periode h3{margin:0}
+#hc #rapport .periode dl{font-size:8.5pt;margin:0}
 #hc #rapport .fase,#hc #rapport .blok,#hc #rapport .sc,#hc #rapport .meld,#hc #rapport .groep,#hc #rapport .slot,#hc #rapport .begin,#hc #rapport table,#hc #rapport tr,#hc #rapport li,#hc #rapport svg{break-inside:avoid;page-break-inside:avoid}
 #hc #rapport .invoer{columns:2;column-gap:16pt}
 #hc #rapport .groep{margin:0 0 5pt}
@@ -127,12 +142,7 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 <form id="f" autocomplete="off" onsubmit="return false">
 
 <details open><summary>1. Jij en je gezin</summary>
-<div class="twee">
 <label class="veld"><span>Jouw leeftijd</span><input type="text" inputmode="numeric" name="leeftijd"></label>
-<label class="veld" data-partner><span>Leeftijd partner</span><input type="text" inputmode="numeric" name="partnerLeeftijd"></label>
-</div>
-<label class="vink"><input type="checkbox" name="partner"> Ik heb een partner</label>
-<label class="vink" data-partner><input type="checkbox" name="fiscaalPartner"> Wij zijn het hele jaar fiscale partners</label>
 <h3>Kinderen</h3>
 <div id="kinderen"></div>
 <button type="button" id="kindErbij">Kind toevoegen</button>
@@ -143,12 +153,46 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 </div>
 </details>
 
-<details><summary>2. Wat je nu uitgeeft</summary>
+<div class="card partnervraag">
+<h2>Heb je een partner?</h2>
+<label class="vink"><input type="checkbox" name="partner"> Ja, ik heb een partner</label>
+<div data-partner>
+<label class="veld"><span>Leeftijd partner</span><input type="text" inputmode="numeric" name="partnerLeeftijd"></label>
+<label class="vink"><input type="checkbox" name="fiscaalPartner"> Wij zijn het hele jaar fiscale partners</label>
+</div>
+</div>
+
+<div class="card" id="inkomenpensioen">
+<h2>2. Inkomen en pensioen</h2>
+<p class="klein">Alle bedragen zijn netto per maand: wat er op de rekening komt. De rekenhulp trekt hier geen belasting meer van af. Heb je iets niet (geen inkomen of geen pensioen), vul dan 0 in.</p>
+<div class="kolommen">
+<fieldset><legend>Jij</legend>
+<label class="veld"><span>Inkomen uit werk nu, netto per maand</span><input type="text" inputmode="decimal" name="inkomen"></label>
+<label class="veld"><span>Werkt tot leeftijd</span><input type="text" inputmode="numeric" name="stopOp"><small>Leeg is: tot de AOW-leeftijd. Al gestopt? De leeftijd van toen.</small></label>
+<label class="veld"><span>AOW-leeftijd</span><input type="text" inputmode="decimal" name="aowLft" data-std="67,25"></label>
+<label class="veld"><span>AOW, netto per maand</span><input type="text" inputmode="decimal" name="aowPm"></label>
+<label class="veld"><span>Pensioen en lijfrente, netto per maand</span><input type="text" inputmode="decimal" name="pensioenPm"></label>
+<label class="veld"><span>Pensioen vanaf leeftijd</span><input type="text" inputmode="numeric" name="pensioenOp"><small>Leeg is: de AOW-leeftijd.</small></label>
+</fieldset>
+<fieldset data-partner><legend>Je partner</legend>
+<label class="veld"><span>Inkomen uit werk nu, netto per maand</span><input type="text" inputmode="decimal" name="partnerInkomen"></label>
+<label class="veld"><span>Werkt tot leeftijd</span><input type="text" inputmode="numeric" name="partnerStopOp"><small>Leeg is: tot de AOW-leeftijd.</small></label>
+<label class="veld"><span>AOW-leeftijd</span><input type="text" inputmode="decimal" name="pAowLft" data-std="67,25"></label>
+<label class="veld"><span>AOW, netto per maand</span><input type="text" inputmode="decimal" name="pAowPm"></label>
+<label class="veld"><span>Pensioen en lijfrente, netto per maand</span><input type="text" inputmode="decimal" name="pPensioenPm"></label>
+<label class="veld"><span>Pensioen vanaf leeftijd</span><input type="text" inputmode="numeric" name="pPensioenOp"><small>Leeg is: de AOW-leeftijd.</small></label>
+</fieldset>
+</div>
+<p class="klein">Je pensioen en AOW zie je op mijnpensioenoverzicht.nl (inloggen met DigiD), ook als netto bedrag per maand.</p>
+<p class="klein"><i class="tag bron">Rijksoverheid 2027</i> AOW-leeftijd 67,25 is 67 jaar en 3 maanden. Die geldt volgens rijksoverheid.nl (gelezen 2 januari 2027) in 2028 tot en met 2032; in 2027 is het 67 jaar. Voor later staat hij niet vast.</p>
+</div>
+
+<details><summary>3. Wat je nu uitgeeft</summary>
 <label class="veld"><span>Uitgaven van jullie huishouden per maand, netto</span><input type="text" inputmode="decimal" name="uitgavenPm"><small>Alles bij elkaar, inclusief wat de kinderen thuis kosten. Zonder de maandlast van de hypotheek en zonder studiebijdragen, die vul je apart in.</small></label>
 <label class="veld"><span>Verandering per maand zodra je gestopt bent</span><input type="text" inputmode="decimal" name="naStopPm"><small>Meer uitgeven (reizen, zorg, eigen auto): een plusbedrag. Minder: zet er een min voor.</small></label>
 </details>
 
-<details><summary>3. Wat je hebt en schuldig bent</summary>
+<details><summary>4. Wat je hebt en schuldig bent</summary>
 <div class="twee">
 <label class="veld"><span>Waarde woning</span><input type="text" inputmode="decimal" name="woning"></label>
 <label class="veld"><span>Hypotheekschuld nu</span><input type="text" inputmode="decimal" name="hypotheek"></label>
@@ -169,7 +213,7 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 <p class="klein">Bijvoorbeeld door kleiner te gaan wonen. Pas dan ook je woonlasten aan.</p>
 </details>
 
-<details><summary>4. Je zaak</summary>
+<details><summary>5. Je zaak</summary>
 <label class="vink"><input type="checkbox" name="zaak"> Ik heb een zaak</label>
 <div data-zaak>
 <label class="veld"><span>Winst vóór rente, belasting en afschrijving (EBITDA)</span><input type="text" inputmode="decimal" name="ebitda"><small>Gemiddelde van de laatste drie jaar, nadat je jezelf een normaal salaris hebt betaald.</small></label>
@@ -197,29 +241,13 @@ html.hc-rapport #hc #rapport{display:block;font-size:10pt;line-height:1.4;color:
 </div>
 </details>
 
-<details><summary>5. Inkomen en wat je wilt</summary>
+<details><summary>6. Wat je wilt</summary>
 <div class="twee">
-<label class="veld"><span>Jouw netto inkomen per maand nu</span><input type="text" inputmode="decimal" name="inkomen"></label>
-<label class="veld" data-partner><span>Netto inkomen partner per maand</span><input type="text" inputmode="decimal" name="partnerInkomen"></label>
-<label class="veld"><span>Minder werken vanaf leeftijd</span><input type="text" inputmode="numeric" name="minderOp"></label>
+<label class="veld"><span>Jij gaat minder werken vanaf leeftijd</span><input type="text" inputmode="numeric" name="minderOp"></label>
 <label class="veld"><span>Netto per maand als je minder werkt</span><input type="text" inputmode="decimal" name="inkomenMinder"></label>
-<label class="veld"><span>Stoppen op leeftijd</span><input type="text" inputmode="numeric" name="stopOp"><small>Al gestopt? Vul de leeftijd van toen in. Leeg is: op je AOW-leeftijd.</small></label>
-<label class="veld" data-partner><span>Partner stopt op leeftijd</span><input type="text" inputmode="numeric" name="partnerStopOp"><small>Leeg is: AOW-leeftijd partner.</small></label>
 <label class="veld"><span>Ander netto inkomen per maand, blijvend</span><input type="text" inputmode="decimal" name="overigPm"><small>Bijvoorbeeld huur.</small></label>
 <label class="veld"><span>Reken tot jouw leeftijd</span><input type="text" inputmode="numeric" name="horizon"><small>Tot welke leeftijd moet je geld reiken? Jouw keuze.</small></label>
 </div>
-<h3>AOW en pensioen</h3>
-<div class="twee">
-<label class="veld"><span>Jouw AOW-leeftijd <i class="tag bron">Rijksoverheid 2027</i></span><input type="text" inputmode="decimal" name="aowLft" data-std="67,25"></label>
-<label class="veld" data-partner><span>AOW-leeftijd partner</span><input type="text" inputmode="decimal" name="pAowLft" data-std="67,25"></label>
-<label class="veld"><span>Jouw AOW netto per maand <i class="tag nc">zelf opzoeken</i></span><input type="text" inputmode="decimal" name="aowPm"></label>
-<label class="veld" data-partner><span>AOW partner netto per maand</span><input type="text" inputmode="decimal" name="pAowPm"></label>
-<label class="veld"><span>Jouw pensioen en lijfrente netto per maand</span><input type="text" inputmode="decimal" name="pensioenPm"></label>
-<label class="veld" data-partner><span>Pensioen partner netto per maand</span><input type="text" inputmode="decimal" name="pPensioenPm"></label>
-<label class="veld"><span>Jouw pensioen vanaf leeftijd</span><input type="text" inputmode="numeric" name="pensioenOp"></label>
-<label class="veld" data-partner><span>Pensioen partner vanaf leeftijd</span><input type="text" inputmode="numeric" name="pPensioenOp"></label>
-</div>
-<p class="klein">67,25 is 67 jaar en 3 maanden. Die leeftijd geldt volgens rijksoverheid.nl (gelezen 2 januari 2027) in 2028 tot en met 2032; in 2027 is het 67 jaar. Voor later staat hij niet vast. Je AOW-bedrag vind je bij de SVB en je pensioen op mijnpensioenoverzicht.nl. Kijk of je netto bedragen invult. Leeg pensioenmoment is: je AOW-leeftijd.</p>
 </details>
 
 <details open><summary>Aannames voor de drie uitkomsten</summary>
@@ -442,13 +470,15 @@ var Kern = (function () {
       werk = (n(p.inkomen) * volDeel + n(p.inkomenMinder) * (werkDeel - volDeel)) * 12;
       var aow = n(p.aowPm) * 12 * klem(a + 1 - m.aow);
       var pensioen = n(p.pensioenPm) * 12 * klem(a + 1 - m.pensioen);
-      var partner = 0;
+      var pWerk = 0, pAowJ = 0, pPens = 0;
       if (p.partner) {
-        partner += n(p.partnerInkomen) * 12 * klem(m.pStop - pa);
-        partner += n(p.pAowPm) * 12 * klem(pa + 1 - m.pAow);
-        partner += n(p.pPensioenPm) * 12 * klem(pa + 1 - m.pPensioen);
+        pWerk = n(p.partnerInkomen) * 12 * klem(m.pStop - pa);
+        pAowJ = n(p.pAowPm) * 12 * klem(pa + 1 - m.pAow);
+        pPens = n(p.pPensioenPm) * 12 * klem(pa + 1 - m.pPensioen);
       }
+      var partner = pWerk + pAowJ + pPens;
       var inn = werk + aow + pensioen + partner + n(p.overigPm) * 12;
+      var bron = { werk: werk, pWerk: pWerk, aow: aow, pAow: pAowJ, pensioen: pensioen, pPensioen: pPens, overig: n(p.overigPm) * 12 };
 
       var bij = 0;
       var vb = 0;
@@ -469,6 +499,9 @@ var Kern = (function () {
 
       var start = saldo + bij;
       var rendement = start > 0 ? start * reeel : 0;
+      // Wat dit jaar uit het vermogen moet komen, en het deel dat er niet meer is.
+      var nodig = Math.max(0, uit + hulp + b3 - inn);
+      var opname = Math.min(nodig, Math.max(0, start + rendement));
       saldo = start + rendement + inn - uit - hulp - b3;
       if (saldo < 0 && opOp === null) opOp = a;
 
@@ -480,7 +513,7 @@ var Kern = (function () {
       else tags.push('Werken');
       if (a + 1 > m.aow) tags.push('AOW');
 
-      jaren.push({ t: t, lft: a, inkomen: inn, uitgaven: uit, eenmalig: bij - hulp, hulp: hulp, vrijgekomen: bij, rendement: rendement, box3: b3, verkoopBelasting: vb, eind: saldo, tags: tags });
+      jaren.push({ t: t, lft: a, inkomen: inn, uitgaven: uit, eenmalig: bij - hulp, hulp: hulp, vrijgekomen: bij, rendement: rendement, box3: b3, verkoopBelasting: vb, eind: saldo, tags: tags, bron: bron, opname: opname, tekort: nodig - opname });
     }
     return { jaren: jaren, opOp: opOp };
   }
@@ -681,6 +714,40 @@ var Kern = (function () {
     return h + '<p class="klein">Bronnen en wat niet is gerekend: zie "Belastingregels die we gebruiken" bij de invoer.</p></div>';
   }
 
+  // Per periode met dezelfde inkomsten: wie krijgt wat, en wat er uit het vermogen bij moet. Netto per maand.
+  function inkomenKaart(p, u) {
+    var delen = [['Werk', 'werk', 'pWerk', 'inkomen', 'partnerInkomen'], ['AOW', 'aow', 'pAow', 'aowPm', 'pAowPm'], ['Pensioen', 'pensioen', 'pPensioen', 'pensioenPm', 'pPensioenPm']];
+    var groepen = [];
+    u.sim.g.jaren.forEach(function (j) {
+      if (j.lft >= u.eindLft) return;
+      var b = j.bron, sleutel = [b.werk, b.pWerk, b.aow, b.pAow, b.pensioen, b.pPensioen, b.overig].map(Math.round).join('|');
+      var g = groepen[groepen.length - 1];
+      if (!g || g.sleutel !== sleutel) { g = { sleutel: sleutel, bron: b, van: j.lft, tot: j.lft, jaren: 0, inkomen: 0, opname: 0, tekort: 0 }; groepen.push(g); }
+      g.tot = j.lft; g.jaren++; g.inkomen += j.inkomen; g.opname += j.opname; g.tekort += j.tekort;
+    });
+    function pm(x) { return '€ ' + Math.round(x / 12).toLocaleString('nl-NL'); }
+    function cel(x, veld, werk) {
+      // Nooit stil 0: een leeg veld blijft zichtbaar als niet ingevuld.
+      var leeg = p[veld] === null && !(werk && veld === 'inkomen' && (u.momenten.alGestopt || p.inkomenMinder !== null));
+      return x === 0 && leeg ? 'niet ingevuld' : pm(x);
+    }
+    var blokken = groepen.map(function (g) {
+      var t = '<div class="periode"><h3>' + (g.van === g.tot ? 'Op ' + g.van + ' jaar' : 'Van ' + g.van + ' tot en met ' + g.tot + ' jaar') + '</h3>';
+      t += '<table><tr><th></th><th>Jij</th>' + (p.partner ? '<th>Je partner</th>' : '') + '</tr>';
+      delen.forEach(function (d) {
+        t += '<tr><td>' + d[0] + '</td><td>' + cel(g.bron[d[1]], d[3], d[1] === 'werk') + '</td>' + (p.partner ? '<td>' + cel(g.bron[d[2]], d[4]) + '</td>' : '') + '</tr>';
+      });
+      t += '</table><dl>' + (g.bron.overig ? '<dt>Ander inkomen</dt><dd>' + pm(g.bron.overig) + '</dd>' : '') +
+        '<dt><b>Samen binnen</b></dt><dd><b>' + pm(g.inkomen / g.jaren) + '</b></dd>' +
+        '<dt>Opname uit vermogen</dt><dd>' + pm(g.opname / g.jaren) + '</dd>' +
+        (g.tekort > 0.5 ? '<dt class="neg">Niet gedekt, vermogen is op</dt><dd class="neg">' + pm(g.tekort / g.jaren) + '</dd>' : '') + '</dl></div>';
+      return t;
+    });
+    var kop = '<h2>Je inkomen door de jaren</h2><p class="klein">Netto per maand, in euro\'s van nu, gemiddeld over de periode. Opname en tekort volgen de gemiddelde uitkomst.' + (p.partner ? ' De leeftijden zijn die van jou.' : '') + '</p>';
+    if (u.zaakOnbekend) kop += '<p class="meld">De waarde van je zaak is niet berekend: de verkoop zit niet in deze bedragen.</p>';
+    return '<div class="card jaren" id="jaren">' + kop + '<div class="periodes">' + blokken.join('') + '</div></div>';
+  }
+
   function toon() {
     var partnerAan = f.elements.partner.checked, zaakAan = f.elements.zaak.checked;
     f.querySelectorAll('[data-partner]').forEach(function (e) { e.hidden = !partnerAan; });
@@ -694,7 +761,7 @@ var Kern = (function () {
     document.getElementById('kZaakTxt').textContent = k.zaak === 0 ? 'zoals berekend' : Math.abs(k.zaak) + '% ' + (k.zaak < 0 ? 'lager' : 'hoger');
 
     if (p.leeftijd === null || p.leeftijd < 18 || p.leeftijd > 100 || p.uitgavenPm === null) {
-      res.innerHTML = '<div class="card"><h2>Nog even invullen</h2><p>Vul minimaal je leeftijd (18 tot 100, stap 1) en je uitgaven per maand (stap 2) in. Dan verschijnt hier je uitkomst.</p></div>';
+      res.innerHTML = '<div class="card"><h2>Nog even invullen</h2><p>Vul minimaal je leeftijd (18 tot 100, stap 1) en je uitgaven per maand (stap 3) in. Dan verschijnt hier je uitkomst.</p></div>';
       maakRapport(null);
       return;
     }
@@ -704,7 +771,13 @@ var Kern = (function () {
     if (p.ongeldig) mist.push(p.ongeldig + ' veld(en) met een rood kader zijn niet gelezen.');
     if (p.rv === null || p.rg === null || p.ro === null) mist.push('Rendement niet overal ingevuld: daar is met 0% gerekend.');
     if (p.inkomen === null && !m.alGestopt) mist.push('Je inkomen nu is niet ingevuld: er is niets uit werk meegerekend.');
-    if (p.aowPm === null || (p.partner && p.pAowPm === null)) mist.push('AOW-bedrag niet ingevuld: er is geen AOW meegerekend.');
+    if (p.aowPm === null) mist.push('Je AOW-bedrag is niet ingevuld: er is geen AOW voor jou meegerekend.');
+    if (p.pensioenPm === null) mist.push('Je pensioen is niet ingevuld: er is geen pensioen voor jou meegerekend. Heb je geen pensioen, vul dan 0 in.');
+    if (p.partner) {
+      if (p.partnerInkomen === null && !(p.partnerLeeftijd !== null && m.pStop <= p.partnerLeeftijd)) mist.push('Het inkomen van je partner is niet ingevuld: er is niets uit werk van je partner meegerekend. Heeft je partner geen inkomen, vul dan 0 in.');
+      if (p.pAowPm === null) mist.push('Het AOW-bedrag van je partner is niet ingevuld: er is geen AOW voor je partner meegerekend.');
+      if (p.pPensioenPm === null) mist.push('Het pensioen van je partner is niet ingevuld: er is geen pensioen voor je partner meegerekend. Heeft je partner geen pensioen, vul dan 0 in.');
+    }
     if (p.zaak && !p.nietVerkopen && p.rechtsvorm === 'ez' && p.heffingVerkoop === null) mist.push('Bij een eenmanszaak of vof is geen belasting over de verkoop gerekend. Dat is te gunstig: vul zelf een percentage in.');
     if (p.box3 && p.beleggingPct === null) mist.push('Niet ingevuld welk deel belegd is: box 3 rekent alles als belegging.');
     if (!p.box3) mist.push('Box 3 reken je niet mee: je rendement moet dan na belasting zijn.');
@@ -721,10 +794,10 @@ var Kern = (function () {
       if (p.ebitda === null) ontbreekt.push('de EBITDA');
       if (p.zaakSchuld === null) ontbreekt.push('de schuld van de zaak (0 als er geen is)');
       if (p.fv === null || p.fg === null || p.fo === null) ontbreekt.push('de drie factoren (laag, gemiddeld en hoog)');
-      kop = 'Nog niet te zeggen. Vul bij stap 4 ' + ontbreekt.join(' en ') + ' in, of vink daar "Ik reken niet op een verkoop" aan. Heb je geen zaak, zet dan "Ik heb een zaak" uit.';
+      kop = 'Nog niet te zeggen. Vul bij stap 5 ' + ontbreekt.join(' en ') + ' in, of vink daar "Ik reken niet op een verkoop" aan. Heb je geen zaak, zet dan "Ik heb een zaak" uit.';
       h += '<p class="uitslag" id="kop">' + kop + '</p></div>';
     } else {
-    if (u.horizon === null) kop = 'Vul bij stap 5 in tot welke leeftijd je wilt rekenen. Hieronder zie je hoe ver je geld reikt.';
+    if (u.horizon === null) kop = 'Vul bij stap 6 in tot welke leeftijd je wilt rekenen. Hieronder zie je hoe ver je geld reikt.';
     else if (u.genoeg.v && u.genoeg.g && u.genoeg.o) kop = 'Ja. Op jouw invoer reikt je geld tot ' + u.horizon + ' jaar, ook in de voorzichtige uitkomst.';
     else if (u.genoeg.g) kop = 'Krap. Gemiddeld reikt je geld tot ' + u.horizon + ' jaar, voorzichtig niet.';
     else if (u.genoeg.o) kop = 'Twijfelachtig. Alleen in de gunstige uitkomst haal je ' + u.horizon + ' jaar.';
@@ -752,7 +825,11 @@ var Kern = (function () {
     h += '<p>Samen: <b>' + band(totaal) + '</b></p>';
     h += '</div>';
 
-    if (u.punten.length) h += '<div class="card"><h2>Aandachtspunten</h2><ul><li>' + u.punten.join('</li><li>') + '</li></ul></div>';
+    // Niet dubbel melden wat al bij "Let op" staat.
+    var punten = u.punten.filter(function (t) { return !(p.pensioenPm === null && t.indexOf('Je hebt geen pensioen') === 0); });
+    if (punten.length) h += '<div class="card"><h2>Aandachtspunten</h2><ul><li>' + punten.join('</li><li>') + '</li></ul></div>';
+
+    h += inkomenKaart(p, u);
 
     h += belastingKaart(p, u);
 
@@ -797,6 +874,11 @@ var Kern = (function () {
       gezin.push(['Kind ' + (i + 1), d.join(', ')]);
     });
     gezin.push(['Zorg per maand', geld(p.zorgPm)], ['Zorg, aantal jaren', kaal(p.zorgJaren)]);
+    function altijd(x, vorm, anders) { return x === null || x === undefined ? 'niet ingevuld' + (anders || '') : vorm(x); }
+    function persoon(titel, ink, stop, lft, aow, pen, op) {
+      return groep(titel, [['Inkomen uit werk', altijd(p[ink], geld)], ['Werkt tot', altijd(p[stop], kaal, ' (tot AOW-leeftijd)')], ['AOW-leeftijd', altijd(p[lft], kaal, ' (67,25)')],
+        ['AOW', altijd(p[aow], geld)], ['Pensioen', altijd(p[pen], geld)], ['Pensioen vanaf', altijd(p[op], kaal, ' (AOW-leeftijd)')]]);
+    }
     return '<div class="card"><h2>Jouw invoer in het kort</h2><div class="invoer">' +
       groep('Gezin', gezin) +
       groep('Uitgaven per maand', [['Huishouden', geld(p.uitgavenPm)], ['Verandering na stoppen', geld(p.naStopPm)]]) +
@@ -806,10 +888,9 @@ var Kern = (function () {
       groep('Je zaak', !z ? [['Zaak', 'geen']] : [['EBITDA', geld(p.ebitda)], ['Factor laag / gemiddeld / hoog', drie(p.fv, p.fg, p.fo)], ['Nettoschuld zaak', geld(p.zaakSchuld)], ['Jouw aandeel', kaal(p.aandeel, '%')],
         ['Lening aan de zaak', geld(p.lening)], ['Verkoop', p.nietVerkopen ? 'niet op gerekend' : vorm], p.rechtsvorm === 'prive' && ['Verkrijgingsprijs', geld(p.verkrijgingsprijs)],
         ['Eigen belasting verkoop', kaal(p.heffingVerkoop, '%')], ['Verkoop op leeftijd', kaal(p.verkoopOp)]]) +
-      groep('Inkomen en doelen, netto per maand', [['Jouw inkomen', geld(p.inkomen)], pa && ['Inkomen partner', geld(p.partnerInkomen)], ['Minder werken op', kaal(p.minderOp)], ['Inkomen bij minder werken', geld(p.inkomenMinder)],
-        ['Stoppen op', kaal(p.stopOp)], pa && ['Partner stopt op', kaal(p.partnerStopOp)], ['Ander inkomen', geld(p.overigPm)], ['Rekenen tot leeftijd', kaal(p.horizon)],
-        ['AOW-leeftijd', kaal(p.aowLft)], ['AOW', geld(p.aowPm)], ['Pensioen', geld(p.pensioenPm)], ['Pensioen vanaf', kaal(p.pensioenOp)],
-        pa && ['AOW-leeftijd partner', kaal(p.pAowLft)], pa && ['AOW partner', geld(p.pAowPm)], pa && ['Pensioen partner', geld(p.pPensioenPm)], pa && ['Pensioen partner vanaf', kaal(p.pPensioenOp)]]) +
+      persoon('Jouw inkomen en pensioen, netto per maand', 'inkomen', 'stopOp', 'aowLft', 'aowPm', 'pensioenPm', 'pensioenOp') +
+      (pa ? persoon('Inkomen en pensioen partner, netto per maand', 'partnerInkomen', 'partnerStopOp', 'pAowLft', 'pAowPm', 'pPensioenPm', 'pPensioenOp') : groep('Inkomen en pensioen partner', [['Partner', 'geen partner ingevuld']])) +
+      groep('Doelen', [['Minder werken op', kaal(p.minderOp)], ['Netto per maand bij minder werken', geld(p.inkomenMinder)], ['Ander netto inkomen per maand', geld(p.overigPm)], ['Rekenen tot leeftijd', kaal(p.horizon)]]) +
       groep('Aannames (voorzichtig / gemiddeld / gunstig)', [['Rendement', drie(p.rv, p.rg, p.ro, '%')], ['Inflatie', drie(p.iv, p.ig, p.io, '%')], ['Box 3', p.box3 ? 'meegerekend' : 'niet meegerekend']]) +
       '</div></div>';
   }

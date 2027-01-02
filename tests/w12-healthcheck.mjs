@@ -267,4 +267,14 @@ test('box 3 telt alleen wat al uit de holding is; halve stopleeftijd; onbekende 
   assert.equal(K.bereken({ ...z, zaakSchuld: 0 }).zaakOnbekend, false);
 });
 
+test('uitsplitsing per bron telt op tot het inkomen; opname en tekort tot het gat', () => {
+  const p = basis({ uitgavenPm: 3000, spaarPrive: 50000, inkomen: 2000, stopOp: 62, aowPm: 1000, pensioenPm: 500, overigPm: 100, horizon: 80,
+    partner: true, partnerLeeftijd: 58, partnerInkomen: 1500, partnerStopOp: 65, pAowPm: 900, pPensioenPm: 400 });
+  for (const j of K.simuleer(p, 'g', 80).jaren) {
+    bij(Object.values(j.bron).reduce((a, b) => a + b, 0), j.inkomen);
+    bij(j.opname + j.tekort, Math.max(0, j.uitgaven - j.inkomen));
+    if (j.eind < 0) assert.ok(j.tekort > 0); else bij(j.tekort, 0);
+  }
+});
+
 console.log(ok + ' tests geslaagd');
