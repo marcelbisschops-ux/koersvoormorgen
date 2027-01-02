@@ -106,6 +106,18 @@ export async function verlengTesttijd(sec) {
   try { const { test } = await import('@playwright/test'); const i = test.info(); i.setTimeout(i.timeout + (sec + 30) * 1000); } catch { /* geen Playwright-context */ }
 }
 
+const NIET_VERBONDEN = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT)$/;
+export async function metVerbindingsHerhaling(doe, naam, { wacht = (ms) => new Promise((z) => setTimeout(z, ms)), log = (m) => console.warn(m) } = {}) {
+  for (let i = 0; ; i++) {
+    try { return await doe(); } catch (e) {
+      const code = e && e.cause && e.cause.code;
+      if (i >= 2 || !NIET_VERBONDEN.test(String(code))) { if (code) e.message += ' (' + code + ')'; throw e; }
+      log('INFRA: geen verbinding (' + code + ') bij ' + naam + ' — retry ' + (i + 1) + '/2');
+      await wacht((i + 1) * 2000);
+    }
+  }
+}
+
 export async function api(method, pad, { body, headers, adminKey } = {}) {
   const opts = { method, headers: { ...(headers || {}) } };
   if (adminKey) opts.headers['x-admin-key'] = adminKey;
@@ -114,7 +126,9 @@ export async function api(method, pad, { body, headers, adminKey } = {}) {
     opts.body = typeof body === 'string' ? body : JSON.stringify(body);
   }
   try {
-    let resp = await fetch(WORKER + pad, opts);
+    // 2 jan 2027: komt er geen verbinding tot stand, dan is het verzoek niet verzonden en mag het veilig opnieuw (ook bij
+    // schrijven). Andere netwerkfouten en elk HTTP-antwoord worden niet herhaald.
+    let resp = await metVerbindingsHerhaling(() => fetch(WORKER + pad, opts), method + ' ' + pad);
     // N-190 (13-11-2026, na Codex-review): alleen de exacte algemene limiet van staging wordt één keer afgewacht.
     if (resp.status === 429) {
       const t429 = await resp.text();

@@ -3,7 +3,7 @@
 // daadwerkelijk in de wrangler-logs van 30 sep 2026 voorkwamen.
 //
 //   node tests/d1-helper-infra.mjs
-import { _d1Met, D1_TIMEOUT_MS } from './lib.mjs';
+import { _d1Met, D1_TIMEOUT_MS, metVerbindingsHerhaling } from './lib.mjs';
 
 let geslaagd = 0, gefaald = 0;
 function check(naam, ok, detail = '') {
@@ -41,6 +41,13 @@ r = draai([FETCH_FAILED, FETCH_FAILED, FETCH_FAILED, FETCH_FAILED, OK]);
 check('precies 4 aanroepen (begrensd)', r.aanroepen === 4, 'aanroepen=' + r.aanroepen);
 check('oplopende pauzes 1, 3 en 5 s', JSON.stringify(r.wachten) === '[1000,3000,5000]', JSON.stringify(r.wachten));
 check('fout met INFRA-melding, geen productsuggestie', r.fouttekst && r.fouttekst.startsWith('INFRA: D1-verificatie onbereikbaar na 3 retry') && /geen productbevinding/.test(r.fouttekst), r.fouttekst);
+
+console.log('F · api(): alleen herhalen als er geen verbinding was');
+for (const [code, verwacht] of [['UND_ERR_CONNECT_TIMEOUT', 3], ['ECONNRESET', 1], [undefined, 1]]) {
+  let n = 0;
+  try { await metVerbindingsHerhaling(async () => { n++; throw Object.assign(new Error('fetch failed'), { cause: code ? { code } : undefined }); }, 'x', { wacht: async () => {}, log: () => {} }); } catch (e) {}
+  check(verwacht + ' pogingen bij ' + code, n === verwacht, 'n=' + n);
+}
 
 console.log('C1a · schrijfopdracht of meerdere opdrachten → hooguit één herhaling');
 for (const q of ["INSERT INTO t VALUES (1)", "UPDATE t SET a=1", "SELECT 1; DELETE FROM t"]) {
