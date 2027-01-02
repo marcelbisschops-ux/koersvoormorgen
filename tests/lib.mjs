@@ -234,7 +234,7 @@ function korteWacht(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),
 // 2 jan 2027 (releases 3x gestopt op kortstondige "fetch failed"): tot drie herhalingen met oplopende pauze, maar alleen zolang
 // de volgende poging nog binnen de testlimiet van 30 s past (dus bij time-outs van 10 s blijft het één herhaling).
 const D1_WACHTEN = [1000, 3000, 5000];
-const D1_LAATSTE_START_MS = 10000;
+const D1_LAATSTE_START_MS = 11000;
 // Alleen een enkele leesopdracht mag vaker herhaald worden. Bij schrijven is na een transportfout onbekend of de opdracht is
 // uitgevoerd: daar blijft het bij de bestaande ene herhaling.
 const alleenLezen = (sql) => /^\s*(SELECT|PRAGMA)\b/i.test(sql) && !String(sql).trim().replace(/;\s*$/, '').includes(';');
