@@ -231,9 +231,14 @@ function korteWacht(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),
 
 // Los geëxporteerd (met injecteerbare uitvoerder/logger/wacht) zodat het gedrag deterministisch te
 // testen is zonder netwerk — zie tests/d1-helper-infra.mjs. Aanroepers gebruiken gewoon d1(sql).
-export function _d1Met(sql, { uitvoer = standaardWranglerUitvoer, log = (m) => console.warn(m), wacht = korteWacht } = {}) {
-  let laatste = null;
-  for (let poging = 1; poging <= 2; poging++) {
+// 2 jan 2027 (releases 3x gestopt op kortstondige "fetch failed"): tot drie herhalingen met oplopende pauze, maar alleen zolang
+// de volgende poging nog binnen de testlimiet van 30 s past (dus bij time-outs van 10 s blijft het één herhaling).
+const D1_WACHTEN = [2000, 4000, 6000];
+const D1_LAATSTE_START_MS = 14000;
+export function _d1Met(sql, { uitvoer = standaardWranglerUitvoer, log = (m) => console.warn(m), wacht = korteWacht, nu = () => Date.now() } = {}) {
+  let laatste = null, gedaan = 0;
+  const start = nu();
+  for (let poging = 1; poging <= D1_WACHTEN.length + 1; poging++) {
     let out;
     try {
       out = uitvoer(sql);
@@ -243,9 +248,11 @@ export function _d1Met(sql, { uitvoer = standaardWranglerUitvoer, log = (m) => c
         throw new Error('wrangler d1 execute mislukt (D1 "' + D1_NAAM + '" niet bereikbaar via wrangler, of niet ingelogd): ' + f.detail.slice(0, 300));
       }
       laatste = f;
-      if (poging === 1) {
-        log('INFRA: D1-verificatie tijdelijk onbereikbaar — retry 1/1 (' + (f.timeout ? 'timeout ' + D1_TIMEOUT_MS + ' ms' : f.detail.replace(/\s+/g, ' ').slice(0, 80)) + ')');
-        wacht(1000);
+      const pauze = D1_WACHTEN[poging - 1];
+      if (pauze !== undefined && nu() - start + pauze <= D1_LAATSTE_START_MS) {
+        gedaan = poging;
+        log('INFRA: D1-verificatie tijdelijk onbereikbaar — retry ' + poging + '/' + D1_WACHTEN.length + ' (' + (f.timeout ? 'timeout ' + D1_TIMEOUT_MS + ' ms' : f.detail.replace(/\s+/g, ' ').slice(0, 80)) + ')');
+        wacht(pauze);
         continue;
       }
       break;
@@ -254,7 +261,7 @@ export function _d1Met(sql, { uitvoer = standaardWranglerUitvoer, log = (m) => c
     const parsed = JSON.parse(out);
     return (parsed[0] && parsed[0].results) || [];
   }
-  throw new Error('INFRA: D1-verificatie onbereikbaar na 1 retry (D1 "' + D1_NAAM + '", ' + (laatste.timeout ? 'timeout ' + D1_TIMEOUT_MS + ' ms' : laatste.detail.replace(/\s+/g, ' ').slice(0, 200)) + ') — infrastructuur, geen productbevinding');
+  throw new Error('INFRA: D1-verificatie onbereikbaar na ' + gedaan + ' retry (D1 "' + D1_NAAM + '", ' + (laatste.timeout ? 'timeout ' + D1_TIMEOUT_MS + ' ms' : laatste.detail.replace(/\s+/g, ' ').slice(0, 200)) + ') — infrastructuur, geen productbevinding');
 }
 
 export function d1(sql) {

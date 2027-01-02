@@ -33,13 +33,23 @@ check('1 aanroep, resultaat terug, geen retry-log', r.aanroepen === 1 && r.foutt
 console.log('B · eerste transportfout (fetch failed), tweede succesvol → precies 1 retry → groen');
 r = draai([FETCH_FAILED, OK]);
 check('2 aanroepen, resultaat terug', r.aanroepen === 2 && r.fouttekst === null && r.resultaat[0].n === 0, JSON.stringify(r));
-check('zichtbare INFRA-retrylog', r.logs.length === 1 && r.logs[0].startsWith('INFRA: D1-verificatie tijdelijk onbereikbaar — retry 1/1'), r.logs.join(' | '));
-check('korte vaste wacht (1 s), geen lange sleep', r.wachten.length === 1 && r.wachten[0] === 1000, JSON.stringify(r.wachten));
+check('zichtbare INFRA-retrylog', r.logs.length === 1 && r.logs[0].startsWith('INFRA: D1-verificatie tijdelijk onbereikbaar — retry 1/3'), r.logs.join(' | '));
+check('eerste pauze 2 s', r.wachten.length === 1 && r.wachten[0] === 2000, JSON.stringify(r.wachten));
 
-console.log('C · twee transportfouten → rood met INFRA-melding, geen derde poging');
+console.log('C · blijvende transportfout → na vier pogingen rood met INFRA-melding');
+r = draai([FETCH_FAILED, FETCH_FAILED, FETCH_FAILED, FETCH_FAILED, OK]);
+check('precies 4 aanroepen (begrensd)', r.aanroepen === 4, 'aanroepen=' + r.aanroepen);
+check('oplopende pauzes 2, 4 en 6 s', JSON.stringify(r.wachten) === '[2000,4000,6000]', JSON.stringify(r.wachten));
+check('fout met INFRA-melding, geen productsuggestie', r.fouttekst && r.fouttekst.startsWith('INFRA: D1-verificatie onbereikbaar na 3 retry') && /geen productbevinding/.test(r.fouttekst), r.fouttekst);
+
+console.log('C1b · derde poging slaagt → groen');
 r = draai([FETCH_FAILED, FETCH_FAILED, OK]);
-check('precies 2 aanroepen (geen retry-storm)', r.aanroepen === 2, 'aanroepen=' + r.aanroepen);
-check('fout met INFRA-melding, geen productsuggestie', r.fouttekst && r.fouttekst.startsWith('INFRA: D1-verificatie onbereikbaar na 1 retry') && /geen productbevinding/.test(r.fouttekst), r.fouttekst);
+check('3 aanroepen, resultaat terug', r.aanroepen === 3 && r.fouttekst === null && r.resultaat[0].n === 0, JSON.stringify(r));
+
+console.log('C3 · time-outs van 10 s → nooit voorbij de testlimiet');
+{ let t = 0, n = 0, fouttekst = null;
+  try { _d1Met('SELECT 1', { uitvoer: () => { n++; t += D1_TIMEOUT_MS; throw TIMEOUT(); }, log: () => {}, wacht: (ms) => { t += ms; }, nu: () => t }); } catch (e) { fouttekst = e.message; }
+  check('2 pogingen, totaal ruim onder 30 s, rood', n === 2 && t <= 24000 && /INFRA/.test(fouttekst || ''), 'n=' + n + ' t=' + t); }
 
 console.log('C2 · timeout, daarna succes → 1 retry → groen');
 r = draai([TIMEOUT, OK]);
